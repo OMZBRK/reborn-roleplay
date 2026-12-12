@@ -38,7 +38,15 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 	}
 
-	reverse_proxy api:3000 {
+	# Cursed Floors (autre projet, pile séparée dans /opt/cursed) : publié sous ce domaine.
+	handle_path /cursed/* {
+		reverse_proxy cursed-api:3000
+	}
+
+	# Nom de CONTENEUR, jamais le nom de service « api » : le réseau reborn-edge est partagé avec d'autres
+	# piles (Cursed), et un nom de service y désigne tous les conteneurs qui le portent. Le 12/12, « api »
+	# renvoyait une requête sur deux vers l'API de Cursed (connexion au launcher impossible).
+	reverse_proxy reborn-api:3000 {
 		health_uri /v1/health
 		health_interval 30s
 	}
@@ -59,5 +67,5 @@
 		X-Frame-Options "DENY"
 	}
 
-	reverse_proxy admin:3000
+	reverse_proxy reborn-admin:3000
 }

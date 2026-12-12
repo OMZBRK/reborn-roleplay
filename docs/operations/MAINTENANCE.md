@@ -495,6 +495,17 @@ en prod sans etre sur `main`. Cf. [`AUDIT_COHERENCE.md` section 3](../archives/a
 
 ## 13. Pieges frequents
 
+### Une autre pile Docker sur le reseau `reborn-edge` (incident du 2026-12-12)
+
+La pile Cursed Floors (`/opt/cursed`) rejoint `reborn-prod_reborn-edge` pour etre publiee par notre Caddy sous
+`/cursed/*`. Son service s'appelait `api` : sur un reseau Docker, un nom de service est un alias DNS de **tous** les
+conteneurs qui le portent. Le Caddy de Reborn visait `api:3000` et envoyait donc une requete sur deux a l'API de Cursed :
+connexion au launcher impossible par moments (routes `whitelist`, `play/session`, `launcher/update` en 404, messages
+d'erreur en anglais). Depuis : le Caddyfile vise les **noms de conteneur** (`reborn-api`, `reborn-admin`), et le service
+de Cursed s'appelle `cursed-api`. Regle : jamais `api`, `admin`, `postgres`, `redis` comme nom de service d'une pile
+qui rejoint `reborn-edge`. Verifier les alias : `docker inspect -f '{{.Name}} {{range $k,$v := .NetworkSettings.Networks}}{{$k}}={{$v.Aliases}} {{end}}' $(docker ps -q)`.
+
+
 ### Docker compose ne lit pas `.env.prod`
 
 Compose v2 cherche `.env` à côté du fichier compose. Le symlink doit
