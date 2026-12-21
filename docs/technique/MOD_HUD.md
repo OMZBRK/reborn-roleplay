@@ -30,6 +30,7 @@
 | `mudra/` | Mudras au clavier (14/11, §1 sexies) : barre des douze signes sur U, rangée des chiffres, canal `reborn:mudra` ; portes scellées et apprentissage côté serveur |
 | `byakugan/`, `meteo/`, `effets/` | Byakugan (lot 5 : touche O, canal `reborn:dojutsu`, papier et encre, traits en fin de volume, §1 quinquies), météo client (pluie, vent de sable, brume, **blizzard, tempête de sable** — 15/10), filtres plein écran |
 | `eau/` | **Marche sur l'eau** (15/10) : `MarcheEauClient` (permis `reborn:eau`, surface solide pour le joueur local via `mixin/BlockStateEauMixin`, accroupi = s'enfoncer, Saut = remonter), `Ondes` (marcheurs détectés sur chaque client ; à chaque pas un **pli de la texture d'eau** autour du pied, gouttelettes, bruit de pas dans l'eau ; **réglages = constantes en tête de la classe**), `EauRendu` (patch de la texture d'eau aux UV déplacés autour d'un contour irrégulier, après l'eau translucide ; l'eau du jeu n'est pas modifiée), `EauDebug` (banc) |
+| `mur/` | **Marche sur les murs** (lot 5, §1 septies) : `MurClient` (machine du joueur local, états des voisins), `MurCanal` (`reborn:mur`), `MurCamera`, `MurEntrees`, `MurTransitions`, `MurRendu`, `MurPas` (cercles et sons de pas) |
 | `meditation/` | **Halo de méditation** (v2 du 18/10, refait sur la vidéo de référence) : `Aura` (forme et teintes mesurées sur la vidéo : disque sombre r 0,48, couronne jusqu'à r 1,1, une couleur d'aura → teinte + lumière de la couronne, voile du disque, étincelles), `MeditationClient` (canal `reborn:meditation` dans les deux sens : méditants à portée + couleur, couleur du personnage actif, choix envoyé au serveur ; fondus ; relevé du sol et de la lumière du lieu sous chacun à chaque tick), `MeditationRendu` (après le terrain translucide, quatre passes sans écriture de profondeur : **disque** translucide éclairé par la lightmap, **couronne** en deux passes émissives qui respirent (teinte translucide puis lumière additive), **étincelles** additives face caméra halo + cœur ; textures fabriquées au premier usage, 512² / 256² / 32², filtrage linéaire — rond et lisse ; un quad par bloc couvert posé sur la forme de collision, décalage de couche de l'ombre du jeu), `MeditationAnimation` (pose **v4** `animations/meditation.json`, faite dans Blender sur le rig Emotecraft et **calée automatiquement sur 8 images de la vidéo** (`tools/emotes/`, voir son README) — assis bas en tailleur, jambes repliées en masse devant le buste, bras croisés haut sur la poitrine, dos rond, tête baissée ; respiration 4 s + balancement 8 s, boucle de 8 s — sur un layer PlayerAnimationLib dédié, priorité 2050, jouée en boucle sur chaque méditant de la liste du halo — soi et les autres, sans synchro de plus —, fondu d'entrée 8 ticks, `meditation_fin.json` en sortie ; les plis genoux/coudes demandent BendableCuboids, présent dans le pack du launcher), `MeditationDebug` (banc ; `REBORN_MEDITATION_DEBUG=pose` : essais `run/med_essai_<k>.json` aux 4 angles calés de la vidéo, corps tenu au sud, + `REBORN_MEDITATION_FILM=1` : film de 8 s de l'essai 0). Choix de la couleur : `menu/character/perso/PersoAura` (Réglages › Interface › Méditation ; réutilise `PersoCouleur` tel quel, « Par défaut » + 5 auras toutes faites, aperçu herbe / pierre / nuit calculé avec les formules d'`Aura`, monde visible derrière : le halo du joueur qui médite change en direct) |
 | `skin/` | Compositeur de skins Reborn (`RebornSkins`, `SkinSpec`) |
 | `editor/`, `element/`, `config/` | Éditeur de HUD (déplacer / redimensionner / masquer), éléments, presets. Depuis le 19/10 (GAMEPLAN §4) : élément **`EFFETS`** (zone d'effets, `nourriture/EffetsHud`, ×0,80 sous les vitals, visible) et **`BOUSSOLE`** (`boussole/BoussoleHud`, en haut au centre, **masquée par défaut** : `HudElement` porte une visibilité par défaut, et un preset ancien sans l'élément prend ce défaut) ; aperçus d'exemple dans l'éditeur. Depuis le 01/11 (lot 2) : élément **`OST`** « Musique » (`ost/OstHud`, en haut à droite, boîte en pixels écran × kHud/2 ramenée en GUI), option « Masquer après 10 s » dans l'inspecteur (`RebornPrefs.ostMasquerApres10s`) ; l'état par défaut d'un élément est une instance partagée (`stateOf` n'alloue plus à chaque image). Étape 2b : éléments **`QUI_PARLE`** « Qui parle » et **`RAPPELS`** « Rappels de touches » (ancre en bas à droite, boîtes en pixels écran × kHud/2, aperçus d'exemple dans l'éditeur), aussi masquables dans Réglages › Interface › « Voix et touches » (même réglage que l'œil de l'éditeur) |
@@ -195,90 +196,69 @@ Client seul ; plaques et traces de pas viendront avec ShinobiCore (étapes B et 
 - **Banc** `REBORN_LOT4_DEBUG=b` (`audit/Lot4bDebug`, serveur simulé côté client) : §5 ; couleur du halo :
   `REBORN_LOT4_DEBUG=c6` (`audit/Lot4c6Debug`) ; traces : `REBORN_LOT4_DEBUG=c7`, `c8` et `c9` (panneau, `audit/Lot4c7Debug`).
 
-## 1 quater. Saut chargé (lot 5, étape A, 0.4.202, 09/11)
+## 1 quater. Saut chargé (lot 5, étape A, 0.4.202, 09/11 ; refait le 20/12, 0.4.210)
 
 Maj + Espace tenues au sol : la charge monte en 1,2 s ; relâcher fait partir le bond. **Le serveur décide**
 (ShinobiCombat `SautCharge`, protocole et réglages : [`PLUGINS_REFERENCE.md`](./PLUGINS_REFERENCE.md) §5.1 bis, loi et
-chiffres : [`../gameplay/DEPLACEMENTS.md`](../gameplay/DEPLACEMENTS.md) §11).
+chiffres : [`../gameplay/DEPLACEMENTS.md`](../gameplay/DEPLACEMENTS.md) §11). **Depuis le 20/12** : la jauge seule (ni
+trajectoire, ni cercle, ni texte de portée), départ le long de la caméra, une inflexion légère en vol, recul de la
+caméra ; retour du départ et de la réception joué par le serveur (son, poussière du sol), vu de tous.
 
 - **`combat/ChakraJump`** (réécrit) : phases `REPOS`, `CHARGE`, `ATTENTE`, `VOL`. Début → `reborn:combatin` kind 8 ; relâche →
   kind 9 (lacet, tangage de la visée caméra) ; annulation (quitté le sol, écran, garde, état) → kind 10. Réponse sur
   `reborn:combat` type 7 : `GO` (vitesse, charge, recharge, drapeaux) ou `NON` (raison). **La recharge ne part qu'au `GO`** :
   plus de recharge fantôme. Sans réponse en 1,5 s : « Pas de réponse du serveur ». Un `GO` arrivé hors de sa fenêtre (plus
   de 3 s après la relâche, ou pendant une nouvelle charge) n'est pas joué : aucune recharge, kind 11 au serveur, qui
-  rembourse. Réglages reçus à la connexion (type 8) ; **serveur d'avant le lot 5** (aucun réglage reçu après 5 s de jeu) :
-  l'ancien saut (kind 5, 35 s), sans ligne de visée ; avant 5 s, « Un instant… » sans recharge. Horloge injectable
-  (`ChakraJump.horloge`), touches et serveur simulables (`debugTouches`, `debugServeur`) pour le banc.
+  rembourse. Réglages reçus à la connexion (type 8, **version 2** depuis le 20/12 : deux floats d'inflexion en fin ; une
+  version 1 donne un vol sans inflexion) ; **serveur d'avant le lot 5** (aucun réglage reçu après 5 s de jeu) : l'ancien saut
+  (kind 5, 35 s), sans ligne de visée ; avant 5 s, « Un instant… » sans recharge. Horloge injectable (`ChakraJump.horloge`),
+  touches et serveur simulables (`debugTouches`, `debugServeur`) pour le banc.
 - **Gardes du mod** : garde, KO, état du serveur (`mob`, `sau` : la raison du serveur s'affiche), eau et marche sur l'eau,
   recharge. Après un refus, une nouvelle charge attend que les touches soient relâchées. La charge **ferme la concentration**
   (`ModeConcentration.commun`). Pendant la charge, le corps suit la caméra (`KeyboardInputMixin`) : le regard du serveur reste
   dans son cône de 25°.
 - **`combat/SautChargeLoi`** : la loi pure (charge, vitesse, coût, recharge, vol, portée à plat, **vraie arrivée sur le
-  relief et son bornage** `bornerArrivee`, contrôle du décollage du serveur), **copie exacte** de
-  `com.reborn.shinobicombat.saut.SautChargeLoi` ; deux suites de tests jumelles vérifient le même tableau. La suite du mod
+  relief et son bornage** `bornerArrivee`, contrôle du décollage du serveur ; depuis le 20/12 l'**inflexion** `virer` et la
+  **marge de chakra** `dispoPct` / `peutDebiter`), **copie exacte** de `com.reborn.shinobicombat.saut.SautChargeLoi` (seuls
+  le package et deux lignes de doc diffèrent) ; deux suites de tests jumelles vérifient le même tableau. La suite du mod
   (`src/test/…/combat/SautChargeLoiTest`) ne passe pas par Gradle (les tests du mod ne compilent plus : JUnit absent du
-  classpath de test, défaut ancien) ; on la lance avec le lanceur JUnit de `~/.m2` (14 sur 14 au 09/11 au soir, comme le
-  plugin). L'aperçu borne l'arrivée sur la carte des hauteurs du client (`SautArc.relief`, `MOTION_BLOCKING`), comme le
-  serveur.
+  classpath de test, défaut ancien) ; on la lance avec le lanceur JUnit de `~/.m2` (19 sur 19 le 20/12, comme le plugin).
 - **Vol** : `mixin/SautVolMixin` (sur `LivingEntity.travel`, joueur local, pendant le bond seulement) appelle
-  `ChakraJump.volEtape` : déplacement avec la collision du jeu, gravité vanilla, frottement horizontal × 0,98, **aucune poussée
-  des touches**. Un mur annule la vitesse sur son axe (on glisse, on tombe à son pied). Réception : vitesse horizontale à zéro
-  (on ne glisse pas hors du cercle). Une autre force (coup, technique, double saut du serveur : écart > 0,05 avec la vitesse
-  laissée au tick d'avant), l'eau, une échelle ou un coup reçu rendent la main au jeu. `MobilityInput` (double saut) se tait
-  pendant le bond.
+  `ChakraJump.volEtape` : déplacement avec la collision du jeu, gravité vanilla, frottement horizontal × 0,98 ; pour seul
+  contrôle, depuis le 20/12, une **inflexion** vers les touches de déplacement dans le repère de la caméra Reborn (du regard
+  hors vue épaule), `SautChargeLoi.virer` : `virageDegTick` (0,8°) par tick, `virageMaxDeg` (10°) en tout (`virageFait`),
+  norme gardée, rien au-delà de 135° (touche arrière). Un mur annule la vitesse sur son axe (on glisse, on tombe à son
+  pied). Réception : vitesse horizontale à zéro (on ne glisse pas). Une autre force (coup, technique, double saut du
+  serveur : écart > 0,05 avec la vitesse laissée au tick d'avant), l'eau, une échelle ou un coup reçu rendent la main au
+  jeu. `MobilityInput` (double saut) se tait pendant le bond.
 - **`combat/SautArc`** : l'arc dans le vrai monde, par `Entity.collideBoundingBox` tick par tick (le même déplacement que le
-  vol) : arrivée sur le sol, un toit, au pied d'un mur, sur l'eau ; chunk non chargé = arrivée inconnue (aucun aperçu). Recalculé tous les 2 ticks au plus, seulement si la charge, la visée ou la position bougent ; recalculé au `GO`
-  avec la vraie vitesse et tenu jusqu'à la réception.
-- **`combat/SautApercu`** (10/11, 6e tour : **retour à la poussière violette de 0.4.64–0.4.68**, la seule version aimée ; la
-  zone bleue, les quatre aperçus sobres puis le ruban crème façon Ketto avec anneau fin et barre dans le monde sont
-  **refusés** et retirés). La trajectoire et l'anneau, en grains de poussière :
-  - **Grains dessinés, pas des particules** : le sprite de la poussière de redstone du jeu (`generic_7` à `generic_3` de
-    l'atlas des particules, relus à chaque image), teinté du violet chakra **#9B7FE0** (celui de 0.4.64), face à la caméra,
-    échantillonnage net. De vraies particules restaient à l'ancienne visée quand on tourne la tête (traînées), n'étaient pas
-    bornées sur 90 blocs et écrivent la profondeur. Ici les grains sont toujours sur l'arc du moment.
-  - **Vivants** sans hasard par image : chaque grain a sa période (0,55 à 1,35 s) et sa phase ; à chaque cycle il renaît avec
-    un petit écart et une luminosité tirés d'un hachage (grain, cycle), puis son sprite décroît du gros grain au petit en
-    dérivant à peine ; mêmes écarts de teinte que `DustParticle` (0,6 à 1, puis 0,8 à 1 par canal).
-  - **Sur l'arc exact** (`SautArc` garde désormais le chemin des pieds tick par tick, `points()` / `cheminX/Y/Z`), relevé
-    de 0,4 bloc (comme 0.4.64) qui redescend sur les 2 derniers blocs jusqu'au centre de l'anneau, où la ligne s'efface
-    (1,2 bloc) : le centre reste net.
-  - **Un fil, pas une colonne** (2e correction du 10/11 : les grains bornés à 6–20 px, écartés d'une taille, faisaient en
-    1re personne une « tornade » de 25 à 40 px) : grain de 0,2 bloc en **perspective vraie**, jamais moins de 5 px ni plus de
-    **9 px en 1re personne, 12 en 3e** (1080 p) ; écart à la naissance 0,18 × sa taille (× 1,5 en fin de vie) : il reste sur
-    l'arc ; luminosité 0,8 à 1 (plus de carrés lavande délavés sur le ciel). Espacement réglé **à l'écran** : 0,75 × la
-    taille vue (pas = taille × 0,75 / part de la tangente en travers du regard, au moins 0,3). Au plus **300 grains** sur
-    la ligne (au-delà l'espacement s'élargit d'autant) et **48 sur l'anneau** ; au banc : 44 à 46 grains en 1re personne,
-    77 à 120 en 3e, + 48.
-  - **1re personne** : un arc vu de dos se projette en ligne verticale, la montée proche par-dessus la descente lointaine.
-    La ligne n'y naît donc que sur les **2,5 blocs qui précèdent le sommet** (jamais avant 1,8 bloc d'arc, pleine au plus
-    tôt à 6 : saut à plat ou vers le bas) : on voit le fil qui descend du sommet à l'anneau, rien au bas de l'écran. En 3e,
-    elle naît entre 0,8 et 2,2 blocs (hors de la tête). Elle **s'efface autour du réticule** (nulle à 22 px, pleine à 50 px).
-  - **Anneau** : 48 grains d'au moins 5 px, pleins, posés au sol, un bloc de diamètre de près, **jamais moins de 90 px** au
-    loin (4 blocs de rayon au plus), allongé dans l'axe du regard quand on le voit en rasant (au plus × 8) ; il tourne d'un
-    tour en 14 s. Seconde passe à travers le décor à 35 %.
-  - **Sous le Byakugan** : aucune écriture de profondeur (types `reborn_saut_poussiere` et `_travers` : shader `core/entity`
-    du jeu, émissif, atlas des particules, translucide, créés une fois comme ceux de `MeditationRendu`) : le filtre ne cerne
-    pas les grains (capture `byakugan_050`). Le filtre ne gardant que la luminance, le violet virait au gris sale et l'anneau
-    disparaissait sur la route : sous le filtre posé (`ByakuganClient.filtreAffiche`, suivant son fondu `niveau`), la
-    poussière passe en **lavande presque blanche** (`#F0EAFF`) et se lit comme l'encre. Limite : sur un ciel pâle, le haut
-    de l'arc reste discret (le dessiner après le post-effet demanderait de toucher au filtre).
-  - **Nuit** : émissif, la poussière luit (pleine lumière, c'est un repère d'interface).
-  - **Temps** : la ligne apparaît **au seuil** seulement (sous lui, rien ne partirait), en 0,15 s ; elle s'efface en 0,15 s à
-    la relâche ou à l'annulation. Fondus en temps réel. Arrivée inconnue (chunk non chargé, vide) ou serveur d'avant le
-    lot 5 : rien.
-  - Aucune allocation par image (tableaux fixes, émetteurs sans capture) ; deux passes sur l'arc par image (compte puis
-    pose), au plus ~2 400 pas de calcul ; 396 quadrilatères au plus (348 + 48 de la passe à travers).
-- **`combat/SautHud`** : la **barre de charge**, à l'écran près du réticule, **la même en 1re et en 3e personne**, en pixels
-  d'interface entiers (une unité = `echelleGui` px), sans fond ni plaque : plein violet de la poussière (55 % sous le seuil),
-  crête claire au bout du plein, piste violette à 22 % (la lavande à 30 % virait au gris de plaque sur l'herbe), liseré
-  sombre d'un pixel à 26 %, repère crème au seuil **pris dans l'épaisseur** (rien ne dépasse). Apparaît en
-  0,1 s, s'efface en 0,15 s. **Jauge verticale 3 × 24 px à 10 px à droite du centre**, remplie du bas (à 36 px elle
-  couvrait l'anneau en 3e personne) : choisie par le propriétaire le 10/11 (« a c'est mieux ») contre un croissant à
-  droite du réticule et une règle horizontale dessous, retirés avec leur réglage. Élément HUD `reborn-hud:saut` (masqué au KO, en douane et
-  par `FpsDebug`) ; le filet V1 au-dessus de la barre d'action reste **retiré**. Il garde une ligne de texte fine,
-  centrée au-dessus de la barre d'action (à la place du filet de sprint, qui la lui cède, `AllureHud`) : raison d'un refus en
-  vermillon (« Pas assez de chakra », « Étourdi »…), « Portée bornée : N blocs (distance de vue) », « Charge bornée par le
-  chakra » (`VitalsMode.chakraPart`) ; textes mis en cache : aucune chaîne ni aucun `Component` créés par image.
+  vol). Depuis le 20/12 il ne sert plus qu'au banc (justesse, `SautArc.relief` pour le bornage) : `ChakraJump` ne calcule
+  plus aucun arc pendant la charge (gain de CPU).
+- **`combat/SautApercu`** : ne garde que les **fondus de la jauge** (apparition 0,1 s, effacement 0,15 s, charge montrée
+  pendant l'effacement). **Plus aucun rendu dans le monde depuis le 20/12** : la poussière violette de 0.4.64 (trajectoire
+  et anneau d'arrivée, reprise au 6e tour du 10/11, avec ses types de rendu `reborn_saut_poussiere`) est retirée à la
+  demande du propriétaire (« le trait en particule gêne, juste avoir le chargement c'est bien »). `SautApercu.init()` est
+  supprimée et n'est plus appelée par `RebornHudClient`.
+- **Retour du départ et de la réception** : joué par le serveur (`SautCharge.effetDepart`, `effetReception`, vu de tous,
+  [`PLUGINS_REFERENCE.md`](./PLUGINS_REFERENCE.md) §5.1 bis), rien côté mod.
+- **Recul de la caméra** (20/12, `camera/RebornCamera.distanceVue`, lu par `CameraThirdPersonMixin`) : en vue épaule, la
+  distance du joueur plus **1,5 × charge pendant la charge** (+1,5 bloc à pleine charge) et, en vol (phases `ATTENTE` et
+  `VOL`), **`reculVol(c)` = 2,5 + 2,5 × charge** (2,8 blocs pour le plus petit bond, 5 blocs pour un bond plein), lissés en
+  temps réel (0,3 s pour reculer, 0,5 s pour revenir après la réception) ; l'anti-obstacle de la caméra s'applique ensuite.
+  Lu une fois par image ; la 1re personne et la caméra vanilla n'y passent pas ; menus et réglages lisent `distance()`.
+  Demande du 20/12 : « c'est très proche du joueur ».
+- **`combat/SautHud`** : la **jauge de charge**, à l'écran près du réticule, **la même en 1re et en 3e personne**, en pixels
+  d'interface entiers (une unité = `echelleGui` px), sans fond ni plaque : plein violet chakra `#9B7FE0` (55 % sous le
+  seuil), crête claire au bout du plein, piste violette à 22 %, liseré sombre d'un pixel à 26 %, repère crème au seuil
+  **pris dans l'épaisseur** (rien ne dépasse). **Jauge verticale 3 × 24 px à 10 px à droite du centre**, remplie du bas,
+  choisie par le propriétaire le 10/11 (« a c'est mieux »). Élément HUD `reborn-hud:saut` (masqué au KO, en douane et par
+  `FpsDebug`). **Chakra court** (20/12) : quand la réserve ne paie pas toute la charge (`VitalsMode.chakraPart`, même marge
+  que le serveur), la jauge s'arrête à la part payable et sa **crête passe au vermillon**, sans texte ; la part payable est
+  figée à la dernière image de charge, donc l'effacement ne relit pas le chakra déjà débité (plus de chute ni de crête
+  vermillon après coup). Une ligne de texte fine, centrée au-dessus de la barre d'action (à la place du filet de sprint,
+  `AllureHud`), **seulement pour un refus**, en vermillon (« Pas assez de chakra », « Étourdi »…) ; « Portée bornée » et
+  « Charge bornée par le chakra » sont retirés le 20/12. Textes mis en cache : aucune chaîne ni aucun `Component` créés
+  par image.
 - `runtime/VitalsMode` : le chakra dépensé par un saut compte comme un déplacement (bref), via `ChakraJump.depenseRecente`.
   Le Byakugan ouvert retire sa seule dépense (2 millièmes de la réserve sur la fenêtre d'1 s) de l'écart : une technique
   lancée vision ouverte ouvre bien le mode combat.
@@ -505,28 +485,43 @@ ne fait rien.
   défaut (5 essais en une minute), pas de déplacement de la dalle d'une porte existante, « Valider la dalle » reste
   éteint face à un ShinobiCore d'avant le 16/11 (pas de réponse à `porte_verifier`).
 
-## 1 septies. Marche sur les murs, essai technique (lot 5, étape C0, 0.4.207, 24/11 ; étape C1a, 0.4.208, 26/11)
+## 1 septies. Marche sur les murs (lot 5 : C0, 0.4.207, 24/11 ; C1a, 0.4.208, 26/11 ; C1b et bond, 0.4.210, 20/12)
 
-Essai éteint par défaut : sans le permis du serveur (`/murtest on`, staff), rien n'est lu au clavier ni envoyé, et les
-mixins ne font qu'une lecture de booléen. C0 est publié et validé en jeu (24/11) ; C1a apporte la caméra de paroi, les
-touches continues et les quatre passages (coin rentrant, coin sortant, sommet, pied). Fiche :
+Inerte sans le permis du serveur : rien n'est lu au clavier ni envoyé, et les mixins ne font qu'une lecture de booléen. Depuis
+C1b, le serveur donne ce permis aux personnages qui ont débloqué `MARCHE_MUR` ; `/murtest on` reste le permis forcé du staff.
+C0 (corps à 90°, boîte couchée) et C1a (caméra de paroi, touches continues, quatre passages) sont publiées et validées en jeu
+(24/11 et 27/11). C1b apporte la course exigée, les vitesses du permis, les pas sur la paroi, la pose d'attente et le HUD. Fiche :
 [`../gameplay/DEPLACEMENTS.md`](../gameplay/DEPLACEMENTS.md) §13 ; serveur et canal :
-[`PLUGINS_REFERENCE.md`](./PLUGINS_REFERENCE.md) §5.1 ter. **Ordre de déploiement** : ShinobiAbilities C1a et redémarrage
-du serveur d'abord ; face au plugin C0, le mod 0.4.208 lâche le joueur à chaque coin.
+[`PLUGINS_REFERENCE.md`](./PLUGINS_REFERENCE.md) §5.1 ter. Le 20/12 (même livraison) : accroche sans attendre le serveur,
+rampe de vitesse, élan gardé, bond depuis le mur (Espace) et raccroche en vol, descente tête la première, corps qui suit le
+regard à l'arrêt, caméra à 250°/s. **Déploiement** : le mod 0.4.210 (la 0.4.209 n'a jamais été publiée), ShinobiAbilities et
+ShinobiCore partent ensemble.
 
 - **`mur/MurFace`** : N, S, E, W = la normale du mur vers l'air ; `deNormale`, `voisine`. **`mur/MurCanal`** : canal
-  `reborn:mur` (reçoit `permis`, `etat` avec `n`, `refus` avec `a` et `n` ; envoie `accroche` et `face` avec `n`, et
-  `lache`).
-- **`mur/MurClient`** : état par identifiant d'entité, permis, machine du joueur local `REPOS → ATTENTE → BASCULE` (6 ticks)
-  `→ MARCHE ⇄ VIRAGE → SORTIE` (voulue 3 ticks, sommet 6, pied 4 à 6), compteur des corrections. Drapeaux lus par les
-  mixins : `MurClient.actif` (au moins un état connu) et `MurClient.corpsPris` (notre corps est au mur).
-  - **Accroche** : permis, 3 ticks de poussée (direction voulue à moins de 60° de la paroi) contre un mur plat dont la
+  `reborn:mur` (reçoit `permis`, `etat` avec `n`, `refus` avec `a` et `n` ; envoie `accroche` et `face` avec `n`, `lache`
+  et, depuis le 20/12, `bond` ; `accroche` porte `b` = 1 pour une raccroche en plein bond).
+- **Permis** (C1b, `MurClient.reglages`) : `vm` et `vc`, vitesses de marche et de course en blocs/s (acceptées de 0,5 à 20, sinon
+  3,2 et 5,6) ; `ce` = 1, course de chakra exigée pour s'accrocher ; `d` = 1, permis forcé du staff ; `r`, raison d'un retrait
+  (notée au journal, le serveur l'affiche lui-même) ; `vb` (20/12), vitesse du bond en blocs/s (acceptée de 4 à 40,
+  `MurClient.vitesseBond()`, 0 = pas de bond) et `br`, sa recharge en ticks. Champ absent : pas de course exigée, vitesses
+  par défaut, permis ordinaire, pas de bond (Espace quitte le mur). Un nouveau permis reçu en pleine marche change les
+  vitesses au tick suivant.
+- **`mur/MurClient`** : état par identifiant d'entité, permis, machine du joueur local `REPOS → BASCULE` (6 ticks)
+  `→ MARCHE ⇄ VIRAGE → SORTIE` (voulue 3 ticks, sommet 6, pied 4 à 6), plus `BOND` (20/12 ; la phase `ATTENTE` est
+  retirée), compteur des corrections. Drapeaux lus par les mixins : `MurClient.actif` (au moins un état connu),
+  `MurClient.corpsPris` (notre corps est au mur) et `MurClient.enBond` (vol d'un bond depuis le mur).
+  - **Accroche** : permis, course de chakra active si `ce` = 1 (`NarutoRun.isActive`, Voie du Flux comprise ; sans elle, rien
+    n'est tenté ni envoyé), 3 ticks de poussée (direction voulue à moins de 60° de la paroi) contre un mur plat dont la
     face tournée vers soi est pleine (la règle du serveur, `MurTransitions.facePleine` ; C0 exigeait un bloc entier), mur
-    plein sous tout le corps à l'arrivée → `accroche`, attente d'une seconde. La bascule ne part qu'à la réception de
-    notre propre `etat`. Après un abandon, un refus ou une sortie, il faut **relâcher les touches de déplacement** avant
-    une nouvelle demande.
-  - **Marche** : direction lue par `mur/MurEntrees` (plus bas), 3,2 et 5,6 blocs/s, `P` tenu à 0,9 de la paroi ; arrêt
-    pile au bord (mur plein sous tout le corps) et sous tout obstacle.
+    plein sous tout le corps à l'arrivée → `accroche`. **Depuis le 20/12, la bascule part avec la demande**, sans attendre
+    la réponse : un seul tick de poussée suffit en course de chakra (trois sinon). Un refus, ou aucune confirmation en 1 s,
+    fait lâcher ; une confirmation tardive est ignorée. Après un abandon, un refus ou une sortie, il faut **relâcher les
+    touches de déplacement** avant une nouvelle demande.
+  - **Marche** : direction lue par `mur/MurEntrees` (plus bas), aux vitesses du permis (3,2 et 5,6 blocs/s livrées), `P` tenu
+    à 0,9 de la paroi ; arrêt pile au bord (mur plein sous tout le corps) et sous tout obstacle. **Rampe** (20/12,
+    `RAMPE_DEPART`, `RAMPE_ARRET`) : environ 0,25 s pour partir, 0,15 s pour s'arrêter ; un bord ou un obstacle arrêtent
+    net. L'élan de la course de chakra est gardé à l'accroche jusqu'au premier arrêt ; au sortir d'un coin, la marche
+    reprend à pleine allure ; au sommet, on continue sur le toit avec l'élan du dernier pas.
   - **Passages** (C1a) : on pousse 2 ticks (`TICKS_LIMITE`) contre une limite, dans la direction voulue (part vers la
     limite d'au moins 0,5). Les contrôles de coin ne tournent que pendant cette poussée.
     - **Coin rentrant** : l'avance est arrêtée par la face pleine d'un mur perpendiculaire, à 0,35 au plus. Virage de 4
@@ -550,8 +545,16 @@ du serveur d'abord ; face au plugin C0, le mod 0.4.208 lâche le joueur à chaqu
     - Sorties animées : le cap debout visé est rangé dans `Etat.debout` et rendu par `MurRendu.avant` ; le `yBodyRot` du
       jeu n'est pas touché pendant la sortie et n'est posé qu'une fois, à la fin (correctif de relecture : le corps tournait
       de 180° à chaque tick au pied).
-  - **Sorties** : Espace (nouvel appui) ou la touche de course de chakra → 3 ticks vers une place debout, puis
-    `lache {c}`. Lâcher immédiat : `etat` `-`, permis retiré, refus d'accroche, mort, spectateur, vol, monture, eau, bond
+  - **Sorties** : la touche de course de chakra, ou Espace (nouvel appui) quand le permis n'ouvre pas le bond → 3 ticks
+    vers une place debout, puis `lache {c}`.
+  - **Bond** (20/12, permis avec `vb`) : Espace (nouvel appui) lance le corps vers la visée réelle, à `vb` blocs/s, avec
+    au moins 0,35 de la direction vers l'air (`BOND_AIR`) et une hauteur bornée ; `bond {f, d, c, n}` tient lieu de
+    `lache`. Espace est ignoré pendant la recharge `br` (horloge locale) : on reste au mur. En vol (`BOND`, 40 ticks au
+    plus) : gravité 0,08 et frottement 0,98 du saut chargé, aucune poussée des touches (`KeyboardInputMixin` annule le
+    vecteur de déplacement). Fin au sol, dans l'eau, sur un coup reçu, sous une autre force (écart de 0,05) ou au bout de
+    40 ticks. Un mur plein heurté en vol : **raccroche** aussitôt (`accroche` avec `b` = 1, sans poussée ni course). Un
+    `refus` avec `a` = `bond` arrête le vol. La caméra quitte le mur par `MurCamera.lacherVers` (visée gardée, roulis
+    défait). Lâcher immédiat : `etat` `-`, permis retiré, refus d'accroche, mort, spectateur, vol, monture, eau, bond
     parti, à terre, mobilité refusée (`EtatClient` « mob »), changement de monde, écart de plus de 0,05 à la paroi. Au
     lâcher immédiat, le lacet rendu rejoint la face par le plus court chemin (il se cumule d'un coin à l'autre).
   - **Numéros** : chaque demande porte un `n` croissant. Un `etat` de soi qui porte un autre `n` que la dernière demande
@@ -560,8 +563,32 @@ du serveur d'abord ; face au plugin C0, le mod 0.4.208 lâche le joueur à chaqu
   - L'état d'un voisin tombe dès que son entité disparaît (le serveur le renvoie à qui la revoit au mur) ; un état arrivé
     avant son entité est gardé 10 s. Un changement de face d'un voisin est joué comme un virage : lacet rendu à 20° par
     tick au plus (`LACET_PAS`), cube pendant le virage.
-  - Une ligne au tchat local à chaque fin de marche : « Mur : <durée> s, <n> correction(s) de position (<raison>) »
-    (`lâché`, `sommet`, `pied du mur`, ou la raison du lâcher).
+  - Une ligne à chaque fin de marche : « Mur : <durée> s, <n> correction(s) de position (<raison>) » (`lâché`, `sommet`, `pied du
+    mur`, ou la raison du lâcher). Toujours au journal du jeu ; au tchat seulement sous le permis forcé du staff (`d` = 1).
+- **Pas sur la paroi** (C1b, `mur/MurPas`) : à chaque pas, un cercle fin sous le pied et le son de pas du bloc du mur. **Sans
+  réseau** : chaque client les pose pour tous les marcheurs dont il connaît l'état.
+  - Un pas tous les `0,55 + 0,17 v` blocs (de 0,75 à 1,75 ; `v` = vitesse lissée, chemin en 3D), pieds en alternance. Rien sous
+    0,6 bloc/s, ni pendant une bascule, un virage ou une sortie animée.
+  - Cercle : anneau de 9 × 9 texels (`textures/gui/mur/pas.png`, espace `reborn`), bleu `62D0FF` ; vermillon `E0563C` pour soi
+    sous 5 % de chakra (la réserve des autres n'est pas connue). Vie de 600 ms, étalement de 0,85 à 1,15.
+  - Sons : volume 0,15 en marche, 0,2 au-delà de 4,5 blocs/s, 0,35 à l'accroche (× le volume du bloc, petite variation). Aucun
+    fichier son neuf.
+  - Paroi sous le pied : face **pleine** seulement, comme à l'accroche. Un tapis ou une dalle devant le mur ne compte pas.
+  - Portée depuis la caméra : cercles jusqu'à 56 blocs, sons jusqu'à 16.
+  - Coût : 32 cercles au plus, un quad chacun, un seul lot, aucune allocation par image ; rien n'est soumis au rendu quand
+    aucun cercle ne vit. Effet du monde : visible aussi HUD masqué (F1, mode photo).
+- **HUD au mur** (C1b) :
+  - `keybind/RappelsTouches` : avec le bond (`MurClient.vitesseBond() > 0`, 20/12), deux lignes, « Quitter le mur » sur la
+    touche de course de chakra (X) et « Bondir » sur la touche de saut ; sans bond, une seule, « Quitter le mur » sur la
+    touche de saut. « Arrêter la course » est masqué au mur (X y lâche la paroi). « Concentration » reste affiché, comme sur
+    la maquette, alors que le mode est refusé ;
+  - `concentration/ModeConcentration` : mode refusé et fermé au mur (raison « mur ») ;
+  - `runtime/VitalsMode` : 0,4 % de la réserve toléré par fenêtre d'une seconde (`MUR_MILLE`), ajouté à la tolérance du
+    Byakugan. Le filet baisse sans ouvrir le bloc ; une dépense plus forte au mur compte comme un déplacement (2,5 s).
+- **Pose d'attente** (C1b) : `animations/mur_attente.json`, boucle de 3 s, genoux un peu fléchis, bras un peu écartés,
+  **provisoire**. État `MUR_ATTENTE` de `animation/MovementAnimations`, vu par chaque client de lui-même (rien sur `reborn:anim`).
+- **Ancre de tête** (C1b, `anchor/TeteAncre`) : branche « mur » (`chaineMur`, pose lue par `MurRendu.pose`). Nom et bulle restent
+  à la tête du corps couché, à `P + 0,3 haut + 0,74 n`, même quand il n'est pas dessiné.
 - **`mur/MurTransitions`** (C1a) : géométrie pure des passages, mêmes formules que `MurRegles` (`facePleine`,
   `blocsDerriere`, `areteSortante`, `departSortant`, `arriveeSortant`, `coinSortant`, hauteurs cube 0,3 et torse 0,9),
   plus le coin rentrant, l'arc du coin sortant (`pointSortant`, `ticksSortant`) et le chemin du sommet (`pasSommet`).
@@ -575,22 +602,26 @@ du serveur d'abord ; face au plugin C0, le mod 0.4.208 lâche le joueur à chaqu
   filtre joueur + `level().isClientSide()` : le serveur intégré partage les classes). De `P − 0,85 n` à `P + 0,9 n`, ± 0,3,
   haute de 0,6, chez soi et chez les autres ; le cube du serveur pendant un virage (`Etat.cube`).
 - **Corps** : `mixin/PlayerMurMixin` (`updatePlayerPose` et `travel` à `HEAD`, joueur local : pose de nage tenue,
-  déplacement sur le plan du mur, avant le vol créatif et `SautVolMixin`) ; `mixin/LivingEntityMurAccessor` (`swimAmount` à
+  déplacement sur le plan du mur, avant le vol créatif et `SautVolMixin` ; `travel` pris si `corpsPris || enBond`) ; `mixin/LivingEntityMurAccessor` (`swimAmount` à
   zéro) ; `mixin/ClientPacketListenerMurMixin` (`handleMovePlayer` : compte les corrections).
 - **Rendu** : `mur/MurRendu` + `MurRenderState`, `mixin/AvatarRenderStateMurMixin` (face, bascule, cap, lacet de paroi,
   cap debout), `mixin/AvatarRendererMurMixin` (`extractRenderState` `TAIL`, `setupRotations` `HEAD` et `TAIL`) : corps
   entier tourné autour de son centre, nage, bras de nage et accroupi retirés. Lacet de paroi interpolé (20° par tick au
   plus) pendant un virage, chez soi et chez les voisins. **Tête** (C1a, `MurRendu.tete`) : elle suit le regard dans le
   repère du corps couché, bornée à ± 80° de côté et ± 75° en hauteur ; un regard vers l'arrière la ramène dans l'axe.
-  `animation/MovementAnimations` : au mur, marche ou course, jamais de saut.
+  Depuis le 20/12, pour soi, la tête vient de la visée de la caméra (`MurCamera.VISEE`) : plus de retournement en
+  regardant droit vers le haut ou le bas du mur ; crochet de banc `debugTete`. **Cap du corps** (20/12) : en marche, il
+  suit le sens de marche, vers le bas compris (descente tête la première) ; à l'arrêt, il suit le regard dès que l'écart
+  dépasse 50° (`CAP_ARRET_DEG`), comme au sol, chez soi et chez les voisins (d'après le regard que le serveur transmet).
+  `animation/MovementAnimations` : au mur, marche, course ou pose d'attente, jamais de saut.
 - **Caméra** (C1a) : `mur/MurCamera` + `mixin/CameraThirdPersonMixin`. **Repère de surface** : au mur, la caméra d'épaule vit
   dans un repère dont le haut est la normale n, roulis compris (« la paroi devient le sol »). L'orbite de `RebornCamera`
   (`camYaw`, `camPitch` ± 89°) y est relative à la paroi ; l'orientation vaut repère × R(lacet, tangage). Elle est écrite
   en entier dans `Camera` (rotation, `forwards`, `up`, `left`, matrices) au point de la caméra d'épaule, juste après
   `alignWithEntity`.
-  - Le repère rejoint le repère visé par interpolation sphérique lissée (4,5 par seconde), plafonnée à 100° par seconde,
-    pas d'image d'au plus 0,05 s. Mesuré au banc : 85° en 1,01 s à l'accroche, retour au monde en 1,36 s gel de 0,4 s
-    compris. Le retour ne se coupe d'un coup que si 3 mises à jour de la caméra passent sans image de paroi (mode photo,
+  - Le repère rejoint le repère visé par interpolation sphérique lissée (rattrapage 8 par seconde), plafonnée à **250° par
+    seconde** depuis le 20/12 (100 avant), pas d'image d'au plus 0,05 s. Mesuré au banc le 20/12 : quart de tour en 0,47 à
+    0,49 s, 248 à 252°/s au plus (avant : 85° en 1,01 s à l'accroche). Le retour ne se coupe d'un coup que si 3 mises à jour de la caméra passent sans image de paroi (mode photo,
     autre vue, écran de caméra).
   - Pivot : `P + 0,72 n + 0,3 haut`, soit 1,62 de la paroi, à mi-hauteur du cube ; décalage lissé (5 par seconde, 3 blocs/s
     au plus). Distance, épaule et hauteur sont celles du joueur ; anti-obstacle de l'épaule. Supprimés depuis C0 : le recul
@@ -612,38 +643,63 @@ du serveur d'abord ; face au plugin C0, le mod 0.4.208 lâche le joueur à chaqu
 - **Entrées** : `mixin/KeyboardInputMixin` (au mur, le déplacement est joué par `MurClient`, le regard suit la visée de
   paroi), `combat/MobilityInput` et `CombatInput` (dash, double saut et saut chargé coupés), `allure/Allure` (X lâche le
   mur au lieu de lancer la course).
-- **Limites** : plafonds absents ; les voisins voient le corps tourner un peu avant le marcheur (le serveur annonce la
+- **Limites** : plafonds absents ; encore un peu saccadé (20/12) : arrêt d'au moins 2 ticks au bord d'un coin plus
+  l'aller-retour réseau (pas de demande de face anticipée), caméra un peu en retard sur le corps (0,48 s contre 0,3 s pour
+  la bascule ; les touches suivent le repère visé pendant ce temps), cadence de l'animation de marche qui ne suit pas la
+  vitesse ; bond entre deux murs parallèles : grand roulis de la vue en deux temps (redressement en vol, puis recouchage),
+  lisse mais déroutant ; caméra très près du corps dans les coins sortants ; les voisins voient le corps tourner un peu avant le marcheur (le serveur annonce la
   face dès l'accord ; un coin annulé leur montre un aller-retour) ; dans le creux d'un coin rentrant, et au pied du mur en
   visant le haut, l'anti-obstacle colle la caméra au corps ; un nom sur deux lignes (nom et « NPC » d'un mannequin) se
   chevauche sous le roulis, le jeu empilant ses lignes le long du haut du monde ; au pied, le roulis ne se défait qu'une
   fois debout (environ 1 s) ; sous 20 images/s le roulis ralentit ; caméra « Droite » aux coins non couverte par le banc ;
-  l'attribut `SCALE` n'entre pas dans la boîte ; ombre non retirée ; hors champ, l'ancre de tête (`TeteAncre`, sans branche
-  « mur ») place nom et bulle comme pour un corps debout ; le recul d'un coup reçu est annulé tant que le corps est au mur
+  l'attribut `SCALE` n'entre pas dans la boîte ; ombre non retirée ; le recul d'un coup reçu est annulé tant que le corps est au mur
   (c'est au serveur de lâcher) ; sans les canaux RP (caméra d'épaule éteinte), pas de repère de paroi et touches fixes.
-  Tout reste réservé au staff par `/murtest on`. Jamais essayé contre le vrai plugin C1a : seul le serveur simulé du
-  banc a répondu.
+  C1b : le cercle vermillon se lit mal sur la brique et les murs rouges ; un marcheur invisible (potion) laisse des cercles et des
+  sons de pas.
+- **Pas testé** (C1b et bond) : le vrai plugin (seul le serveur simulé du banc a répondu ; ni l'accroche sans attente face
+  à un vrai refus, ni la raccroche avec de la latence réelle), deux comptes (l'autre marcheur du banc est un
+  mannequin), les sons à l'oreille (le banc les compte, personne ne les a écoutés), les vitals au mur, la fermeture d'une
+  concentration déjà ouverte à l'accroche, les cercles sous F1 et en mode photo.
 
-## 1 octies. Corde dessinée par le mod (prototype, inerte, 0.4.208, 26/11)
+## 1 octies. Corde dessinée par le mod (prototype ; v3 en 0.4.208, 26/11 ; v4 et canal `reborn:corde` en 0.4.210, 20/12)
 
-Prototype client de la corde de ligotage (la maquette en armure du 25/11 a été rejetée). **Inerte en jeu** : aucun canal,
-aucune commande, aucune variable ; seule la liste des ligotés déclenche quelque chose, et seul le banc la remplit
-(`REBORN_STELE_CORDE=1|corde`, §5). Quand elle est vide, la couche et la pose s'arrêtent sur un entier lu.
+Prototype client de la corde de ligotage. La maquette en armure du 25/11 a été rejetée ; la v3 a été gardée comme base le 27/11
+(« fais mieux »), d'où la v4, **à valider sur captures** (`Maquettes/gameplan/20_stele_corde/v4/captures/`, hors dépôt). Seule la
+liste des ligotés déclenche quelque chose ; elle est remplie par le serveur via `corde/CordeCanal` (`reborn:corde` v1, ShinobiCore
+`/ligoter`, 20/12), qui remplace à chaque paquet les entrées du serveur sans toucher à celles du banc `SteleCordeDebug`
+(`REBORN_STELE_CORDE=1|corde`, §5) ; version inconnue ou JSON illisible ignorés ; `CordeCanal` est vidé à la déconnexion avec
+`CordeLigotes`. Quand elle est vide, la couche et la pose s'arrêtent sur un entier lu. **À voir en jeu** (20/12) : le chemin
+serveur, canal, rendu n'a tourné qu'au banc solo, qui remplit la liste lui-même ; 16 ligotés affichés au plus.
 
 - **`corde/CordeLigotes`** : 16 places (identifiant d'entité, variante `HAUT` ou `COMPLET`). Vidée à la déconnexion
   (`ClientPlayConnectionEvents.DISCONNECT`, `corde/CordeClient`) et à la fin du banc.
-- **`corde/CordeLayer`** : couche posée sur tous les `AvatarRenderer` (joueurs, soi en 3e personne, mannequins). Vraies
-  boîtes de 1,5 px de haut et 1 px d'épaisseur, à 0,22 px de la peau (la couche extérieure du skin passe dessous). Chaque
-  tour du torse est l'enveloppe convexe du torse et des deux bras coupés à la même hauteur : une bande continue. Bretelles
-  devant, croix et noeud plat dans le dos ; en « complet », tours aux genoux et aux chevilles reliés par un brin. Les
-  membres déjà posés sont relus à chaque image. Texture `textures/entity/corde/corde.png`. Aucune allocation par image
-  (tableaux fixes, réserve tournante de 32 géométries passées à `submitCustomGeometry`).
-- **`corde/CordePose`** + **`mixin/PlayerModelCordeMixin`** (`PlayerModel.setupAnim` `TAIL`, priorité 2500) : bras à 20° en
-  arrière et 6° vers le corps, mains dans le dos ; jambes droites et serrées en « complet » seulement (en « haut », la
-  marche reste libre). La priorité 2500 passe après le crochet de PlayerAnimationLib (2001, au `RETURN` de `setupAnim`),
-  qui réécrirait sinon les bras d'un ligoté (démarches, emotes, méditation).
-- **Limites** : noeud cubique et sombre ; mains qui ne se rejoignent pas, pas de tour aux poignets ; pose posée d'un coup,
-  sans fondu ; accroupi, nage, monture et sommeil non traités ; objet tenu et vue à la 1re personne du ligoté non traités.
-  La vraie mécanique demandera un état « ligoté » autoritaire dans ShinobiCore et un canal S → C qui remplira la liste.
+- **`corde/CordeLayer`** : couche posée sur tous les `AvatarRenderer` (joueurs, soi en 3e personne, mannequins). Les membres déjà
+  posés sont relus à chaque image. v4 :
+  - **Brin rond** : prisme à 8 faces qui suit un chemin, 1,5 px de haut et 1 px d'épaisseur pour un tour (coins cassés de
+    0,25 px), plus mince pour les bretelles, la croix et le noeud. Segments raccordés en onglet : un tour fermé n'a aucune face
+    de bout ; seuls les bouts libres montrent une section coupée.
+  - **Torse** : deux tours, à 3,5 px et 6,6 px sous le haut des épaules. Chacun est l'enveloppe convexe du torse et des deux bras
+    coupés à la même hauteur, aux coins arrondis (un sommet tous les 45° au plus), à 0,22 px de la peau (la couche extérieure du
+    skin passe dessous). Bretelles devant, croix dans le dos posée sur le second tour.
+  - **Poignets** : deux tours serrés autour des deux poignets, puis le noeud : deux boucles qui se croisent, un tour qui les
+    serre, deux bouts de 10,5 px qui pendent et que les jambes repoussent.
+  - **« Complet »** : deux tours aux genoux et deux aux chevilles, reliés devant par un brin.
+  - **Texture** `textures/entity/corde/corde.png` (128 × 32, 4 texels par pixel) : torons en diagonale, dans le sens de chaque
+    segment, sans étirement.
+  - **Coût** : aucune allocation par image (tableaux fixes, réserve tournante de 32 géométries passées à
+    `submitCustomGeometry`, créée au premier ligoté dessiné).
+- **`corde/CordePose`** + **`mixin/PlayerModelCordeMixin`** (`PlayerModel.setupAnim` `TAIL`, priorité 2500) : bras à 18° en arrière
+  et 28° vers l'intérieur, épaules reculées de 1,5 px ; les mains se touchent derrière les reins, bras larges ou fins. Jambes
+  droites et serrées en « complet » seulement (en « haut », la marche reste libre). La priorité 2500 passe après le crochet de
+  PlayerAnimationLib (2001, au `RETURN` de `setupAnim`), qui réécrirait sinon les bras d'un ligoté (démarches, emotes,
+  méditation).
+- **Vérifié** au banc seulement (deux passes, 16 captures chacune) : trois mannequins et le joueur local, en solo.
+- **Limites** : dos chargé (quatre bandes horizontales proches) ; bouts du noeud longs, qui pendent à environ 4 px derrière les
+  jambes vus de profil ; épaules un peu en « ailes » de profil, haut du bras rentré dans le torse (caché de face et de dos) ;
+  noeud stylisé ; marches de pixels de près. Pose posée d'un coup, sans fondu ; accroupi, nage, monture et sommeil non traités ;
+  une armure ne suit pas la pose ; objet tenu et vue à la 1re personne du ligoté non traités ; jamais essayé avec une animation
+  de PlayerAnimationLib en cours. La vraie mécanique demandera un état « ligoté » autoritaire dans ShinobiCore et un canal S → C
+  qui remplira la liste.
 
 ## 2. Touches
 
@@ -809,12 +865,12 @@ JAVA_HOME=/c/Users/omarb/dev-cache/jdk-25.0.4.1+1 REBORN_FEATURE_PREVIEW=1 \
 | `REBORN_LOT4_DEBUG=c9` | Traces, retour du 10/11 (`audit/Lot4c7Debug`) : petit panneau au survol et âge estimé. Chemin de terre, sable à droite, neige à gauche, herbe ; paliers de `TracesAge` vérifiés au journal ; panneau sur le chemin de jour (fondu d'entrée à 60 ms), sur le sable (point sombre), vers la neige (glissement à 45 ms), à 7,8 blocs, sortie à 75 ms, de nuit (chemin, sable) ; un pas par palier (à l'instant, quelques minutes, 10 min, 40 min, 1 h 30, plus de deux heures) ; grille de pas : celui du bord gauche de l'écran (panneau gardé à l'écran) et celui dont le panneau tomberait sur le réticule ; chaque panneau vérifié au journal (dans l'écran à 8 px × k, hors du réticule) → `run/screenshots/traces_v6_*.png` (copies dans `Maquettes/gameplan/17_lot4_concentration/code_v6/`), sol remis, puis ferme le jeu. Le test `TracesAgeTest` ne passe pas par Gradle (pas de JUnit déclaré) : compilé et lancé à part avec les jars JUnit 5.10 du cache Gradle |
 | `REBORN_LOT4_DEBUG=v5` | Retrait de R (migration 5, 07/11, `audit/Lot4v5Debug`) : bilan de la migration réelle du démarrage (lancer avec `options.txt` sur `key_key.reborn-hud.open_interaction:key.keyboard.r` et `touchesVersion` à 4 dans `config/reborn_prefs.json`), règle pure `retraitR` (options neuves, R personnalisée, Concentration sans touche, R déliée, souris, Concentration sur R), migration rejouée sur les vraies liaisons (drapeau 4 → 5 écrit sur le disque, idempotence, R personnalisée gardée, Concentration sans touche = R gardée, « Réinitialiser la section »), claviers simulés (BÉPO, Dvorak, Colemak : Interaction posée par la version 2 sur la touche qui affiche « r » = défaut ; migration et « Réinitialiser la section » en BÉPO), captures Commandes › Monde (sans ligne Interaction, Interaction personnalisée, Concentration sans touche), parcours d'un vrai joueur dans le même écran par les cases (`KeybindButton`) : Concentration liée → aide d'Interaction à jour, Échap sur Interaction → ligne partie sans redémarrage, invite « Tendre » et rappel sur Y puis sur R gardée → `run/screenshots/lot4v5_*.png`, `[lot4v5] OK / ECHEC`, liaisons et drapeau remis, puis ferme le jeu. Client en `lang:fr_fr` |
 | `REBORN_LOT4_DEBUG=d` (lancer avec le même `--username` pour garder le même skin) | Touche maintenue et effet K+ (08-09/11, `audit/Lot4dDebug`, lecture physique simulée par `audit/ClavierBanc`, c'est-à-dire la seule lecture GLFW, serveur simulé avec la vraie limite de 4 `on` par seconde) : entrée à l'appui, sortie au relâchement, marche, accroupi, clic droit ; pas de nouvelle entrée touche tenue après un coup (même 5,5 s après), un Malaxage, Échap, un écran, un refus du serveur, ni après un refus d'entrée ; menu qui reste après le relâchement (clic dehors, action, Échap, touche reprise) ; fenêtre quittée ; lettre tapée dans le tchat, tchat ouvert puis relâchement ; répétition dans le « /me » du vrai menu (Y, marche, retour arrière, autre lettre, par `KeyboardHandler.keyPress` et `charTyped`), lettre ou bouton de souris suivis de la fermeture de l'écran sans tick entre les deux ; dix appuis à trois rythmes (aucun refus du serveur, souffles espacés, rien de coincé), fondu sans saut ; bouton de souris, touche non liée, ancienne touche ; captures 1920×1080 et 1366×768 : jour, nuit, traces sur l'herbe, le sable, la pierre et la neige (automatique, bleu chakra, rouge sang, ambre), plaque et son halo, joueur survolé, menu ouvert après le relâchement → `run/screenshots/lot4d_*.png`, puis ferme le jeu |
-| `REBORN_LOT5_DEBUG=saut` (`=saut_styles` : trajectoire et barre seulement, ~2 min de jeu ; lancer avec `--quickPlaySingleplayer "New World" --width 1920 --height 1080 --username BancReborn` : sans monde, le banc attend au menu) | **Saut chargé** (lot 5, étape A, 09/11, `audit/Lot5Debug`) : couloir de 11 × 118 blocs sur une herbe à nous (dégagé sur 46 de haut ; le terrain d'origine n'est pas rendu), serveur simulé avec la loi et les octets du plugin, horloge de la charge figée, touches simulées, **vol réel** par le mixin. Charge à 0, 25, 58 et 100 % ; départ, mi-vol, réception ; **justesse** : 11 sauts (135 ms à 1,2 s, visée de 0 à 60°, un mur à 10 blocs, un toit de 4 blocs) : arrivée réelle contre arrivée prédite (au 09/11 : écart 0,00 bloc partout), et à plat contre la loi pure ; **trajectoire en poussière et barre de charge** (10/11, 6e tour ; **vue imposée à chaque capture** et vérifiée — une capture du mur était sortie en 1re personne ; arrivée = loi pure à plat à 1 bloc près, ou 8 à 11 blocs au pied du mur ; ligne pleinement apparue ; grains posés comptés au journal, au 10/11 : 44 à 46 en 1re personne, 77 à 120 en 3e, + 48 sur l'anneau) : 1re personne à mi-charge (`1p_050`, ~39 blocs), épaule pleine charge (`3p_100`, ~60 blocs), 1re personne pleine charge (`1p_100`), épaule à mi-charge (`3p_050`), au pied d'un mur à 10 blocs (`mur_10`, regard à 18° : à 6°, l'arrivée tombe derrière la tête), sous le Byakugan (`byakugan_050`), de nuit (`nuit_100`) → `saut_v6_<scène>.png` (copiées dans `Maquettes/gameplan/17_lot5_mobilite/code_ab/`) ; écran ouvert = charge annulée (kind 10) ; refus « Pas assez de chakra » (sans recharge fantôme) et « Étourdi » (rien n'est envoyé), en 1920 × 1080 puis 1366 × 768 → `run/screenshots/saut_*.png`. Vraie lumière : le plateau du banc Byakugan, au-dessus de la même origine, ombrait le couloir — il est retiré et le banc attend la lumière du ciel à 15 sur huit points témoins ; l'herbe passée en terre sous le mur ou le toit est remise ; contour vanilla du bloc visé masqué (portée de visée nulle le temps du banc) ; chaque capture attend 3 images comptées par une couche HUD du banc (une capture pouvait reprendre l'image d'avant). Bilans `[lot5] OK / ECHEC` et tableau de justesse au journal, puis ferme le jeu |
+| `REBORN_LOT5_DEBUG=saut` (`=saut_styles` : captures de la jauge seulement ; lancer avec `--quickPlaySingleplayer "New World" --width 1920 --height 1080 --username BancReborn` : sans monde, le banc attend au menu) | **Saut chargé** (lot 5, étape A, 09/11, refait le 20/12, `audit/Lot5Debug`) : couloir de 11 × 118 blocs sur une herbe à nous (dégagé sur 46 de haut ; le terrain d'origine n'est pas rendu ; si le monde se rouvre sur le plateau du banc Byakugan, à y 165, le couloir descend sous ce plateau), serveur simulé avec la loi et les octets du plugin (réglages en **version 2**, décodés), horloge de la charge figée, touches simulées, **vol réel** par le mixin. Charge à 0, 25, 58 et 100 % (jauge seule, rien dans le monde), puis `saut_depart`, `saut_vol` (rien ne suit le joueur), `saut_reception` ; **justesse** : 14 sauts (135 ms à 1,2 s, visée de 0 à 85°, un mur à 10 blocs, un toit de 4 blocs), l'arc calculé par le banc au `GO` (`SautArc`) contre l'arrivée réelle (le 20/12 : écart 0,00 bloc partout, pleine charge à plat 60,51 blocs), et à plat contre la loi pure ; **inflexion** : touche droite tenue, 10,0° pris, 6,27 blocs de côté, 58,41 blocs parcourus (sous la loi pure) ; touche arrière : 0°, arrivée identique ; **jauge** : `saut_jauge_1p_050`, `_3p_100`, `_chakra_court` (arrêtée vers 42 %, crête vermillon), `_byakugan_050`, `_nuit_100` ; écran ouvert = charge annulée (kind 10) ; refus « Pas assez de chakra » (sans recharge fantôme) et « Étourdi » (rien n'est envoyé), en 1920 × 1080 puis 1366 × 768 ; GO tardif → `run/screenshots/saut_*.png`. Le retour du plugin (poussière du sol, sons) est rejoué par des commandes `particle` et `playsound` : la bouffée de la réception se voit, l'anneau du départ n'apparaît sur aucune capture (la caméra suit le corps, qui file aussitôt). Vraie lumière : le banc attend la lumière du ciel à 15 sur huit points témoins ; l'herbe passée en terre sous le mur ou le toit est remise ; contour vanilla du bloc visé masqué ; chaque capture attend 3 images comptées par une couche HUD du banc. Bilans `[lot5] OK / ECHEC` et tableau de justesse au journal, puis ferme le jeu : 59 OK, 0 échec, deux passes de suite le 20/12 |
 | `REBORN_LOT5_DEBUG=byak` (`=byak_vite` : les décors seulement ; `=byak_fps` : coût du filtre seul, forêt du banc sans personne, quatre alternances sans / avec, et la saccade des 1,5 s qui suivent chaque bascule (feuilles pleines : image la plus longue, médiane, images lentes, excès cumulé) ; `=byak_entites` : de vraies bêtes sans IA (villageois, zombie du désert, cochon) derrière le mur du champ, vues au travers (`byak_entites_mur`), puis à découvert de près et à ~20 blocs (villageois, zombie du désert, vache, mouton : `byak_entites_proche`), difficulté facile le temps du banc, objets au sol retirés et nuage de mort dissipé avant chaque capture ; `=byak_vues` + `REBORN_BYAK_VUES="nom:x,y,z,lacet,tangage[,heure];…"`, jamais noté dans le dépôt : vues d'un vrai monde, une copie de Konoha par exemple ; hauteur `sol` : posé sur le vrai sol, feuillages exclus ; en vol à chaque vue, 240 images d'attente et sans fondu d'apparition des chunks le temps du banc (option rendue à la fin) ; bêtes à moins de 16 blocs et fin du brouillard notées au journal ; lancer avec `--username BancReborn` pour garder le même skin ; la copie de Konoha est le monde `Konoha`) | **Byakugan** (lot 5, étape B, 09/11, `audit/Lot5ByakDebug`) : plateau à nous dans le ciel près de l'origine (le relief du monde de dev ne fait ni ombre ni trou) — champ, rue façon Konoha (chaussée de pierre, maisons de bois et d'enduit, toits sombres, lanternes, passants, une personne dans une maison), forêt (vrais arbres placés), mur avec deux personnes derrière ; grotte fermée sous terre ; serveur ShinobiCore simulé au format exact de `reborn:dojutsu` (règles, réponses), touche O par le vrai `ByakuganClient.basculer()`. Vérifie : règles reçues, touche O par défaut, ancien canal ignoré, sans droit rien n'est envoyé, deux personnes cachées sur deux, fondu image par image à horloge figée (90 % à 0,35 s, sortie linéaire finie à 0,27 s), concentration puis Byakugan (un seul filtre, la concentration reprend le sien), KO = coupure nette et fin envoyée ; profondeur vue par le filtre (`debugProfondeur`, bandes de 8 blocs) et capture des boucles d'encre ; encre : traits seuls (`debugTraits`, blanc sur noir : les fins de volume seulement depuis le 8e tour, plus de pli ni de grille) au champ, à la rue, en forêt, la nuit, en grotte et sur chaque vue `byak_vues`, puis après deux pas d'un quart de bloc (`_traits_p1`, `_traits_p2` : tenue du trait en marchant, mesurée hors du jeu contre la parallaxe attendue), particules sur le sol (`byak_particules`, sans écho), feuilles pleines pendant la vision seulement et option « Feuilles découpées » du joueur inchangée (forêt, puis coupure au KO) ; images par seconde sans et avec le filtre, même vue, alternées → `run/screenshots/byak_*.png` (sans / avec / `_traits` / `_prof` : distance brute sur 24 bits, pour régler le filtre hors du jeu avec `_sans` ; forêt aussi en 1366 × 768) ; chaque étape attend 3 images rendues (couche HUD du banc : fenêtre en arrière-plan, une capture sur les ticks seuls reprenait l'image d'avant), bilans `[byak] OK / ECHEC`, puis ferme le jeu |
 | `REBORN_LOT6_DEBUG=mudra` (lancer avec `--quickPlaySingleplayer "New World" --width 1920 --height 1080 --username BancReborn`) | **Barre de mudras** (14/11, `audit/Lot6MudraDebug`) : serveur ShinobiCore simulé au format de `reborn:mudra` (règles, ouverture libre et guidée, fin, refus), touche par le vrai `MudraClient.basculer()`, signes par le vrai `MudraClient.signe`, horloge du mod figée et avancée à la main. Vérifie : touche U par défaut, douze touches de la rangée des chiffres, rien sans règles, version étrangère ignorée, une seule demande, rangée prise puis rendue, signe envoyé avec la bonne session, écart de 120 ms, fin d'une autre session ignorée, séance de mémoire sans signe mis en avant, compte qui avance, mauvais signe envoyé quand même, suite d'un ancien serveur encore mise en avant, refus, fermeture de secours, second appui, extinction par le serveur → `run/screenshots/mudra_*.png` (entrée, barre, signe, temps, fin, guide, guide_2, rate, refus, pose de face, 768), bilans `[mudra] OK / ECHEC`, puis ferme le jeu |
 | `REBORN_LOT6_DEBUG=portes` (mêmes arguments de lancement) | **Outil Portes du Poste de garde** (16/11, `audit/Lot6PortesDebug` + `staff/GardePortesDebug`) : serveur simulé côté client au format de PLUGINS_REFERENCE §4 terdecies.7 (données des maquettes, grades Helper / Modo / Admin, réponses `porte_verif` retenues à la demande), horloge des vérifications figée, mur de 3 × 2 bâti puis retiré, clics sur les vraies zones du volet. 92 vérifications : format de chaque message envoyé, sélecteur (dalle d'un bloc, 250 ms d'écart, réponse périmée ignorée, refus sur place et refus du serveur), « Sceller la porte » éteint sans nom ou sous 2 signes, un seul envoi pour deux Ctrl + Entrée, fiche ouverte sur `dernier`, sous-éditeurs, confirmation du retrait et de l'extinction, Helper (suite jamais affichée même si le serveur l'envoyait, actions éteintes, rien d'envoyé), 1366 × 768 → `run/screenshots/portes_*.png` (liste, selecteur, selecteur_refus, nouvelle, fiche, fiche_helper, retirer, 768, outils, nom, leve, suite), bilans `[portes] OK / ECHEC`, puis ferme le jeu. Le journal ne cite les messages que par action et id (jamais une suite) |
-| `REBORN_MUR_SPIKE=1` (`=cam` : série caméra seule ; `=coins` : passages seuls ; lancer avec `--quickPlaySingleplayer "New World" --width 1920 --height 1080 --username BancReborn`) | **Marche sur les murs** (24/11, étape C1a le 26/11, `audit/MurSpike`) : serveur simulé côté client au format du canal `reborn:mur` (il répond aussi à `face` : accord avec `n`, refus avec `a`, silence), mur de briques de 9 × 12 avec laine tous les 4 blocs, arbre, mannequin comme autre joueur, cloison de pierre perpendiculaire à la face nord (coin rentrant puis coin sortant à son bout), tronc de 1 × 1, auvent au-dessus du toit de la face nord (il ne couvre que le toit : le serveur intégré garde un corps debout), sommet libre de la face sud. Vérifie « [mur] OK / ECHEC » : les contrôles de C0 (rien sans permis, formats, abandon après 1 s, réponse tardive rendue, refus, écho d'un lâcher pendant une demande, boîte de 1,75 × 0,6 × 0,6 sur les quatre faces, pose tenue, `P` à 0,9 de la paroi, 3,2 et 5,6 blocs/s, arrêts au bord et sous un obstacle, sorties) ; la caméra (haut = normale, roulis plafonné à 100°/s mesuré à chaque image sur l'horloge réelle, quart de tour en environ 1 s, retour sans saut après un gel de 0,4 s, cadrage du joueur rendu, pivot à 1,62, séisme au mur, « Suit » et « Droite », aucun cran, 1re personne rendue) ; les passages (coin rentrant, cap gardé, coin sortant, deux coins enchaînés, tour du tronc en 4 messages, refus de face toujours au mur, annulation, abandon, auvent, sommet, pied aussi en visant le haut du mur, cap rendu des sorties sans recul, lâcher après le tour du tronc sans torsion, virage d'un voisin à 20° par tick). « [mur] FIN (n échec(s)) » : 146 OK le 26/11. Captures `mur_accroche`, `mur_monter`, `mur_descendre`, `mur_cote`, `mur_long`, `mur_dos`, `mur_boites`, `mur_second_boites`, `mur_second`, `mur_cam_roulis_1` à `_8`, `mur_cam_<suit\|droite>_<monter\|longer\|descendre>`, `mur_coin_rentrant_1` à `_3`, `mur_coin_sortant_1` à `_3` (jeu à 4 ticks/s), `mur_sommet`, `mur_pied`, `mur_pied_haut`. Le réglage « Caméra sur les murs » est changé en mémoire seulement, puis rendu. Le banc rend la souris et repose les touches à chaque tick : ne pas jouer pendant qu'il tourne. Le solo ne prouve ni les refus de déplacement du serveur ni le vrai plugin |
-| `REBORN_STELE_CORDE=1` (`=uchiha` : la stèle du propriétaire seule ; `=corde` : la corde du mod seule ; mêmes arguments de lancement) | **Stèle et corde** (25/11, corde du mod le 26/11, `audit/SteleCordeDebug`, monde solo seulement : hors solo le tick ne fait rien). Active le pack de dev `run/resourcepacks/reborn_stele_corde_dev`, pose les entités, les retire et rend le monde à la fin. `=1` : tout, dans cet ordre : la stèle v2 (`v2_stele_*`), la stèle du propriétaire, la corde v2 en armure (`v2_corde_*`), la corde du mod. `=uchiha` : `reborn:stele_uchiha` à la taille 1, la même grossie 1,5 fois par l'`item_display`, la v2 (`reborn:stele_uchiha_v2`) à côté, un mannequin d'échelle et une règle au sol (`v2_user_stele_face`, `_trois_quarts`, `_dos`, `_pres`, `_comparaison`, `_nuit`). `=corde` : quatre mannequins (haut seul, complet, complet aux bras fins, v2 en armure pour comparer), une marche simulée (téléportation pas à pas, démarche entretenue côté client), puis le joueur local ligoté vu en 3e personne ; liste des ligotés vidée à la fin (`v3_corde_*`, 19 captures) |
+| `REBORN_MUR_SPIKE=1` (`=cam` : série caméra seule ; `=coins` : passages seuls ; `=pas` : tapis et portée des pas seuls ; lancer avec `--quickPlaySingleplayer "New World" --width 1920 --height 1080 --username BancReborn`) | **Marche sur les murs** (24/11, étape C1a le 26/11, étape C1b le 08/12, `audit/MurSpike`) : serveur simulé côté client au format du canal `reborn:mur` (il répond aussi à `face` : accord avec `n`, refus avec `a`, silence), mur de briques de 9 × 12 avec laine tous les 4 blocs, arbre, mannequin comme autre joueur, cloison de pierre perpendiculaire à la face nord (coin rentrant puis coin sortant à son bout), tronc de 1 × 1, auvent au-dessus du toit de la face nord (il ne couvre que le toit : le serveur intégré garde un corps debout), sommet libre de la face sud. Vérifie « [mur] OK / ECHEC » : les contrôles de C0 (rien sans permis, formats, abandon après 1 s, réponse tardive rendue, refus, écho d'un lâcher pendant une demande, boîte de 1,75 × 0,6 × 0,6 sur les quatre faces, pose tenue, `P` à 0,9 de la paroi, 3,2 et 5,6 blocs/s, arrêts au bord et sous un obstacle, sorties) ; la caméra (haut = normale, roulis plafonné, mesuré à chaque image sur l'horloge réelle (100°/s jusqu'au 08/12, 250°/s depuis le 20/12), retour sans saut après un gel de 0,4 s, cadrage du joueur rendu, pivot à 1,62, séisme au mur, « Suit » et « Droite », aucun cran, 1re personne rendue) ; les passages (coin rentrant, cap gardé, coin sortant, deux coins enchaînés, tour du tronc en 4 messages, refus de face toujours au mur, annulation, abandon, auvent, sommet, pied aussi en visant le haut du mur, cap rendu des sorties sans recul, lâcher après le tour du tronc sans torsion, virage d'un voisin à 20° par tick) ; la mobilité de C1b (permis avec `vm`, `vc`, `ce`, `d` et `r`, aucune accroche tentée sans la course et accroche avec, vitesses du permis à 5 % près, cercles et sons de pas, vermillon sous 5 % de chakra avec une valeur forcée, pas d'un autre marcheur en bleu, « Quitter le mur », concentration refusée, ancre de tête captée puis estimée, pose d'attente, ligne de tchat sous le permis forcé seulement, aucun lot soumis au rendu quand personne n'est au mur) ; les pas (accroche et marche au-dessus de tapis : cercle à 0,015 de la paroi et son de la brique ; voisin vu à 6 blocs : cercles et sons, à 37 : cercles seuls, à 77 : rien). Les durées du roulis se mesurent en temps de caméra (50 ms au plus par image ; depuis le 20/12, de 0,25 à 0,6 s acceptées, de 180 à 262°/s au plus), pas à l'horloge : le gel voulu de 0,4 s ne les fausse plus. Depuis le 20/12 (`=bond` : série du bond seule, ruelle de 5 blocs) : bascule partie avec la demande, lâcher sans confirmation en 1 s, confirmation tardive ignorée, écho « - » avant la confirmation ; rampe (0,64 bloc/s au 1er tick, 3,2 au 6e, arrêt en moins de 4 ticks) ; élan de course gardé (5,6 sans Ctrl), puis marche après un arrêt ; descente tête la première (cap à 1° du bas du mur) ; tour de caméra de 360° à l'arrêt (vue et regard à 12° par tick au plus, haut sur la normale, tête sans saut d'une image à l'autre) ; regard derrière soi (le corps suit jusqu'à 50°) ; bond (format `{v,a:"bond",f,d,c,n}`, direction) ; raccroche au mur d'en face en 6 ticks de vol (`accroche` avec `b` = 1, touches sans effet en vol, `P` à 0,9 de la nouvelle paroi) ; bond vers le vide (chute ordinaire, un seul message) ; bond refusé (le vol s'arrête) ; Espace pendant la recharge (16 ticks après le bond, toujours au mur, rien d'envoyé) ; bond parti après un lâcher du serveur (refusé, le vol s'arrête) ; X quitte le mur sans bond ; roulis : quart de tour en 0,47 à 0,49 s, au plus 248 à 252°/s. « [mur] FIN (n échec(s)) » : 207 OK le 20/12, deux passes de suite (171 le 08/12, 146 le 26/11). Captures `mur_accroche`, `mur_monter`, `mur_descendre`, `mur_cote`, `mur_long`, `mur_dos`, `mur_boites`, `mur_second_boites`, `mur_second`, `mur_cam_roulis_1` à `_8`, `mur_cam_<suit\|droite>_<monter\|longer\|descendre>`, `mur_coin_rentrant_1` à `_3`, `mur_coin_sortant_1` à `_3` (jeu à 4 ticks/s), `mur_sommet`, `mur_pied`, `mur_pied_haut`, et pour C1b `mur_rappel`, `mur_cercle`, `mur_cercle_vermillon`, `mur_attente`, et pour le 20/12 `mur_tete_premiere`, `mur_regard_derriere`, `mur_bond_vol`, `mur_bond_raccroche`. Le réglage « Caméra sur les murs » est changé en mémoire seulement, puis rendu. Le banc rend la souris et repose les touches à chaque tick : ne pas jouer pendant qu'il tourne, et ne pas laisser le PC se mettre en veille (les cercles vivent 0,6 s). Le solo ne prouve ni les refus de déplacement du serveur ni le vrai plugin, et les sons sont comptés, pas écoutés |
+| `REBORN_STELE_CORDE=1` (`=uchiha` : la stèle du propriétaire seule ; `=corde` : la corde du mod seule ; mêmes arguments de lancement) | **Stèle et corde** (25/11, corde du mod le 26/11, corde v4 en 0.4.210 ; le banc remplit la liste lui-même, sans `reborn:corde`, 16 captures `v4_corde_*` et aucune exception le 20/12, `audit/SteleCordeDebug`, monde solo seulement : hors solo le tick ne fait rien). Active le pack de dev `run/resourcepacks/reborn_stele_corde_dev`, pose les entités, les retire et rend le monde à la fin. `=1` : tout, dans cet ordre : la stèle v2 (`v2_stele_*`), la stèle du propriétaire, la corde v2 en armure (`v2_corde_*`), la corde du mod. `=uchiha` : `reborn:stele_uchiha` à la taille 1, la même grossie 1,5 fois par l'`item_display`, la v2 (`reborn:stele_uchiha_v2`) à côté, un mannequin d'échelle et une règle au sol (`v2_user_stele_face`, `_trois_quarts`, `_dos`, `_pres`, `_comparaison`, `_nuit`). `=corde` : trois mannequins (haut seul, complet, complet aux bras fins), un gros plan des poignets et du noeud (`v4_corde_mains`), une marche simulée (téléportation pas à pas, démarche entretenue côté client), puis le joueur local ligoté vu en 3e personne ; liste des ligotés vidée à la fin (`v4_corde_*`, 16 captures) |
 | `REBORN_LOT4_DEBUG=1` | Lot 4 « Concentration », étape A (07/11, `audit/Lot4Debug`) : mannequin « autre joueur » décalé à droite, horloge du fondu figée (`ModeConcentration.horloge`) ; de jour en 1920×1080 puis 1366×768 : avant, entrée à 0 et 125 ms, concentré (six rappels), curseur sur le mannequin (contour), clic (menu de l'entité), menu d'un joueur, sortie à 75 ms, après ; de nuit : avant, concentré, survol ; blocages vérifiés au journal (`[lot4] OK / ECHEC`) : Malaxage du chakra (refus, capture, puis sortie), coup donné (sortie, refus 5 s), tchat (le mode reste), écran (sortie), Échap par le vrai chemin du clavier, touche Concentration tenue puis relâchée → `run/screenshots/lot4_*.png`, puis ferme le jeu |
 | `REBORN_MOCKUPS` | Maquettes de scènes |
 

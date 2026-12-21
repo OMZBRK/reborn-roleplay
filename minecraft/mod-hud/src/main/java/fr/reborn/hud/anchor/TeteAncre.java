@@ -100,6 +100,9 @@ public final class TeteAncre {
      */
     public static boolean debugCroix;
 
+    /** Banc : ignore les captures, la formule de la pose fait foi (un corps qui n'est pas dessiné). */
+    public static volatile boolean debugEstimer;
+
     private static final int FRAICHEUR_IMAGES = 6;
     private static final long FRAICHEUR_NS = 300_000_000L;
     private static final long FONDU_NS = 80_000_000L;
@@ -177,6 +180,8 @@ public final class TeteAncre {
     private static final Vector3f COIN = new Vector3f();
     /** Demi-axes de la boîte de tête en cours de calcul. */
     private static final float[] HT = new float[9];
+    /** Pose au mur lue pour une entité dont l'état de rendu manque : bascule, cap, lacet de la paroi. */
+    private static final float[] MUR = new float[3];
     private static final Vector3d CE = new Vector3d();
     private static final Vector3d CV = new Vector3d();
     private static final Vector3d CO = new Vector3d();
@@ -522,15 +527,18 @@ public final class TeteAncre {
         }
         if (pose == null) pose = Pose.STANDING;
         byte mode = mode(pose, lit);
+        // marche sur les murs (lot 5, C1b) : le corps rendu ne suit pas le lacet du corps du jeu, mais la paroi et le cap
+        boolean mur = a != null ? ((fr.reborn.hud.mur.MurRenderState) a).reborn$murFace() != null
+            : fr.reborn.hud.mur.MurRendu.pose(e, pt, MUR);
 
         Qualite q;
         long age = image - s.capImage;
-        boolean capOk = s.capImage >= 0 && age <= FRAICHEUR_IMAGES && imageNanos - s.capNanos <= FRAICHEUR_NS
+        boolean capOk = !debugEstimer && s.capImage >= 0 && age <= FRAICHEUR_IMAGES && imageNanos - s.capNanos <= FRAICHEUR_NS
             && s.capMode == mode && (s.capPose == pose || (debout(s.capPose) && debout(pose)));
         if (capOk) {
             O.set(s.capX, s.capY, s.capZ);
             System.arraycopy(s.capH, 0, HT, 0, 9);
-            if (mode != MODE_LIT) {
+            if (mode != MODE_LIT && !mur) {
                 // Lacet de corps : YP(180 − corps) debout, YP(corps) couché sans lit (signes vérifiés au calcul).
                 float d = Mth.wrapDegrees(corps - s.capCorps) * Mth.DEG_TO_RAD;
                 if (d != 0f) {
@@ -640,11 +648,20 @@ public final class TeteAncre {
     // ── estimation (pose vanilla, sans animation) ───────────────
 
     private static void estimer(AvatarRenderState a, Vector3f out) {
+        fr.reborn.hud.mur.MurRenderState m = (fr.reborn.hud.mur.MurRenderState) a;
+        if (m.reborn$murFace() != null) {
+            chaineMur(m.reborn$murBascule(), m.reborn$murCap(), m.reborn$murLacet(), a.scale, out);
+            return;
+        }
         chaine(a.pose, a.bedOrientation, a.eyeHeight, a.swimAmount, a.isInWater, a.xRot, a.isFallFlying, a.fallFlyingScale(),
             a.isAutoSpinAttack, a.isCrouching, a.isVisuallySwimming, a.bodyRot, a.scale, out);
     }
 
     private static void estimer(LivingEntity le, float pt, Pose pose, Direction lit, float corps, float ech, Vector3f out) {
+        if (fr.reborn.hud.mur.MurRendu.pose(le, pt, MUR)) {
+            chaineMur(MUR[0], MUR[1], MUR[2], ech, out);
+            return;
+        }
         float yeux = lit != null ? le.getEyeHeight(Pose.STANDING) : le.getEyeHeight();
         float vol = le.getFallFlyingTicks() + pt;
         chaine(pose, lit, yeux, le.getSwimAmount(pt), le.isInWater(), le.getXRot(pt), le.isFallFlying(),
@@ -687,6 +704,23 @@ public final class TeteAncre {
         axes(m, HT);
         m.transformPosition(0f, -0.25f, 0f, out);
         if (accroupi) out.y -= 0.125f * ech;
+    }
+
+    /**
+     * Branche « mur » de la chaîne (lot 5, C1b) : le corps au mur de {@code mur/MurRendu}, bascule {@code k}, cap sur la
+     * paroi {@code cap} (radians), lacet de la paroi {@code mur} (degrés). Autour du centre du corps {@code C = (0,9 −
+     * 0,6 k) haut} : {@code RY(180 − mur) · RX(90° k) · RY(cap)} (le lacet du corps du jeu s'y annule), puis la suite de
+     * {@link #chaine} sans nage ni accroupi (le rendu les retire). Couché, la tête est à {@code P + 0,3 haut + 0,74 n}.
+     */
+    private static void chaineMur(float k, float cap, float mur, float ech, Vector3f out) {
+        Matrix4f m = EST.identity();
+        m.scale(ech);
+        m.translate(0f, 0.9f - 0.6f * k, 0f);
+        m.rotateY((180f - mur) * Mth.DEG_TO_RAD).rotateX((float) (Math.PI / 2) * k).rotateY(cap);
+        m.translate(0f, -0.9f, 0f);
+        m.scale(-1f, -1f, 1f).scale(0.9375f).translate(0f, -1.501f, 0f);
+        axes(m, HT);
+        m.transformPosition(0f, -0.25f, 0f, out);
     }
 
     /** {@code LivingEntityRenderer#setupRotations} (vrille du trident prioritaire sur le sommeil, comme vanilla). */

@@ -18,8 +18,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *       local, et le serveur ne renvoie pas une pose qui n'a pas changé chez lui. Les autres joueurs
  *       ({@code RemotePlayer}) gardent d'eux-mêmes la pose du serveur ;</li>
  *   <li><b>déplacement</b> : {@code Player.travel} est remplacé par {@link MurClient#voyage} (plan du mur, ni gravité ni
- *       frottement). On passe avant le vol créatif et avant {@code SautVolMixin} (saut chargé, sur
- *       {@code LivingEntity.travel}), qui restent tels quels : si un saut chargé part, le mur rend la main.</li>
+ *       frottement), et aussi pendant le vol d'un bond depuis le mur ({@link MurClient#enBond}, 20/12 : gravité et
+ *       frottements du saut chargé, aucune poussée des touches). On passe avant le vol créatif et avant
+ *       {@code SautVolMixin} (saut chargé, sur {@code LivingEntity.travel}), qui restent tels quels : si un saut chargé
+ *       part, le mur rend la main.</li>
  * </ul>
  * Ces méthodes existent aussi chez le {@code ServerPlayer} du serveur intégré : il n'est jamais {@code mc.player}.
  */
@@ -36,7 +38,7 @@ public abstract class PlayerMurMixin {
 
     @Inject(method = "travel(Lnet/minecraft/world/phys/Vec3;)V", at = @At("HEAD"), cancellable = true)
     private void reborn$marcheAuMur(Vec3 input, CallbackInfo ci) {
-        if (!MurClient.corpsPris) return;
+        if (!MurClient.corpsPris && !MurClient.enBond) return;
         if (!((Object) this instanceof LocalPlayer p) || p != Minecraft.getInstance().player) return;
         if (MurClient.voyage(p)) ci.cancel();
     }

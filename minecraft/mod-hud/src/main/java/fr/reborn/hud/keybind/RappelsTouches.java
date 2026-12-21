@@ -113,6 +113,10 @@ public final class RappelsTouches {
     /** Les rappels. L'ordre d'affichage est fixé par {@link #ORDRE}, pas par celui de l'énumération. */
     public enum Rappel {
         // action en cours : tout en bas, sous Concentration
+        /** Lot 5, C1b : tant qu'on est au mur (maquette m4b-02). */
+        MUR("Quitter le mur"),
+        /** Lot 5, C1b : au mur, quand le permis ouvre le bond (vb). */
+        BONDIR("Bondir"),
         ANIMATION("Arrêter l'animation"),
         COURSE("Arrêter la course"),
         DESCENDRE("Descendre"),
@@ -142,7 +146,7 @@ public final class RappelsTouches {
 
     /** Ordre d'affichage, du bas vers le haut. */
     private static final Rappel[] ORDRE = {
-        Rappel.ANIMATION, Rappel.COURSE, Rappel.DESCENDRE, Rappel.SE_LEVER, Rappel.GARDE, Rappel.RADIO, Rappel.BYAKUGAN,
+        Rappel.MUR, Rappel.BONDIR, Rappel.ANIMATION, Rappel.COURSE, Rappel.DESCENDRE, Rappel.SE_LEVER, Rappel.GARDE, Rappel.RADIO, Rappel.BYAKUGAN,
         Rappel.CONCENTRATION, Rappel.PORTEE,
         Rappel.DEGAINER, Rappel.DASH, Rappel.PARER,
         Rappel.VUE, Rappel.PHOTO, Rappel.MENU_ANIMATIONS, Rappel.SACOCHE,
@@ -283,7 +287,10 @@ public final class RappelsTouches {
         if (DEBUG.contains(r)) return true;
         return switch (r) {
             case ANIMATION -> MovementAnimations.isEmotePlaying(mc.player) && HudKeybinds.arretEmoteDisponible(mc);
-            case COURSE -> NarutoRun.INSTANCE.isActive();
+            case MUR -> fr.reborn.hud.mur.MurClient.corpsPris;
+            case BONDIR -> fr.reborn.hud.mur.MurClient.corpsPris && fr.reborn.hud.mur.MurClient.vitesseBond() > 0;
+            // au mur, la touche de course lâche la paroi (le rappel MUR la montre quand Espace bondit) : pas de doublon
+            case COURSE -> NarutoRun.INSTANCE.isActive() && !fr.reborn.hud.mur.MurClient.corpsPris;
             case DESCENDRE -> CorpsClient.consenti() && !KoMasqueHud.masque();
             case SE_LEVER -> MeditationClient.jeMedite();
             case GARDE -> StaffClient.modeActif();
@@ -302,6 +309,9 @@ public final class RappelsTouches {
     private static KeyMapping touche(Rappel r, Minecraft mc) {
         return switch (r) {
             case ANIMATION, MENU_ANIMATIONS -> HudKeybinds.ANIMATIONS;
+            // permis avec bond : Espace bondit, la sortie sans élan est la touche de course de chakra
+            case MUR -> fr.reborn.hud.mur.MurClient.vitesseBond() > 0 ? HudKeybinds.COURSE_CHAKRA : mc.options.keyJump;
+            case BONDIR -> mc.options.keyJump;
             case COURSE -> HudKeybinds.COURSE_CHAKRA;
             case DESCENDRE -> mc.options.keyJump;
             case SE_LEVER -> mc.options.keyShift;
@@ -363,6 +373,12 @@ public final class RappelsTouches {
 
     /** Le moment lu au dernier tick (banc, Paramètres). */
     public static Mode mode() { return mode; }
+
+    /** Ce rappel est-il dans la liste du dernier tick (avant le plafond ; banc) ? */
+    public static boolean active(Rappel r) {
+        for (int i = 0; i < nActives; i++) if (ACTIVES[i] != null && ACTIVES[i].rappel == r) return true;
+        return false;
+    }
 
     /**
      * Paramètres › Interface › Rappels de touches › « Déplacer » : ouvre l'éditeur de HUD avec les rappels déjà choisis

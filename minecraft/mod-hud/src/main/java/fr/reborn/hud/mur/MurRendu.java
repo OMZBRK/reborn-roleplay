@@ -41,6 +41,8 @@ public final class MurRendu {
      * paroi (degrés, non ramenés). Null en jeu.
      */
     public static volatile DoubleConsumer debugCapSortie;
+    /** Banc : reçoit, à chaque extraction du corps local couché, le lacet rendu de la tête par rapport au corps (degrés). Null en jeu. */
+    public static volatile DoubleConsumer debugTete;
 
     private MurRendu() {}
 
@@ -53,8 +55,7 @@ public final class MurRendu {
             m.reborn$mur(null, 0f, 0f, 0f, Float.NaN);
             return;
         }
-        float cap = s.capAvant + court(s.cap - s.capAvant) * pt;
-        float lacet = s.lacetAvant + court((s.lacet - s.lacetAvant) * Mth.DEG_TO_RAD) * Mth.RAD_TO_DEG * pt;
+        float cap = capRendu(s, pt), lacet = lacetRendu(s, pt);
         m.reborn$mur(s.face, k, cap, lacet, s.debout);
         // la pose de nage du serveur ne doit ni coucher le corps à plat ventre, ni sortir les bras de nage, ni accroupir
         etat.swimAmount = 0f;
@@ -64,16 +65,53 @@ public final class MurRendu {
     }
 
     /**
+     * Pose au mur d'une entité à cette image, sans passer par son rendu ({@code anchor/TeteAncre} : nom et bulle d'un
+     * corps qui n'est pas dessiné) : {@code out} reçoit l'avancement de la bascule, le cap sur la paroi (radians) et le
+     * lacet rendu de la paroi (degrés). Faux si l'entité n'est pas au mur.
+     */
+    public static boolean pose(net.minecraft.world.entity.Entity e, float pt, float[] out) {
+        MurClient.Etat s = MurClient.actif ? MurClient.etat(e.getId()) : null;
+        float k = s != null ? Mth.lerp(pt, s.kAvant, s.k) : 0f;
+        if (k <= 0f) return false;
+        out[0] = k;
+        out[1] = capRendu(s, pt);
+        out[2] = lacetRendu(s, pt);
+        return true;
+    }
+
+    private static float capRendu(MurClient.Etat s, float pt) {
+        return s.capAvant + court(s.cap - s.capAvant) * pt;
+    }
+
+    private static float lacetRendu(MurClient.Etat s, float pt) {
+        return s.lacetAvant + court((s.lacet - s.lacetAvant) * Mth.DEG_TO_RAD) * Mth.RAD_TO_DEG * pt;
+    }
+
+    /**
      * La tête suit le <b>regard réel</b> (celui que le serveur connaît : la visée dans le monde), lu dans le repère du
      * corps couché : devant = le cap sur la paroi, dessus = la normale. Bornée à ± {@value #TETE_COTE}° de côté et
      * ± {@value #TETE_HAUT}° en hauteur ; un regard tourné vers l'arrière ramène la tête dans l'axe au lieu de la faire
-     * claquer d'une épaule à l'autre. Fondue avec la tête du jeu pendant la bascule. {@code mur} : lacet de la paroi
+     * claquer d'une épaule à l'autre (à l'arrêt, le corps suit le regard au-delà de 50°, {@link MurClient} : la tête
+     * ne sort plus de ses bornes ; seule la marche à reculons le permet). Fondue avec la tête du jeu pendant la
+     * bascule. {@code mur} : lacet de la paroi
      * (degrés), dont on tire sa normale {@code n = (sin, −cos)} et sa tangente {@code t = (−cos, −sin)}.
      */
     private static void tete(Avatar e, AvatarRenderState etat, float mur, float k, float cap, float pt) {
-        float lacet = e.getViewYRot(pt) * Mth.DEG_TO_RAD, tangage = e.getViewXRot(pt) * Mth.DEG_TO_RAD;
-        float c = Mth.cos(tangage);
-        float rx = -Mth.sin(lacet) * c, ry = -Mth.sin(tangage), rz = Mth.cos(lacet) * c;
+        float rx, ry, rz;
+        if (e == net.minecraft.client.Minecraft.getInstance().player && MurCamera.actif
+            && !fr.reborn.hud.camera.RebornCamera.INSTANCE.freeLook()) {
+            // soi : la visée de la caméra à cette image (celle que le regard envoyé reprend), sans l'interpolation du
+            // lacet qui se retourne d'un coup quand la visée passe à la verticale (regarder le haut ou le bas du mur)
+            rx = MurCamera.VISEE.x;
+            ry = MurCamera.VISEE.y;
+            rz = MurCamera.VISEE.z;
+        } else {
+            float lacet = e.getViewYRot(pt) * Mth.DEG_TO_RAD, tangage = e.getViewXRot(pt) * Mth.DEG_TO_RAD;
+            float c = Mth.cos(tangage);
+            rx = -Mth.sin(lacet) * c;
+            ry = -Mth.sin(tangage);
+            rz = Mth.cos(lacet) * c;
+        }
         float sm = Mth.sin(mur * Mth.DEG_TO_RAD), cm = Mth.cos(mur * Mth.DEG_TO_RAD);
         // sur la paroi : part le long de la tangente, part vers le haut du monde, part le long de la normale
         float rt = -rx * cm - rz * sm, rn = rx * sm - rz * cm;
@@ -85,6 +123,8 @@ public final class MurRendu {
         cote = Mth.clamp(cote, -TETE_COTE, TETE_COTE);
         if (derriere > 0f) cote *= 1f - derriere / TETE_COTE;
         float haut = Mth.clamp((float) -Math.asin(Mth.clamp(rn, -1f, 1f)) * Mth.RAD_TO_DEG, -TETE_HAUT, TETE_HAUT);
+        DoubleConsumer banc = debugTete;
+        if (banc != null && k >= 1f && e == net.minecraft.client.Minecraft.getInstance().player) banc.accept(cote);
         etat.yRot = Mth.lerp(k, etat.yRot, cote);
         etat.xRot = Mth.lerp(k, etat.xRot, haut);
     }

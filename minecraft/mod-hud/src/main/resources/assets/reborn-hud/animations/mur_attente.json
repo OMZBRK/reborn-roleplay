@@ -1,0 +1,198 @@
+{
+ "format_version": "1.8.0",
+ "geckolib_format_version": 2,
+ "animations": {
+  "mur_attente": {
+   "model": {
+    "body_control": {
+     "pivot": [
+      0.0,
+      12.0,
+      0.0
+     ]
+    },
+    "waist": {
+     "pivot": [
+      0.0,
+      12.0,
+      0.0
+     ]
+    }
+   },
+   "parents": {
+    "waist": "body_control",
+    "left_leg": "body_control",
+    "right_leg": "body_control",
+    "torso": "waist",
+    "head": "waist",
+    "right_arm": "waist",
+    "left_arm": "waist"
+   },
+   "animation_length": 3.0,
+   "loop": true,
+   "player_animation_library": {
+    "name": "Mur : attente",
+    "author": "Reborn",
+    "description": "Pose d'attente au mur, genoux un peu fléchis (provisoire)"
+   },
+   "bones": {
+    "right_leg": {
+     "rotation": {
+      "0.0": {
+       "vector": [
+        -16.0,
+        3.0,
+        3.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "1.5": {
+       "vector": [
+        -18.0,
+        3.0,
+        3.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "3.0": {
+       "vector": [
+        -16.0,
+        3.0,
+        3.0
+       ],
+       "easing": "easeInOutSine"
+      }
+     },
+     "bend": {
+      "0.0": {
+       "value": 30.0,
+       "easing": "easeInOutSine"
+      },
+      "1.5": {
+       "value": 34.0,
+       "easing": "easeInOutSine"
+      },
+      "3.0": {
+       "value": 30.0,
+       "easing": "easeInOutSine"
+      }
+     }
+    },
+    "left_leg": {
+     "rotation": {
+      "0.0": {
+       "vector": [
+        -12.0,
+        -3.0,
+        -3.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "1.5": {
+       "vector": [
+        -14.0,
+        -3.0,
+        -3.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "3.0": {
+       "vector": [
+        -12.0,
+        -3.0,
+        -3.0
+       ],
+       "easing": "easeInOutSine"
+      }
+     },
+     "bend": {
+      "0.0": {
+       "value": 24.0,
+       "easing": "easeInOutSine"
+      },
+      "1.5": {
+       "value": 28.0,
+       "easing": "easeInOutSine"
+      },
+      "3.0": {
+       "value": 24.0,
+       "easing": "easeInOutSine"
+      }
+     }
+    },
+    "right_arm": {
+     "rotation": {
+      "0.0": {
+       "vector": [
+        -8.0,
+        0.0,
+        10.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "1.5": {
+       "vector": [
+        -10.0,
+        0.0,
+        11.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "3.0": {
+       "vector": [
+        -8.0,
+        0.0,
+        10.0
+       ],
+       "easing": "easeInOutSine"
+      }
+     }
+    },
+    "left_arm": {
+     "rotation": {
+      "0.0": {
+       "vector": [
+        -8.0,
+        0.0,
+        -10.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "1.5": {
+       "vector": [
+        -10.0,
+        0.0,
+        -11.0
+       ],
+       "easing": "easeInOutSine"
+      },
+      "3.0": {
+       "vector": [
+        -8.0,
+        0.0,
+        -10.0
+       ],
+       "easing": "easeInOutSine"
+      }
+     }
+    },
+    "torso": {
+     "bend": {
+      "0.0": {
+       "value": 6.0,
+       "easing": "easeInOutSine"
+      },
+      "1.5": {
+       "value": 7.0,
+       "easing": "easeInOutSine"
+      },
+      "3.0": {
+       "value": 6.0,
+       "easing": "easeInOutSine"
+      }
+     }
+    }
+   }
+  }
+ }
+}

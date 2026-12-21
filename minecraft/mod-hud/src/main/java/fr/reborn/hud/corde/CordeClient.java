@@ -8,17 +8,22 @@ import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 
 /**
- * <b>Corde de ligotage dessinée par le mod</b>, prototype client du 26/11 (aucun réseau) : la couche {@link CordeLayer}
- * sur tous les avatars (joueurs, soi en 3e personne, mannequins), la pose {@link CordePose} (posée par
- * {@code PlayerModelCordeMixin}), la liste {@link CordeLigotes} (vide en production, remplie par le banc
- * {@code SteleCordeDebug}, {@code REBORN_STELE_CORDE=corde}).
+ * <b>Corde de ligotage dessinée par le mod</b> (26/11, canal du 20/12) : la couche {@link CordeLayer} sur tous les
+ * avatars (joueurs, soi en 3e personne, mannequins), la pose {@link CordePose} (posée par
+ * {@code PlayerModelCordeMixin}), la liste {@link CordeLigotes}, remplie par le serveur ({@link CordeCanal},
+ * {@code reborn:corde}, commande staff {@code /ligoter}) et par le banc {@code SteleCordeDebug}
+ * ({@code REBORN_STELE_CORDE=corde}).
  */
 public final class CordeClient {
 
     private CordeClient() {}
 
     public static void init() {
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> CordeLigotes.vider());
+        CordeCanal.init();
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> mc.execute(() -> {
+            CordeLigotes.vider();
+            CordeCanal.oublier();
+        }));
         LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
             if (entityRenderer instanceof AvatarRenderer<?>) {
                 @SuppressWarnings("unchecked")

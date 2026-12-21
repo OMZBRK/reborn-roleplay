@@ -54,6 +54,10 @@ public abstract class KeyboardInputMixin {
             ((ClientInputAccessor) (Object) this).reborn$setMoveVector(Vec2.ZERO);
             return;
         }
+        // Bond depuis le mur (lot 5, 20/12) : le vol ne prend aucune poussée des touches (MurClient le joue).
+        if (player != null && fr.reborn.hud.mur.MurClient.enBond) {
+            ((ClientInputAccessor) (Object) this).reborn$setMoveVector(Vec2.ZERO);
+        }
         RebornCamera cam = RebornCamera.INSTANCE;
         if (!cam.isEnabled()) return;
         if (player == null || mc.options == null) return;

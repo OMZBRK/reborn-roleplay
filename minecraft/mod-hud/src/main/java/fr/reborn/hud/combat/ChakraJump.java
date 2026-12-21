@@ -1,5 +1,6 @@
 package fr.reborn.hud.combat;
 
+import fr.reborn.hud.camera.RebornCamera;
 import fr.reborn.hud.combat.SautChargeLoi.Regles;
 import fr.reborn.hud.etat.EtatClient;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -13,6 +14,7 @@ import java.nio.ByteBuffer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
  * <b>Saut chargé</b> (lot 5, étape A, 09/11) : Maj + Espace tenues au sol chargent un bond, en 1,2 s. Le serveur décide
@@ -20,19 +22,24 @@ import java.util.function.LongSupplier;
  * (kind 9) ou l'annulation (kind 10) ; le serveur calcule la charge avec ses propres heures et répond {@code GO} (vitesse,
  * charge, recharge) ou {@code NON} (raison). <b>Rien ne part sans réponse</b> : plus de recharge fantôme.
  *
+ * <p><b>Refait le 20/12</b> (« le trait en particule gêne, juste avoir le chargement c'est bien ; saut directionnel, peu de
+ * possibilité de déplacement, regarde Zenkai ») : plus de trajectoire ni de cercle d'arrivée, seulement la jauge de charge
+ * ({@link SautHud}) ; le bond part <b>le long de la caméra</b> au relâché (ciel = vertical, horizon = bond long) ; en
+ * l'air, presque aucun contrôle.
+ *
  * <p>À {@code GO}, le mod joue le vol (mixin {@code SautVolMixin} sur {@code LivingEntity.travel}) : frottement horizontal
- * × 0,98, gravité vanilla, <b>aucune poussée en l'air</b>, de sorte que l'arrivée est celle de l'aperçu. Un mur coupe la vitesse
- * sur son axe (on glisse, on tombe à son pied, comme l'aperçu). Une autre force (coup, technique, double saut du serveur),
- * l'eau ou une échelle rendent la main au jeu.
+ * × 0,98, gravité vanilla, et pour seul contrôle une <b>inflexion</b> vers les touches de déplacement, dans le repère de la
+ * caméra ({@link SautChargeLoi#virer} : {@link Regles#virageDegTick()} par tick, {@link Regles#virageMaxDeg()} en tout,
+ * norme gardée ; touche arrière sans effet). Un mur coupe la vitesse sur son axe (on glisse, on tombe à son pied). Une
+ * autre force (coup, technique, double saut du serveur), l'eau ou une échelle rendent la main au jeu.
  *
  * <p>Gardes du mod (le serveur revérifie tout) : garde, état du serveur ({@code mob}, {@code sau}), eau, recharge ; quitter le
  * sol annule ; la charge ferme la concentration ({@code ModeConcentration.commun}). Pendant la charge, le corps suit la caméra
  * ({@code KeyboardInputMixin}) : le regard connu du serveur reste dans le cône de 25°.
  *
- * <p>Affichage : trajectoire en poussière violette jusqu'à l'arrivée prédite et anneau de poussière ({@link SautApercu},
- * chemin et arrivée calculés par {@link SautArc}), barre de charge près du réticule et textes ({@link SautHud}). Serveur
- * trop ancien (aucun réglage reçu après 5 s de jeu) : l'ancien saut
- * (kind 5, 35 s), sans aperçu. Un {@code GO} arrivé hors de sa fenêtre n'est pas joué : le mod le dit au serveur
+ * <p>Affichage : la jauge de charge près du réticule et la raison d'un refus ({@link SautHud}) ; le retour du départ et de
+ * la réception (son, poussière du sol) vient du serveur, vu de tous. Serveur trop ancien (aucun réglage reçu après 5 s de
+ * jeu) : l'ancien saut (kind 5, 35 s). Un {@code GO} arrivé hors de sa fenêtre n'est pas joué : le mod le dit au serveur
  * ({@code KIND_SAUT_GO_IGNORE}), qui rembourse, et ne pose aucune recharge.
  */
 public final class ChakraJump {
@@ -47,6 +54,8 @@ public final class ChakraJump {
     public static BooleanSupplier debugTouches;
     /** Banc : serveur simulé (null = réseau). */
     public static Consumer<CombatInputPayload> debugServeur;
+    /** Banc : touches de déplacement en vol, {@code {avant, gauche}} de -1 à 1 (null = vraies touches). */
+    public static Supplier<int[]> debugDirection;
 
     private static final long ATTENTE_MAX_MS = 1500L, GO_TARDIF_MS = 3000L, VOL_MAX_MS = 15_000L;
     private static final long ANCIEN_CD_MS = 35_000L;
@@ -61,7 +70,6 @@ public final class ChakraJump {
     private long debutMs, relacheMs, goMs = -1, refusMs = -1, finVolMs = -1, volDebutMs;
     private double cRelache, cGo;
     private byte drapeauxGo;
-    private double porteeGo;
     private String refusTexte = "";
     private boolean touchesAvant;
     /** Après un refus, une nouvelle charge attend que Maj + Espace soient relâchées (pas de relance à chaque tick). */
@@ -71,25 +79,20 @@ public final class ChakraJump {
     private double attX, attY, attZ;
     private boolean attenduPose;
     private String finRaison = "";
-
-    /* aperçu d'arrivée : recalculé tous les 2 ticks au plus, seulement si charge, visée ou position bougent */
-    private final SautArc arc = new SautArc();
-    private final double[] vApercu = new double[3];
-    private double cApercu = -1, lacetApercu, tangageApercu, xApercu, yApercu, zApercu;
-    private long tickApercu = Long.MIN_VALUE / 4, tickCompte;
-    private boolean bridePrevu;
-    private double porteeBornePrevue;
+    /** Vitesse posée au dernier {@code GO} (lue par le banc). */
+    private final double[] vGo = new double[3];
+    /** Inflexion déjà prise pendant ce bond, en degrés. */
+    private double virageFait;
 
     private ChakraJump() {}
 
-    /* ================================================================ lecture (HUD, aperçu, autres modules) */
+    /* ================================================================ lecture (HUD, banc, autres modules) */
 
     public Phase phase() { return phase; }
     public boolean isCharging() { return phase == Phase.CHARGE; }
     public boolean enVol() { return phase == Phase.VOL; }
     public Regles regles() { return regles; }
     public boolean serveurConnu() { return serveurConnu; }
-    public SautArc arc() { return arc; }
     public double charge() { return phase == Phase.CHARGE ? SautChargeLoi.charge(horloge.getAsLong() - debutMs, regles) : cRelache; }
     public double chargeRelachee() { return cRelache; }
     public double chargeGo() { return cGo; }
@@ -99,9 +102,11 @@ public final class ChakraJump {
     public long finVolMs() { return finVolMs; }
     public String finRaison() { return finRaison; }
     public int volTicks() { return volTicks; }
-    public boolean bridePrevu() { return phase == Phase.CHARGE ? bridePrevu : (drapeauxGo & 1) != 0; }
     public boolean brideChakra() { return (drapeauxGo & 2) != 0; }
-    public double porteeBorne() { return phase == Phase.CHARGE ? porteeBornePrevue : porteeGo; }
+    /** Vitesse posée au dernier {@code GO}, {@code {vx, vy, vz}} (copie). */
+    public double[] vitesseGo() { return vGo.clone(); }
+    /** Inflexion prise pendant le bond en cours (ou le dernier), en degrés. */
+    public double virageFait() { return virageFait; }
 
     /** Puissance affichée (0 à 1), pour l'ancien code. */
     public float power() { return phase == Phase.CHARGE ? (float) charge() : 0f; }
@@ -120,7 +125,7 @@ public final class ChakraJump {
 
     /**
      * Raison pour laquelle une charge ne peut pas commencer : null = possible ; chaîne vide = refus muet (en vol, monture,
-     * spectateur) ; sinon le texte montré sous le filet.
+     * spectateur) ; sinon le texte montré au-dessus de la barre d'action.
      */
     private String refusLocal(Minecraft mc, LocalPlayer p) {
         if (p.isSpectator() || p.getAbilities().flying || p.isPassenger() || p.isFallFlying()) return "";
@@ -152,7 +157,6 @@ public final class ChakraJump {
     /** À chaque tick client (piloté par {@code HudKeybinds}). */
     public void tick(Minecraft mc) {
         LocalPlayer p = mc.player;
-        tickCompte++;
         if (p == null || mc.level == null) { reset(); return; }
         long now = horloge.getAsLong();
         boolean t = touches(mc);
@@ -175,12 +179,12 @@ public final class ChakraJump {
                     annuler();
                     attendreRelache = true;
                     if (!r.isEmpty()) refus(r, now);
-                } else apercu(mc, p, now, false);
+                }
             }
             case REPOS -> {
                 if (t && mc.gui.screen() == null && p.onGround() && !attendreRelache) {
                     String r = refusLocal(mc, p);
-                    if (r == null) demarrer(mc, p, now);
+                    if (r == null) demarrer(now);
                     else if (!touchesAvant && !r.isEmpty()) refus(r, now);
                 }
             }
@@ -188,15 +192,13 @@ public final class ChakraJump {
         touchesAvant = t;
     }
 
-    private void demarrer(Minecraft mc, LocalPlayer p, long now) {
+    private void demarrer(long now) {
         phase = Phase.CHARGE;
         debutMs = now;
-        cApercu = -1;
         refusMs = -1;
         goMs = -1;
         drapeauxGo = 0;
         if (serveurConnu) envoyer(CombatInputPayload.of(CombatInputPayload.KIND_SAUT_DEBUT));
-        apercu(mc, p, now, true);
     }
 
     private void annuler() {
@@ -250,38 +252,6 @@ public final class ChakraJump {
         return new double[] {lacet, tangage};
     }
 
-    /* ================================================================ aperçu */
-
-    private void apercu(Minecraft mc, LocalPlayer p, long now, boolean force) {
-        double c = SautChargeLoi.charge(now - debutMs, regles);
-        double[] a = angles(p);
-        double x = p.getX(), y = p.getY(), z = p.getZ();
-        boolean bouge = Math.abs(c - cApercu) > 0.004 || Math.abs(a[0] - lacetApercu) > 0.3 || Math.abs(a[1] - tangageApercu) > 0.3
-            || Math.abs(x - xApercu) + Math.abs(y - yApercu) + Math.abs(z - zApercu) > 0.05;
-        if (!force && (!bouge || tickCompte - tickApercu < 2)) return;
-        cApercu = c;
-        lacetApercu = a[0];
-        tangageApercu = a[1];
-        xApercu = x;
-        yApercu = y;
-        zApercu = z;
-        tickApercu = tickCompte;
-        double[] v = SautChargeLoi.vitesseDepart(Math.max(c, regles.seuil()), a[0], a[1], regles);
-        porteeBornePrevue = SautChargeLoi.porteeVue(mc.options.getEffectiveRenderDistance(), regles);
-        bridePrevu = SautChargeLoi.bornerArrivee(v, porteeBornePrevue, regles, SautArc.relief(mc.level, x, y, z));
-        System.arraycopy(v, 0, vApercu, 0, 3);
-        arc.calculer(mc.level, p, x, y, z, v, regles);
-    }
-
-    /** Banc : force le recalcul de l'aperçu maintenant. */
-    public void debugApercu() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && phase == Phase.CHARGE) apercu(mc, mc.player, horloge.getAsLong(), true);
-    }
-
-    /** Vitesse de l'aperçu (charge en cours) ou du départ. */
-    public double[] vitesseApercu() { return vApercu; }
-
     /* ================================================================ réponses du serveur */
 
     /** {@code reborn:combat} type 7 (GO / NON) ou 8 (réglages). Corps brut, octets du {@code DataOutputStream} du plugin. */
@@ -296,11 +266,22 @@ public final class ChakraJump {
         }
     }
 
+    /** Version 1 : quatorze champs ; version 2 (20/12) : plus l'inflexion en vol (sans elle : aucun contrôle en l'air). */
     private void lireRegles(ByteBuffer b) {
         int version = b.get();
         if (version < 1) return;
-        regles = new Regles(b.getInt(), b.getFloat(), b.getFloat(), b.getFloat(), b.getFloat(), b.getFloat(), b.getFloat(),
-            b.getFloat(), b.getFloat(), b.getFloat(), b.getInt(), b.getInt(), b.getFloat(), b.getFloat());
+        long chargeMs = b.getInt();
+        double seuil = b.getFloat(), vMin = b.getFloat(), vPente = b.getFloat(), eMin = b.getFloat(), ePente = b.getFloat(),
+            vyMax = b.getFloat(), trainee = b.getFloat(), cMin = b.getFloat(), cMax = b.getFloat();
+        long rMin = b.getInt(), rMax = b.getInt();
+        double portee = b.getFloat(), visee = b.getFloat();
+        double virageTick = 0, virageMax = 0;
+        if (version >= 2 && b.remaining() >= 8) {
+            virageTick = b.getFloat();
+            virageMax = b.getFloat();
+        }
+        regles = new Regles(chargeMs, seuil, vMin, vPente, eMin, ePente, vyMax, trainee, cMin, cMax, rMin, rMax, portee, visee,
+            virageTick, virageMax);
         serveurConnu = true;
     }
 
@@ -314,7 +295,7 @@ public final class ChakraJump {
             double c = b.getFloat();
             int recharge = b.getInt();
             byte dr = b.get();
-            double borne = b.remaining() >= 4 ? b.getFloat() : regles.porteeMax();
+            // puis float porteeBorne : plus montrée depuis le 20/12 (plus de cercle d'arrivée)
             boolean attendu = phase == Phase.ATTENTE || (phase == Phase.REPOS && now - relacheMs < GO_TARDIF_MS);
             if (p == null || !attendu) {
                 // GO trop tardif (ou pendant une nouvelle charge) : non joué, le serveur rembourse et lève la recharge
@@ -324,14 +305,12 @@ public final class ChakraJump {
             CooldownState.INSTANCE.trigger(CooldownState.Ability.CHAKRA_JUMP, recharge);
             cGo = c;
             drapeauxGo = dr;
-            porteeGo = borne;
             goMs = now;
             refusMs = -1;
-            // l'arrivée tenue jusqu'à la réception : la vraie vitesse, depuis la vraie position
-            vApercu[0] = vx;
-            vApercu[1] = vy;
-            vApercu[2] = vz;
-            arc.calculer(mc.level, p, p.getX(), p.getY(), p.getZ(), vApercu, regles);
+            vGo[0] = vx;
+            vGo[1] = vy;
+            vGo[2] = vz;
+            virageFait = 0;
             p.setDeltaMovement(vx, vy, vz);
             attX = vx;
             attY = vy;
@@ -399,11 +378,41 @@ public final class ChakraJump {
         }
         double[] w = {apres.x, apres.y, apres.z};
         SautChargeLoi.avancerVitesse(w, regles);
+        // seul contrôle en l'air : une inflexion vers les touches, dans le repère de la caméra
+        double reste = regles.virageMaxDeg() - virageFait;
+        if (reste > 1e-9) {
+            double[] cible = cibleVirage(p);
+            if (cible != null) virageFait += SautChargeLoi.virer(w, cible[0], cible[1], reste, regles);
+        }
         p.setDeltaMovement(w[0], w[1], w[2]);
         attX = w[0];
         attY = w[1];
         attZ = w[2];
         return true;
+    }
+
+    /**
+     * Direction voulue par les touches de déplacement, dans le monde, {@code {x, z}} (null = aucune touche). Repère de la
+     * caméra Reborn en vue épaule, sinon du regard : avant {@code (-sin l, cos l)}, gauche {@code (cos l, sin l)}.
+     */
+    private static double[] cibleVirage(LocalPlayer p) {
+        int avant, gauche;
+        if (debugDirection != null) {
+            int[] d = debugDirection.get();
+            if (d == null) return null;
+            avant = d[0];
+            gauche = d[1];
+        } else {
+            var o = Minecraft.getInstance().options;
+            if (o == null) return null;
+            avant = (o.keyUp.isDown() ? 1 : 0) - (o.keyDown.isDown() ? 1 : 0);
+            gauche = (o.keyLeft.isDown() ? 1 : 0) - (o.keyRight.isDown() ? 1 : 0);
+        }
+        if (avant == 0 && gauche == 0) return null;
+        RebornCamera cam = RebornCamera.INSTANCE;
+        double l = Math.toRadians(cam.isEnabled() ? cam.camYaw() : p.getYRot());
+        double fx = -Math.sin(l), fz = Math.cos(l);
+        return new double[] {avant * fx + gauche * fz, avant * fz - gauche * fx};
     }
 
     private void finVol(String raison) {

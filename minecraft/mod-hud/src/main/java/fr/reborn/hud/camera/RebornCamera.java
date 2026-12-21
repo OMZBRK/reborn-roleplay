@@ -73,7 +73,50 @@ public final class RebornCamera {
     public CameraPreset preset() { return preset; }
     public int side() { return side; }
 
+    /**
+     * Distance réglée par le joueur (menus, préréglages). La caméra en jeu lit {@link #distanceVue()}.
+     */
     public double distance() { return distance; }
+
+    /**
+     * Distance de la caméra épaule à l'image, lue <b>une fois par image</b> par {@code CameraThirdPersonMixin} (c'est elle qui
+     * fait avancer le lissage). Pendant le saut chargé, la caméra recule en douceur pour donner de la perspective (demande du
+     * 20/12 : « c'est très proche du joueur ») : de plus en plus pendant la charge, beaucoup en vol, d'autant plus que le bond
+     * est chargé, puis retour à la distance du joueur après la réception. Lissage exponentiel par le temps réel : fluide à
+     * toute cadence d'image, sans à-coup quand la phase change (réception, refus, coup reçu). L'anti-obstacle de la caméra
+     * s'applique ensuite comme d'habitude ; la 1re personne et la caméra vanilla ne passent pas par ici.
+     */
+    public double distanceVue() { return distance + reculSaut(); }
+
+    /** Recul ajouté à pleine charge pendant la charge, et en vol pour le bond le plus court et pour le plus chargé (blocs). */
+    public static final double RECUL_CHARGE = 1.5, RECUL_VOL_MIN = 2.5, RECUL_VOL = 5.0;
+    /** Constantes de temps du lissage (s) : on recule vite au départ, on revient un peu plus lentement après la réception. */
+    private static final double TAU_RECUL = 0.30, TAU_RETOUR = 0.50;
+    private double reculSaut = 0.0;
+    private long reculNanos = 0L;
+
+    private double reculSaut() {
+        long t = System.nanoTime();
+        double dt = reculNanos == 0L ? 0.0 : Math.min(0.25, (t - reculNanos) / 1.0e9);
+        reculNanos = t;
+        fr.reborn.hud.combat.ChakraJump j = fr.reborn.hud.combat.ChakraJump.INSTANCE;
+        double cible = switch (j.phase()) {
+            case CHARGE -> RECUL_CHARGE * clamp(j.charge(), 0, 1);
+            case ATTENTE -> reculVol(j.chargeRelachee());
+            case VOL -> reculVol(j.chargeGo());
+            case REPOS -> 0.0;
+        };
+        double tau = cible > reculSaut ? TAU_RECUL : TAU_RETOUR;
+        reculSaut += (cible - reculSaut) * (1.0 - Math.exp(-dt / tau));
+        if (Math.abs(reculSaut - cible) < 1.0e-3) reculSaut = cible;
+        return reculSaut;
+    }
+
+    /** Recul en vol pour un bond de charge {@code c} : un petit bond n'éloigne pas la caméra autant qu'un bond de 60 blocs. */
+    public static double reculVol(double c) {
+        return RECUL_VOL_MIN + (RECUL_VOL - RECUL_VOL_MIN) * clamp(c, 0, 1);
+    }
+
     /** Décalage latéral signé (négatif = épaule gauche). */
     public double rightOffset() { return right * side; }
     public double upOffset() { return up; }

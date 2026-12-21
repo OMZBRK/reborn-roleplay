@@ -12,7 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Vol du saut chargé (lot 5, étape A) : pour le joueur local seulement, pendant le bond, le tick de déplacement est joué par
- * {@link ChakraJump#volEtape} (frottement horizontal × 0,98, gravité vanilla, aucune poussée des touches) à la place de
+ * {@link ChakraJump#volEtape} (frottement horizontal × 0,98, gravité vanilla, pour seul contrôle une légère inflexion vers
+ * les touches, norme gardée) à la place de
  * {@code LivingEntity.travel}. Hors bond, rien ne change. {@code Player.travel} appelle {@code super.travel} hors vol
  * créatif et hors nage : c'est ici que l'on passe.
  */

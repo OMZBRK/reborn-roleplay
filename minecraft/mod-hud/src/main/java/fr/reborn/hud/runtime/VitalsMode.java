@@ -54,6 +54,8 @@ public final class VitalsMode {
     private static final int SEUIL_CK_ABSOLU = 300;
     /** Dépense du Byakugan tolérée sur la fenêtre d'1 s, en millièmes de la réserve (0,1 %/s, deux paiements au plus). */
     private static final int BYAK_MILLE = 2;
+    /** Dépense de la marche sur les murs tolérée sur la fenêtre d'1 s, en millièmes (0,2 %/s en course, deux paiements au plus). */
+    private static final int MUR_MILLE = 4;
 
     /** Progression du morph (rendu) : barres, tête, textes, de 0 (compact) à 1 (bloc). */
     private static float tb, th, tt;
@@ -184,11 +186,15 @@ public final class VitalsMode {
         // Lot 5 : la vision du Byakugan (0,1 %/s, payée par le serveur chaque seconde) est retirée de l'écart, pas toutes
         // les dépenses : seule, elle n'ouvre rien ; une technique lancée vision ouverte ouvre bien le combat.
         boolean byak = fr.reborn.hud.byakugan.ByakuganClient.actif();
-        int baisseCk = cMax - ck - (byak ? BYAK_MILLE : 0);
-        int baisseCka = caMax - cka - (byak ? (int) Math.ceil(ckMax * BYAK_MILLE / 1000.0) : 0);
+        // Lot 5, C1b : la marche sur les murs (0,2 %/s au plus, payée par le serveur) est un déplacement ; seule, elle
+        // ne fait que baisser le filet, sans ouvrir le bloc
+        boolean mur = fr.reborn.hud.mur.MurClient.corpsPris;
+        int toleranceMille = (byak ? BYAK_MILLE : 0) + (mur ? MUR_MILLE : 0);
+        int baisseCk = cMax - ck - toleranceMille;
+        int baisseCka = caMax - cka - (toleranceMille > 0 ? (int) Math.ceil(ckMax * toleranceMille / 1000.0) : 0);
         if (baisseCk >= 30 || (src != 0 && baisseCka >= SEUIL_CK_ABSOLU)) {
-            // Chakra dépensé en se déplaçant (course, saut de chakra) : 2,5 s ; sinon une technique : combat.
-            boolean deplacement = fr.reborn.hud.animation.NarutoRun.INSTANCE.isActive()
+            // Chakra dépensé en se déplaçant (course, saut de chakra, mur) : 2,5 s ; sinon une technique : combat.
+            boolean deplacement = fr.reborn.hud.animation.NarutoRun.INSTANCE.isActive() || mur
                 || fr.reborn.hud.combat.ChakraJump.INSTANCE.depenseRecente(now);
             if (deplacement) bref(now);
             else combat(now);

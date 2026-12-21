@@ -176,11 +176,10 @@ public final class RebornHudClient implements ClientModInitializer {
             (handler, client) -> fr.reborn.hud.animation.NarutoRun.INSTANCE.reset());
         // Trois allures (14/10) : marche par défaut, trot (sprint maintenu), sprint (double appui) — canal reborn:allure.
         fr.reborn.hud.allure.AllureClient.init();
-        // Saut chargé (lot 5, étape A) : barre de charge près du réticule, trajectoire et anneau de poussière dans le monde.
+        // Saut chargé (lot 5, étape A) : la jauge de charge près du réticule, seule (plus rien dans le monde depuis le 20/12).
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
             net.minecraft.resources.Identifier.fromNamespaceAndPath("reborn-hud", "saut"),
             (ctx, tickCounter) -> fr.reborn.hud.combat.SautHud.render(ctx));
-        fr.reborn.hud.combat.SautApercu.init();
 
         // Synchro des démarches ENTRE JOUEURS (canal reborn:anim, bidirectionnel avec
         // ShinobiAbilities). C2S : {uuid,state,walk} quand notre état change (+ heartbeat).
@@ -758,6 +757,7 @@ public final class RebornHudClient implements ClientModInitializer {
         // rappels de touches dessous ; avant staff-effets (l'écran noir du staff les couvre, comme les notifications).
         fr.reborn.hud.voice.QuiParleHud.init();
         fr.reborn.hud.keybind.RappelsTouches.init();
+        // (recharge de chakra : RechargeClient.init() à rebrancher à la reprise de l étape 1, hors 0.4.210)
         fr.reborn.hud.audit.InventaireDebug.init();
         fr.reborn.hud.cosmetic.TeintureDebug.init();   // banc de la teinture du bandeau (REBORN_TEINTURE_DEBUG, dev)
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(

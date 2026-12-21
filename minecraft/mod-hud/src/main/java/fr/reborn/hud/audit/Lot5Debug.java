@@ -6,13 +6,15 @@ import fr.reborn.hud.combat.ChakraJump;
 import fr.reborn.hud.combat.CombatInputPayload;
 import fr.reborn.hud.combat.CombatPayload;
 import fr.reborn.hud.combat.CooldownState;
-import fr.reborn.hud.combat.SautApercu;
 import fr.reborn.hud.combat.SautArc;
 import fr.reborn.hud.combat.SautChargeLoi;
 import fr.reborn.hud.combat.SautChargeLoi.Regles;
 import fr.reborn.hud.combat.SautHud;
 import fr.reborn.hud.etat.EtatClient;
 import fr.reborn.hud.runtime.RebornSession;
+import fr.reborn.hud.runtime.VitalsFeed;
+import fr.reborn.hud.runtime.VitalsHud;
+import fr.reborn.hud.runtime.VitalsMode;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -34,19 +36,33 @@ import java.util.function.Predicate;
  * octets que {@code CombatChannel} (GO, NON, réglages) ; horloge de la charge figée, touches simulées ; le vol, lui, est
  * <b>réel</b> : le joueur part, vole et se pose dans le monde, tick par tick, par le vrai mixin.
  *
+ * <p><b>Refait le 20/12</b> avec le saut (jauge seule, saut le long de la caméra, inflexion légère en vol). Le retour du
+ * départ et de la réception (son, poussière du sol) vient du plugin ({@code SautCharge.effetDepart}, {@code effetReception}) :
+ * absent ici, le banc le rejoue par des commandes {@code particle} et {@code playsound} de mêmes réglages, pour que les
+ * captures le montrent.
+ *
  * <p>Couloir de 11 × 118 blocs bâti sur un sol d'herbe à nous (dégagé sur 46 de haut), regard au sud. Séries :
  * <ul>
- *   <li><b>charge</b> : filet vide, 25 %, 58 %, plein, aperçu à sa vraie distance, puis le départ et la réception ;</li>
- *   <li><b>justesse</b> : dix sauts (charges et visées différentes, un mur, un toit) : l'arrivée réelle doit tomber à moins
- *       d'un bloc de l'arrivée prédite ; à plat, la portée prédite égale celle de la loi pure ;</li>
+ *   <li><b>charge</b> : jauge vide, 25 %, 58 %, pleine (rien d'autre dans le monde), puis le départ, le vol et la
+ *       réception ;</li>
+ *   <li><b>caméra</b> (20/12, « qu'on se voie plus reculer ») : la caméra épaule recule pendant la charge et le vol, puis
+ *       revient : captures {@code saut_cam_1_sol} à {@code saut_cam_6_retour} (au sol, charge pleine, départ, sommet,
+ *       réception, 1 s après), distance caméra-yeux mesurée à chaque image (aucun à-coup), réglage du joueur inchangé ;
+ *       un mur juste derrière le joueur ({@code saut_cam_7_mur}) : la caméra reste devant ; caméra vanilla et 1re
+ *       personne non touchées ;</li>
+ *   <li><b>justesse</b> : onze sauts (charges et visées différentes, un saut presque vertical, un mur, un toit) :
+ *       l'arrivée réelle doit tomber à moins d'un bloc de l'arc calculé au {@code GO} ({@link SautArc}) ; à plat, la
+ *       portée égale celle de la loi pure ;</li>
+ *   <li><b>inflexion</b> : pleine charge, touche droite tenue tout le vol : le bond tourne de
+ *       {@link Regles#virageMaxDeg()} au plus, dévie de quelques blocs, jamais plus loin que la loi ; touche arrière :
+ *       rien ne tourne ;</li>
  *   <li><b>GO tardif</b> : non joué, aucune recharge, le serveur est prévenu (kind 11) ;</li>
- *   <li><b>trajectoire et barre</b> (10/11, 6e tour, {@link SautApercu}, {@link SautHud}) : 1re personne à mi-charge
- *       et pleine charge, 3e personne (épaule) à mi-charge et pleine charge, au pied d'un mur à 10 blocs, sous le Byakugan, de nuit ; vue imposée à chaque capture, grains comptés
- *       → {@code saut_v6_<scène>.png} ;</li>
+ *   <li><b>jauge</b> ({@link SautHud}) : 1re personne à mi-charge, 3e personne (épaule) pleine charge, sous le Byakugan,
+ *       de nuit, chakra court (jauge arrêtée à la part payable, crête vermillon) → {@code saut_jauge_<scène>.png} ;</li>
  *   <li><b>refus</b> : pas assez de chakra (réponse du serveur), étourdi (état du serveur), en 1920 × 1080 puis 1366 × 768.</li>
  * </ul>
- * {@code REBORN_LOT5_DEBUG=saut_styles} : barre et ligne seulement. Captures {@code run/screenshots/saut_*.png}, bilans
- * « [lot5] OK / ECHEC », puis le jeu se ferme.
+ * {@code REBORN_LOT5_DEBUG=saut_styles} : les captures de la jauge seulement. Captures {@code run/screenshots/saut_*.png},
+ * bilans « [lot5] OK / ECHEC », puis le jeu se ferme.
  */
 public final class Lot5Debug {
 
@@ -72,16 +88,22 @@ public final class Lot5Debug {
     private static boolean retarderGo, goIgnoreRecu;
     private static byte[] goRetarde;
 
-    /* justesse : prédiction posée au GO, comparée à la réception */
+    /* justesse : prédiction posée au GO (arc calculé ici, le mod n'en montre plus), comparée à la réception */
+    private static final SautArc ARC = new SautArc();
     private static double predX, predY, predZ, predDist, purDist;
     private static boolean predMur;
+    /** Touches tenues en vol ({@code {avant, gauche}}), null = aucune. */
+    private static int[] direction;
+    /** Départ du bond en cours (pieds au GO). */
+    private static double depX, depY, depZ;
+    private static boolean enVolAvant;
     private static final List<String> BILAN = new ArrayList<>();
 
     private Lot5Debug() {}
 
     public static void init() {
         String v = String.valueOf(System.getenv("REBORN_LOT5_DEBUG"));
-        // « saut » : tout le banc ; « saut_styles » : les captures de la barre et de la ligne seulement
+        // « saut » : tout le banc ; « saut_styles » : les captures de la jauge seulement
         boolean complet = "saut".equalsIgnoreCase(v);
         if (!complet && !"saut_styles".equalsIgnoreCase(v)) return;
 
@@ -102,6 +124,13 @@ public final class Lot5Debug {
             ox = mc.player.getBlockX();
             oy = mc.player.getBlockY();
             oz = mc.player.getBlockZ();
+            // monde de dev rouvert là où un banc s'était arrêté, sur le plateau du banc Byakugan (y 164 à 189) : ce plateau
+            // est retiré plus bas (« ciel dégagé »), sol du couloir compris (au 20/12, le joueur tombait de 86 blocs). Le
+            // couloir passe alors sous la couche, dégagé sur ses 46 blocs de haut
+            if (oy + 47 >= Lot5ByakDebug.P - 1) {
+                oy = Lot5ByakDebug.P - 1 - 48;
+                c.sendCommand(String.format("tp @s %d %d %d", ox, oy, oz));
+            }
             var ab = mc.player.getAbilities();
             ab.flying = false;
             mc.player.onUpdateAbilities();
@@ -125,6 +154,7 @@ public final class Lot5Debug {
             figer(Util.getMillis());
             ChakraJump.debugTouches = () -> touches;
             ChakraJump.debugServeur = Lot5Debug::serveur;
+            ChakraJump.debugDirection = () -> direction;
             SautHud.banc = true;
             // le contour vanilla du bloc visé (fil de fer noir) n'a rien à faire sur les captures : portée de visée nulle
             var portee = mc.player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_INTERACTION_RANGE);
@@ -134,35 +164,36 @@ public final class Lot5Debug {
             verifie(ChakraJump.INSTANCE.serveurConnu(), "réglages reçus du serveur");
             Regles r = ChakraJump.INSTANCE.regles();
             verifie(r.chargeMs() == 1200 && Math.abs(r.seuil() - 0.1125) < 1e-6 && Math.abs(r.vyMax() - 3.0) < 1e-6
-                && Math.abs(r.porteeMax() - 96) < 1e-6 && r.rechargeMaxMs() == 30000, "réglages décodés : " + r);
+                && Math.abs(r.porteeMax() - 96) < 1e-6 && r.rechargeMaxMs() == 30000
+                && Math.abs(r.virageDegTick() - 0.8) < 1e-6 && Math.abs(r.virageMaxDeg() - 10) < 1e-6, "réglages décodés (version 2) : " + r);
             double plat = SautChargeLoi.portee(SautChargeLoi.vitesseDepart(1, 0, 0, r), r);
             verifie(plat >= 58, String.format(Locale.ROOT, "pleine charge à plat : %.1f blocs", plat));
         }, "serveur simulé, horloge figée");
 
         if (complet) series();
-        // ── 3. trajectoire en poussière et barre de charge (10/11, 6e tour), vue imposée à chaque capture :
-        //    1re personne à mi-charge et pleine charge, 3e personne (épaule) à mi-charge et pleine charge, au pied d'un mur à 10 blocs (regard à 18° : à 6°,
-        //    l'arrivée tombe derrière la tête), sous le Byakugan, de nuit → saut_v6_<scène>.png
+        // ── 3. la jauge seule (20/12), vue imposée à chaque capture : 1re personne à mi-charge, 3e personne (épaule)
+        //    pleine charge, sous le Byakugan, de nuit, chakra court → saut_jauge_<scène>.png
         Regles d = Regles.DEFAUT;
         long ms50 = d.chargeMs() / 2;
-        apercu(ms50, 6f, "1p_050", false, RebornCamera.Mode.FIRST);
-        apercu(d.chargeMs(), 4f, "3p_100", false, RebornCamera.Mode.SHOULDER);
-        apercu(d.chargeMs(), 6f, "1p_100", false, RebornCamera.Mode.FIRST);
-        apercu(ms50, 6f, "3p_050", false, RebornCamera.Mode.SHOULDER);
-        pas(1, mc -> mur(mc, true), "mur à 10 blocs");
-        apercu(600, 18f, "mur_10", true, RebornCamera.Mode.SHOULDER);
-        pas(1, mc -> mur(mc, false), "mur retiré");
+        jauge(ms50, 6f, "1p_050", RebornCamera.Mode.FIRST);
+        jauge(d.chargeMs(), 4f, "3p_100", RebornCamera.Mode.SHOULDER);
+        // chakra court : 8 sur 1000, la réserve paie 42 % de charge ; la jauge s'arrête là, crête vermillon
+        pas(1, mc -> { VitalsFeed.update(20, 20, 8, 1000); VitalsHud.lire(mc.player); }, "chakra à 0,8 %");
+        pas(1, mc -> verifie(Math.abs(VitalsMode.chakraPart() - 0.008f) < 1e-4, "part de chakra lue : " + VitalsMode.chakraPart()),
+            "chakra lu");
+        jauge(d.chargeMs(), 4f, "chakra_court", RebornCamera.Mode.SHOULDER);
+        pas(1, mc -> { VitalsFeed.clear(); VitalsHud.lire(mc.player); }, "chakra rendu");
         pas(1, mc -> ByakuganClient.update(true, 50f), "Byakugan ouvert");
         // (le premier passage compile le filtre : il peut se poser après la seconde de fondu)
         attendre(mc -> ByakuganClient.filtreAffiche() && ByakuganClient.niveau() > 0.99f, 100, "fondu du Byakugan");
         pas(1, mc -> verifie(ByakuganClient.filtreAffiche() && ByakuganClient.niveau() > 0.99f, "Byakugan : filtre posé"),
             "Byakugan posé");
-        apercu(ms50, 6f, "byakugan_050", false, RebornCamera.Mode.SHOULDER);
+        jauge(ms50, 6f, "byakugan_050", RebornCamera.Mode.SHOULDER);
         pas(1, mc -> ByakuganClient.update(false, 0f), "Byakugan fermé");
         pas(20, mc -> { }, "fondu de sortie");
         pas(2, mc -> mc.player.connection.sendCommand("time set 18000"), "nuit");
         pas(30, mc -> { }, "nuit tombée");
-        apercu(d.chargeMs(), 4f, "nuit_100", false, RebornCamera.Mode.SHOULDER);
+        jauge(d.chargeMs(), 4f, "nuit_100", RebornCamera.Mode.SHOULDER);
         pas(2, mc -> mc.player.connection.sendCommand("time set 6000"), "jour");
         pas(30, mc -> { }, "jour revenu");
 
@@ -171,6 +202,7 @@ public final class Lot5Debug {
         pas(5, mc -> {
             ChakraJump.debugTouches = null;
             ChakraJump.debugServeur = null;
+            ChakraJump.debugDirection = null;
             ChakraJump.horloge = Util::getMillis;
             ChakraJump.INSTANCE.oublierServeur();
             SautHud.banc = false;
@@ -199,8 +231,50 @@ public final class Lot5Debug {
         // tourner sans que l'image arrive dans la cible lue par la capture (au 09/11, saut_charge_100 était la copie
         // exacte de saut_charge_058, filet à 58 % compris)
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
-            net.minecraft.resources.Identifier.fromNamespaceAndPath("reborn-hud", "lot5-banc"), (g, dt) -> images++);
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("reborn-hud", "lot5-banc"), (g, dt) -> image(dt));
     }
+
+    /* ================================================================ caméra, image par image */
+
+    /** Distance caméra-yeux de la dernière image rendue (même instant d'interpolation que la caméra). */
+    private static double dCam = -1;
+    private static long camNanos;
+    /** Série caméra : suivi des écarts d'une image à l'autre, et le pire dépassement de la vitesse permise (≤ 0 = fluide). */
+    private static boolean suivreCam;
+    private static double sautCamMax;
+    private static String sautCamOu = "";
+    /**
+     * Vitesse de la distance au plus, en blocs par seconde : le lissage de {@code RebornCamera} va au plus à
+     * {@code RECUL_VOL / 0,30 s} (16,7) ; au-delà, c'est un saut d'image.
+     */
+    private static final double VITESSE_CAM_MAX = 20.0;
+
+    private static void image(net.minecraft.client.DeltaTracker dt) {
+        images++;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.gameRenderer.mainCamera() == null) return;
+        double d = mc.gameRenderer.mainCamera().position().distanceTo(mc.player.getEyePosition(dt.getGameTimeDeltaPartialTick(true)));
+        long n = System.nanoTime();
+        if (suivreCam && dCam >= 0) {
+            double s = (n - camNanos) / 1.0e9;
+            double exces = Math.abs(d - dCam) - (VITESSE_CAM_MAX * s + 0.08);
+            if (exces > sautCamMax) {
+                sautCamMax = exces;
+                sautCamOu = String.format(Locale.ROOT, "%.3f → %.3f en %.0f ms, phase %s", dCam, d, s * 1000, ChakraJump.INSTANCE.phase());
+            }
+        }
+        dCam = d;
+        camNanos = n;
+    }
+
+    /** Recul de la caméra épaule au-delà du réglage, sur la dernière image (épaule et hauteur retirées de la distance). */
+    private static double reculMesure() {
+        RebornCamera c = RebornCamera.INSTANCE;
+        double e = c.rightMagnitude(), u = c.upOffset() + c.landImpact();
+        return Math.sqrt(Math.max(0, dCam * dCam - e * e - u * u)) - c.distance();
+    }
+
+    private static String recul() { return String.format(Locale.ROOT, "recul %.2f bloc(s), caméra à %.2f des yeux", reculMesure(), dCam); }
 
     /** Images rendues (couche HUD du banc), et leur nombre à la fin de l'étape d'avant. */
     private static int images, imagesEtape;
@@ -211,7 +285,7 @@ public final class Lot5Debug {
 
     /* ================================================================ séries */
 
-    /** 1. La charge, filet vide → plein, puis le départ et la réception ; 2. justesse ; GO tardif. */
+    /** 1. La charge, jauge vide → pleine, puis le départ, le vol et la réception ; 2. justesse ; inflexion ; GO tardif. */
     private static void series() {
         // ── 1. la charge ─────────────────────────────────────────────────────────────────────────────────────────
         placer(0, 6f);
@@ -220,29 +294,30 @@ public final class Lot5Debug {
             verifie(ChakraJump.INSTANCE.isCharging(), "la charge démarre au sol");
             verifie(debutSrv >= 0, "le serveur a reçu le début de charge (kind 8)");
             shot(mc, "saut_charge_000");
-        }, "capture filet vide");
+        }, "capture jauge vide");
         charge(300, "saut_charge_025");
         charge(400, "saut_charge_058");
         charge(500, "saut_charge_100");
-        pas(1, mc -> {
-            SautArc a = ChakraJump.INSTANCE.arc();
-            verifie(a.valide() && !a.mur(), String.format(Locale.ROOT, "aperçu plein : %.1f blocs", a.distance()));
-            purDist = SautChargeLoi.portee(ChakraJump.INSTANCE.vitesseApercu(), ChakraJump.INSTANCE.regles());
-            verifie(Math.abs(a.distance() - purDist) <= 1.0,
-                String.format(Locale.ROOT, "à plat, aperçu %.2f contre loi pure %.2f", a.distance(), purDist));
-        }, "aperçu plein");
         relacher("plein, à plat");
+        // le départ : la poussière du sol (rejouée ici comme le plugin la pose). Le corps file à 3 blocs par tick : la
+        // caméra d'épaule, encore au-dessus du point de départ, regarde le sol sous elle un tick après le GO
+        pas(0, mc -> RebornCamera.INSTANCE.initOrientation(0f, 70f), "regard vers le départ");
+        attendre(mc -> ChakraJump.INSTANCE.enVol() && ChakraJump.INSTANCE.volTicks() >= 1, 20, "décollage");
+        pas(0, mc -> shot(mc, "saut_depart"), "capture départ");
         // en vol, la caméra d'épaule, regard à 6°, met l'arrivée droit derrière le corps : le joueur baisse les yeux vers
         // elle (la caméra est libre en vol), l'arrivée passe au-dessus de sa tête à l'écran
         attendre(mc -> ChakraJump.INSTANCE.enVol() && ChakraJump.INSTANCE.volTicks() >= 8, 60, "en vol");
         pas(0, mc -> RebornCamera.INSTANCE.initOrientation(0f, 24f), "regard vers l'arrivée");
         attendre(mc -> ChakraJump.INSTANCE.enVol() && ChakraJump.INSTANCE.volTicks() >= 12, 60, "mi-vol");
-        pas(0, mc -> shot(mc, "saut_vol_58"), "capture en vol");
+        pas(0, mc -> shot(mc, "saut_vol"), "capture en vol");
         atterrir("plein, à plat", true);
-        pas(4, mc -> shot(mc, "saut_reception_58"), "capture réception");
+        pas(1, mc -> shot(mc, "saut_reception"), "capture réception");
+
+        cameraSerie();
 
         // ── 2. justesse : arrivée prédite contre arrivée réelle ───────────────────────────────────────────────────
-        int[][] series = {{135, 6}, {300, 6}, {600, 6}, {900, 6}, {600, -20}, {1200, -28}, {1200, -45}, {900, -60}, {400, -35}};
+        int[][] series = {{135, 6}, {300, 6}, {600, 6}, {900, 6}, {600, -20}, {1200, -28}, {1200, -45}, {900, -60}, {400, -35},
+            {1200, -85}};
         for (int[] s : series) sautMesure(s[0], s[1], s[0] + " ms, visée " + (-s[1]) + "°");
         // un mur à 10 blocs : on tombe à son pied
         pas(1, mc -> mur(mc, true), "mur à 10 blocs");
@@ -252,15 +327,20 @@ public final class Lot5Debug {
         pas(1, mc -> toit(mc, true), "toit");
         sautMesure(600, -20, "600 ms sur le toit");
         pas(1, mc -> toit(mc, false), "toit retiré");
+
+        // ── 3. inflexion : touche droite tenue tout le vol (vers -x, regard au sud), puis touche arrière ──────────────
+        inflexion(new int[] {0, -1}, "touche droite");
+        inflexion(new int[] {-1, 0}, "touche arrière");
+
         // un GO arrivé après la fenêtre du mod (3 s) : non joué, aucune recharge, le serveur est prévenu (il rembourse)
         placer(0, 6f);
         pas(2, mc -> { touches = true; retarderGo = true; goIgnoreRecu = false; }, "Maj + Espace (GO retardé)");
-        pas(2, mc -> { avance(600); ChakraJump.INSTANCE.debugApercu(); }, "charge 600 ms");
+        pas(2, mc -> avance(600), "charge 600 ms");
         pas(1, mc -> { touches = false; }, "relâche, GO retenu");
         pas(3, mc -> avance(3500), "3,5 s sans réponse");
         pas(3, mc -> {
             verifie(goRetarde != null && ChakraJump.INSTANCE.phase() == ChakraJump.Phase.REPOS, "attente close sans réponse");
-            FILE.add(goRetarde);
+            if (goRetarde != null) FILE.add(goRetarde);
             goRetarde = null;
             retarderGo = false;
         }, "GO livré en retard");
@@ -289,23 +369,154 @@ public final class Lot5Debug {
     }
 
     /** Le joueur au départ du couloir, regard au sud, caméra d'épaule inclinée de {@code tangage}. */
-    private static void placer(double mx, float tangage) {
+    private static void placer(double mx, float tangage) { placer(mx, 0, tangage); }
+
+    /** Pareil, {@code dz} blocs plus loin dans le couloir. */
+    private static void placer(double mx, int dz, float tangage) {
         pas(1, mc -> {
             touches = false;
             CooldownState.INSTANCE.clear();
             mc.player.setDeltaMovement(0, 0, 0);
-            mc.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.2f %d %.2f 0 %.1f", ox + 0.5 - mx, oy, oz + 0.5, tangage));
+            mc.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.2f %d %.2f 0 %.1f", ox + 0.5 - mx, oy, oz + dz + 0.5, tangage));
             camera(mc, cameraVoulue);
             RebornCamera.INSTANCE.initOrientation(0f, tangage);
         }, "au départ");
-        attendre(mc -> mc.player.onGround() && Math.abs(mc.player.getZ() - (oz + 0.5)) < 0.01, 40, "posé au départ");
+        attendre(mc -> mc.player.onGround() && Math.abs(mc.player.getZ() - (oz + dz + 0.5)) < 0.01, 40, "posé au départ");
         pas(6, mc -> RebornCamera.INSTANCE.initOrientation(0f, tangage), "caméra");
+    }
+
+    /** Réglage de distance du joueur avant la série caméra (remis à la fin) ; recul mesuré à la réception. */
+    private static double distanceAvant, reculReception, dVanilla, dMur;
+
+    /**
+     * 1 bis. La caméra épaule pendant le saut chargé (demande du 20/12 : « qu'on se voie plus reculer pour avoir une plus
+     * grande perspective, c'est très proche du joueur »). Réglage imposé à 3,4 blocs (le préréglage par défaut), pleine
+     * charge visée à 6°, départ 10 blocs dans le couloir pour que rien ne soit derrière la caméra. La distance caméra-yeux
+     * est relevée à chaque image ({@link #image}) : elle croît pendant la charge, encore au départ et jusqu'au sommet, reste
+     * grande à la réception, revient en douceur, sans aucun saut d'une image à l'autre ; le réglage lu par les menus
+     * ({@code RebornCamera.distance()}) ne bouge pas. Puis un mur juste derrière le joueur (la caméra reste devant), la
+     * caméra vanilla (rien ne change).
+     */
+    private static void cameraSerie() {
+        RebornCamera cam = RebornCamera.INSTANCE;
+        pas(1, mc -> {
+            distanceAvant = cam.distance();
+            cam.setDistance(3.4);
+            camera(mc, RebornCamera.Mode.SHOULDER);
+        }, "caméra : réglage à 3,4 blocs");
+        placer(0, 10, 6f);
+        // le bond de la série 1 vient de se poser : son recul finit de revenir (constante de temps 0,5 s)
+        attendre(mc -> dCam >= 0 && Math.abs(reculMesure()) < 0.01, 120, "caméra revenue au réglage après le bond d'avant");
+        pas(1, mc -> { suivreCam = true; sautCamMax = 0; sautCamOu = ""; }, "caméra : suivi image par image");
+        pas(10, mc -> {
+            verifie(Math.abs(reculMesure()) < 0.05, "caméra au sol : au réglage, " + recul());
+            shot(mc, "saut_cam_1_sol");
+        }, "capture caméra au sol");
+        pas(2, mc -> { touches = true; }, "Maj + Espace");
+        pas(1, mc -> avance(1200), "charge pleine");
+        // 12 ticks : le recul de charge (1,5 bloc à pleine charge) est presque atteint (constante de temps 0,3 s)
+        pas(12, mc -> {
+            double r = reculMesure();
+            verifie(ChakraJump.INSTANCE.isCharging() && r > 0.9 && r <= RebornCamera.RECUL_CHARGE + 0.05,
+                "caméra pendant la charge : elle recule, " + recul());
+            verifie(cam.distance() == 3.4, "pendant la charge, le réglage lu par les menus reste 3,4 : " + cam.distance());
+            shot(mc, "saut_cam_2_charge");
+        }, "capture caméra charge pleine");
+        relacher("caméra");
+        attendre(mc -> ChakraJump.INSTANCE.enVol() && ChakraJump.INSTANCE.volTicks() >= 1, 20, "décollage");
+        pas(0, mc -> {
+            verifie(reculMesure() > 0.9, "caméra au départ : le recul continue, rien ne revient au réglage, " + recul());
+            shot(mc, "saut_cam_3_depart");
+        }, "capture caméra départ");
+        attendre(mc -> ChakraJump.INSTANCE.enVol() && ChakraJump.INSTANCE.volTicks() >= 2 && mc.player.getDeltaMovement().y <= 0,
+            60, "sommet du vol");
+        pas(0, mc -> {
+            verifie(reculMesure() > RebornCamera.RECUL_CHARGE + 1.0, String.format(Locale.ROOT, "caméra au sommet (tick %d, %.1f blocs au-dessus du départ) : loin, %s",
+                ChakraJump.INSTANCE.volTicks(), mc.player.getY() - depY, recul()));
+            verifie(cam.distance() == 3.4, "en vol, le réglage lu par les menus reste 3,4 : " + cam.distance());
+            shot(mc, "saut_cam_4_sommet");
+        }, "capture caméra sommet");
+        attendre(mc -> ChakraJump.INSTANCE.phase() == ChakraJump.Phase.REPOS && ChakraJump.INSTANCE.finVolMs() >= 0, 260, "réception");
+        pas(0, mc -> {
+            reculReception = reculMesure();
+            double plein = RebornCamera.reculVol(ChakraJump.INSTANCE.chargeGo());
+            verifie("réception".equals(ChakraJump.INSTANCE.finRaison()) && reculReception > plein - 1.0 && reculReception <= plein + 0.05,
+                String.format(Locale.ROOT, "caméra à la réception (après %d ticks de vol) : encore loin (vol plein : %.1f), pas de retour sec, %s",
+                    ChakraJump.INSTANCE.volTicks(), plein, recul()));
+            shot(mc, "saut_cam_5_reception");
+        }, "capture caméra réception");
+        pas(20, mc -> {
+            double r = reculMesure();
+            verifie(r > 0.02 && r < 2.0 && r < reculReception, String.format(Locale.ROOT,
+                "caméra 1 s après la réception : elle revient en douceur (%.2f à la réception), %s", reculReception, recul()));
+            shot(mc, "saut_cam_6_retour");
+        }, "capture caméra retour");
+        pas(50, mc -> {
+            verifie(Math.abs(reculMesure()) < 0.05, "caméra revenue au réglage, " + recul());
+            verifie(sautCamMax <= 0, String.format(Locale.ROOT, "caméra fluide de la charge au retour, aucun à-coup d'une image à l'autre "
+                + "(pire dépassement %.3f bloc%s)", Math.max(0, sautCamMax), sautCamOu.isEmpty() ? "" : " : " + sautCamOu));
+            suivreCam = false;
+        }, "bilan caméra");
+
+        // un mur à 1,5 bloc derrière le joueur : la caméra reste devant, au sol comme pendant la charge
+        pas(1, mc -> murDerriere(mc, true), "mur derrière le joueur");
+        placer(0, 10, 6f);
+        pas(6, mc -> {
+            var p = mc.gameRenderer.mainCamera().position();
+            dMur = dCam;
+            verifie(p.z > oz + 9.05 && mc.level.getBlockState(net.minecraft.core.BlockPos.containing(p)).isAir() && reculMesure() < -0.5,
+                String.format(Locale.ROOT, "mur derrière, au sol : caméra devant le mur (z %+.2f, face du mur à +9), %s", p.z - oz, recul()));
+        }, "caméra contre le mur");
+        pas(2, mc -> { touches = true; }, "Maj + Espace");
+        pas(1, mc -> avance(1200), "charge pleine");
+        pas(12, mc -> {
+            var p = mc.gameRenderer.mainCamera().position();
+            verifie(ChakraJump.INSTANCE.isCharging() && p.z > oz + 9.05 && mc.level.getBlockState(net.minecraft.core.BlockPos.containing(p)).isAir()
+                    && Math.abs(dCam - dMur) < 0.3,
+                String.format(Locale.ROOT, "mur derrière, charge pleine : la caméra ne passe pas le mur (z %+.2f, %.2f des yeux contre %.2f au sol)",
+                    p.z - oz, dCam, dMur));
+            shot(mc, "saut_cam_7_mur");
+        }, "capture caméra contre le mur");
+        annulerParEcran("mur");
+        pas(1, mc -> murDerriere(mc, false), "mur retiré");
+
+        // caméra vanilla : le mod n'y touche pas, la charge ne la recule pas
+        pas(1, mc -> camera(mc, RebornCamera.Mode.VANILLA), "caméra vanilla");
+        placer(0, 10, 6f);
+        pas(6, mc -> dVanilla = dCam, "caméra vanilla au sol");
+        pas(2, mc -> { touches = true; }, "Maj + Espace");
+        pas(1, mc -> avance(1200), "charge pleine");
+        pas(12, mc -> verifie(ChakraJump.INSTANCE.isCharging() && Math.abs(dCam - dVanilla) < 0.05,
+                String.format(Locale.ROOT, "caméra vanilla : distance inchangée pendant la charge (%.2f contre %.2f au sol)", dCam, dVanilla)),
+            "caméra vanilla pendant la charge");
+        annulerParEcran("vanilla");
+        pas(1, mc -> {
+            camera(mc, RebornCamera.Mode.SHOULDER);
+            cam.setDistance(distanceAvant);
+        }, "caméra épaule, réglage du joueur remis");
+    }
+
+    /** Un écran ouvert fait tomber la charge (kind 10), puis on le referme. */
+    private static void annulerParEcran(String nom) {
+        pas(2, mc -> mc.setScreenAndShow(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)), "écran ouvert (" + nom + ")");
+        pas(2, mc -> {
+            verifie(ChakraJump.INSTANCE.phase() == ChakraJump.Phase.REPOS && debutSrv < 0, nom + " : charge annulée par l'écran (kind 10)");
+            mc.setScreenAndShow(null);
+            touches = false;
+        }, "écran fermé (" + nom + ")");
+    }
+
+    /** Mur de pierre en travers du couloir, 9 blocs derrière le départ de la série caméra (1,5 bloc derrière les pieds). */
+    private static void murDerriere(Minecraft mc, boolean on) {
+        mc.player.connection.sendCommand(String.format("fill %d %d %d %d %d %d minecraft:%s", ox - 5, oy, oz + 8, ox + 5, oy + 8, oz + 8,
+            on ? "stone_bricks" : "air"));
+        if (!on) regazonner(mc);
     }
 
     private static long cumul;
 
     private static void charge(long ms, String capture) {
-        pas(1, mc -> { avance(ms); cumul += ms; ChakraJump.INSTANCE.debugApercu(); }, "charge +" + ms + " ms");
+        pas(1, mc -> { avance(ms); cumul += ms; }, "charge +" + ms + " ms");
         pas(8, mc -> {
             double attendu = Math.min(1.0, cumul / 1200.0);
             verifie(ChakraJump.INSTANCE.isCharging() && Math.abs(ChakraJump.INSTANCE.charge() - attendu) < 0.01,
@@ -315,18 +526,27 @@ public final class Lot5Debug {
         }, "capture " + capture);
     }
 
+    /** Relâche ; la prédiction est posée au {@code GO} même, dans {@link #tick} ({@link #predire}). */
     private static void relacher(String nom) {
         pas(1, mc -> { touches = false; }, "relâche " + nom);
         attendre(mc -> ChakraJump.INSTANCE.enVol(), 20, "GO reçu");
-        pas(0, mc -> {
-            SautArc a = ChakraJump.INSTANCE.arc();
-            predX = a.x();
-            predY = a.y();
-            predZ = a.z();
-            predDist = a.distance();
-            predMur = a.mur();
-            purDist = SautChargeLoi.portee(ChakraJump.INSTANCE.vitesseApercu(), ChakraJump.INSTANCE.regles());
-        }, "prédiction au GO");
+    }
+
+    /** Au {@code GO} (pieds encore au départ) : l'arc exact du vol sans touche, et la portée de la loi pure. */
+    private static void predire(Minecraft mc) {
+        var p = mc.player;
+        double[] v = ChakraJump.INSTANCE.vitesseGo();
+        ARC.calculer(mc.level, p, p.getX(), p.getY(), p.getZ(), v, ChakraJump.INSTANCE.regles());
+        predX = ARC.x();
+        predY = ARC.y();
+        predZ = ARC.z();
+        predDist = ARC.distance();
+        predMur = ARC.mur();
+        purDist = SautChargeLoi.portee(v, ChakraJump.INSTANCE.regles());
+        depX = p.getX();
+        depY = p.getY();
+        depZ = p.getZ();
+        effetDepart(mc, ChakraJump.INSTANCE.chargeGo());
     }
 
     private static void atterrir(String nom, boolean aPlat) {
@@ -348,33 +568,57 @@ public final class Lot5Debug {
     private static void sautMesure(long ms, float tangage, String nom) {
         placer(0, tangage);
         pas(2, mc -> { touches = true; }, "Maj + Espace");
-        pas(2, mc -> { avance(ms); ChakraJump.INSTANCE.debugApercu(); }, "charge " + ms + " ms");
+        pas(2, mc -> avance(ms), "charge " + ms + " ms");
         relacher(nom);
         atterrir(nom, tangage >= 0 && !nom.contains("mur") && !nom.contains("toit"));
     }
 
     /**
-     * Capture de la trajectoire et de la barre de charge pendant une charge de {@code ms}, vue {@code vue} imposée
-     * (rien ne part : la charge est annulée ensuite). L'arrivée doit égaler celle de la loi pure à plat, ou tomber au pied
-     * du mur (8 à 11 blocs) ; les grains posés sont comptés au journal.
+     * Pleine charge visée à 6°, touches {@code dir} tenues tout le vol. Touche de côté : le bond tourne de
+     * {@link Regles#virageMaxDeg()} exactement, dévie de 2 à 10 blocs du côté voulu et ne va jamais plus loin que la loi
+     * pure ; touche arrière : rien ne tourne, l'arrivée est celle de l'arc.
      */
-    private static void apercu(long ms, float tangage, String scene, boolean auMur, RebornCamera.Mode vue) {
-        String capture = "saut_v6_" + scene;
+    private static void inflexion(int[] dir, String nom) {
+        placer(0, 6f);
+        pas(2, mc -> { touches = true; }, "Maj + Espace");
+        pas(2, mc -> avance(1200), "charge pleine");
+        relacher(nom);
+        pas(0, mc -> direction = dir, "touches tenues : " + nom);
+        attendre(mc -> ChakraJump.INSTANCE.phase() == ChakraJump.Phase.REPOS && ChakraJump.INSTANCE.finVolMs() >= 0, 260, "réception");
+        pas(2, mc -> {
+            direction = null;
+            var p = mc.player;
+            double cote = p.getX() - depX, avance = p.getZ() - depZ, reel = Math.hypot(cote, avance);
+            double tourne = ChakraJump.INSTANCE.virageFait(), max = ChakraJump.INSTANCE.regles().virageMaxDeg();
+            String l = String.format(Locale.ROOT, "%-24s arc %6.2f blocs, réel %6.2f (de côté %+.2f), loi pure %.2f, inflexion %.1f°",
+                "inflexion, " + nom, predDist, reel, cote, purDist, tourne);
+            BILAN.add(l);
+            if (dir[1] != 0) {
+                verifie(Math.abs(tourne - max) < 1e-6 && cote * dir[1] > 2 && Math.abs(cote) < 10 && reel <= purDist + 1.0,
+                    "inflexion légère, jamais plus loin : " + l);
+            } else {
+                verifie(tourne == 0 && Math.hypot(p.getX() - predX, p.getZ() - predZ) <= 1.0, "touche arrière sans effet : " + l);
+            }
+        }, "bilan inflexion " + nom);
+    }
+
+    /**
+     * La jauge seule pendant une charge de {@code ms}, vue {@code vue} imposée (rien ne part : la charge est annulée
+     * ensuite par un écran ouvert).
+     */
+    private static void jauge(long ms, float tangage, String scene, RebornCamera.Mode vue) {
+        String capture = "saut_jauge_" + scene;
         pas(1, mc -> camera(mc, vue), "vue " + vue);
         placer(0, tangage);
         pas(2, mc -> { touches = true; }, "Maj + Espace");
-        pas(4, mc -> { avance(ms); ChakraJump.INSTANCE.debugApercu(); }, "charge " + ms + " ms");
+        pas(4, mc -> avance(ms), "charge " + ms + " ms");
         pas(8, mc -> {
-            SautArc a = ChakraJump.INSTANCE.arc();
-            double pur = SautChargeLoi.portee(ChakraJump.INSTANCE.vitesseApercu(), ChakraJump.INSTANCE.regles());
-            boolean juste = auMur ? a.distance() >= 8 && a.distance() <= 11 : Math.abs(a.distance() - pur) <= 1.0;
-            verifie(a.valide() && juste && SautApercu.ligne() > 0.99f && SautApercu.grains() > 0,
-                String.format(Locale.ROOT, "%s : arrivée à %.1f blocs (%s)%s, charge %.2f, ligne %.2f, grains %d + anneau %d",
-                    capture, a.distance(), auMur ? "attendu 8 à 11" : String.format(Locale.ROOT, "loi pure %.1f", pur),
-                    a.mur() ? ", au pied du mur" : "", ChakraJump.INSTANCE.charge(), SautApercu.ligne(),
-                    SautApercu.grainsLigne(), SautApercu.grains() - SautApercu.grainsLigne()));
+            verifie(ChakraJump.INSTANCE.isCharging(), String.format(Locale.ROOT, "%s : charge %.2f", capture, ChakraJump.INSTANCE.charge()));
             verifie(mc.options.getCameraType().isFirstPerson() == (cameraVoulue == RebornCamera.Mode.FIRST),
                 capture + " : vue " + mc.options.getCameraType() + " (voulue " + cameraVoulue + ")");
+            // 1re personne : le recul du saut ne la touche pas, la caméra reste aux yeux pendant la charge
+            if (vue == RebornCamera.Mode.FIRST) verifie(dCam >= 0 && dCam < 0.05,
+                String.format(Locale.ROOT, "%s : 1re personne, caméra aux yeux pendant la charge (%.3f)", capture, dCam));
             shot(mc, capture);
         }, "capture " + capture);
         pas(2, mc -> { mc.setScreenAndShow(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)); }, "écran ouvert : la charge tombe");
@@ -585,7 +829,7 @@ public final class Lot5Debug {
     private static byte[] regles(Regles r) {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         try (DataOutputStream o = new DataOutputStream(b)) {
-            o.writeByte(1);
+            o.writeByte(2);
             o.writeInt((int) r.chargeMs());
             for (double d : new double[] {r.seuil(), r.vitesseMin(), r.vitessePente(), r.elanMin(), r.elanPente(), r.vyMax(),
                 r.trainee(), r.coutMinPct(), r.coutMaxPct()}) o.writeFloat((float) d);
@@ -593,8 +837,49 @@ public final class Lot5Debug {
             o.writeInt((int) r.rechargeMaxMs());
             o.writeFloat((float) r.porteeMax());
             o.writeFloat((float) r.viseeMaxDeg());
+            o.writeFloat((float) r.virageDegTick());
+            o.writeFloat((float) r.virageMaxDeg());
         } catch (IOException ignored) { }
         return b.toByteArray();
+    }
+
+    /* ================================================================ retour du plugin, rejoué */
+
+    /** Bloc sous les pieds, en texte de commande (herbe du couloir par défaut). */
+    private static String solSous(Minecraft mc, double x, double y, double z) {
+        var pos = net.minecraft.core.BlockPos.containing(x, y - 0.2, z);
+        var st = mc.level.getBlockState(pos);
+        if (st.isAir()) st = mc.level.getBlockState(pos.below());
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString();
+    }
+
+    /** Comme {@code SautCharge.effetDepart} : son du bond, anneau de poussière posé autour des pieds, quelques volutes. */
+    private static void effetDepart(Minecraft mc, double c) {
+        var cn = mc.player.connection;
+        String bloc = solSous(mc, depX, depY, depZ);
+        cn.sendCommand(String.format(Locale.ROOT, "playsound minecraft:entity.breeze.jump player @s %.2f %.2f %.2f 0.55 %.2f",
+            depX, depY, depZ, 0.75 + 0.25 * c));
+        int n = 10 + (int) Math.round(8 * c);
+        double r = 0.8 + 0.2 * c;
+        for (int i = 0; i < n; i++) {
+            double a = 2 * Math.PI * i / n;
+            cn.sendCommand(String.format(Locale.ROOT, "particle minecraft:block{block_state:{Name:\"%s\"}} %.3f %.3f %.3f 0.04 0 0.04 0 1 force",
+                bloc, depX + Math.cos(a) * r, depY + 0.05, depZ + Math.sin(a) * r));
+        }
+        cn.sendCommand(String.format(Locale.ROOT, "particle minecraft:dust_plume %.3f %.3f %.3f 0.35 0.02 0.35 0.02 %d force",
+            depX, depY + 0.1, depZ, 3 + (int) Math.round(3 * c)));
+    }
+
+    /** Comme {@code SautCharge.effetReception} : son de chute du bloc, petite bouffée de sa poussière. */
+    private static void effetReception(Minecraft mc) {
+        var p = mc.player;
+        String bloc = solSous(mc, p.getX(), p.getY(), p.getZ());
+        var cn = p.connection;
+        var st = mc.level.getBlockState(net.minecraft.core.BlockPos.containing(p.getX(), p.getY() - 0.2, p.getZ()));
+        var son = net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.getKey(st.getSoundType().getFallSound());
+        if (son != null) cn.sendCommand(String.format(Locale.ROOT, "playsound %s player @s %.2f %.2f %.2f 0.7 0.85", son, p.getX(), p.getY(), p.getZ()));
+        cn.sendCommand(String.format(Locale.ROOT, "particle minecraft:block{block_state:{Name:\"%s\"}} %.3f %.3f %.3f 0.3 0.02 0.3 0.08 10 force",
+            bloc, p.getX(), p.getY() + 0.05, p.getZ()));
     }
 
     /* ================================================================ outils */
@@ -640,6 +925,8 @@ public final class Lot5Debug {
      * capture fige le rendu un instant, l'image suivante pouvait encore être l'ancienne) ; aucune étape ne passe avant.
      */
     private static void shot(Minecraft mc, String name) {
+        // retours des commandes du banc (son, particules) : hors des captures
+        mc.gui.hud.getChat().clearMessages(false);
         capture = name;
         imagesCapture = images;
     }
@@ -657,6 +944,11 @@ public final class Lot5Debug {
         if (t > 22 && t % 4 == 0) mc.gui.hud.getChat().clearMessages(false);
         byte[] r = FILE.poll();
         if (r != null) ChakraJump.INSTANCE.recevoir(CombatPayload.TYPE_SAUT, r);
+        // GO joué à l'instant (pieds encore au départ) : prédiction et départ ; fin du vol par réception : son et poussière
+        boolean enVol = ChakraJump.INSTANCE.enVol();
+        if (enVol && !enVolAvant && ChakraJump.INSTANCE.volTicks() == 0) predire(mc);
+        if (!enVol && enVolAvant && "réception".equals(ChakraJump.INSTANCE.finRaison())) effetReception(mc);
+        enVolAvant = enVol;
         t++;
         if (capture != null) {
             if (images - imagesCapture >= IMAGES_AVANT_CAPTURE) prendre(mc);

@@ -109,7 +109,7 @@ public final class MovementAnimations {
         {"Pyramide", "run_pyramid.emotecraft"},
     };
 
-    private enum MoveState { NONE, WALK, RUN, SPRINT, NARUTO, POSE, JUMP, CROUCH }
+    private enum MoveState { NONE, WALK, RUN, SPRINT, NARUTO, POSE, JUMP, CROUCH, MUR_ATTENTE }
 
     /** État de détection par joueur (local comme distant). */
     private static final class Tracker {
@@ -132,6 +132,7 @@ public final class MovementAnimations {
     private Animation idlePose;              // pose idle des écrans perso (asset optionnel)
     private Animation jump;                  // anim de saut (jouée en l'air, one-shot)
     private Animation crouch;                // démarche accroupie (sneak + déplacement)
+    private Animation murAttente;            // pose d'attente au mur, genoux un peu fléchis (lot 5, C1b, provisoire)
     private boolean poseActive = false;      // override : joue la pose idle en boucle
     private int selectedWalk = 0;
     private boolean available = false;
@@ -182,6 +183,12 @@ public final class MovementAnimations {
     }
     public boolean hasIdlePose() { return idlePose != null; }
 
+    /** Banc (marche sur les murs) : la pose d'attente au mur est-elle celle que porte ce joueur ? */
+    public boolean murAttenteJouee(AbstractClientPlayer player) {
+        Tracker t = player == null ? null : trackers.get(player.getUUID());
+        return t != null && t.applied == MoveState.MUR_ATTENTE;
+    }
+
     /** Enregistre le layer PAL par avatar + charge les animations. */
     public void register() {
         try {
@@ -199,12 +206,13 @@ public final class MovementAnimations {
             idlePose = load("idle_sit.emotecraft");
             jump = load("jumpanimation.json");
             crouch = load("crouch_ghostface.emotecraft");
+            murAttente = load("mur_attente.json");
 
             RebornPrefs.INSTANCE.ensureLoaded();
             selectedWalk = clamp(RebornPrefs.INSTANCE.walkStyle);
             available = true;
-            LOG.info("démarches : {} styles marche, run={}, naruto={}, jump={}, crouch={} (multi-joueurs)",
-                walkAnims.size(), run != null, narutoRun != null, jump != null, crouch != null);
+            LOG.info("démarches : {} styles marche, run={}, naruto={}, jump={}, crouch={}, mur={} (multi-joueurs)",
+                walkAnims.size(), run != null, narutoRun != null, jump != null, crouch != null, murAttente != null);
         } catch (Throwable t) {
             available = false;
             LOG.warn("PlayerAnimationLib/Emotecraft absent — démarches désactivées ({})", t.toString());
@@ -349,6 +357,7 @@ public final class MovementAnimations {
             case POSE   -> idlePose;
             case JUMP   -> jump;
             case CROUCH -> crouch;
+            case MUR_ATTENTE -> murAttente;
             case NONE   -> null;
         };
         if (anim == null) {
@@ -436,15 +445,17 @@ public final class MovementAnimations {
         }
 
         // Marche sur les murs (lot 5, essai C0) : le corps couché ne touche pas le sol sans être en saut. On lit le
-        // déplacement en 3D (monter le long d'une paroi ne bouge ni X ni Z) et l'on garde marche et course.
+        // déplacement en 3D (monter le long d'une paroi ne bouge ni X ni Z) et l'on garde marche et course. À l'arrêt
+        // (étape C1b) : la pose d'attente, genoux un peu fléchis (provisoire), au lieu du corps raide du jeu.
         if (fr.reborn.hud.mur.MurClient.auMur(player)) {
             if (speed3dSq > MOVE_THRESHOLD_SQ) {
                 t.idleGrace = 0;
                 if (speed3dSq > 0.22 * 0.22 && run != null) return MoveState.RUN;
                 return (!walkAnims.isEmpty() && walkAnims.get(0) != null) ? MoveState.WALK : MoveState.NONE;
             }
-            if (++t.idleGrace >= IDLE_GRACE_TICKS) return MoveState.NONE;
-            return t.applied == MoveState.WALK || t.applied == MoveState.RUN ? t.applied : MoveState.NONE;
+            MoveState arret = murAttente != null ? MoveState.MUR_ATTENTE : MoveState.NONE;
+            if (++t.idleGrace >= IDLE_GRACE_TICKS) return arret;
+            return t.applied == MoveState.WALK || t.applied == MoveState.RUN ? t.applied : arret;
         }
 
         // Saut / en l'air : prioritaire, indépendant du mouvement horizontal.
@@ -532,7 +543,7 @@ public final class MovementAnimations {
             case NARUTO -> C_NARUTO;
             case JUMP   -> C_JUMP;
             case CROUCH -> C_CROUCH;
-            default     -> C_NONE;   // NONE / POSE (POSE n'est jamais émis)
+            default     -> C_NONE;   // NONE / POSE (jamais émis) / MUR_ATTENTE (chaque client la voit de lui-même)
         };
     }
 

@@ -12,17 +12,17 @@ import java.util.List;
 
 /**
  * Arc du saut chargé dans le vrai monde (lot 5, étape A) : le chemin des pieds tick par tick et le point où l'on
- * arrivera, lus par la trajectoire en poussière et son anneau ({@link SautApercu}).
+ * arrivera. Depuis le 20/12, plus montré au joueur (trajectoire et anneau retirés) : seul le banc ({@code Lot5Debug}) s'en
+ * sert, pour vérifier que le vol joué tombe là où la loi le dit (sans touche tenue, donc sans inflexion).
  *
  * <p>Même déplacement que le vol joué par le mod ({@link ChakraJump#volEtape}) : la boîte du joueur avance tick par tick
  * avec la collision du jeu ({@link Entity#collideBoundingBox}), une composante heurtée tombe à zéro (un mur arrête l'avance
  * sur son axe : on glisse et on tombe à son pied), puis gravité et frottements de {@link SautChargeLoi}. L'arrivée est le
  * premier contact du dessous ; l'eau arrête l'arc à sa surface ; un chunk non chargé l'arrête au dernier point connu
- * ({@link #inconnu()} : aucune arrivée n'est inventée, l'aperçu ne montre rien). Toits, plafonds, arbres : la collision
+ * ({@link #inconnu()} : aucune arrivée n'est inventée). Toits, plafonds, arbres : la collision
  * décide, comme pour le corps.
  *
- * <p>Coût : au plus {@value #TICKS} pas de collision par calcul, un calcul tous les 2 ticks au plus et seulement quand la
- * charge, la visée ou la position bougent ; rien hors de la charge et du vol.
+ * <p>Coût : au plus {@value #TICKS} pas de collision par calcul ; aucun calcul en jeu (banc seulement).
  */
 public final class SautArc {
 

@@ -42,6 +42,10 @@ import java.util.function.Predicate;
  * <p>Depuis le 26/11, la corde v3 dessinée par le mod ({@code fr.reborn.hud.corde}) : trois mannequins mis dans la liste
  * des ligotés du client (haut seul, complet, complet sur bras fins) à côté d'un mannequin en v2, une marche, le joueur
  * local ligoté ; captures {@code v3_corde_*.png}. {@code REBORN_STELE_CORDE=corde} ne fait que cette partie.
+ *
+ * <p>Depuis le 27/11, la corde v4 (section octogonale, raccords en onglet, mains liées dans le dos, noeud aux poignets) :
+ * mêmes trois mannequins, sans le mannequin en v2 ; captures {@code v4_corde_*.png}, dont un gros plan des poignets et
+ * du noeud ({@code v4_corde_mains}).
  */
 public final class SteleCordeDebug {
 
@@ -164,39 +168,36 @@ public final class SteleCordeDebug {
     }
 
     /**
-     * Corde v3, dessinée par le mod ({@code fr.reborn.hud.corde}) : de gauche à droite vus de face, C1 haut seul (bras
-     * larges), C2 complet (bras larges), C3 complet (bras fins), C4 la v2 en armure (complet, bras larges) pour
-     * comparer. Les trois premiers sont mis dans la liste des ligotés du client (rien ne part au serveur). Puis C1
-     * marche (téléporté pas à pas : le client anime ses jambes) et le joueur local, visible, se voit ligoté.
+     * Corde v4, dessinée par le mod ({@code fr.reborn.hud.corde}) : de gauche à droite vus de face, C1 haut seul (bras
+     * larges), C2 complet (bras larges), C3 complet (bras fins). Les trois sont mis dans la liste des ligotés du client
+     * (rien ne part au serveur). Puis C1 marche (téléporté pas à pas : le client anime ses jambes) et le joueur local,
+     * visible, se voit ligoté.
      */
     private static void vuesCordeV3() {
-        pas(4, SteleCordeDebug::poserV3, "corde v3 : mannequins ligotés par le mod, v2 à côté");
+        pas(4, SteleCordeDebug::poserV3, "corde v4 : mannequins ligotés par le mod");
         pas(30, SteleCordeDebug::ligoter, "liste des ligotés (client)");
-        pas(30, mc -> System.out.println("[stele] liste des ligotés vide ? " + CordeLigotes.vide()), "fondu de la pose");
-        vue("v3_corde_face", "M", 0, 1.2, 7.6, 0, 1.0, 0, 55);
-        vue("v3_corde_trois_quarts", "M", 4.8, 2.0, 6.0, 0, 1.0, 0, 55);
-        vue("v3_corde_dos", "M", 0, 1.3, -7.6, 0, 1.0, 0, 55);
-        vue("v3_corde_trois_quarts_dos", "M", -4.8, 2.0, -6.0, 0, 1.0, 0, 55);
-        vue("v3_corde_buste_face", "C2", 0, 1.45, 1.6, 0, 1.2, 0, 50);
-        vue("v3_corde_buste_dos", "C2", 0, 1.5, -1.6, 0, 1.25, 0, 50);
-        vue("v3_corde_buste_trois_quarts_dos", "C2", -1.2, 1.7, -1.3, 0, 1.2, 0, 50);
-        vue("v3_corde_profil", "C2", 1.7, 1.2, 0.2, 0, 1.0, 0, 55);
-        vue("v3_corde_jambes", "C2", 0.5, 0.75, 1.6, 0, 0.45, 0, 50);
-        vue("v3_corde_haut_buste_trois_quarts", "C1", -1.3, 1.5, 1.4, 0, 1.2, 0, 50);
-        vue("v3_corde_fins", "C3", -1.3, 1.5, 1.4, 0, 1.2, 0, 50);
-        vue("v3_corde_fins_dos", "C3", 1.2, 1.6, -1.4, 0, 1.2, 0, 50);
-        vue("v3_corde_comparaison", "CMP", 0, 1.4, 4.4, 0, 1.0, 0, 50);
-        vue("v3_corde_comparaison_dos", "CMP", 0, 1.5, -4.4, 0, 1.1, 0, 50);
+        pas(70, mc -> System.out.println("[stele] liste des ligotés vide ? " + CordeLigotes.vide()), "fondu de la pose, fumée dissipée");
+        vue("v4_corde_face", "C2", 0, 1.2, 6.4, 0, 1.0, 0, 55);
+        vue("v4_corde_trois_quarts", "C2", 4.2, 2.0, 5.0, 0, 1.0, 0, 55);
+        vue("v4_corde_dos", "C2", 0, 1.3, -6.4, 0, 1.0, 0, 55);
+        vue("v4_corde_trois_quarts_dos", "C2", -4.2, 2.0, -5.0, 0, 1.0, 0, 55);
+        vue("v4_corde_buste_face", "C2", 0, 1.45, 1.6, 0, 1.2, 0, 50);
+        vue("v4_corde_buste_dos", "C2", 0, 1.5, -1.6, 0, 1.15, 0, 50);
+        vue("v4_corde_buste_trois_quarts_dos", "C2", -1.2, 1.6, -1.3, 0, 1.1, 0, 50);
+        vue("v4_corde_profil", "C2", 1.9, 1.1, 0.05, 0, 0.95, 0.05, 55);
+        vue("v4_corde_mains", "C2", 0.35, 1.05, -1.05, 0, 0.8, -0.3, 42);
+        vue("v4_corde_jambes", "C2", 0.5, 0.75, 1.6, 0, 0.45, 0, 50);
+        vue("v4_corde_haut_buste_trois_quarts", "C1", -1.3, 1.5, 1.4, 0, 1.2, 0, 50);
+        vue("v4_corde_fins", "C3", -1.3, 1.5, 1.4, 0, 1.2, 0, 50);
+        vue("v4_corde_fins_dos", "C3", 1.2, 1.5, -1.4, 0, 1.05, 0, 50);
         // ---- C1 (haut seul) marche vers +z : jambes libres, bras et corde tenus
         pas(2, mc -> {
             cmd(mc, String.format(Locale.ROOT, "tp @e[tag=sc_c1,limit=1] %.3f %d %.3f 0 0", C1.x, oy, C1.z - 1.6));
             marcheTag = "sc_c1";
             marcheReste = 60;
         }, "C1 marche");
-        vue("v3_corde_marche", "C1", -2.6, 1.1, 0.2, 0, 0.9, 0.2, 55);
-        vue("v3_corde_marche_dos", "C1", -1.8, 1.4, -1.6, 0, 1.0, 0.6, 55);
-        // témoin : C4 (v2 en armure, sans pose du mod) reçoit la même démarche sur place
-        vue("v3_corde_marche_temoin", "C4", 2.6, 1.1, 0.2, 0, 0.9, 0.2, 55);
+        vue("v4_corde_marche", "C1", -2.6, 1.1, 0.2, 0, 0.9, 0.2, 55);
+        vue("v4_corde_marche_dos", "C1", -1.8, 1.4, -1.6, 0, 1.0, 0.6, 55);
         pas(30, mc -> cmd(mc, String.format(Locale.ROOT, "tp @e[tag=sc_c1,limit=1] %.3f %d %.3f 0 0", C1.x, oy, C1.z)),
             "C1 revient");
         // ---- le joueur local, visible, ligoté (complet), vu en troisième personne
@@ -209,8 +210,7 @@ public final class SteleCordeDebug {
             joueurFixe = true;
         }, "joueur local ligoté");
         pas(20, mc -> { }, "fondu de la pose du joueur");
-        vue("v3_corde_joueur_local", "J", 1.2, 1.5, 2.4, 0, 1.1, 0, 55);
-        vue("v3_corde_joueur_local_dos", "J", -1.2, 1.6, -2.4, 0, 1.1, 0, 55);
+        vue("v4_corde_joueur_local_dos", "J", -1.2, 1.6, -2.4, 0, 1.1, 0, 55);
         pas(2, mc -> {
             CordeLigotes.retirer(mc.player.getId());
             joueurFixe = false;
@@ -238,10 +238,7 @@ public final class SteleCordeDebug {
                 cmd(mc, "data merge entity @e[tag=" + tags[i] + ",limit=1] {profile:{texture:\"entity/player/wide/steve\",model:\"wide\"}}");
             }
         }
-        mannequin(mc, C4.x, C4.z, 0f, "sc_c4");
-        cmd(mc, "data merge entity @e[tag=sc_c4,limit=1] {profile:{texture:\"entity/player/wide/steve\",model:\"wide\"}}");
-        cmd(mc, "item replace entity @e[tag=sc_c4,limit=1] armor.chest with minecraft:string[minecraft:equippable={slot:\"chest\",asset_id:\"reborn:corde\"}]");
-        cmd(mc, "item replace entity @e[tag=sc_c4,limit=1] armor.legs with minecraft:string[minecraft:equippable={slot:\"legs\",asset_id:\"reborn:corde\"}]");
+        cmd(mc, "kill @e[tag=sc_c4]");
     }
 
     /** Les mannequins C1, C2, C3 du client (les étiquettes ne sont pas envoyées : on les trouve par leur position). */

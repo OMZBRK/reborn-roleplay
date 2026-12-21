@@ -1,9 +1,9 @@
 package fr.reborn.hud.corde;
 
 /**
- * Qui est ligoté, côté client (prototype du 26/11, aucun réseau) : identifiants d'entités et variante. <b>Vide en
- * production</b> : seul le banc {@code SteleCordeDebug} la remplit. Plus tard, un canal du serveur la remplira (état
- * « ligoté » diffusé aux joueurs proches).
+ * Qui est ligoté, côté client : identifiants d'entités et variante. Remplie par le serveur (canal {@code reborn:corde},
+ * {@link CordeCanal}, 20/12 : état « ligoté » de {@code /ligoter} diffusé aux joueurs proches) et par le banc
+ * {@code SteleCordeDebug}.
  *
  * <p>Tableaux fixes de {@value #CAPACITE} places, lus à chaque image par {@link CordeLayer} : une recherche linéaire,
  * aucune allocation ; une liste vide ne coûte qu'un entier lu.

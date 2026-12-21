@@ -252,4 +252,95 @@ class SautChargeLoiTest {
         assertEquals(60.9, aPlat(1), 0.6);
         assertEquals(93.0, auMieux(1)[0], 1.0);
     }
+
+    /* ---------------------------------------------------------------- 20/12 : inflexion en vol, réserve jamais vidée */
+
+    @Test
+    void reglesParDefautDuVirage() {
+        assertEquals(0.8, R.virageDegTick(), 1e-12);
+        assertEquals(10.0, R.virageMaxDeg(), 1e-12);
+    }
+
+    @Test
+    void virerTourneSansChangerLaNorme() {
+        double[] v = {0, 0.4, 3};   // vers +z
+        double n = Math.hypot(v[0], v[2]);
+        // cible à droite (vers -x vu de +z), un tick : 0,8° au plus
+        double tour = SautChargeLoi.virer(v, -1, 0, 10, R);
+        assertEquals(0.8, tour, 1e-9);
+        assertEquals(n, Math.hypot(v[0], v[2]), 1e-12);
+        assertEquals(0.4, v[1], 1e-12);
+        assertTrue(v[0] < 0, "tourne vers la cible : " + v[0]);
+        assertEquals(0.8, Math.toDegrees(Math.atan2(-v[0], v[2])), 1e-9);
+        // reste du budget plus petit que le pas
+        double[] w = {0, 0, 3};
+        assertEquals(0.25, SautChargeLoi.virer(w, 1, 0, 0.25, R), 1e-9);
+        assertTrue(w[0] > 0);
+        // cible presque alignée : on s'arrête sur elle, sans la dépasser
+        double[] u = {0, 0, 3};
+        double cible = Math.toRadians(0.3);
+        assertEquals(0.3, SautChargeLoi.virer(u, Math.sin(cible), Math.cos(cible), 10, R), 1e-9);
+        assertEquals(0, SautChargeLoi.virer(u, Math.sin(cible), Math.cos(cible), 10, R), 1e-9);
+    }
+
+    @Test
+    void virerNeFaitRienHorsDuCone() {
+        double[] v = {0, 0, 3};
+        assertEquals(0, SautChargeLoi.virer(v, 0, -1, 10, R));            // touche arrière : pas de demi-tour
+        assertEquals(0, SautChargeLoi.virer(v, 0, 0, 10, R));             // aucune touche
+        assertEquals(0, SautChargeLoi.virer(v, 1, 0, 0, R));              // budget épuisé
+        assertEquals(0, SautChargeLoi.virer(new double[] {0, 3, 0}, 1, 0, 10, R));   // bond vertical : rien à tourner
+        assertArrayEquals(new double[] {0, 0, 3}, v, 1e-12);
+        // 130° : encore dans le cône
+        double a = Math.toRadians(130);
+        assertEquals(0.8, SautChargeLoi.virer(v, Math.sin(a), Math.cos(a), 10, R), 1e-9);
+    }
+
+    /** Pleine charge à plat, cible tenue sur le côté tout le vol : déviation légère, chemin jamais plus long. */
+    @Test
+    void inflexionLegereEtSurveillanceValable() {
+        double[] v = SautChargeLoi.vitesseDepart(1, 0, 0, R);
+        double vh = Math.hypot(v[0], v[2]);
+        double[] pos = {0, 0, 0};
+        double reste = R.virageMaxDeg(), tourne = 0;
+        int t = 0;
+        for (; t < 400; t++) {
+            pos[0] += v[0];
+            pos[1] += v[1];
+            pos[2] += v[2];
+            double d = Math.hypot(pos[0], pos[2]);
+            assertTrue(d <= SautChargeLoi.distanceAuTick(vh, t + 1, R) + 1e-9, "tick " + t + " : " + d);
+            if (t > 0 && pos[1] <= 0) break;
+            SautChargeLoi.avancerVitesse(v, R);
+            double tour = SautChargeLoi.virer(v, -1, 0, reste, R);
+            reste -= tour;
+            tourne += tour;
+        }
+        assertEquals(R.virageMaxDeg(), tourne, 1e-9);
+        double ecart = -pos[0], avance = pos[2];
+        System.out.printf(java.util.Locale.ROOT, "inflexion pleine charge à plat : %.1f blocs de côté sur %.1f%n", ecart, avance);
+        assertTrue(ecart > 3 && ecart < 9, "déviation : " + ecart);
+        assertTrue(avance > 55, "avance : " + avance);
+    }
+
+    @Test
+    void reserveJamaisVidee() {
+        assertEquals(0.01, SautChargeLoi.CHAKRA_VIDE, 1e-12);
+        assertEquals(0, SautChargeLoi.dispoPct(1, 0));
+        assertEquals(0, SautChargeLoi.dispoPct(0.01, 100));
+        assertEquals(99.98, SautChargeLoi.dispoPct(100, 100), 1e-9);
+        assertTrue(SautChargeLoi.peutDebiter(1, 0.98));
+        assertFalse(SautChargeLoi.peutDebiter(1, 0.995));
+        assertFalse(SautChargeLoi.peutDebiter(0.5, 0.5));
+        // la charge bridée à ce que la réserve paie laisse toujours plus que CHAKRA_VIDE (pas de KO en plein bond)
+        for (double max : new double[] {1, 37, 100, 1000}) {
+            for (int i = 0; i <= 4000; i++) {
+                double courant = max * i / 4000.0;
+                double payable = SautChargeLoi.chargePayable(SautChargeLoi.dispoPct(courant, max), R);
+                if (!SautChargeLoi.suffisante(payable, R)) continue;
+                double cout = SautChargeLoi.coutPct(payable, R) / 100.0 * max;
+                assertTrue(SautChargeLoi.peutDebiter(courant, cout), "réserve " + courant + " / " + max + ", coût " + cout);
+            }
+        }
+    }
 }

@@ -550,6 +550,8 @@ public final class ModeConcentration {
         if (CombatInput.INSTANCE.isBlocking()) return "garde";
         if (Allure.INSTANCE.sprinte()) return "sprint";
         if (NarutoRun.INSTANCE.isActive()) return "course de chakra";
+        // marche sur les murs (lot 5, C1b) : l'accroche ferme le mode, comme sprint, course et dash
+        if (fr.reborn.hud.mur.MurClient.corpsPris) return "mur";
         // saut chargé : la charge et le vol ferment le mode (lot 5, comme le dash)
         if (fr.reborn.hud.combat.ChakraJump.INSTANCE.phase() != fr.reborn.hud.combat.ChakraJump.Phase.REPOS) return "saut chargé";
         return null;

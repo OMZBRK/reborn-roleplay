@@ -5,40 +5,42 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * Ce que le saut chargé (lot 5, étape A) écrit à l'écran : la <b>barre de charge</b> près du réticule, là où l'on regarde,
- * la même en 1re et en 3e personne, et une ligne de texte fine.
+ * Ce que le saut chargé (lot 5, étape A ; refait le 20/12) écrit à l'écran : la <b>jauge de charge</b> près du réticule,
+ * là où l'on regarde, la même en 1re et en 3e personne, et la raison d'un refus. C'est tout : depuis le 20/12 (« juste avoir
+ * le chargement c'est bien »), plus de trajectoire, de cercle d'arrivée ni de texte de portée.
  *
- * <p><b>Barre</b> (6e tour du 10/11) : en pixels d'interface entiers, sans fond ni plaque ; remplie du violet de la
- * poussière ({@link SautApercu#VIOLET}, plus pâle sous le seuil), la piste vide en violet très transparent (pas un gris
+ * <p><b>Jauge</b> (6e tour du 10/11) : en pixels d'interface entiers, sans fond ni plaque ; remplie du violet chakra
+ * ({@link SautApercu#VIOLET}, plus pâle sous le seuil), la piste vide en violet très transparent (pas un gris
  * de plaque), un liseré sombre d'un pixel à faible opacité pour la tenir sur un ciel clair, un repère crème au seuil pris
  * dans l'épaisseur, une crête claire au bout du plein. Jauge <b>verticale fine juste à droite du réticule</b>
  * ({@value #A_L} × {@value #A_H} px, à {@value #A_DX} px du centre), remplie du bas : choisie par le propriétaire le 10/11
  * (« a c'est mieux ») contre un croissant et une règle horizontale, retirés. Elle apparaît en 0,1 s au début de la charge,
  * s'efface en 0,15 s à la relâche.
  *
- * <p>La ligne de texte, au-dessus de la barre d'action, centrée, seulement si elle dit quelque chose : la raison d'un refus
- * en vermillon (1,6 s : « Pas assez de chakra », « Étourdi »…), ou, pendant le geste, « Portée bornée » quand la distance
- * de vue raccourcit le saut, ou « Charge bornée par le chakra » quand la réserve ne paie pas la charge entière.
+ * <p>Quand la réserve ne paie pas toute la charge, la jauge cesse de monter à la part payable et sa crête passe au
+ * vermillon : on voit que tenir plus ne sert à rien, sans texte.
+ *
+ * <p>La ligne de texte, au-dessus de la barre d'action, centrée, seulement pour un refus, en vermillon (1,6 s : « Pas assez
+ * de chakra », « Étourdi »…).
  */
 public final class SautHud {
 
     private static final int AU_DESSUS = 36;
     private static final int VERM = 0xFFE0563C;
     private static final long GO_MS = 450L, REFUS_MS = 1600L;
-    /* barre : plein (violet de la poussière), crête, piste vide, liseré sombre, repère du seuil */
+    /* jauge : plein (violet chakra), crête, piste vide, liseré sombre, repère du seuil */
     private static final int PLEIN = SautApercu.VIOLET, CRETE = 0xD9CCFA, PISTE = SautApercu.VIOLET, LISERE = 0x0E0A18, REPERE = 0xF4E8D2;
     private static final float PISTE_A = 0.22f, LISERE_A = 0.26f, SOUS_SEUIL_A = 0.55f;
     /* jauge verticale (px d'interface) : largeur, hauteur, écart au centre du réticule */
     private static final int A_L = 3, A_H = 24, A_DX = 10;
 
     private static float alpha;
+    /* part payable figée à la dernière image de charge : pendant l'effacement, le chakra déjà débité ne compte plus */
+    private static float payFige = 1f;
     private static long dernierRendu;
-    /* textes mis en cache : aucune chaîne ni aucun Component créés par image (seulement quand le texte change) */
-    private static final net.minecraft.network.chat.Component TXT_CHAKRA = DaKit.inter("Charge bornée par le chakra");
+    /* texte mis en cache : aucune chaîne ni aucun Component créés par image (seulement quand le texte change) */
     private static String txtCache;
     private static net.minecraft.network.chat.Component compCache;
-    private static long porteeCache = Long.MIN_VALUE;
-    private static net.minecraft.network.chat.Component compPortee;
     /** Banc : horloge figée, pas de fondu d'apparition. */
     public static boolean banc;
 
@@ -76,33 +78,22 @@ public final class SautHud {
         if (refus) a *= Math.min(1f, (REFUS_MS - (now - j.refusMs())) / 300f);
         if (a <= 0.01f) return;
 
-        // chakra connu (vitals) : la part payable
-        double payable = 1;
-        float ck = fr.reborn.hud.runtime.VitalsMode.chakraPart();
-        if (ck >= 0) payable = SautChargeLoi.chargePayable(ck * 100.0, j.regles());
+        if (!refus) return;
+        String r = j.refusTexte();
+        if (r == null || r.isEmpty()) return;
+        if (!r.equals(txtCache)) { txtCache = r; compCache = DaKit.inter(r); }
+        int gw = mc.getWindow().getGuiScaledWidth(), gh = mc.getWindow().getGuiScaledHeight();
+        DaKit.inter7o(g, mc.font, compCache, gw / 2f, gh - AU_DESSUS, DaKit.alpha(VERM, a), 1);
+    }
 
-        net.minecraft.network.chat.Component txt = null;
-        int tcol = DaKit.alpha(DaKit.CREME, 0.78f * a);
-        if (refus) {
-            String r = j.refusTexte();
-            if (r != null && !r.isEmpty()) {
-                if (!r.equals(txtCache)) { txtCache = r; compCache = DaKit.inter(r); }
-                txt = compCache;
-            }
-            tcol = DaKit.alpha(VERM, a);
-        } else if ((charge || attente || go) && j.bridePrevu()) {
-            long n = Math.round(j.porteeBorne());
-            if (n != porteeCache) { porteeCache = n; compPortee = DaKit.inter("Portée bornée : " + n + " blocs (distance de vue)"); }
-            txt = compPortee;
-        } else if (go && j.brideChakra()) {
-            txt = TXT_CHAKRA;
-        } else if (charge && ck >= 0 && payable < 0.999 && j.charge() >= payable) {
-            txt = TXT_CHAKRA;
-        }
-        if (txt != null) {
-            int gw = mc.getWindow().getGuiScaledWidth(), gh = mc.getWindow().getGuiScaledHeight();
-            DaKit.inter7o(g, mc.font, txt, gw / 2f, gh - AU_DESSUS, tcol, 1);
-        }
+    /**
+     * Part de charge que la réserve paie (1 = toute), d'après les vitals ; le serveur garde toujours un fond de réserve
+     * ({@link SautChargeLoi#dispoPct}) : le mod, qui ne connaît que la part, le retire comme pour une réserve de 100.
+     */
+    private static float payable(ChakraJump j) {
+        float ck = fr.reborn.hud.runtime.VitalsMode.chakraPart();
+        if (ck < 0) return 1f;
+        return (float) SautChargeLoi.chargePayable(Math.max(0, ck * 100.0 - 0.02), j.regles());
     }
 
     /* ================================================================ barre de charge */
@@ -117,9 +108,15 @@ public final class SautHud {
         if (a <= 0.01f) return;
         ChakraJump j = ChakraJump.INSTANCE;
         float c = Math.max(0f, Math.min(1f, SautApercu.chargeBarre())), seuil = (float) j.regles().seuil();
+        // la réserve ne paie pas plus : la jauge s'arrête là, crête vermillon
+        if (j.phase() == ChakraJump.Phase.CHARGE) payFige = payable(j);
+        float pay = payFige;
+        boolean bornee = c > pay + 1e-4f && pay + 1e-5f >= seuil;
+        if (bornee) c = pay;
         int u = DaKit.echelleGui();
         int cx = mc.getWindow().getGuiScaledWidth() / 2 * u, cy = mc.getWindow().getGuiScaledHeight() / 2 * u;
-        int plein = DaKit.argb(PLEIN, (c + 1e-5f >= seuil ? 1f : SOUS_SEUIL_A) * a), crete = DaKit.argb(CRETE, a),
+        int plein = DaKit.argb(PLEIN, (c + 1e-5f >= seuil ? 1f : SOUS_SEUIL_A) * a),
+            crete = bornee ? DaKit.argb(VERM & 0xFFFFFF, a) : DaKit.argb(CRETE, a),
             piste = DaKit.argb(PISTE, PISTE_A * a), lisere = DaKit.argb(LISERE, LISERE_A * a), repere = DaKit.argb(REPERE, 0.95f * a);
         DaKit.debutPx(g);
         jauge(g, cx, cy, u, c, seuil, plein, crete, piste, lisere, repere);

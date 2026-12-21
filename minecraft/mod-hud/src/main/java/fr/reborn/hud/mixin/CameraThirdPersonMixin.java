@@ -111,7 +111,7 @@ public abstract class CameraThirdPersonMixin {
         if (!cam.isEnabled() || focusedEntity == null) return;
 
         float tickDelta = deltaTracker.getGameTimeDeltaPartialTick(true);
-        double recul = cam.distance(), epaule = cam.rightOffset(), hauteur = cam.upOffset() + cam.landImpact();
+        double recul = cam.distanceVue(), epaule = cam.rightOffset(), hauteur = cam.upOffset() + cam.landImpact();
 
         // Caméra de paroi : même cadrage, dans le repère de la paroi. L'image peut terminer le retour (actif relu).
         if (MurCamera.actif && focusedEntity == mc.player) {

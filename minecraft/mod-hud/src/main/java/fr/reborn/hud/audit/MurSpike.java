@@ -4,12 +4,15 @@ import com.google.gson.JsonObject;
 import fr.reborn.hud.animation.NarutoRun;
 import fr.reborn.hud.camera.RebornCamera;
 import fr.reborn.hud.immersion.PhotoMode;
+import fr.reborn.hud.animation.MovementAnimations;
 import fr.reborn.hud.keybind.HudKeybinds;
+import fr.reborn.hud.keybind.RappelsTouches;
 import fr.reborn.hud.menu.settings.RebornPrefs;
 import fr.reborn.hud.mur.MurCamera;
 import fr.reborn.hud.mur.MurCanal;
 import fr.reborn.hud.mur.MurClient;
 import fr.reborn.hud.mur.MurFace;
+import fr.reborn.hud.mur.MurPas;
 import fr.reborn.hud.mur.MurRendu;
 import fr.reborn.hud.runtime.RebornSession;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -42,7 +45,8 @@ import java.util.function.Supplier;
 /**
  * Banc de la <b>marche sur les murs</b> (lot 5, essai C0 du 23/11, caméra de paroi et passages C1a), <b>inactif en
  * production</b> : {@code REBORN_MUR_SPIKE=1} (monde solo de dev, jamais de serveur ; {@code REBORN_MUR_SPIKE=cam} ne joue
- * que la série de la caméra, {@code REBORN_MUR_SPIKE=coins} que celle des passages). Le serveur intégré n'a pas le plugin :
+ * que la série de la caméra, {@code REBORN_MUR_SPIKE=coins} que celle des passages, {@code REBORN_MUR_SPIKE=pas} que celle des pas,
+ * {@code REBORN_MUR_SPIKE=bond} que celle du bond, 20/12). Le serveur intégré n'a pas le plugin :
  * le serveur ShinobiAbilities est <b>simulé côté client</b> au format du canal {@code reborn:mur} ({@code permis},
  * {@code etat} avec le numéro {@code n} de la demande, {@code refus} avec l'action refusée {@code a}, rendus au tick
  * suivant, comme le réseau ; un {@code face} reçoit un accord, un refus ou rien, selon la série). Les touches sont les vraies ({@code KeyMapping}), le déplacement,
@@ -71,6 +75,18 @@ import java.util.function.Supplier;
  *       (quatre coins sortants, sans battement, puis lâché par le serveur : le corps se relève sans tourner), sommet libre
  *       (un seul {@code lache}, au début, debout sur le toit, face au toit) ;
  *       après chaque virage, {@code P} à 0,9 de la nouvelle paroi, boîte couchée sur elle, cap conservé ;</li>
+ *   <li><b>mobilité</b> (C1b) : permis avec {@code ce}, {@code vm} et {@code vc}, accroche refusée sans course de chakra
+ *       et acceptée avec, vitesses du permis, cercles et sons de pas (vermillon sous 5 % de chakra, bleus pour un
+ *       autre marcheur), rappel « Quitter le mur », concentration refusée, ancre de tête, pose d'attente, ligne de tchat
+ *       réservée au permis forcé du staff ;</li>
+ *   <li><b>pas</b> (C1b) : accroche et marche au-dessus de tapis posés au pied du mur (cercles sur la paroi, son de la
+ *       brique), pas d'un autre marcheur selon la distance (cercle jusqu'à 56 blocs, son jusqu'à 16) ;</li>
+ *   <li><b>bond</b> (20/12) : ruelle de 5 blocs posée pour la série ; élan de la course gardé à l'accroche, descente
+ *       tête la première, tour complet de la caméra autour de la normale à l'arrêt (vue, regard et tête sans saut),
+ *       regard derrière soi, bond et raccroche au mur d'en face sans poussée des touches en vol, Espace aussitôt
+ *       après la raccroche (recharge {@code br} : on reste au mur), bond vers le vide, bond refusé, bond parti alors
+ *       que le serveur avait déjà lâché (refus du bond), touche de course qui quitte sans bond. Le protocole vérifie aussi la bascule partie avec la
+ *       demande et le lâcher sans confirmation en une seconde ; la face nord, la rampe de vitesse ;</li>
  *   <li><b>caméra de paroi</b> (C1a) : roulis d'accroche lissé et plafonné, repère de surface, cadrage du joueur rendu,
  *       regard réel envoyé, roulis défait à la sortie, réglage « Droite » (aucun roulis, touches fixes), 1re personne
  *       passée en épaule puis rendue.</li>
@@ -81,7 +97,9 @@ import java.util.function.Supplier;
  * {@code mur_cam_roulis_1} à {@code _8} (le roulis d'accroche, une image toutes les trois ticks) et
  * {@code mur_cam_<suit|droite>_<monter|longer|descendre>} (touche tenue, depuis le même pied de mur) ;
  * {@code mur_coin_rentrant_1} à {@code _3} et {@code mur_coin_sortant_1} à {@code _3} (trois images de chaque virage, jeu
- * ralenti à 4 ticks par seconde), {@code mur_sommet}, {@code mur_pied} et {@code mur_pied_haut} (milieu de la sortie). Bilans « [mur] OK /
+ * ralenti à 4 ticks par seconde), {@code mur_sommet}, {@code mur_pied} et {@code mur_pied_haut} (milieu de la sortie) ;
+ * {@code mur_rappel}, {@code mur_cercle}, {@code mur_cercle_vermillon} et {@code mur_attente} (C1b) ; {@code mur_tete_premiere},
+ * {@code mur_regard_derriere}, {@code mur_bond_vol} et {@code mur_bond_raccroche} (20/12). Bilans « [mur] OK /
  * ECHEC », puis « [mur] FIN (n échec(s)) » et le jeu se ferme.
  */
 public final class MurSpike {
@@ -140,11 +158,19 @@ public final class MurSpike {
     /**
      * Roulis de la caméra de paroi, mesuré à chaque image et à l'horloge réelle (le repère avance avec le temps des images,
      * pas avec les ticks : un tick de rattrapage ou une capture qui fige une image fausseraient une mesure au tick).
-     * Vitesse la plus forte sur des fenêtres d'au moins {@value #FENETRE_NS} ns ; durées du quart de tour à l'accroche
-     * (jusqu'à 85°) et au retour (jusqu'à 5°), en secondes, négatives tant qu'elles ne sont pas mesurées.
+     * Vitesse la plus forte sur des fenêtres d'au moins {@value #FENETRE_NS} ns. Durées du quart de tour à l'accroche
+     * (jusqu'à 85°) et au retour (jusqu'à 5°), en secondes de <b>temps de caméra</b> ({@link #tempsCamera}), négatives tant
+     * qu'elles ne sont pas mesurées.
      */
     private static final long FENETRE_NS = 100_000_000L;
-    private static long nsFenetre, nsAccroche, nsLache;
+    private static long nsFenetre;
+    /**
+     * Temps de caméra : celui des images, chacune comptée pour {@value #IMAGE_MAX} s au plus, comme {@code MurCamera}
+     * (son {@code DT_MAX}). Un gel du jeu (celui que le banc provoque, ou un PC chargé) ne l'allonge donc pas.
+     */
+    private static final double IMAGE_MAX = 0.05;
+    private static long nsImage;
+    private static double tempsCamera, debutAccroche = -1.0, debutRetour = -1.0;
     private static double roulisFenetre, vitesseRoulisMax, quartAccroche = -1.0, quartRetour = -1.0;
     private static boolean corpsAvant;
     private static CameraType vueAvant;
@@ -162,13 +188,40 @@ public final class MurSpike {
     private static double mx, my, mz;
     private static int mTicks;
     private static Entity voisin;
+    /** Permis rendu par {@link #accrocherEn} : sans bond, sauf pendant la série du bond. */
+    private static final String PERMIS_SIMPLE = "{\"v\":1,\"t\":\"permis\",\"on\":true}";
+    private static String permisAccroche = PERMIS_SIMPLE;
+    /**
+     * Ce que le serveur simulé répond à un bond : « etat » (il lâche, « - »), « refus », ou « lache » (il avait déjà
+     * lâché le joueur pour chakra vide quand le bond est arrivé : « - » puis refus du bond, comme MurTest).
+     */
+    private static String reponseBond = "etat";
+    /** Recharge du bond du serveur simulé (ticks, celle du permis {@code br}) et tick de jeu où elle finit ; tick du banc au dernier bond reçu. */
+    private static final int RECHARGE_BOND = 20;
+    private static long repriseBond = Long.MIN_VALUE / 2;
+    private static int tBondRecu, tAppui;
+    /** Bond : position au départ du vol (x, z), ticks de vol vus. */
+    private static double xBond = Double.NaN, zBond = Double.NaN;
+    private static int ticksBond;
+    /**
+     * Tour de caméra suivi tick par tick : vue et regard du tick d'avant, plus grands pas (degrés), haut le plus loin
+     * de la normale ; tête rendue (lacet par rapport au corps) à chaque image : plus grand écart et plus grand pas.
+     */
+    private static boolean suiviTour;
+    private static Vec3 tourAvant, regardAvant;
+    private static double pasVueMax, pasRegardMax, hautMin, teteMax, pasTeteMax;
+    private static volatile double teteAvant = Double.NaN;
+    /** Ancre de tête du voisin, mesurée dans la couche HUD du banc (l'API se lit pendant l'extraction du HUD). */
+    private static volatile boolean teteVoulue, teteMesuree;
+    private static double teteEcart = Double.NaN;
+    private static String teteQualite = "-";
 
     private MurSpike() {}
 
     public static void init() {
         String banc = System.getenv("REBORN_MUR_SPIKE");
-        boolean complet = "1".equals(banc), coins = "coins".equals(banc);
-        if (!complet && !coins && !"cam".equals(banc)) return;
+        boolean complet = "1".equals(banc), coins = "coins".equals(banc), pas = "pas".equals(banc), bond = "bond".equals(banc);
+        if (!complet && !coins && !pas && !bond && !"cam".equals(banc)) return;
 
         pas(5, mc -> {
             var c = mc.player.connection;
@@ -207,6 +260,7 @@ public final class MurSpike {
             MurRendu.debugCapSortie = c -> CAPS.add((float) c);
             System.out.println("[mur] lumière du ciel au pied du mur : "
                 + mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, new net.minecraft.core.BlockPos(ox, oy, oz + 4)));
+            verifie(MurPas.debugLots == 0, "personne au mur : aucun lot de cercles soumis au rendu (" + MurPas.debugLots + ")");
         }, "serveur simulé");
 
         if (complet) {
@@ -214,9 +268,15 @@ public final class MurSpike {
             faceNord();
             plafond();
             autresFaces();
+            mobilite();
+        }
+        if (complet || pas) {
+            tapis();
+            portee();
         }
         if (complet || coins) passages();
-        if (!coins) camera();
+        if (complet || bond) bond();
+        if (!coins && !pas && !bond) camera();
 
         pas(5, mc -> {
             TENUES.clear();
@@ -225,6 +285,9 @@ public final class MurSpike {
             MurCanal.recevoir("{\"v\":1,\"t\":\"permis\",\"on\":false}");
             MurCanal.debugServeur = null;
             MurRendu.debugCapSortie = null;
+            MurRendu.debugTete = null;
+            MurPas.debugChakraBas = null;
+            NarutoRun.INSTANCE.reset();
             mc.player.connection.sendCommand("tick rate 20");
             if (PhotoMode.INSTANCE.isActive()) PhotoMode.INSTANCE.end(mc);
             mc.debugEntries.setStatus(DebugScreenEntries.ENTITY_HITBOXES, boitesAvant);
@@ -237,6 +300,7 @@ public final class MurSpike {
             c.sendCommand(String.format("fill %d %d %d %d %d %d minecraft:air", ox - 4, oy, oz + 3, ox + 4, oy + 13, oz + 8));
             c.sendCommand(String.format("fill %d %d %d %d %d %d minecraft:air", ox + 9, oy, oz + 1, ox + 9, oy + 5, oz + 1));
             c.sendCommand(String.format("fill %d %d %d %d %d %d minecraft:air", ox - 10, oy, oz, ox - 6, oy + 6, oz + 4));
+            c.sendCommand(String.format("fill %d %d %d %d %d %d minecraft:air", ox - 4, oy, oz + 14, ox + 4, oy + 11, oz + 14));
             c.sendCommand("gamerule advance_time true");
             if (heure >= 0) c.sendCommand("time set " + heure);
             c.sendCommand(pluie ? "weather rain" : "weather clear");
@@ -256,12 +320,16 @@ public final class MurSpike {
             net.minecraft.resources.Identifier.fromNamespaceAndPath("reborn-hud", "mur-banc"), (g, dt) -> {
                 images++;
                 mesureRoulis();
+                mesureTete();
             });
     }
 
     /* ================================================================ séries */
 
-    /** Rien sans permis ; format ; abandon après une seconde ; réponse tardive rendue ; refus. */
+    /**
+     * Rien sans permis ; format ; la bascule part avec la demande (20/12) ; lâché sans confirmation en une seconde ;
+     * réponse tardive ; refus ; écho d'un lâcher avant la confirmation.
+     */
     private static void protocole() {
         placer(MurFace.N, 0.5);
         pas(1, mc -> tenir(Touche.AVANT), "poussée contre le mur, sans permis");
@@ -275,9 +343,10 @@ public final class MurSpike {
             MurCanal.recevoir("{\"v\":2,\"t\":\"permis\",\"on\":true}");
             verifie(!MurClient.permis(), "message d'une autre version ignoré");
             MurCanal.recevoir("{\"v\":1,\"t\":\"permis\",\"on\":true,\"inconnu\":7}");
-            verifie(MurClient.permis(), "permis reçu (champ inconnu ignoré)");
+            verifie(MurClient.permis() && MurClient.vitesseBond() == 0.0, "permis reçu (champ inconnu ignoré), sans bond");
             reponse = "muet";
             tenir(Touche.AVANT);
+            relacherALAccroche = true;
         }, "permis, serveur muet");
         attendre(mc -> !RECUS.isEmpty(), 20, "demande d'accroche");
         pas(0, mc -> {
@@ -285,44 +354,56 @@ public final class MurSpike {
             verifie(cles(m, "v", "a", "f", "n") && m.get("v").getAsInt() == 1 && "accroche".equals(action(m))
                 && "N".equals(m.get("f").getAsString()) && m.get("n").getAsInt() == MurClient.numero(),
                 "format de la demande, numéro compris : " + m);
-            verifie(MurClient.phase() == MurClient.Phase.ATTENTE && mc.player.getPose() == Pose.STANDING && debout(mc.player),
-                "le mod attend la réponse : rien n'a changé");
+            verifie(MurClient.corpsPris && !MurClient.confirme() && MurClient.phase() == MurClient.Phase.BASCULE,
+                "la bascule part avec la demande, sans attendre la réponse (" + MurClient.phase() + ")");
         }, "demande envoyée");
         pas(26, mc -> {
-            verifie(MurClient.phase() == MurClient.Phase.REPOS && mc.player.getPose() == Pose.STANDING && debout(mc.player),
-                "abandon après 1 s sans réponse : debout, boîte du jeu");
-            verifie(RECUS.size() == 1, "aucune nouvelle demande tant que le joueur pousse (" + RECUS.size() + " message)");
+            JsonObject m = dernier();
+            verifie(!MurClient.corpsPris && MurClient.phase() == MurClient.Phase.REPOS && RECUS.size() == 2
+                && cles(m, "v", "a", "c") && "lache".equals(action(m)) && m.get("c").getAsInt() == 0,
+                "sans confirmation en 1 s : lâché, le lache part (" + RECUS.size() + " messages, " + m + ")");
+        }, "aucune confirmation");
+        attendre(mc -> mc.player.onGround(), 40, "retombé au sol");
+        pas(2, mc -> FILE.add(etat(mc.player.getId(), "N", MurClient.numero())), "la confirmation arrive trop tard");
+        pas(4, mc -> {
+            verifie(RECUS.size() == 2 && !MurClient.corpsPris && mc.player.getPose() == Pose.STANDING && debout(mc.player),
+                "confirmation tardive de la demande lâchée : ignorée, debout (" + RECUS.size() + " messages)");
             FILE.add(etat(mc.player.getId(), "N"));
-        }, "réponse du serveur arrivée trop tard");
+        }, "un état sans numéro arrive");
         pas(4, mc -> {
             JsonObject m = dernier();
-            verifie(RECUS.size() == 2 && cles(m, "v", "a", "c") && "lache".equals(action(m)) && m.get("c").getAsInt() == 0,
-                "réponse tardive rendue au serveur : " + m);
-            verifie(!MurClient.corpsPris && mc.player.getPose() == Pose.STANDING && debout(mc.player), "réponse tardive : toujours debout");
+            verifie(RECUS.size() == 3 && cles(m, "v", "a", "c") && "lache".equals(action(m)) && m.get("c").getAsInt() == 0,
+                "état inattendu hors du mur : rendu au serveur (" + m + ")");
+            verifie(!MurClient.corpsPris && debout(mc.player), "état inattendu : toujours debout");
             TENUES.clear();
-        }, "bilan de la réponse tardive");
+        }, "bilan de l'état inattendu");
 
-        pas(6, mc -> { reponse = "refus"; RECUS.clear(); tenir(Touche.AVANT); }, "nouvelle poussée, le serveur refuse");
+        pas(6, mc -> { reponse = "refus"; RECUS.clear(); tenir(Touche.AVANT); relacherALAccroche = true; }, "nouvelle poussée, le serveur refuse");
         attendre(mc -> !RECUS.isEmpty(), 20, "demande d'accroche");
         pas(4, mc -> {
-            verifie(RECUS.size() == 1 && MurClient.phase() == MurClient.Phase.REPOS && !MurClient.corpsPris && debout(mc.player),
-                "refus : le mod reste debout");
+            verifie(RECUS.size() == 2 && "lache".equals(action(dernier())) && MurClient.phase() == MurClient.Phase.REPOS
+                && !MurClient.corpsPris, "refus : le mod lâche aussitôt et rend son compte (" + RECUS.size() + " messages)");
+            // le refus a pu tomber au tick même de la demande : le banc n'a pas vu le corps au mur, il relâche ici
+            relacherALAccroche = false;
             TENUES.clear();
         }, "bilan du refus");
+        attendre(mc -> mc.player.onGround(), 40, "retombé au sol");
+        pas(2, mc -> verifie(debout(mc.player) && mc.player.getPose() == Pose.STANDING, "refus : debout"), "debout après le refus");
 
-        // avec de la latence, l'écho « - » d'un lache précédent arrive pendant l'attente de la demande suivante
-        pas(6, mc -> { reponse = "muet"; RECUS.clear(); tenir(Touche.AVANT); }, "nouvelle poussée, serveur muet");
+        // avec de la latence, l'écho « - » d'un lache précédent arrive avant la confirmation de la demande suivante
+        pas(6, mc -> { reponse = "muet"; RECUS.clear(); tenir(Touche.AVANT); relacherALAccroche = true; }, "nouvelle poussée, serveur muet");
         attendre(mc -> !RECUS.isEmpty(), 20, "demande d'accroche");
         pas(0, mc -> FILE.add(etat(mc.player.getId(), "-")), "écho d'un lache précédent");
         pas(2, mc -> {
-            verifie(MurClient.phase() == MurClient.Phase.ATTENTE && RECUS.size() == 1 && debout(mc.player),
-                "écho « - » pendant l'attente : la demande tient");
-            relacherALAccroche = true;
-            FILE.add(etat(mc.player.getId(), "N"));
+            verifie(MurClient.corpsPris && !MurClient.confirme() && RECUS.size() == 1,
+                "écho « - » avant la confirmation : la marche tient");
+            FILE.add(etat(mc.player.getId(), "N", MurClient.numero()));
         }, "la vraie réponse arrive");
-        attendre(mc -> MurClient.phase() == MurClient.Phase.MARCHE, 30, "bascule jouée après l'écho");
-        pas(1, mc -> {
-            verifie(MurClient.corpsPris && RECUS.size() == 1, "réponse suivie après l'écho : au mur, rien de rendu au serveur");
+        attendre(mc -> MurClient.confirme(), 10, "confirmation reçue");
+        attendre(mc -> MurClient.phase() == MurClient.Phase.MARCHE, 30, "bascule jouée");
+        pas(30, mc -> {
+            verifie(MurClient.corpsPris && MurClient.confirme() && RECUS.size() == 1,
+                "confirmée après l'écho : toujours au mur au-delà d'une seconde, rien de rendu au serveur");
             reponse = "etat";
             RECUS.clear();
             tenir(Touche.SAUT);
@@ -335,9 +416,7 @@ public final class MurSpike {
     /** La marche complète sur la face nord, ses mesures et les captures de cadrage. */
     private static void faceNord() {
         MurFace f = MurFace.N;
-        pas(2, mc -> mc.player.connection.sendCommand(String.format(Locale.ROOT,
-            "summon minecraft:mannequin %.2f %d %.2f {NoGravity:1b,immovable:1b,pose:\"swimming\",Rotation:[0f,0f]}",
-            ox - 1.5, oy + 9, oz + 6 - MurClient.DISTANCE)), "mannequin posé sur le mur (un autre joueur)");
+        pas(2, MurSpike::poserMannequin, "mannequin posé sur le mur (un autre joueur)");
         attendre(mc -> (voisin = trouver(mc, Mannequin.class)) != null, 40, "mannequin connu du client");
 
         accrocher(f, 0.5);
@@ -354,15 +433,35 @@ public final class MurSpike {
         attendre(mc -> MurCamera.roulis() > 89.9, 60, "la paroi est devenue le sol (roulis de 90°)");
 
         // vitesses : orbite face au mur, « avant » monte tout droit
-        pas(2, mc -> { orbite(f, 0, 0); tenir(Touche.AVANT); mesure(mc); }, "montée en marche");
-        pendant(20, mc -> {
+        // la rampe : environ 0,25 s pour partir, 0,15 s pour s'arrêter (20/12)
+        pas(2, mc -> { orbite(f, 0, 0); tenir(Touche.AVANT); mesure(mc); }, "rampe : départ");
+        pendant(1, mc -> {
+            double v = MurClient.vitesseParoi();
+            verifie(v > 0.1 && v < 1.0, String.format(Locale.ROOT, "rampe : %.2f blocs/s au 1er tick (ni arrêt ni allure pleine)", v));
+        }, "1 tick", false);
+        pendant(6, mc -> {
+            double v = MurClient.vitesseParoi();
+            verifie(Math.abs(v - 3.2) < 1e-6, String.format(Locale.ROOT, "rampe : %.3f blocs/s au 6e tick (3,2)", v));
+            TENUES.clear();
+            mesure(mc);
+        }, "6 ticks");
+        pendant(1, mc -> {
+            double v = MurClient.vitesseParoi();
+            verifie(v > 0.5 && v < 3.0, String.format(Locale.ROOT, "rampe : %.2f blocs/s un tick après le relâcher", v));
+        }, "1 tick", false);
+        pendant(4, mc -> verifie(MurClient.vitesseParoi() == 0.0, "rampe : arrêt en moins de 4 ticks"), "4 ticks");
+        pas(2, mc -> { orbite(f, 0, 0); tenir(Touche.AVANT); }, "montée en marche");
+        pas(6, mc -> mesure(mc), "allure atteinte");
+        // 12 ticks : la rampe a déjà monté le corps, la mesure de la course qui suit doit finir sous le sommet
+        pendant(12, mc -> {
             double v = vitesse(mc);
             verifie(Math.abs(v - 3.2) <= 0.16 && Math.abs(mc.player.getX() - mx) < 1e-6 && mc.player.getY() > my,
                 String.format(Locale.ROOT, "marche : %.3f blocs/s vers le haut (3,2 ± 5 %%)", v));
-        }, "20 ticks de marche");
+        }, "12 ticks de marche");
         pas(2, mc -> tenir(Touche.AVANT), "montée");
         pas(3, mc -> shot("mur_monter"), "capture : monter");
-        pas(1, mc -> { tenir(Touche.AVANT, Touche.COURSE); mesure(mc); }, "montée avec la touche de sprint");
+        pas(1, mc -> tenir(Touche.AVANT, Touche.COURSE), "montée avec la touche de sprint");
+        pas(4, mc -> mesure(mc), "allure de course atteinte");
         pendant(15, mc -> {
             double v = vitesse(mc);
             verifie(Math.abs(v - 5.6) <= 0.28, String.format(Locale.ROOT, "course : %.3f blocs/s (5,6 ± 5 %%)", v));
@@ -375,9 +474,9 @@ public final class MurSpike {
             "poussée contre le sommet");
 
         // descendre : le tangage de la caméra ne change pas le sens des touches (55° d'écart, touche tenue)
-        pas(2, mc -> { orbite(f, 0, -25); tenir(Touche.ARRIERE); mesure(mc); }, "descente");
+        pas(2, mc -> { orbite(f, 0, -25); tenir(Touche.ARRIERE); }, "descente");
         pas(3, mc -> orbite(f, 0, 30), "la caméra s'incline (touche tenue)");
-        pas(8, mc -> shot("mur_descendre"), "capture : descendre");
+        pas(8, mc -> { shot("mur_descendre"); mesure(mc); }, "capture : descendre");
         pendant(30, mc -> {
             double v = vitesse(mc);
             verifie(mc.player.getY() < my - 3 && Math.abs(mc.player.getX() - mx) < 1e-6 && Math.abs(v - 3.2) <= 0.16,
@@ -386,11 +485,11 @@ public final class MurSpike {
         }, "30 ticks de descente");
 
         // de côté
-        pas(2, mc -> { orbite(f, 0, 0); tenir(Touche.DROITE); mesure(mc); }, "pas à droite");
-        pendant(10, mc -> verifie((mc.player.getX() - mx) * f.tx > 1.4 && Math.abs(mc.player.getY() - my) < 1e-6,
+        pas(4, mc -> { orbite(f, 0, 0); tenir(Touche.DROITE); mesure(mc); }, "pas à droite");
+        pendant(10, mc -> verifie((mc.player.getX() - mx) * f.tx > 1.1 && Math.abs(mc.player.getY() - my) < 1e-6,
             String.format(Locale.ROOT, "« droite » va à droite sur le mur : %+.2f sur x", mc.player.getX() - mx)), "10 ticks à droite");
-        pas(2, mc -> { tenir(Touche.GAUCHE); mesure(mc); }, "pas à gauche");
-        pendant(10, mc -> verifie((mc.player.getX() - mx) * f.tx < -1.4 && Math.abs(mc.player.getY() - my) < 1e-6,
+        pas(4, mc -> { tenir(Touche.GAUCHE); mesure(mc); }, "pas à gauche");
+        pendant(10, mc -> verifie((mc.player.getX() - mx) * f.tx < -1.1 && Math.abs(mc.player.getY() - my) < 1e-6,
             String.format(Locale.ROOT, "« gauche » va à gauche : %+.2f sur x", mc.player.getX() - mx)), "10 ticks à gauche");
 
         // cinq secondes de marche en boucle : haut, gauche, bas, droite
@@ -410,8 +509,9 @@ public final class MurSpike {
             double paroi = Math.abs(p.getZ() - (oz + 6));
             verifie(Math.abs(paroi - MurClient.DISTANCE) <= 0.01,
                 String.format(Locale.ROOT, "après 5 s de marche, P à %.4f de la paroi (0,9 ± 0,01)", paroi));
-            verifie(Math.abs(p.getX() - depart[0]) < 0.01 && Math.abs(p.getY() - depart[1]) < 0.01,
-                String.format(Locale.ROOT, "boucle fermée : écart %.4f sur x, %.4f sur y", p.getX() - depart[0], p.getY() - depart[1]));
+            // les virages de la rampe arrondissent les angles de la boucle : elle se ferme à quelques dixièmes près
+            verifie(Math.abs(p.getX() - depart[0]) < 0.6 && Math.abs(p.getY() - depart[1]) < 0.6,
+                String.format(Locale.ROOT, "boucle presque fermée (angles arrondis par la rampe) : écart %.4f sur x, %.4f sur y", p.getX() - depart[0], p.getY() - depart[1]));
             verifie(boiteVaut(p, f), "boîte toujours juste après la marche");
         }, "droite");
 
@@ -447,23 +547,23 @@ public final class MurSpike {
         // reste 60°) ; puis le long du mur (90°) : à l'horizontale
         pas(2, mc -> { orbite(f, 0, 0); tenir(Touche.ARRIERE); mesure(mc); }, "descente vers le bas du mur");
         pendant(25, mc -> { }, "25 ticks de descente");
-        pas(2, mc -> { orbite(f, 10, 0); tenir(Touche.AVANT); mesure(mc); }, "regard tourné de 10°");
+        pas(4, mc -> { orbite(f, 10, 0); tenir(Touche.AVANT); mesure(mc); }, "regard tourné de 10°");
         pendant(10, mc -> {
             double du = (mc.player.getX() - mx) * f.tx, dv = mc.player.getY() - my;
             double angle = Math.toDegrees(Math.atan2(du, dv));
             verifie(Math.abs(angle - 10.0) < 0.5,
                 String.format(Locale.ROOT, "aucun cran : regard tourné de 10°, marche à %.2f° de la verticale", angle));
         }, "10 ticks à 10°");
-        pas(2, mc -> { orbite(f, 60, -10); tenir(Touche.AVANT); mesure(mc); }, "de côté");
+        pas(4, mc -> { orbite(f, 60, -10); tenir(Touche.AVANT); mesure(mc); }, "de côté");
         pas(4, mc -> shot("mur_cote"), "capture : de côté");
         pendant(10, mc -> {
             double du = (mc.player.getX() - mx) * f.tx, dv = mc.player.getY() - my;
             double angle = Math.toDegrees(Math.atan2(du, dv));
-            verifie(du > 1.2 && Math.abs(angle - 60.0) < 0.5,
+            verifie(du > 1.0 && Math.abs(angle - 60.0) < 0.5,
                 String.format(Locale.ROOT, "de côté, « avant » suit la visée : %+.2f le long du mur, %+.2f en hauteur (%.2f° de la verticale, visée à 60)",
                     du, dv, angle));
         }, "10 ticks de côté");
-        pas(2, mc -> { reponseFace = "refus"; RECUS.clear(); orbite(f, 90, 0); tenir(Touche.AVANT); mesure(mc); }, "le long du mur (le serveur refusera le coin)");
+        pas(4, mc -> { reponseFace = "refus"; RECUS.clear(); orbite(f, 90, 0); tenir(Touche.AVANT); mesure(mc); }, "le long du mur (le serveur refusera le coin)");
         pas(4, mc -> shot("mur_long"), "capture : le long");
         pendant(50, mc -> {
             verifie(Math.abs(mc.player.getX() - (ox - 4 + MurClient.DEMI)) < 1e-3 && Math.abs(mc.player.getY() - my) < 1e-6
@@ -679,6 +779,298 @@ public final class MurSpike {
     }
 
     /**
+     * <b>La mobilité</b> (étape C1b, cahier §3) : permis avec {@code ce}, {@code vm} et {@code vc} ; sans course de chakra,
+     * aucune accroche tentée ; avec elle, accroche (son et cercle) ; vitesses du permis ; « Quitter le mur [Espace] » dans
+     * les rappels (et plus « Arrêter la course ») ; concentration refusée au mur ; cercle de pas bleu, vermillon sous 5 % de
+     * chakra pour soi, bleu pour un autre marcheur ; ancre de tête d'un marcheur ; pose d'attente à l'arrêt ; pas de ligne
+     * de fin de marche au tchat sous un permis ordinaire, une sous le permis forcé du staff (avec la raison du retrait).
+     */
+    private static void mobilite() {
+        MurFace f = MurFace.N;
+        int[] avant = new int[2];
+        placer(f, 1.5);
+        pas(1, mc -> {
+            TENUES.clear();
+            NarutoRun.INSTANCE.reset();
+            MurCanal.recevoir("{\"v\":1,\"t\":\"permis\",\"on\":true,\"vm\":4.0,\"vc\":6.4,\"ce\":1}");
+            verifie(MurClient.permis() && MurClient.courseExigee() && !MurClient.diagnostic()
+                && Math.abs(MurClient.vitesseMarche() - 4.0) < 1e-9 && Math.abs(MurClient.vitesseCourse() - 6.4) < 1e-9,
+                "permis C1b lu : course exigée, 4,0 et 6,4 blocs/s, permis ordinaire");
+            reponse = "etat";
+        }, "permis C1b (ce = 1, vm = 4,0, vc = 6,4), touches relâchées");
+        pas(4, mc -> { RECUS.clear(); tenir(Touche.AVANT); }, "poussée contre le mur, sans course de chakra");
+        pas(16, mc -> {
+            verifie(mc.player.horizontalCollision, "le joueur pousse bien contre le mur");
+            verifie(RECUS.isEmpty() && MurClient.phase() == MurClient.Phase.REPOS && !MurClient.corpsPris,
+                "course exigée : sans course de chakra, aucune accroche tentée (" + RECUS.size() + " message)");
+            TENUES.clear();
+        }, "bilan sans course");
+        pas(4, mc -> {
+            NarutoRun.INSTANCE.demarrer();
+            avant[0] = MurPas.debugSons;
+            avant[1] = MurPas.debugPas;
+            RECUS.clear();
+            tenir(Touche.AVANT);
+            relacherALAccroche = true;
+        }, "course de chakra lancée, poussée contre le mur");
+        attendre(mc -> MurClient.corpsPris, 30, "accroche en course confirmée");
+        pas(0, mc -> {
+            JsonObject m = RECUS.isEmpty() ? new JsonObject() : RECUS.get(0);
+            verifie(RECUS.size() == 1 && "accroche".equals(action(m)) && "N".equals(m.get("f").getAsString()),
+                "avec la course : une demande d'accroche, confirmée (" + m + ")");
+            verifie(MurPas.debugSons > avant[0] && MurPas.debugPas > avant[1] && MurPas.debugCouleur == MurPas.BLEU,
+                "accroche : son de pas du bloc du mur et un cercle bleu");
+        }, "bilan de l'accroche en course");
+        attendre(mc -> MurClient.phase() == MurClient.Phase.MARCHE, 20, "bascule jouée");
+        pas(4, mc -> {
+            verifie(RappelsTouches.active(RappelsTouches.Rappel.MUR) && !RappelsTouches.active(RappelsTouches.Rappel.COURSE),
+                "rappels : « Quitter le mur [Espace] », plus « Arrêter la course » (la touche de course lâche le mur)");
+            shot("mur_rappel");
+        }, "capture : rappel de touche");
+        // la vitesse du permis, et les pas de la montée
+        pas(2, mc -> {
+            orbite(f, 0, 0);
+            tenir(Touche.AVANT);
+        }, "montée en marche (vm)");
+        pas(6, mc -> {
+            mesure(mc);
+            avant[0] = MurPas.debugSons;
+            avant[1] = MurPas.debugPas;
+        }, "allure atteinte (vm)");
+        pendant(20, mc -> {
+            double v = vitesse(mc);
+            verifie(Math.abs(v - 4.0) <= 0.2, String.format(Locale.ROOT, "vitesse du permis en marche : %.3f blocs/s (4,0 ± 5 %%)", v));
+            int n = MurPas.debugPas - avant[1];
+            verifie(n >= 2 && MurPas.debugSons - avant[0] == n && MurPas.debugCouleur == MurPas.BLEU && MurPas.visibles() >= 1,
+                String.format(Locale.ROOT, "pas sur la paroi : %d cercles bleus et autant de sons en 4 blocs, %d visible(s)", n, MurPas.visibles()));
+        }, "20 ticks de marche", false);
+        pas(1, mc -> tenir(Touche.AVANT, Touche.COURSE), "montée avec la touche de sprint (vc)");
+        pas(4, mc -> mesure(mc), "allure de course atteinte (vc)");
+        pendant(10, mc -> {
+            double v = vitesse(mc);
+            verifie(Math.abs(v - 6.4) <= 0.32, String.format(Locale.ROOT, "vitesse du permis avec la touche de sprint : %.3f blocs/s (6,4 ± 5 %%)", v));
+        }, "10 ticks de course");
+        // la concentration est fermée au mur (la course arrêtée, il ne reste que le mur pour la refuser)
+        pas(2, mc -> {
+            NarutoRun.INSTANCE.reset();
+            String refus = fr.reborn.hud.concentration.ModeConcentration.refusEntree(mc, net.minecraft.util.Util.getMillis());
+            verifie("mur".equals(refus), "concentration refusée au mur : " + refus);
+        }, "concentration au mur");
+        // cercles de pas en longeant le mur (ils restent sur le côté, dans le champ) : capture juste après un pas
+        pas(1, mc -> {
+            orbite(f, 0, 0);
+            tenir(Touche.DROITE);
+            avant[1] = MurPas.debugPas;
+        }, "le long du mur, à droite");
+        attendre(mc -> MurPas.debugPas >= avant[1] + 2, 40, "deux pas le long du mur");
+        pas(0, mc -> shot("mur_cercle"), "capture : cercle de pas");
+        pas(2, mc -> {
+            verifie(MurPas.debugCouleur == MurPas.BLEU && MurPas.visibles() >= 1 && MurPas.debugLots > 0,
+                "cercles de pas bleus le long du mur (" + MurPas.visibles() + " visible(s))");
+            TENUES.clear();
+        }, "bilan des cercles bleus");
+        // chakra sous 5 % : le cercle du marcheur local passe au vermillon
+        pas(4, mc -> {
+            MurPas.debugChakraBas = true;
+            tenir(Touche.GAUCHE);
+            avant[1] = MurPas.debugPas;
+        }, "le long du mur, à gauche, chakra sous 5 %");
+        attendre(mc -> MurPas.debugPas >= avant[1] + 2, 40, "deux pas, chakra sous 5 %");
+        pas(0, mc -> shot("mur_cercle_vermillon"), "capture : cercle vermillon");
+        pas(2, mc -> {
+            verifie(MurPas.debugCouleur == MurPas.VERMILLON, "chakra sous 5 % : cercle vermillon (" + (MurPas.debugPas - avant[1]) + " pas)");
+            TENUES.clear();
+        }, "bilan du cercle vermillon");
+        // un autre marcheur (le mannequin) : ses pas sont posés par ce client, toujours en bleu
+        pas(2, mc -> {
+            if (voisin != null) FILE.add(etat(voisin.getId(), "N"));
+        }, "le voisin revient sur le mur");
+        pas(10, mc -> avant[1] = MurPas.debugPas, "voisin couché");
+        for (int i = 0; i < 16; i++) {
+            pas(1, mc -> mc.player.connection.sendCommand("tp @e[type=minecraft:mannequin,limit=1,sort=nearest] ~ ~-0.25 ~"),
+                "le voisin descend");
+        }
+        pas(4, mc -> verifie(voisin != null && MurPas.debugPas > avant[1] && MurPas.debugCouleur == MurPas.BLEU,
+            "un autre marcheur : ses pas posés par ce client, en bleu malgré notre chakra bas (" + (MurPas.debugPas - avant[1]) + " pas)"),
+            "bilan des pas du voisin");
+        // ancre de tête du voisin : celle captée au rendu, puis la formule seule (un corps qui n'est pas dessiné)
+        pas(1, mc -> { teteVoulue = true; teteMesuree = false; }, "ancre de tête du voisin");
+        attendre(mc -> teteMesuree, 20, "ancre de tête mesurée");
+        pas(0, mc -> {
+            verifie(voisin != null && teteEcart < 0.2,
+                String.format(Locale.ROOT, "ancre de tête du voisin au mur (%s) : à %.3f de P + 0,3 haut + 0,74 n", teteQualite, teteEcart));
+            fr.reborn.hud.anchor.TeteAncre.debugEstimer = true;
+            teteVoulue = true;
+            teteMesuree = false;
+        }, "ancre de tête du voisin, formule seule");
+        attendre(mc -> teteMesuree, 20, "ancre de tête estimée mesurée");
+        pas(0, mc -> {
+            fr.reborn.hud.anchor.TeteAncre.debugEstimer = false;
+            verifie(voisin != null && teteEcart < 0.2 && "ESTIMEE".equals(teteQualite),
+                String.format(Locale.ROOT, "ancre de tête estimée du voisin au mur (%s) : à %.3f de P + 0,3 haut + 0,74 n", teteQualite, teteEcart));
+            if (voisin != null) FILE.add(etat(voisin.getId(), "-"));
+            MurPas.debugChakraBas = null;
+        }, "bilan de l'ancre de tête");
+        // pose d'attente : immobile, genoux un peu fléchis ; vue de côté par la caméra libre (le voisin est descendu).
+        // Quelques pas de montée d'abord : le corps regarde le haut de la paroi, la caméra le long du mur le voit de profil.
+        pas(1, mc -> { orbite(f, 0, 0); tenir(Touche.AVANT); }, "quelques pas de montée");
+        pas(6, mc -> TENUES.clear(), "arrêt, le corps tourné vers le haut de la paroi");
+        pas(16, mc -> verifie(MovementAnimations.INSTANCE.murAttenteJouee(mc.player),
+            "pose d'attente au mur, à l'arrêt"), "immobile au mur");
+        pas(2, mc -> orbite(f, 90, 8), "regard le long de la paroi");
+        pas(8, mc -> PhotoMode.INSTANCE.begin(mc), "caméra libre, vue de côté");
+        pas(10, mc -> shot("mur_attente"), "capture : pose d'attente");
+        pas(2, mc -> { PhotoMode.INSTANCE.end(mc); orbite(f, 0, 0); }, "retour à la caméra du joueur");
+        pas(2, mc -> { RECUS.clear(); tenir(Touche.SAUT); }, "Espace");
+        pas(2, mc -> TENUES.clear(), "Espace relâchée");
+        attendre(mc -> MurClient.phase() == MurClient.Phase.REPOS, 20, "sortie jouée");
+        pas(0, mc -> verifie(MurClient.derniereLigne() == null, "permis ordinaire : aucune ligne de fin de marche au tchat"),
+            "bilan du tchat (permis ordinaire)");
+        attendre(mc -> mc.player.onGround(), 80, "retombé au sol");
+
+        // le permis forcé du staff (d = 1, sans course exigée) : la ligne de fin de marche au tchat, avec la raison
+        placer(f, 1.5);
+        pas(1, mc -> {
+            MurCanal.recevoir("{\"v\":1,\"t\":\"permis\",\"on\":true,\"vm\":3.2,\"vc\":5.6,\"ce\":0,\"d\":1}");
+            verifie(MurClient.diagnostic() && !MurClient.courseExigee(), "permis forcé du staff lu (d = 1, ce = 0)");
+        }, "permis forcé du staff");
+        pas(4, mc -> { RECUS.clear(); tenir(Touche.AVANT); relacherALAccroche = true; }, "poussée sans course");
+        attendre(mc -> MurClient.phase() == MurClient.Phase.MARCHE, 40, "accroche sans course (permis forcé)");
+        pas(4, mc -> MurCanal.recevoir("{\"v\":1,\"t\":\"permis\",\"on\":false,\"r\":\"Plus de chakra.\"}"),
+            "permis retiré avec sa raison");
+        pas(3, mc -> {
+            String l = MurClient.derniereLigne();
+            verifie(!MurClient.corpsPris && l != null && l.contains("Plus de chakra."),
+                "permis forcé : ligne de fin de marche au tchat, avec la raison du retrait (" + l + ")");
+        }, "bilan du tchat (permis forcé)");
+        attendre(mc -> mc.player.onGround(), 80, "retombé au sol");
+    }
+
+    /**
+     * <b>Tapis au pied du mur</b> : debout sur un tapis, le pied du marcheur tombe dans la case du tapis. Le cercle de
+     * l'accroche et ceux de la marche le long du mur doivent rester sur la paroi, le son être celui de la brique.
+     */
+    private static void tapis() {
+        MurFace f = MurFace.N;
+        int[] compte = new int[3];   // pas au départ, dernier pas jugé, pas hors de la paroi
+        Predicate<Minecraft> surParoi = mc -> Math.abs(MurPas.debugZ - (oz + 6 - 0.015)) < 1e-2
+            && MurPas.debugBloc != null && MurPas.debugBloc.is(net.minecraft.world.level.block.Blocks.BRICKS);
+        pas(4, mc -> {
+            TENUES.clear();
+            NarutoRun.INSTANCE.reset();
+            var c = mc.player.connection;
+            c.sendCommand(String.format("fill %d %d %d %d %d %d minecraft:white_carpet", ox - 3, oy, oz + 5, ox + 2, oy, oz + 5));
+            mc.player.setDeltaMovement(0, 0, 0);
+            c.sendCommand(String.format(Locale.ROOT, "tp @s %.3f %.3f %.3f %.1f 0", ox + 1.5, oy + 0.5, oz + 6 - 0.3, f.lacet));
+            orbite(f, 0, 0);
+        }, "tapis au pied de la face N");
+        attendre(mc -> mc.player.onGround() && Math.abs(mc.player.getY() - (oy + 0.0625)) < 1e-3
+            && Math.abs(mc.player.getX() - (ox + 1.5)) < 0.01, 40, "posé sur le tapis");
+        // le permis quelques ticks avant la poussée : après un lâcher, le mod attend de voir les touches relâchées, permis en main
+        pas(1, mc -> {
+            MurCanal.recevoir("{\"v\":1,\"t\":\"permis\",\"on\":true}");
+            reponse = "etat";
+        }, "permis rendu, touches relâchées");
+        pas(4, mc -> {
+            RECUS.clear();
+            compte[0] = MurPas.debugPas;
+            tenir(Touche.AVANT);
+            relacherALAccroche = true;
+        }, "poussée depuis le tapis");
+        attendre(mc -> MurClient.phase() == MurClient.Phase.MARCHE, 50, "accroche depuis le tapis, bascule jouée");
+        pas(0, mc -> verifie(MurPas.debugPas == compte[0] + 1 && surParoi.test(mc),
+            String.format(Locale.ROOT, "accroche depuis un tapis : cercle à %.3f de la paroi, son de %s (%s, %d demande(s), P %+.3f %+.4f %+.3f, contre le mur : %b)",
+                oz + 6 - MurPas.debugZ, MurPas.debugBloc, MurClient.phase(), RECUS.size(), mc.player.getX() - ox,
+                mc.player.getY() - oy, mc.player.getZ() - oz, mc.player.horizontalCollision)), "bilan de l'accroche depuis le tapis");
+        pas(2, mc -> {
+            orbite(f, 0, 0);
+            compte[0] = compte[1] = MurPas.debugPas;
+            tenir(Touche.DROITE);
+        }, "le long du mur, au-dessus des tapis");
+        attendre(mc -> {
+            if (MurPas.debugPas != compte[1]) {
+                compte[1] = MurPas.debugPas;
+                if (!surParoi.test(mc)) compte[2]++;
+            }
+            return compte[1] >= compte[0] + 3;
+        }, 60, "trois pas au-dessus des tapis");
+        pas(0, mc -> {
+            verifie(compte[2] == 0 && Math.abs(mc.player.getY() - (oy + 0.6625)) < 1e-3,
+                String.format(Locale.ROOT, "pas au-dessus des tapis (P %+.4f) : %d pas, %d hors de la paroi ou au son du tapis",
+                    mc.player.getY() - oy, compte[1] - compte[0], compte[2]));
+            tenir(Touche.SAUT);
+        }, "bilan des pas au-dessus des tapis, Espace");
+        pas(2, mc -> TENUES.clear(), "Espace relâchée");
+        attendre(mc -> MurClient.phase() == MurClient.Phase.REPOS, 20, "sortie jouée");
+        attendre(mc -> mc.player.onGround(), 80, "retombé au sol");
+        pas(2, mc -> mc.player.connection.sendCommand(String.format("fill %d %d %d %d %d %d minecraft:air",
+            ox - 3, oy, oz + 5, ox + 2, oy, oz + 5)), "tapis retirés");
+    }
+
+    /**
+     * <b>Portée des pas d'un autre marcheur</b> : le mannequin descend quatre blocs sur la face nord, vu de près, puis
+     * d'une trentaine de blocs (cercles sans son), puis de plus de 56 blocs (ni cercle ni son).
+     */
+    private static void portee() {
+        int[] avant = new int[2];
+        pas(2, mc -> {
+            if (voisin == null) poserMannequin(mc);
+        }, "un autre marcheur, s'il n'est pas déjà là");
+        attendre(mc -> voisin != null || (voisin = trouver(mc, Mannequin.class)) != null, 40, "mannequin connu du client");
+        for (int h : new int[] {0, 40, 80}) {
+            pas(4, mc -> {
+                TENUES.clear();
+                orbite(MurFace.N, 0, 0);
+                var c = mc.player.connection;
+                if (h > 0) c.sendCommand(String.format("setblock %d %d %d minecraft:glass", ox, oy + h - 1, oz));
+                c.sendCommand(String.format(Locale.ROOT, "tp @s %.3f %d %.3f %.1f 0", ox + 0.5, oy + h, oz + 0.5, MurFace.N.lacet));
+                deplacerVoisin(mc, 9.0);
+            }, "spectateur " + h + " blocs au-dessus du sol");
+            attendre(mc -> mc.player.onGround() && Math.abs(mc.player.getY() - (oy + h)) < 1e-3 && voisin != null
+                && Math.abs(voisin.getY() - (oy + 9)) < 0.01, 60, "spectateur et voisin en place");
+            pas(4, mc -> { if (voisin != null) FILE.add(etat(voisin.getId(), "N")); }, "le voisin revient sur le mur");
+            pas(12, mc -> {
+                avant[0] = MurPas.debugSons;
+                avant[1] = MurPas.debugPas;
+            }, "voisin couché");
+            for (int i = 1; i <= 16; i++) {
+                double y = 9.0 - 0.25 * i;
+                pas(1, mc -> deplacerVoisin(mc, y), "le voisin descend");
+            }
+            pas(6, mc -> {
+                int n = MurPas.debugPas - avant[1], s = MurPas.debugSons - avant[0];
+                double d = voisin == null ? Double.NaN : mc.gameRenderer.mainCamera().position().distanceTo(voisin.position());
+                boolean suivi = voisin != null && MurClient.auMur(voisin) && Math.abs(voisin.getY() - (oy + 5)) < 0.1;
+                boolean juste = switch (h) {
+                    case 0 -> d < 16 && n >= 2 && s == n;
+                    case 40 -> d > 16 && d < 56 && n >= 2 && s == 0;
+                    default -> d > 56 && n == 0 && s == 0;
+                };
+                verifie(suivi && juste, String.format(Locale.ROOT, "pas d'un voisin vu à %.1f blocs : %d cercle(s), %d son(s)", d, n, s));
+                if (voisin != null) FILE.add(etat(voisin.getId(), "-"));
+                if (h > 0) mc.player.connection.sendCommand(String.format("setblock %d %d %d minecraft:air", ox, oy + h - 1, oz));
+                // au sol tout de suite : la série suivante part d'un joueur posé
+                mc.player.connection.sendCommand(String.format("tp @s %d %d %d 0 8", ox, oy, oz));
+            }, "bilan de la portée");
+            attendre(mc -> mc.player.onGround() && Math.abs(mc.player.getY() - oy) < 1e-3, 60, "spectateur au sol");
+        }
+    }
+
+    /** Fait apparaître « un autre joueur » : un mannequin en pose de nage, contre la face nord. */
+    private static void poserMannequin(Minecraft mc) {
+        mc.player.connection.sendCommand(String.format(Locale.ROOT,
+            "summon minecraft:mannequin %.2f %d %.2f {NoGravity:1b,immovable:1b,pose:\"swimming\",Rotation:[0f,0f]}",
+            ox - 1.5, oy + 9, oz + 6 - MurClient.DISTANCE));
+    }
+
+    /** Pose le voisin sur la face nord, {@code h} blocs au-dessus du sol de la scène. */
+    private static void deplacerVoisin(Minecraft mc, double h) {
+        if (voisin == null) return;
+        mc.player.connection.sendCommand(String.format(Locale.ROOT, "tp %s %.3f %.3f %.3f", voisin.getStringUUID(),
+            ox + 1.5, oy + h, oz + 6 - MurClient.DISTANCE));
+    }
+
+    /**
      * <b>Passages</b> (étape C1a, temps 2, cahier §2 et §3), le serveur simulé donnant son accord : coin rentrant contre
      * la cloison puis coin sortant à son bout (deux coins enchaînés, trois images de chaque virage, jeu ralenti), tour
      * complet du tronc de 1 × 1, sommet libre de la face sud. Après chaque virage : {@code P} à 0,9 de la nouvelle paroi,
@@ -815,6 +1207,208 @@ public final class MurSpike {
             "sommet : debout sur le toit, écho du serveur ignoré, aucun lache en trop (" + RECUS.size() + " message)"), "bilan debout sur le toit");
     }
 
+    /**
+     * <b>Bond depuis le mur, élan, tête la première, tour de caméra</b> (20/12) : une ruelle de 5 blocs entre la face sud
+     * et un mur de pierre posé pour la série. Élan de la course gardé à l'accroche (course sans la touche de sprint,
+     * marche après un arrêt) ; descente tête la première (cap à π) ; tour complet de la caméra autour de la normale à
+     * l'arrêt (vue continue, haut toujours sur la normale, corps qui suit le regard, tête dans ses bornes, sans saut
+     * d'une image à l'autre) ; regard derrière soi ; bond vers le mur d'en face et raccroche (aucune poussée des touches
+     * en vol) ; bond vers le vide puis chute ordinaire ; bond refusé par le serveur ; la touche de course quitte sans bond.
+     */
+    private static void bond() {
+        MurFace s = MurFace.S, n = MurFace.N;
+        String permisBond = "{\"v\":1,\"t\":\"permis\",\"on\":true,\"vb\":16,\"br\":" + RECHARGE_BOND + "}";
+        pas(2, mc -> {
+            TENUES.clear();
+            NarutoRun.INSTANCE.reset();
+            mc.player.connection.sendCommand(String.format("fill %d %d %d %d %d %d minecraft:stone", ox - 4, oy, oz + 14, ox + 4, oy + 11, oz + 14));
+            permisAccroche = permisBond;
+            reponseBond = "etat";
+        }, "ruelle : un mur de pierre à 5 blocs de la face sud");
+
+        // ---- l'élan de la course de chakra : la marche part en course, sans la touche de sprint
+        placer(s, 0.5);
+        pas(1, mc -> {
+            MurCanal.recevoir(permisBond);
+            verifie(Math.abs(MurClient.vitesseBond() - 16.0) < 1e-9, "permis avec bond : 16 blocs/s");
+            reponse = "etat";
+            NarutoRun.INSTANCE.demarrer();
+            RECUS.clear();
+            tenir(Touche.AVANT);
+        }, "course de chakra contre la face sud, Z tenue");
+        attendre(mc -> MurClient.phase() == MurClient.Phase.MARCHE, 30, "accroche en course, bascule jouée");
+        pas(0, mc -> mesure(mc), "début de la marche");
+        pendant(10, mc -> {
+            double v = MurClient.vitesseParoi();
+            verifie(RECUS.size() == 1 && Math.abs(v - 5.6) < 1e-6,
+                String.format(Locale.ROOT, "élan gardé : la marche part en course sans la touche de sprint (%.3f blocs/s)", v));
+            NarutoRun.INSTANCE.reset();
+        }, "10 ticks de montée");
+        pas(4, mc -> tenir(Touche.AVANT), "Z après un arrêt");
+        pas(7, mc -> {
+            double v = MurClient.vitesseParoi();
+            verifie(Math.abs(v - 3.2) < 1e-6, String.format(Locale.ROOT, "après un arrêt, l'élan est retombé : marche (%.3f blocs/s)", v));
+            TENUES.clear();
+        }, "bilan de l'élan");
+
+        // ---- descendre tête la première : regard vers le bas du mur, Z
+        pas(4, mc -> { orbite(s, 180, -15); tenir(Touche.AVANT); mesure(mc); }, "tête la première : regard vers le bas du mur, Z");
+        pendant(10, mc -> {
+            MurClient.Etat e = MurClient.etat(mc.player.getId());
+            double ecart = e == null ? 999 : Math.abs(Mth.wrapDegrees(Math.toDegrees(e.cap()) - 180.0));
+            verifie(mc.player.getY() < my - 1.0 && ecart < 5.0,
+                String.format(Locale.ROOT, "descente tête la première : tête à %.1f° du bas du mur, %+.2f en hauteur", ecart, mc.player.getY() - my));
+            shot("mur_tete_premiere");
+        }, "10 ticks de descente", false);
+        pas(2, mc -> TENUES.clear(), "arrêt");
+
+        // ---- tour complet de la caméra autour de la normale, à l'arrêt
+        pas(6, mc -> orbite(s, 0, 0), "regard vers le haut du mur");
+        pas(8, mc -> {
+            suiviTour = true;
+            tourAvant = null;
+            regardAvant = null;
+            pasVueMax = pasRegardMax = teteMax = pasTeteMax = 0.0;
+            hautMin = 1.0;
+            teteAvant = Double.NaN;
+            MurRendu.debugTete = c -> {
+                if (!Double.isNaN(teteAvant)) pasTeteMax = Math.max(pasTeteMax, Math.abs(c - teteAvant));
+                teteAvant = c;
+                teteMax = Math.max(teteMax, Math.abs(c));
+            };
+        }, "tour de caméra : début du suivi");
+        for (int i = 1; i <= 30; i++) {
+            double a = 12.0 * i;
+            pas(1, mc -> orbite(s, a, 0), "tour de caméra, " + (int) a + "°");
+        }
+        pas(8, mc -> {
+            suiviTour = false;
+            MurRendu.debugTete = null;
+            verifie(pasVueMax <= 12.5 && hautMin > 0.999,
+                String.format(Locale.ROOT, "tour de caméra : la vue tourne sans saut (%.1f° par tick au plus, crans de 12°), haut sur la normale (%.4f)",
+                    pasVueMax, hautMin));
+            verifie(pasRegardMax <= 12.5,
+                String.format(Locale.ROOT, "tour de caméra : le regard connu du serveur suit sans se retourner (%.1f° par tick au plus)", pasRegardMax));
+            verifie(teteMax < 79.0 && pasTeteMax < 20.0,
+                String.format(Locale.ROOT, "tour de caméra : la tête reste dans ses bornes (%.1f° au plus, 80 de borne) sans claquer (%.1f° d'une image à l'autre au plus)",
+                    teteMax, pasTeteMax));
+            verifie(MurClient.corpsPris && MurClient.phase() == MurClient.Phase.MARCHE, "tour de caméra : toujours au mur");
+        }, "bilan du tour de caméra");
+        pas(1, mc -> orbite(s, 180, 0), "regard derrière soi (vers le bas du mur)");
+        pas(12, mc -> {
+            MurClient.Etat e = MurClient.etat(mc.player.getId());
+            double ecart = e == null ? 999 : Math.abs(Mth.wrapDegrees(Math.toDegrees(e.cap()) - 180.0));
+            verifie(ecart <= 51.0 && ecart > 30.0,
+                String.format(Locale.ROOT, "regard derrière soi : le corps a suivi jusqu'à %.1f° du regard (50 au plus)", ecart));
+            shot("mur_regard_derriere");
+        }, "bilan du regard derrière soi");
+
+        // ---- bond vers le mur d'en face, raccroche ; en vol, D ne pousse rien
+        pas(2, mc -> orbite(s, 0, -60), "visée vers le mur d'en face (60° hors de la paroi)");
+        // l'orbite est rendue au mod avant le bond : il la tourne vers la direction du bond (le banc ne la reposera plus)
+        pas(10, mc -> { RECUS.clear(); xBond = Double.NaN; orbiteLacet = Double.NaN; tenir(Touche.SAUT); }, "Espace : bond");
+        attendre(mc -> MurClient.phase() == MurClient.Phase.BOND, 5, "le bond part");
+        pas(0, mc -> {
+            JsonObject m = dernier();
+            boolean dir = m.has("d") && m.get("d").isJsonArray() && m.getAsJsonArray("d").size() == 3
+                && Math.abs(m.getAsJsonArray("d").get(0).getAsDouble()) < 0.01
+                && Math.abs(m.getAsJsonArray("d").get(1).getAsDouble() - 0.5) < 0.01
+                && Math.abs(m.getAsJsonArray("d").get(2).getAsDouble() - 0.866) < 0.01;
+            verifie(RECUS.size() == 1 && cles(m, "v", "a", "f", "d", "c", "n") && "bond".equals(action(m)) && "S".equals(m.get("f").getAsString())
+                && dir && m.get("n").getAsInt() == MurClient.numero(), "format du bond, direction de la visée : " + m);
+            verifie(!MurClient.corpsPris && MurClient.enBond && mc.player.getPose() == Pose.STANDING && debout(mc.player),
+                "en vol : debout, boîte du jeu, hors du mur");
+            tenir(Touche.DROITE, Touche.SAUT);
+            shot("mur_bond_vol");
+        }, "bond parti");
+        attendre(mc -> MurClient.corpsPris, 30, "raccroche au mur d'en face");
+        pas(0, mc -> {
+            JsonObject m = dernier();
+            verifie(RECUS.size() == 2 && cles(m, "v", "a", "f", "n", "b") && "accroche".equals(action(m)) && "N".equals(m.get("f").getAsString())
+                && m.get("b").getAsInt() == 1, "raccroche : une demande d'accroche sur la face N, b = 1 (" + m + ")");
+            verifie(Math.abs(mc.player.getX() - xBond) < 0.01 && ticksBond >= 3,
+                String.format(Locale.ROOT, "en vol, D ne pousse pas le corps : écart %.4f sur x, %d ticks de vol", mc.player.getX() - xBond, ticksBond));
+            TENUES.clear();
+        }, "bilan de la raccroche");
+        attendre(mc -> MurClient.phase() == MurClient.Phase.MARCHE, 20, "bascule de la raccroche jouée");
+        pas(1, mc -> {
+            double paroi = (oz + 14) - mc.player.getZ();
+            verifie(MurClient.faceTenue() == n && Math.abs(paroi - MurClient.DISTANCE) < 1e-6 && boiteVaut(mc.player, n) && MurClient.confirme(),
+                String.format(Locale.ROOT, "raccroché sur le mur d'en face : P à %.4f de sa paroi (0,9), boîte couchée, confirmé", paroi));
+            shot("mur_bond_raccroche");
+        }, "bilan de la raccroche");
+        // ---- Espace aussitôt après la raccroche : la recharge du bond court encore, le joueur reste au mur, rien ne part
+        pas(0, mc -> { RECUS.clear(); tAppui = t; tenir(Touche.SAUT); }, "Espace aussitôt après la raccroche");
+        pas(3, mc -> {
+            int depuis = tAppui - tBondRecu;
+            verifie(depuis < RECHARGE_BOND && RECUS.isEmpty() && MurClient.corpsPris && MurClient.phase() == MurClient.Phase.MARCHE,
+                String.format(Locale.ROOT, "Espace pendant la recharge (%d ticks après le bond, %d de recharge) : toujours au mur, rien d'envoyé (%d message)",
+                    depuis, RECHARGE_BOND, RECUS.size()));
+            TENUES.clear();
+        }, "bilan d'Espace pendant la recharge");
+
+        // ---- bond vers le vide (le long du mur, hors de la ruelle) : chute ordinaire jusqu'au sol
+        pas(16, mc -> orbite(n, 90, -15), "visée le long du mur, vers la sortie de la ruelle");
+        pas(8, mc -> { RECUS.clear(); tenir(Touche.SAUT); }, "Espace : bond vers le vide");
+        attendre(mc -> MurClient.phase() == MurClient.Phase.BOND, 5, "le bond part");
+        pas(2, mc -> TENUES.clear(), "Espace relâchée");
+        attendre(mc -> mc.player.onGround() && MurClient.phase() == MurClient.Phase.REPOS, 80, "chute ordinaire jusqu'au sol");
+        pas(4, mc -> verifie(RECUS.size() == 1 && "bond".equals(action(dernier())) && !MurClient.corpsPris && debout(mc.player)
+            && mc.player.getPose() == Pose.STANDING, "bond vers le vide : un seul message, au sol, debout (" + RECUS.size() + " message)"),
+            "bilan du bond vers le vide");
+
+        // ---- bond refusé par le serveur : le vol s'arrête, le corps retombe à son pied
+        accrocher(s, 0.5);
+        pas(1, mc -> { orbite(s, 0, 0); tenir(Touche.AVANT); }, "montée");
+        pas(14, mc -> TENUES.clear(), "arrêt");
+        pas(6, mc -> { orbite(s, 0, -60); reponseBond = "refus"; }, "visée vers le mur d'en face, le serveur refusera");
+        pas(8, mc -> { RECUS.clear(); zBond = mc.player.getZ(); tenir(Touche.SAUT); }, "Espace : bond refusé");
+        // le refus du serveur simulé peut arriver au tick même du bond : on attend le message, pas la phase
+        attendre(mc -> !RECUS.isEmpty(), 5, "le bond part");
+        pas(2, mc -> TENUES.clear(), "Espace relâchée");
+        attendre(mc -> mc.player.onGround() && MurClient.phase() == MurClient.Phase.REPOS, 60, "retombé au sol");
+        pas(2, mc -> {
+            verifie(RECUS.size() == 1 && Math.abs(mc.player.getZ() - zBond) < 1.2 && debout(mc.player),
+                String.format(Locale.ROOT, "bond refusé : le vol s'arrête, retombé à %.2f du départ, rien d'autre d'envoyé", mc.player.getZ() - zBond));
+            reponseBond = "etat";
+        }, "bilan du bond refusé");
+
+        // ---- lâché par le serveur (chakra vide) pendant que le bond voyageait : « - » puis refus du bond, le vol s'arrête
+        accrocher(s, 0.5);
+        pas(1, mc -> { orbite(s, 0, 0); tenir(Touche.AVANT); }, "montée");
+        pas(14, mc -> TENUES.clear(), "arrêt");
+        pas(6, mc -> { orbite(s, 0, -60); reponseBond = "lache"; }, "visée vers le mur d'en face, le serveur aura déjà lâché");
+        pas(8, mc -> { RECUS.clear(); zBond = mc.player.getZ(); tenir(Touche.SAUT); }, "Espace : bond parti avant le lâcher");
+        attendre(mc -> !RECUS.isEmpty(), 5, "le bond part");
+        pas(2, mc -> TENUES.clear(), "Espace relâchée");
+        attendre(mc -> mc.player.onGround() && MurClient.phase() == MurClient.Phase.REPOS, 60, "retombé au sol");
+        pas(2, mc -> {
+            verifie(RECUS.size() == 1 && "bond".equals(action(dernier())) && Math.abs(mc.player.getZ() - zBond) < 2.0 && debout(mc.player)
+                && !MurClient.corpsPris,
+                String.format(Locale.ROOT, "bond après un lâcher du serveur : refusé, le vol s'arrête, retombé à %.2f du départ, rien d'autre d'envoyé",
+                    mc.player.getZ() - zBond));
+            reponseBond = "etat";
+        }, "bilan du bond après un lâcher du serveur");
+
+        // ---- la touche de course de chakra quitte le mur sans bond
+        accrocher(s, 2.5);
+        pas(4, mc -> {
+            RECUS.clear();
+            KeyMapping.click(KeyMappingHelper.getBoundKeyOf(HudKeybinds.COURSE_CHAKRA));
+        }, "touche de course de chakra, permis de bond en main");
+        attendre(mc -> MurClient.phase() == MurClient.Phase.REPOS, 20, "sortie jouée");
+        pas(0, mc -> verifie(RECUS.size() == 1 && "lache".equals(action(dernier())), "la touche de course quitte le mur sans bond"),
+            "bilan de la touche de course");
+        attendre(mc -> mc.player.onGround(), 60, "retombé au sol");
+        pas(2, mc -> {
+            TENUES.clear();
+            NarutoRun.INSTANCE.reset();
+            permisAccroche = PERMIS_SIMPLE;
+            MurCanal.recevoir(PERMIS_SIMPLE);
+            mc.player.connection.sendCommand(String.format("fill %d %d %d %d %d %d minecraft:air", ox - 4, oy, oz + 14, ox + 4, oy + 11, oz + 14));
+        }, "ruelle retirée, permis sans bond");
+    }
+
     /** Espace au mur, puis retour au sol. */
     private static void sortieEspace() {
         pas(1, mc -> tenir(Touche.SAUT), "Espace");
@@ -868,8 +1462,8 @@ public final class MurSpike {
             Camera c = mc.gameRenderer.mainCamera();
             // les huit captures figent des images : la durée n'est jugée qu'à la 1re personne, sans capture (plus bas)
             System.out.println(String.format(Locale.ROOT, "[mur] quart de tour pendant les captures : 85° atteints en %.2f s", quartAccroche));
-            verifie(vitesseRoulisMax <= 105.0,
-                String.format(Locale.ROOT, "roulis plafonné à 100°/s : au plus %.1f°/s sur 100 ms d'horloge", vitesseRoulisMax));
+            verifie(vitesseRoulisMax <= 262.0,
+                String.format(Locale.ROOT, "roulis plafonné à 250°/s : au plus %.1f°/s sur 100 ms d'horloge", vitesseRoulisMax));
             verifie(Math.abs(Mth.wrapDegrees(cam.camYaw() - f.lacet)) < 0.01 && Math.abs(cam.camPitch()) < 0.01,
                 "aucun glissement imposé : l'orbite du joueur n'a pas bougé");
             double haut = c.upVector().x() * f.nx + c.upVector().z() * f.nz;
@@ -909,18 +1503,20 @@ public final class MurSpike {
             verifie(Math.abs(paroi - 1.62) < 0.02, String.format(Locale.ROOT, "pivot aux yeux du corps couché : à %.3f de la paroi (1,62)", paroi));
         }, "25 ticks de montée", false);
         pas(1, mc -> shot("mur_cam_suit_monter"), "capture : suit, monter");
-        pas(1, mc -> { orbite(f, 90, 10); tenir(Touche.AVANT); mesure(mc); }, "suit : longer (Z, visée tournée de 90°)");
+        pas(1, mc -> TENUES.clear(), "arrêt");
+        pas(4, mc -> { orbite(f, 90, 10); tenir(Touche.AVANT); mesure(mc); }, "suit : longer (Z, visée tournée de 90°)");
         pendant(10, mc -> {
             Vec3 regard = mc.player.getLookAngle();
-            verifie((mc.player.getX() - mx) * f.tx > 1.4 && Math.abs(mc.player.getY() - my) < 1e-6,
+            verifie((mc.player.getX() - mx) * f.tx > 1.1 && Math.abs(mc.player.getY() - my) < 1e-6,
                 String.format(Locale.ROOT, "suit : Z longe le mur, %+.2f le long de la paroi", (mc.player.getX() - mx) * f.tx));
             verifie(regard.x * f.tx + regard.z * f.tz > 0.97 && Math.abs(regard.y) < 0.02,
                 String.format(Locale.ROOT, "regard de l'entité : le long du mur (%.3f sur la tangente, %.3f en hauteur)",
                     regard.x * f.tx + regard.z * f.tz, regard.y));
         }, "10 ticks le long du mur", false);
         pas(1, mc -> shot("mur_cam_suit_longer"), "capture : suit, longer");
-        pas(1, mc -> { orbite(f, 180, 10); tenir(Touche.AVANT); mesure(mc); }, "suit : descendre (Z, demi-tour)");
-        pendant(12, mc -> verifie(Math.abs(mc.player.getX() - mx) < 1e-6 && mc.player.getY() < my - 1.7,
+        pas(1, mc -> TENUES.clear(), "arrêt");
+        pas(4, mc -> { orbite(f, 180, 10); tenir(Touche.AVANT); mesure(mc); }, "suit : descendre (Z, demi-tour)");
+        pendant(12, mc -> verifie(Math.abs(mc.player.getX() - mx) < 1e-6 && mc.player.getY() < my - 1.4,
             String.format(Locale.ROOT, "suit : Z descend tout droit, %+.2f en hauteur", mc.player.getY() - my)), "12 ticks de descente", false);
         pas(1, mc -> shot("mur_cam_suit_descendre"), "capture : suit, descendre");
 
@@ -929,12 +1525,12 @@ public final class MurSpike {
         pas(2, mc -> TENUES.clear(), "Espace relâchée");
         attendre(mc -> MurClient.phase() == MurClient.Phase.REPOS, 20, "sortie jouée");
         pas(0, mc -> {
-            verifie(MurCamera.actif && MurCamera.roulis() > 45.0,
+            verifie(MurCamera.actif && MurCamera.roulis() > 25.0,
                 String.format(Locale.ROOT, "sortie : le roulis ne se défait pas d'un coup (%.1f° au lâcher)", MurCamera.roulis()));
             // un gel du jeu juste après le lâcher : les ticks de rattrapage passent sans image
             try { Thread.sleep(400L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         }, "bilan du lâcher, puis un gel de 0,4 s");
-        pas(0, mc -> verifie(MurCamera.actif && MurCamera.roulis() > 20.0,
+        pas(0, mc -> verifie(MurCamera.actif && MurCamera.roulis() > 5.0,
             String.format(Locale.ROOT, "après le gel, le retour continue (%.1f°) : rien ne saute", MurCamera.roulis())), "bilan du gel");
         attendre(mc -> !MurCamera.actif, 80, "retour de la caméra terminé");
         pas(0, mc -> {
@@ -942,8 +1538,8 @@ public final class MurSpike {
             Camera c = mc.gameRenderer.mainCamera();
             verifie(MurCamera.roulis() == 0.0 && Math.abs(c.leftVector().y()) < 1.0e-3 && c.upVector().y() > 0.5,
                 String.format(Locale.ROOT, "retour terminé : caméra d'aplomb, repère du monde (gauche %.4f en hauteur)", c.leftVector().y()));
-            verifie(quartRetour >= 0.8 && quartRetour <= 1.6 && vitesseRoulisMax >= 80.0 && vitesseRoulisMax <= 105.0,
-                String.format(Locale.ROOT, "retour comme l'accroche : roulis sous 5° en %.2f s, au plus %.1f°/s (plafond 100, %d i/s)",
+            verifie(quartRetour >= 0.25 && quartRetour <= 0.6 && vitesseRoulisMax >= 180.0 && vitesseRoulisMax <= 262.0,
+                String.format(Locale.ROOT, "retour comme l'accroche : roulis sous 5° en %.2f s, au plus %.1f°/s (plafond 250, %d i/s)",
                     quartRetour, vitesseRoulisMax, mc.getFps()));
         }, "bilan du retour");
         attendre(mc -> mc.player.onGround(), 60, "retombé au sol");
@@ -958,18 +1554,20 @@ public final class MurSpike {
             String.format(Locale.ROOT, "droite : Z monte tout droit malgré la caméra tournée, %+.2f en hauteur", mc.player.getY() - my)),
             "25 ticks de montée", false);
         pas(1, mc -> shot("mur_cam_droite_monter"), "capture : droite, monter");
-        pas(1, mc -> { tenir(Touche.DROITE); mesure(mc); }, "droite : longer (D)");
-        pendant(10, mc -> verifie((mc.player.getX() - mx) * f.tx > 1.4 && Math.abs(mc.player.getY() - my) < 1e-6,
+        pas(1, mc -> TENUES.clear(), "arrêt");
+        pas(4, mc -> { tenir(Touche.DROITE); mesure(mc); }, "droite : longer (D)");
+        pendant(10, mc -> verifie((mc.player.getX() - mx) * f.tx > 1.1 && Math.abs(mc.player.getY() - my) < 1e-6,
             String.format(Locale.ROOT, "droite : D va à droite de l'écran sur la paroi, %+.2f", (mc.player.getX() - mx) * f.tx)),
             "10 ticks à droite", false);
         pas(1, mc -> shot("mur_cam_droite_longer"), "capture : droite, longer");
-        pas(1, mc -> { tenir(Touche.ARRIERE); mesure(mc); }, "droite : descendre (S)");
-        pendant(12, mc -> verifie(Math.abs(mc.player.getX() - mx) < 1e-6 && mc.player.getY() < my - 1.7,
+        pas(1, mc -> TENUES.clear(), "arrêt");
+        pas(4, mc -> { tenir(Touche.ARRIERE); mesure(mc); }, "droite : descendre (S)");
+        pendant(12, mc -> verifie(Math.abs(mc.player.getX() - mx) < 1e-6 && mc.player.getY() < my - 1.4,
             String.format(Locale.ROOT, "droite : S descend tout droit, %+.2f en hauteur", mc.player.getY() - my)), "12 ticks de descente", false);
         pas(1, mc -> shot("mur_cam_droite_descendre"), "capture : droite, descendre");
         // caméra passée de l'autre côté (dos au mur) : la droite de l'écran a changé de côté sur la paroi
-        pas(2, mc -> { orbite(f, 180, 0); tenir(Touche.DROITE); mesure(mc); }, "droite : caméra dos au mur, D");
-        pendant(6, mc -> verifie((mc.player.getX() - mx) * f.tx < -0.8 && MurCamera.roulis() == 0.0 && vitesseRoulisMax == 0.0,
+        pas(4, mc -> { orbite(f, 180, 0); tenir(Touche.DROITE); mesure(mc); }, "droite : caméra dos au mur, D");
+        pendant(6, mc -> verifie((mc.player.getX() - mx) * f.tx < -0.5 && MurCamera.roulis() == 0.0 && vitesseRoulisMax == 0.0,
             String.format(Locale.ROOT, "droite : dos au mur, D va toujours à droite de l'écran (%+.2f), toujours sans roulis",
                 (mc.player.getX() - mx) * f.tx)), "6 ticks");
         pas(1, mc -> tenir(Touche.SAUT), "Espace");
@@ -987,10 +1585,10 @@ public final class MurSpike {
         accrocher(f, 0.5);
         pas(4, mc -> verifie(RebornCamera.INSTANCE.mode() == RebornCamera.Mode.SHOULDER
             && mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK, "1re personne : passée en épaule le temps du mur"), "bilan au mur");
-        // aucune capture ici : la durée du quart de tour se juge à l'horloge réelle
+        // aucune capture ici : la durée du quart de tour se juge sans image figée
         attendre(mc -> MurCamera.roulis() > 89.9, 60, "roulis terminé (sans capture)");
-        pas(0, mc -> verifie(quartAccroche >= 0.8 && quartAccroche <= 1.6 && vitesseRoulisMax >= 80.0 && vitesseRoulisMax <= 105.0,
-            String.format(Locale.ROOT, "un quart de tour dure environ une seconde : 85° atteints en %.2f s, au plus %.1f°/s (plafond 100, %d i/s)",
+        pas(0, mc -> verifie(quartAccroche >= 0.25 && quartAccroche <= 0.6 && vitesseRoulisMax >= 180.0 && vitesseRoulisMax <= 262.0,
+            String.format(Locale.ROOT, "un quart de tour dure environ 0,4 s : 85° atteints en %.2f s, au plus %.1f°/s (plafond 250, %d i/s)",
                 quartAccroche, vitesseRoulisMax, mc.getFps())), "bilan du quart de tour");
         pas(1, mc -> tenir(Touche.SAUT), "Espace");
         pas(2, mc -> TENUES.clear(), "Espace relâchée");
@@ -1056,7 +1654,7 @@ public final class MurSpike {
     private static void accrocherEn(MurFace f, Supplier<double[]> xz, String lieu) {
         placerEn(f, xz);
         pas(1, mc -> {
-            MurCanal.recevoir("{\"v\":1,\"t\":\"permis\",\"on\":true}");
+            MurCanal.recevoir(permisAccroche);
             reponse = "etat";
             RECUS.clear();
             tenir(Touche.AVANT);
@@ -1221,6 +1819,22 @@ public final class MurSpike {
                 }
             }
             case "lache" -> FILE.add(etat(mc.player.getId(), "-"));
+            case "bond" -> {
+                tBondRecu = t;
+                long maintenant = mc.level.getGameTime();
+                String suffixe = (n == null ? "" : ",\"n\":" + n) + "}";
+                // même recharge que MarcheMur.payerBond, deux ticks de marge pour la gigue
+                if ("refus".equals(reponseBond) || maintenant + 2 < repriseBond) {
+                    FILE.add("{\"v\":1,\"t\":\"refus\",\"m\":\"Pas encore.\",\"a\":\"bond\"" + suffixe);
+                } else if ("lache".equals(reponseBond)) {
+                    // le « - » du lâcher était parti avant que le bond n'arrive, puis MurTest refuse le bond
+                    FILE.add(etat(mc.player.getId(), "-"));
+                    FILE.add("{\"v\":1,\"t\":\"refus\",\"m\":\"Plus de chakra.\",\"a\":\"bond\"" + suffixe);
+                } else {
+                    repriseBond = maintenant + RECHARGE_BOND;
+                    FILE.add(etat(mc.player.getId(), "-"));
+                }
+            }
             default -> { }
         }
     }
@@ -1346,9 +1960,8 @@ public final class MurSpike {
         if (MurClient.corpsPris && mc.player.getPose() != Pose.SWIMMING) poseTombee = true;
         // accroche et lâcher : la mesure du roulis repart de zéro
         if (MurClient.corpsPris != corpsAvant) {
-            long ns = net.minecraft.util.Util.getNanos();
-            if (MurClient.corpsPris) { nsAccroche = ns; quartAccroche = -1.0; }
-            else { nsLache = ns; quartRetour = -1.0; }
+            if (MurClient.corpsPris) { debutAccroche = tempsCamera; quartAccroche = -1.0; }
+            else { debutRetour = tempsCamera; quartRetour = -1.0; }
             corpsAvant = MurClient.corpsPris;
             nsFenetre = 0L;
             vitesseRoulisMax = 0.0;
@@ -1382,7 +1995,23 @@ public final class MurSpike {
             finSortie[2] = mc.player.getZ();
             bilanPoses();
         }
+        if (ph == MurClient.Phase.BOND && phaseAvant != MurClient.Phase.BOND) {
+            xBond = mc.player.getX();
+            ticksBond = 0;
+        }
+        if (ph == MurClient.Phase.BOND) ticksBond++;
         phaseAvant = ph;
+        if (suiviTour) {
+            Camera cam = mc.gameRenderer.mainCamera();
+            Vec3 vue = new Vec3(cam.forwardVector().x(), cam.forwardVector().y(), cam.forwardVector().z());
+            Vec3 regard = mc.player.getLookAngle();
+            MurFace fs = MurFace.S;
+            hautMin = Math.min(hautMin, cam.upVector().x() * fs.nx + cam.upVector().z() * fs.nz);
+            if (tourAvant != null) pasVueMax = Math.max(pasVueMax, Math.toDegrees(Math.acos(Mth.clamp(vue.dot(tourAvant), -1.0, 1.0))));
+            if (regardAvant != null) pasRegardMax = Math.max(pasRegardMax, Math.toDegrees(Math.acos(Mth.clamp(regard.dot(regardAvant), -1.0, 1.0))));
+            tourAvant = vue;
+            regardAvant = regard;
+        }
         if (suiviLacetLache) {
             float l = MurClient.lacetRendu(mc.player.getId());
             if (Float.isNaN(l)) suiviLacetLache = false;
@@ -1414,10 +2043,29 @@ public final class MurSpike {
         }
     }
 
+    /**
+     * Ancre de tête du voisin couché sur la face nord : écart au point attendu {@code P + 0,3 haut + 0,74 n} (centre du
+     * corps à 0,3 au-dessus de {@code P}, tête au bout du corps, vers l'air).
+     */
+    private static void mesureTete() {
+        if (!teteVoulue || voisin == null) return;
+        org.joml.Vector3d c = new org.joml.Vector3d();
+        teteQualite = String.valueOf(fr.reborn.hud.anchor.TeteAncre.centre(voisin, c));
+        float pt = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        double x = Mth.lerp(pt, voisin.xOld, voisin.getX()), y = Mth.lerp(pt, voisin.yOld, voisin.getY());
+        double z = Mth.lerp(pt, voisin.zOld, voisin.getZ());
+        MurFace f = MurFace.N;
+        teteEcart = Math.sqrt(c.distanceSquared(x + 0.742 * f.nx, y + 0.3, z + 0.742 * f.nz));
+        teteVoulue = false;
+        teteMesuree = true;
+    }
+
     /** À chaque image, après la caméra (couche HUD du banc) : vitesse du roulis et durées des quarts de tour. */
     private static void mesureRoulis() {
         long ns = net.minecraft.util.Util.getNanos();
         double r = MurCamera.roulis();
+        if (nsImage != 0L) tempsCamera += Math.min((ns - nsImage) / 1.0e9, IMAGE_MAX);
+        nsImage = ns;
         if (nsFenetre == 0L) {
             nsFenetre = ns;
             roulisFenetre = r;
@@ -1426,8 +2074,8 @@ public final class MurSpike {
             nsFenetre = ns;
             roulisFenetre = r;
         }
-        if (corpsAvant && nsAccroche > 0L && quartAccroche < 0.0 && r > 85.0) quartAccroche = (ns - nsAccroche) / 1.0e9;
-        if (!corpsAvant && nsLache > 0L && quartRetour < 0.0 && r < 5.0) quartRetour = (ns - nsLache) / 1.0e9;
+        if (corpsAvant && debutAccroche >= 0.0 && quartAccroche < 0.0 && r > 85.0) quartAccroche = tempsCamera - debutAccroche;
+        if (!corpsAvant && debutRetour >= 0.0 && quartRetour < 0.0 && r < 5.0) quartRetour = tempsCamera - debutRetour;
     }
 
     private static void etapes(Minecraft mc) {

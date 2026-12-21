@@ -23,8 +23,13 @@ import org.joml.Vector3f;
  * angles sont <b>relatifs à la paroi</b>. Le repère visé d'une face est un quart de tour autour de sa tangente : il
  * couche le haut du monde sur {@code n} et transforme « regarder le mur » en « regarder vers le haut du mur ». Au sol, le
  * repère visé est le monde. Le repère courant rejoint le repère visé par interpolation sphérique lissée
- * ({@value #RATTRAPAGE} par seconde), plafonnée à 100° par seconde : un quart de tour dure environ une seconde, à
- * l'accroche comme à la sortie (le roulis ne se défait jamais d'un coup).
+ * ({@value #RATTRAPAGE} par seconde), plafonnée à 250° par seconde (20/12 ; 100 avant, la vue traînait une seconde
+ * derrière un corps qui bascule en 0,3 s) : un quart de tour dure environ 0,4 s, à l'accroche comme à la sortie (le
+ * roulis ne se défait jamais d'un coup).
+ *
+ * <p><b>Bond</b> ({@link #lacherVers}) : le joueur quitte la paroi en bondissant. L'orbite devient la direction du bond
+ * dans le monde et le repère courant garde ce qui sépare l'image actuelle de cette orbite : le retour vers le monde fait
+ * glisser la vue de la visée vers la direction du bond en défaisant le roulis, sans jamais la jeter vers le ciel.
  *
  * <p><b>Pivot.</b> Les yeux du corps couché : {@code P + 0,72 n}, à mi-hauteur du cube, soit à 1,62 de la paroi. Le
  * décalage du pivot par rapport au joueur est lissé (5 par seconde, 3 blocs par seconde au plus).
@@ -43,9 +48,9 @@ import org.joml.Vector3f;
 public final class MurCamera {
 
     /** Lissage du repère : part de l'écart rattrapée par seconde. */
-    private static final double RATTRAPAGE = 4.5;
-    /** Plafond de la vitesse angulaire du repère (radians par seconde) : 100° par seconde. */
-    private static final double VITESSE_MAX = Math.toRadians(100.0);
+    private static final double RATTRAPAGE = 8.0;
+    /** Plafond de la vitesse angulaire du repère (radians par seconde) : 250° par seconde. */
+    private static final double VITESSE_MAX = Math.toRadians(250.0);
     /** Pivot au mur : {@code P + 0,72 n + 0,3 haut}. */
     private static final double PIVOT_NORMALE = 0.72, PIVOT_HAUT = 0.3;
     /** Lissage du décalage du pivot : part rattrapée par seconde, et vitesse maximale (blocs par seconde). */
@@ -162,6 +167,30 @@ public final class MurCamera {
         tenu = false;
         // sans caméra d'épaule (serveur sans les fonctions RP), aucune image ne jouerait le retour
         if (!RebornCamera.INSTANCE.isEnabled()) finir(mc);
+    }
+
+    /**
+     * Le joueur quitte la paroi en bondissant vers {@code (dx, dy, dz)} (unitaire) : l'orbite devient cette direction
+     * dans le monde, et le repère courant devient ce qui sépare l'image actuelle de cette orbite. L'image ne bouge pas à
+     * l'appel ; le retour vers le repère du monde fait ensuite glisser la vue de la visée vers la direction du bond en
+     * défaisant le roulis. Sans effet hors de la paroi.
+     */
+    static void lacherVers(Minecraft mc, double dx, double dy, double dz) {
+        if (!tenu) return;
+        RebornCamera cam = RebornCamera.INSTANCE;
+        if (!cam.isEnabled()) {
+            lacher(mc);
+            return;
+        }
+        orienter();   // l'image actuelle : ORIENTATION
+        float l = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float t = (float) Math.toDegrees(-Math.asin(Mth.clamp(dy, -1.0, 1.0)));
+        cam.initOrientation(l, t);
+        float lu = (float) cam.camYaw(), tu = (float) cam.camPitch();
+        // repère × R(l, t) = image actuelle  ⇒  repère = image × R(l, t)⁻¹ = image × Rx(t) × Ry(−(180 − l))
+        REPERE.set(ORIENTATION).rotateX(tu * Mth.DEG_TO_RAD).rotateY(-(DEMI_TOUR - lu * Mth.DEG_TO_RAD)).normalize();
+        neutre = false;
+        tenu = false;
     }
 
     /** Déconnexion, changement de monde : tout est rendu tout de suite. */

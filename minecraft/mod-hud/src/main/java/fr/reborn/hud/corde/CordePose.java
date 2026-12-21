@@ -4,24 +4,27 @@ import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 
 /**
- * <b>Pose du ligoté</b> (prototype du 26/11) : bras ramenés le long du corps et un peu en arrière, mains dans le dos ;
+ * <b>Pose du ligoté</b> (version 4 du 27/11) : épaules tirées en arrière, bras ramenés derrière le dos et vers
+ * l'intérieur jusqu'à ce que les <b>mains se touchent derrière les reins</b> (là où la corde lie les deux poignets) ;
  * en {@link CordeLigotes#COMPLET}, jambes droites et serrées. Posée par {@code PlayerModelCordeMixin} à la fin de
  * {@code PlayerModel.setupAnim}, après la marche vanilla et après PlayerAnimationLib (priorité de mixin 2500, au-dessus
  * des 2001 de son {@code PlayerModelMixin}) :
  * <ul>
  *   <li>en {@link CordeLigotes#HAUT}, seuls les bras sont écrits : les jambes gardent la marche (vanilla ou démarche
  *       Reborn), la pose tient donc quand le corps marche ;</li>
- *   <li>un calque PlayerAnimationLib (comme la méditation) a été essayé d'abord : au format GeckoLib, il remet aussi à
- *       zéro les membres qu'il n'anime pas : les jambes d'un « haut seul » restaient raides en marchant, alors que le
- *       témoin sans calque ({@code v3_corde_marche_temoin}) marchait (premières passes du banc, 26/11).</li>
+ *   <li>les angles viennent d'une recherche sur la boîte du bras (larges et fins) : à 18 degrés en arrière, 28 vers
+ *       l'intérieur et l'épaule reculée de 1,5 px, le bord intérieur de la main tombe sur l'axe du dos et sa face avant
+ *       à 0,3 px des reins ; le haut du bras rentre un peu dans le torse, caché ;</li>
+ *   <li>{@code Model.setupAnim} remet la pose à zéro à chaque image ({@code resetPose}) : le recul de l'épaule
+ *       n'est donc jamais cumulé.</li>
  * </ul>
  * La corde ({@link CordeLayer}) ne suppose rien de ces angles : elle relit les membres posés à chaque image. Les manches
  * et le pantalon du skin sont des enfants des bras et des jambes : ils suivent. Aucune allocation.
  */
 public final class CordePose {
 
-    /** Bras en arrière (x positif = main vers le dos) et rentrés vers le corps, en radians. */
-    static final float BRAS_X = (float) Math.toRadians(20.0), BRAS_Z = (float) Math.toRadians(6.0);
+    /** Bras en arrière (x positif = main vers le dos) et rentrés vers le corps, en radians ; recul de l'épaule (px). */
+    static final float BRAS_X = (float) Math.toRadians(18.0), BRAS_Z = (float) Math.toRadians(28.0), RECUL = 1.5f;
 
     private CordePose() {}
 
@@ -34,9 +37,11 @@ public final class CordePose {
         m.rightArm.xRot = BRAS_X;
         m.rightArm.yRot = 0f;
         m.rightArm.zRot = -BRAS_Z;
+        m.rightArm.z = RECUL;
         m.leftArm.xRot = BRAS_X;
         m.leftArm.yRot = 0f;
         m.leftArm.zRot = BRAS_Z;
+        m.leftArm.z = RECUL;
         if (v != CordeLigotes.COMPLET) return;
         m.rightLeg.xRot = 0f;
         m.rightLeg.yRot = 0f;
