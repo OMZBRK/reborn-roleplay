@@ -24,7 +24,10 @@ public enum MobilityActionSlot {
     CLIMB("Escalade", Material.LADDER,
             "Accroupi en l'air contre un mur pour t'agripper."),
     MARCHE_EAU("Marche sur l'eau", Material.LILY_PAD,
-            "Marche sur l'eau (un peu de chakra) ; accroupi pour t'enfoncer.");
+            "Marche sur l'eau (un peu de chakra) ; accroupi pour t'enfoncer."),
+    /** Lot 5, étape C1b : permis, chakra et contrôles dans {@link MarcheMur}. */
+    MARCHE_MUR("Marche sur les murs", Material.STONE_BRICKS,
+            "En course de chakra, pousse contre un mur pour t'y accrocher.");
 
     private final String displayName;
     private final Material icon;

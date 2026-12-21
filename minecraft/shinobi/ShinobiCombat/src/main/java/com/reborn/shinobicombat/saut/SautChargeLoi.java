@@ -1,15 +1,22 @@
 package com.reborn.shinobicombat.saut;
 
 /**
- * Loi du <b>saut chargé</b> (lot 5, étape A, 09/11), sans serveur ni monde : charge, vitesse de départ, coût, recharge,
- * vol à l'air libre, portée à plat, bornage de la portée et de la visée. <b>Le même code vit dans le mod</b>
- * ({@code fr.reborn.hud.combat.SautChargeLoi}) : le cercle d'arrivée du joueur et la validation du serveur ne peuvent
- * pas diverger. Toute retouche se fait des deux côtés, et les deux suites de tests vérifient le même tableau.
+ * Loi du <b>saut chargé</b> (lot 5, étape A, 09/11 ; refait le 20/12), sans serveur ni monde : charge, vitesse de départ,
+ * coût, recharge, vol à l'air libre, inflexion en vol, portée à plat, bornage de la portée et de la visée, réserve de
+ * chakra jamais vidée. <b>Le même code vit dans le mod</b> ({@code fr.reborn.hud.combat.SautChargeLoi}) : le vol
+ * joué par le mod et la surveillance du serveur ne peuvent pas diverger. Toute retouche se fait des deux côtés, et les
+ * deux suites de tests vérifient le même tableau.
+ *
+ * <p><b>Direction</b> (20/12, « saut directionnel », comme chez Zenkai) : le bond part le long de la caméra au relâché.
+ * Regarder le ciel donne un saut vertical (sommet 40), regarder l'horizon un bond long et tendu ; viser le sol revient à
+ * viser à plat (on ne saute jamais dans le sol).
  *
  * <p><b>Vol</b> : la vitesse est posée au départ, puis chaque tick, dans cet ordre (celui du jeu dans
  * {@code LivingEntity.travelInAir}) : déplacement, gravité de 0,08 retirée, puis vertical × 0,98 (vanilla) et horizontal
- * × {@link Regles#trainee()} (0,98 au lieu du 0,91 vanilla). <b>Aucune poussée en l'air</b> : la trajectoire ne dépend
- * que du départ, donc le cercle dit vrai.
+ * × {@link Regles#trainee()} (0,98 au lieu du 0,91 vanilla). <b>Presque aucun contrôle en l'air</b> (20/12, « peu de
+ * possibilité de déplacement ») : seule une inflexion ({@link #virer}) tourne la vitesse horizontale vers les touches de
+ * déplacement, d'au plus {@link Regles#virageDegTick()} par tick et {@link Regles#virageMaxDeg()} en tout. Elle garde la
+ * norme : le chemin n'est jamais plus long, la surveillance du serveur ({@link #distanceAuTick}) reste valable.
  *
  * <p><b>Loi</b> (demande du 09/11 : « faut aller loin », sommet gardé à 40, une charge courte ne va jamais moins loin
  * qu'avant au même temps de maintien) : {@code s = 1,5 + 1,65 × c} blocs par tick, élan vertical {@code 0,6 + 0,35 × c},
@@ -42,13 +49,16 @@ public final class SautChargeLoi {
      * @param rechargeMaxMs  recharge à pleine charge (croît avec c)
      * @param porteeMax      portée à plat au plus, en blocs (96 : sous la distance de suivi des meubles)
      * @param viseeMaxDeg    écart au plus entre la visée envoyée et le regard connu du serveur
+     * @param virageDegTick  inflexion en vol au plus par tick, en degrés (0 = aucune)
+     * @param virageMaxDeg   inflexion en vol au plus sur tout le bond, en degrés
      */
     public record Regles(long chargeMs, double seuil, double vitesseMin, double vitessePente, double elanMin,
                          double elanPente, double vyMax, double trainee, double coutMinPct, double coutMaxPct,
-                         long rechargeMinMs, long rechargeMaxMs, double porteeMax, double viseeMaxDeg) {
+                         long rechargeMinMs, long rechargeMaxMs, double porteeMax, double viseeMaxDeg,
+                         double virageDegTick, double virageMaxDeg) {
 
         public static final Regles DEFAUT = new Regles(1200L, 0.1125, 1.5, 1.65, 0.6, 0.35, 3.0, 0.98,
-                0.3, 3.0, 5000L, 30000L, 96.0, 25.0);
+                0.3, 3.0, 5000L, 30000L, 96.0, 25.0, 0.8, 10.0);
 
         /** Temps de maintien minimal (ms) pour que le saut parte. */
         public long seuilMs() { return Math.round(seuil * chargeMs); }
@@ -81,6 +91,26 @@ public final class SautChargeLoi {
         return clamp01(Math.sqrt((dispoPct - r.coutMinPct()) / span));
     }
 
+    /**
+     * Chakra que le saut ne prend jamais : une réserve à zéro met KO ({@code KoManager}). Même règle que la marche sur les
+     * murs, l'eau et le Byakugan ({@code MurRegles.peutDebiter}).
+     */
+    public static final double CHAKRA_VIDE = 0.01;
+
+    /**
+     * Part de la réserve que le saut peut payer, en % : tout sauf deux fois {@link #CHAKRA_VIDE}. La charge bridée à
+     * cette part ({@link #chargePayable}) laisse donc toujours plus que {@link #CHAKRA_VIDE} après le débit.
+     */
+    public static double dispoPct(double courant, double max) {
+        if (max <= 0) return 0;
+        return Math.max(0, 100.0 * (courant - 2 * CHAKRA_VIDE) / max);
+    }
+
+    /** La réserve paie-t-elle ce débit sans descendre à {@link #CHAKRA_VIDE} ? */
+    public static boolean peutDebiter(double courant, double cout) {
+        return courant - cout > CHAKRA_VIDE;
+    }
+
     /** Recharge en ms : {@code min + (max − min) × c}. */
     public static long rechargeMs(double c, Regles r) {
         return r.rechargeMinMs() + Math.round((r.rechargeMaxMs() - r.rechargeMinMs()) * clamp01(c));
@@ -105,6 +135,32 @@ public final class SautChargeLoi {
         double vy = Math.min(r.vyMax(), s * Math.sin(elev) + elan(c, r));
         double yr = Math.toRadians(lacetDeg);
         return new double[] {-Math.sin(yr) * vh, vy, Math.cos(yr) * vh};
+    }
+
+    /* ============================================================ inflexion en vol */
+
+    /** Une cible à plus de cet angle de la course (touche arrière) ne tourne rien : on ne fait pas demi-tour en l'air. */
+    public static final double VIRAGE_CONE_DEG = 135.0;
+
+    /**
+     * Inflexion d'un tick : tourne la vitesse horizontale {@code (v[0], v[2])} vers la direction {@code (cx, cz)} d'au plus
+     * {@link Regles#virageDegTick()} et d'au plus {@code resteDeg}, sans changer sa norme ni {@code v[1]}. Rien si la
+     * cible est nulle, alignée, ou à plus de {@link #VIRAGE_CONE_DEG} de la course. Modifie {@code v}.
+     *
+     * @return l'angle tourné, en degrés (positif)
+     */
+    public static double virer(double[] v, double cx, double cz, double resteDeg, Regles r) {
+        double pas = Math.min(r.virageDegTick(), resteDeg);
+        if (!(pas > 0)) return 0;
+        double vx = v[0], vz = v[2];
+        if (Math.hypot(vx, vz) < 1e-6 || Math.hypot(cx, cz) < 1e-6) return 0;
+        double ang = Math.toDegrees(Math.atan2(vx * cz - vz * cx, vx * cx + vz * cz));
+        if (Math.abs(ang) > VIRAGE_CONE_DEG || Math.abs(ang) < 1e-9) return 0;
+        double tour = Math.min(Math.abs(ang), pas);
+        double t = Math.toRadians(Math.copySign(tour, ang)), co = Math.cos(t), si = Math.sin(t);
+        v[0] = vx * co - vz * si;
+        v[2] = vx * si + vz * co;
+        return tour;
     }
 
     /* ============================================================ vol à l'air libre */

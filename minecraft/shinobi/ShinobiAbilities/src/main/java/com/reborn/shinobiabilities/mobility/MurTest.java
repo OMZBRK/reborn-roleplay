@@ -7,6 +7,7 @@ import com.reborn.shinobiabilities.mobility.MurRegles.Compteurs;
 import com.reborn.shinobiabilities.mobility.MurRegles.Demande;
 import com.reborn.shinobiabilities.mobility.MurRegles.Face;
 import com.reborn.shinobiabilities.mobility.MurRegles.LecteurBlocs;
+import com.reborn.shinobiabilities.mobility.MurRegles.Permis;
 import com.reborn.shinobiabilities.mobility.MurRegles.Raison;
 import com.reborn.shinobiabilities.mobility.MurRegles.Tenue;
 import com.reborn.shinobiabilities.mobility.MurRegles.Virage;
@@ -36,11 +37,13 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Pose;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
@@ -70,21 +73,31 @@ import java.util.UUID;
 import java.util.logging.Level;
 
 /**
- * <b>Essai technique de la marche sur les murs</b> (lot 5 « Mobilité », étapes C0 et C1a, Game Plan n° 17). Ce n'est
- * pas la fonctionnalité : c'est de quoi prouver l'approche retenue (pieds sur la paroi, corps à 90°, boîte du corps
- * couchée chez tous les clients, cube de 0,6 côté serveur) sur le vrai serveur, à deux comptes, avant d'écrire les murs
- * pour de bon. L'étape C1a ajoute le passage de mur en mur : le serveur valide les changements de face aux coins.
+ * <b>Moteur de la marche sur les murs</b> (lot 5 « Mobilité », étapes C0, C1a et C1b, Game Plan n° 17) : canal, tenue
+ * au mur (pieds sur la paroi, corps à 90°, boîte du corps couchée chez tous les clients, cube de 0,6 côté serveur),
+ * passage de mur en mur (le serveur valide les changements de face aux coins), retraits, et le diagnostic du staff
+ * ({@code /murtest}). Depuis l'étape C1b, la mobilité elle-même (permis automatique, course exigée, chakra, budget de
+ * vitesse, coup reçu) est dans {@link MarcheMur}, que ce moteur appelle aux endroits utiles.
  *
- * <h2>Inerte tant qu'il est éteint</h2>
- * Rien ne se passe tant qu'un membre du staff n'a pas tapé {@code /murtest on} pour lui-même, et aucun joueur ne peut
- * l'allumer. Éteint, ce module n'a <b>ni écouteur ni tâche</b> : seuls la commande et le canal entrant existent (un
- * message d'un joueur sans permis est jeté à la première ligne). Les écouteurs sont posés au premier permis et retirés au
- * dernier ; la tâche et l'écouteur du suivi des entités ne vivent que tant qu'un joueur est au mur.
+ * <h2>Deux sortes de permis</h2>
+ * <ul>
+ *   <li><b>automatique</b> : poussé par {@link MarcheMur} à chaque personnage qui a débloqué
+ *       {@link MobilityActionSlot#MARCHE_MUR} et peut s'en servir ({@link #accorder}) ;</li>
+ *   <li><b>forcé</b> : {@code /murtest on} d'un membre du staff, pour soi, pour le diagnostic. Sans déblocage, sans
+ *       chakra, sans course, et sans lâcher au coup reçu (l'essai 5 reste possible). Il prime sur le permis
+ *       automatique tant qu'il est allumé.</li>
+ * </ul>
+ *
+ * <h2>Inerte sans permis</h2>
+ * Tant que personne n'a de permis, ce module n'a <b>ni écouteur ni tâche</b> : seuls la commande, le canal entrant et la
+ * boucle des permis de {@link MarcheMur} existent (un message d'un joueur sans permis est jeté à la première ligne). Les
+ * écouteurs sont posés au premier permis et retirés au dernier ; la tâche et l'écouteur du suivi des entités ne vivent
+ * que tant qu'un joueur est au mur.
  *
  * <h2>Commande {@code /murtest on|off|filet on|off|bilan|raz}</h2>
  * Permission {@value #PERMISSION}, comme les autres commandes de diagnostic du plugin.
  * <ul>
- *   <li>{@code on} / {@code off} : le permis, pour soi ;</li>
+ *   <li>{@code on} / {@code off} : le permis forcé, pour soi ;</li>
  *   <li>{@code filet on|off} : allumé, un déplacement refusé pour écart de position ({@code MOVED_WRONGLY}) est accepté
  *       quand le joueur est au mur. Une traversée de bloc ({@code CLIPPED_INTO_BLOCK}) n'est <b>jamais</b> acceptée.
  *       Éteint par défaut : l'essai 1 se fait d'abord sans filet ;</li>
@@ -96,8 +109,10 @@ import java.util.logging.Level;
  * joueur chez les autres dépend de l'état que le serveur diffuse, jamais d'un message d'un autre client.
  * <table>
  *   <tr><th>Sens</th><th>Message</th><th>Effet</th></tr>
- *   <tr><td>S → C</td><td>{@code {"v":1,"t":"permis","on":true}}</td><td>le joueur peut s'accrocher ; {@code false} :
- *       interdit, il lâche</td></tr>
+ *   <tr><td>S → C</td><td>{@code {"v":1,"t":"permis","on":true,"vm":3.2,"vc":5.6,"ce":1}}</td><td>le joueur peut
+ *       s'accrocher : vitesses de marche et de course au mur, course de chakra exigée pour s'accrocher (0 ou 1) ;
+ *       {@code "d":1} en plus sous le permis forcé du staff. {@code {"v":1,"t":"permis","on":false,"r":"…"}} :
+ *       interdit, il lâche ; {@code r} : la raison courte</td></tr>
  *   <tr><td>S → C</td><td>{@code {"v":1,"t":"etat","e":4182,"f":"E","n":12}}</td><td>l'entité marche sur un mur de cette
  *       face ; {@code "-"} : elle n'y est plus. Au joueur (sa confirmation), à ceux qui le voient, et à qui se met à le
  *       voir. {@code n} : le numéro de la demande qui a produit cet état, dans l'exemplaire du joueur lui-même
@@ -105,11 +120,15 @@ import java.util.logging.Level;
  *   <tr><td>S → C</td><td>{@code {"v":1,"t":"refus","m":"…","a":"face","n":13}}</td><td>demande refusée ; {@code a} :
  *       l'action refusée ({@code accroche} ou {@code face}), {@code n} : son numéro</td></tr>
  *   <tr><td>C → S</td><td>{@code {"v":1,"a":"accroche","f":"E","n":12}}</td><td>demande d'accroche ; {@code n} : numéro
- *       de demande, facultatif</td></tr>
+ *       de demande, facultatif ; {@code "b":1} : raccroche en plein bond (indicatif, le serveur tient la fenêtre du
+ *       bond lui-même). Le mod joue la bascule sans attendre la réponse (20/12)</td></tr>
  *   <tr><td>C → S</td><td>{@code {"v":1,"a":"face","f":"N","n":13}}</td><td>changement de face à un coin, vers une face
  *       voisine ; redemander la face que l'on vient de quitter annule</td></tr>
  *   <tr><td>C → S</td><td>{@code {"v":1,"a":"lache","c":3}}</td><td>le joueur lâche ; {@code c} : corrections de position
  *       que le mod a reçues pendant la marche</td></tr>
+ *   <tr><td>C → S</td><td>{@code {"v":1,"a":"bond","f":"S","d":[0,0.5,0.866],"c":0,"n":14}}</td><td>le joueur quitte le
+ *       mur en bondissant vers {@code d} (20/12) ; tient lieu de {@code lache}. Refusé ({@code refus}, {@code a} =
+ *       {@code bond}) : le mod arrête son vol</td></tr>
  * </table>
  *
  * <h2>Au mur</h2>
@@ -128,8 +147,18 @@ import java.util.logging.Level;
  * ticks qui suivent un changement accepté (la fenêtre de virage), le contrôle de paroi accepte le mur de l'ancienne
  * face, celui de la nouvelle, ou le bloc d'angle ({@link MurRegles#murEnVirage}) ; ensuite la nouvelle face seule.
  *
+ * <h2>Bond depuis le mur</h2>
+ * (20/12, réglages dans {@link MarcheMur}) Le serveur lâche le joueur quoi qu'il arrive (le mod est déjà parti), puis
+ * juge le bond : au mur depuis {@value MurRegles#BOND_TICKS_MUR} ticks, état valide, direction qui part vers l'air
+ * ({@link MurRegles#bondValide}), recharge passée, chakra payé. Accepté, il ouvre une <b>fenêtre de
+ * {@value MurRegles#BOND_FENETRE} ticks</b> (métadonnée {@value #META_BOND}, fermée au sol) : {@link #auMur} y reste
+ * vrai, donc le double saut, le saut mural, l'escalade et le pilotage en l'air se retirent ; une accroche y est une
+ * raccroche, sans course exigée, à une distance du départ bornée par {@link MurRegles#porteeBond}. Ce n'est pas
+ * {@code reborn_bond} (le saut chargé), que {@link #corpsPris} refuse.
+ *
  * <h2>Retrait</h2>
- * Déconnexion, mort, KO, changement de monde, téléportation, changement de personnage, changement de mode de jeu, arrêt
+ * Permis retiré, coup reçu ({@code lache-au-coup}, jamais sous le permis forcé), chakra vide, budget de vitesse dépassé,
+ * déconnexion, mort, KO, changement de monde, téléportation, changement de personnage, changement de mode de jeu, arrêt
  * du plugin : pose, gravité et métadonnée sont retirées, l'état {@code "-"} part aux voisins. <b>Au KO</b>, on lâche à
  * {@link KoEnterEvent} (priorité la plus basse), donc avant que le KO ne pose sa propre pose de nage ; passé ce point la
  * pose appartient au KO et on n'y touche plus ({@link #liberer}).
@@ -139,6 +168,8 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
     public static final String CANAL = MurRegles.CANAL;
     /** Métadonnée posée pendant la marche : le corps est pris (même rôle que {@code reborn_bond} du saut chargé). */
     public static final String META_MUR = "reborn_mur";
+    /** Métadonnée de la fenêtre d'un bond depuis le mur : la mobilité du sol se retire comme au mur. */
+    public static final String META_BOND = "reborn_mur_bond";
     private static final String PERMISSION = "shinobiabilities.staff";
     /** Messages lus par seconde et par joueur ; au-delà ils sont jetés. */
     private static final int CADENCE_MAX = 20;
@@ -147,16 +178,25 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
 
     /** Joueurs au mur en ce moment : tant qu'il n'y en a aucun, {@link #auMur(Player)} ne lit même pas la métadonnée. */
     private static int marcheurs;
+    /** Joueurs dans la fenêtre d'un bond : même rôle que {@link #marcheurs}. */
+    private static int bondeurs;
 
     private final JavaPlugin plugin;
     private final CoreServices core;
     private final MobilityModule mobility;
     private final NamespacedKey cleGravite;
+    /** La mobilité : permis automatique, accroche, chakra, budget de vitesse. */
+    private final MarcheMur marche;
 
-    /** Staff qui a tapé {@code /murtest on} ; vidé à la déconnexion. */
-    private final Set<UUID> permis = new HashSet<>();
+    /** Staff qui a tapé {@code /murtest on} (permis forcé) ; vidé à la déconnexion. */
+    private final Set<UUID> forces = new HashSet<>();
+    /** Joueurs qui ont le permis automatique de {@link MarcheMur}. */
+    private final Set<UUID> autos = new HashSet<>();
     private final Set<UUID> filets = new HashSet<>();
     private final Map<UUID, Marche> marches = new HashMap<>();
+    /** Bonds dont la fenêtre est ouverte, et leur tâche (vivante tant qu'il y en a un). */
+    private final Map<UUID, Bond> bonds = new HashMap<>();
+    private BukkitTask tacheBond;
     /** Gardés après la déconnexion : une expulsion se lit au retour. */
     private final Map<UUID, Compteurs> compteurs = new HashMap<>();
     private final Map<UUID, Cadence> cadences = new HashMap<>();
@@ -172,10 +212,16 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         /** L'écart de position que le filet vient d'accepter, pour le compter une fois le sort de l'événement connu. */
         PlayerFailMoveEvent filetPose;
 
+        /** Raccroche en plein bond : les premiers contrôles de vitesse comptent les positions de vol reçues en retard. */
+        boolean depuisBond;
+
         Marche(Face face) { this.tenue = new Tenue(face); }
 
         Face face() { return tenue.face(); }
     }
+
+    /** Un bond accepté : son tick, son heure de réception (ms) et sa position de départ. */
+    private record Bond(int tick, long ms, World monde, double x, double y, double z) {}
 
     /** Qui a mis fin à la marche. */
     private enum Fin { JOUEUR, SERVEUR, COMMANDE, DEPART, ARRET }
@@ -185,6 +231,12 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         this.core = core;
         this.mobility = mobility;
         this.cleGravite = new NamespacedKey(plugin, "mur_gravite");
+        this.marche = new MarcheMur(plugin, core, mobility, this);
+    }
+
+    /** Le joueur a-t-il un permis, forcé ou automatique ? */
+    private boolean aPermis(UUID id) {
+        return forces.contains(id) || autos.contains(id);
     }
 
     /**
@@ -192,7 +244,7 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
      * retirer. Sans personne au mur, c'est la lecture d'un entier.
      */
     public static boolean auMur(Player p) {
-        return marcheurs > 0 && p.hasMetadata(META_MUR);
+        return (marcheurs > 0 && p.hasMetadata(META_MUR)) || (bondeurs > 0 && p.hasMetadata(META_BOND));
     }
 
     /* ================================================================ cycle de vie */
@@ -201,6 +253,7 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         var m = plugin.getServer().getMessenger();
         m.registerOutgoingPluginChannel(plugin, CANAL);
         m.registerIncomingPluginChannel(plugin, CANAL, this);
+        marche.demarrer();
     }
 
     /** Arrêt du plugin : tout le monde descend du mur, plus aucun permis. */
@@ -209,13 +262,18 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
             Player p = Bukkit.getPlayer(id);
             if (p != null) lacher(p, Fin.ARRET, null);
         }
-        for (UUID id : permis) {
+        for (UUID id : List.copyOf(bonds.keySet())) fermerBond(id);
+        marche.arreter();
+        Set<UUID> tous = new HashSet<>(forces);
+        tous.addAll(autos);
+        for (UUID id : tous) {
             Player p = Bukkit.getPlayer(id);
-            if (p != null) envoyer(p, MurRegles.permis(false));
+            if (p != null) envoyer(p, MurRegles.permis(Permis.retire(MarcheMur.R_DESACTIVEE)));
         }
         marches.clear();
         marcheurs = 0;
-        permis.clear();
+        forces.clear();
+        autos.clear();
         filets.clear();
         cadences.clear();
         finSuivi();
@@ -230,7 +288,7 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
     }
 
     private void desarmerSiInutile() {
-        if (!arme || !permis.isEmpty() || !marches.isEmpty()) return;
+        if (!arme || !forces.isEmpty() || !autos.isEmpty() || !marches.isEmpty()) return;
         arme = false;
         HandlerList.unregisterAll(this);
     }
@@ -293,12 +351,12 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
                     + " : il faut le mod à jour, lancé par le launcher.", NamedTextColor.RED));
             return;
         }
-        boolean neuf = permis.add(id);
+        boolean neuf = forces.add(id);
         armer();
-        envoyer(p, MurRegles.permis(true));
+        envoyer(p, MurRegles.permis(marche.permisForce()));
         if (neuf) journal("MURTEST_ON", p);
-        p.sendMessage(Component.text("Essai du mur allumé pour toi. Pousse contre un mur plein pour t'y accrocher.",
-                NamedTextColor.GREEN));
+        p.sendMessage(Component.text("Permis forcé du mur allumé pour toi (sans déblocage, sans chakra, sans course). "
+                + "Pousse contre un mur plein pour t'y accrocher.", NamedTextColor.GREEN));
         String gene = refusEtat(p, marches.containsKey(id));
         if (gene != null) {
             p.sendMessage(Component.text("Attention, l'accroche sera refusée pour l'instant : " + gene,
@@ -308,19 +366,23 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
 
     private void eteindre(Player p) {
         UUID id = p.getUniqueId();
-        boolean avait = permis.remove(id);
+        boolean avait = forces.remove(id);
         // le filet tombe avec le permis : au dernier permis rendu, quitter() n'est plus posé pour le vider
         boolean filetCoupe = filets.remove(id);
         envoyer(p, MurRegles.permis(false));
         lacher(p, Fin.COMMANDE, null);
+        // le permis automatique est rejugé de zéro : s'il y a droit, MarcheMur le lui rend aussitôt
+        autos.remove(id);
+        marche.oublier(id);
         if (avait) journal("MURTEST_OFF", p);
         desarmerSiInutile();
+        marche.evaluer(p);
         p.sendMessage(Component.text(filetCoupe ? "Essai du mur éteint pour toi, filet éteint aussi."
                 : "Essai du mur éteint pour toi.", NamedTextColor.GRAY));
     }
 
     private void filet(Player p, boolean on) {
-        if (on && !permis.contains(p.getUniqueId())) {
+        if (on && !forces.contains(p.getUniqueId())) {
             p.sendMessage(Component.text("Fais d'abord /murtest on.", NamedTextColor.RED));
             return;
         }
@@ -338,7 +400,7 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         if (c == null) c = new Compteurs();
         Marche m = marches.get(id);
         p.sendMessage(Component.text("Essai du mur, bilan de " + p.getName(), NamedTextColor.GOLD));
-        for (String ligne : c.lignes(permis.contains(id), filets.contains(id), m == null ? null : m.face(),
+        for (String ligne : c.lignes(aPermis(id), filets.contains(id), m == null ? null : m.face(),
                 System.currentTimeMillis())) {
             int coupe = ligne.indexOf(" : ");
             p.sendMessage(coupe < 0
@@ -394,7 +456,7 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
 
     private void recevoir(Player p, byte[] octets) {
         UUID id = p.getUniqueId();
-        boolean aPermis = permis.contains(id);
+        boolean aPermis = aPermis(id);
         Compteurs c = compteurs.get(id);
         // sans permis, seul compte le « lache » qui suit un lâcher du serveur (il porte les corrections du mod)
         if (!aPermis && (c == null || !c.attendCompte)) return;
@@ -416,6 +478,82 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
             case FACE -> {
                 if (aPermis) changerDeFace(p, d.face(), d.n());
             }
+            // sans permis, la garde ci-dessus ne laisse passer que l'attente du compte : bondir répond alors par un refus
+            case BOND -> bondir(p, d);
+        }
+    }
+
+    /**
+     * Bond depuis le mur : le mod est déjà parti, le serveur lâche donc le joueur quoi qu'il arrive (gravité et pose
+     * rendues, « - » aux voisins), puis juge le bond. Accepté : la fenêtre du bond s'ouvre. Refusé : {@code refus}
+     * avec {@code a} = {@code bond}, le mod arrête son vol.
+     */
+    private void bondir(Player p, Demande d) {
+        UUID id = p.getUniqueId();
+        Marche m = marches.get(id);
+        if (m == null) {
+            // lâché par le serveur pendant que la demande voyageait : ce bond n'a jamais été accordé, le mod arrête son vol
+            Compteurs c = compteurs(id);
+            String raison = c.attendCompte && c.dernierLacher != null ? c.dernierLacher : "Tu n'es pas au mur.";
+            if (c.attendCompte) {
+                c.corrections += d.corrections();   // le bond tient lieu du lache attendu
+                c.attendCompte = false;
+            }
+            c.bondsRefuses++;
+            envoyer(p, MurRegles.refus(raison, Action.BOND, d.n()));
+            return;
+        }
+        Compteurs c = compteurs(id);
+        c.corrections += d.corrections();
+        String refus = refusEtat(p, true);
+        if (refus == null && m.ticks < MurRegles.BOND_TICKS_MUR) refus = MarcheMur.R_BOND_RECHARGE;
+        if (refus == null && !MurRegles.bondValide(m.face(), d.direction())) refus = "Pas dans le mur.";
+        if (refus == null) refus = marche.payerBond(p, forces.contains(id));
+        lacher(p, Fin.JOUEUR, null);
+        if (refus != null) {
+            c.bondsRefuses++;
+            envoyer(p, MurRegles.refus(refus, Action.BOND, d.n()));
+            return;
+        }
+        c.bonds++;
+        Location l = p.getLocation();
+        bonds.put(id, new Bond(Bukkit.getCurrentTick(), System.currentTimeMillis(), l.getWorld(), l.getX(), l.getY(), l.getZ()));
+        bondeurs = bonds.size();
+        p.setMetadata(META_BOND, new FixedMetadataValue(plugin, true));
+        if (tacheBond == null) tacheBond = plugin.getServer().getScheduler().runTaskTimer(plugin, this::suivreBonds, 2L, 2L);
+    }
+
+    /** La fenêtre d'un bond se ferme au sol, ou passé {@value MurRegles#BOND_FENETRE} ticks. */
+    private void suivreBonds() {
+        int maintenant = Bukkit.getCurrentTick();
+        for (Map.Entry<UUID, Bond> e : List.copyOf(bonds.entrySet())) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            int age = maintenant - e.getValue().tick();
+            @SuppressWarnings("deprecation")
+            boolean sol = p != null && age >= 4 && p.isOnGround();
+            if (p == null || age > MurRegles.BOND_FENETRE || sol) fermerBond(e.getKey());
+        }
+    }
+
+    /** La fenêtre du bond ouverte pour ce joueur, ou null (fermée en passant si elle a expiré). */
+    private Bond bondOuvert(Player p) {
+        Bond b = bonds.get(p.getUniqueId());
+        if (b == null) return null;
+        if (Bukkit.getCurrentTick() - b.tick() > MurRegles.BOND_FENETRE || b.monde() != p.getWorld()) {
+            fermerBond(p.getUniqueId());
+            return null;
+        }
+        return b;
+    }
+
+    private void fermerBond(UUID id) {
+        if (bonds.remove(id) == null) return;
+        bondeurs = bonds.size();
+        Player p = Bukkit.getPlayer(id);
+        if (p != null) p.removeMetadata(META_BOND, plugin);
+        if (bonds.isEmpty() && tacheBond != null) {
+            tacheBond.cancel();
+            tacheBond = null;
         }
     }
 
@@ -439,13 +577,28 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         UUID id = p.getUniqueId();
         Compteurs c = compteurs(id);
         Marche m = marches.get(id);
+        // en plein bond : une raccroche (sans course exigée, à une distance bornée du départ)
+        Bond bond = m == null ? bondOuvert(p) : null;
+        double vb = bond == null ? 0.0 : marche.vitesseBond();
         String refus = refusEtat(p, m != null);
-        if (refus == null && !paroi(p, face, m != null, m != null && m.ticks <= TICKS_BASCULE)) refus = "Pas de mur plein derrière toi.";
+        // une accroche neuve sous le permis automatique : éligibilité relue, course exigée, chakra
+        if (refus == null && m == null && !forces.contains(id)) refus = marche.refusAccroche(p, bond != null);
+        if (refus == null && bond != null) {
+            Location l = p.getLocation();
+            double dx = l.getX() - bond.x(), dy = l.getY() - bond.y(), dz = l.getZ() - bond.z();
+            double portee = MurRegles.porteeBond(vb, MurRegles.ticksBond(Bukkit.getCurrentTick() - bond.tick(),
+                    System.currentTimeMillis() - bond.ms()), marche.reglages().tolerance(), MurRegles.BOND_MARGE);
+            if (dx * dx + dy * dy + dz * dz > portee * portee) refus = "Trop loin du départ du bond.";
+        }
+        // la position reçue peut avoir un tick de vol de retard sur le contact : la portée de l'accroche l'ajoute
+        if (refus == null && !paroi(p, face, m != null, m != null && m.ticks <= TICKS_BASCULE, vb / 20.0)) refus = "Pas de mur plein derrière toi.";
         if (refus != null) {
             c.accrochesRefusees++;
             c.dernierRefus = refus;
             envoyer(p, MurRegles.refus(refus, Action.ACCROCHE, n));
             lacher(p, Fin.SERVEUR, refus);
+            // le texte seul : un refus au sol ne coupe pas la course de chakra
+            p.sendActionBar(Component.text(refus, NamedTextColor.RED));
             return;
         }
         if (m != null) {
@@ -453,7 +606,10 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
             diffuser(p, face, n);
             return;
         }
+        if (bond != null) fermerBond(id);
         accrocher(p, face, c, n);
+        Marche neuve = marches.get(id);
+        if (neuve != null && bond != null) neuve.depuisBond = true;
     }
 
     /**
@@ -553,13 +709,14 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
      * ticks d'une marche ({@code bascule}), la hauteur du torse est acceptée aussi : le serveur ne voit la bascule
      * du mod qu'un aller-retour après l'avoir acceptée.
      */
-    private boolean paroi(Player p, Face face, boolean auMur, boolean bascule) {
+    private boolean paroi(Player p, Face face, boolean auMur, boolean bascule, double portee) {
         Location l = p.getLocation();
         LecteurBlocs blocs = lecteur(l.getWorld());
         double x = l.getX(), y = l.getY(), z = l.getZ();
         if (auMur) return MurRegles.murDeMarche(blocs, x, y, z, face, bascule);
-        return MurRegles.murDerriere(blocs, x, y + MurRegles.HAUTEUR_CUBE, z, face, MurRegles.PORTEE_ACCROCHE)
-                || MurRegles.murDerriere(blocs, x, y + MurRegles.HAUTEUR_TORSE, z, face, MurRegles.PORTEE_ACCROCHE);
+        double max = MurRegles.PORTEE_ACCROCHE + Math.max(0, portee);
+        return MurRegles.murDerriere(blocs, x, y + MurRegles.HAUTEUR_CUBE, z, face, max)
+                || MurRegles.murDerriere(blocs, x, y + MurRegles.HAUTEUR_TORSE, z, face, max);
     }
 
     /**
@@ -596,6 +753,7 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         marches.put(id, new Marche(face));
         marcheurs = marches.size();
         p.setMetadata(META_MUR, new FixedMetadataValue(plugin, true));
+        marche.debut(p, forces.contains(id));
         if (c.attendCompte) {
             c.sansCompte++;
             c.attendCompte = false;
@@ -649,12 +807,22 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
             }
             m.ticks++;
             String fin = refusCorps(p);
+            boolean parLaMobilite = false;
             if (fin == null && m.ticks % MurRegles.PERIODE_CONTROLE == 0) {
                 fin = refusSysteme(p);
                 if (fin == null && !tientLaParoi(p, m)) fin = "Plus de mur plein derrière toi.";
+                if (fin == null) {
+                    double extra = m.tenue.virageEnCours(m.ticks)
+                            + (m.depuisBond && m.ticks <= TICKS_BASCULE ? MurRegles.longueurBond(marche.vitesseBond()) : 0.0);
+                    fin = marche.controler(p, m.ticks, m.ticks <= TICKS_BASCULE, extra, forces.contains(id), compteurs(id));
+                    parLaMobilite = fin != null;
+                }
             }
             if (fin != null) {
                 lacher(p, Fin.SERVEUR, fin);
+                annoncer(p, fin);
+                // chakra vide : le permis tombe tout de suite, pas à la prochaine passe de la boucle
+                if (parLaMobilite) marche.evaluer(p);
                 continue;
             }
             try {
@@ -676,6 +844,7 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         UUID id = p.getUniqueId();
         if (marches.remove(id) == null) return;
         marcheurs = marches.size();
+        marche.fin(p);
         Compteurs c = compteurs(id);
         c.finMarche(System.currentTimeMillis(), Bukkit.getCurrentTick());
         // le mod sort de lui-même à la réception de l'état : son « lache » qui suit porte encore ses corrections
@@ -695,6 +864,18 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         }
         diffuser(p, null, null);
         if (marches.isEmpty()) finSuivi();
+    }
+
+    /**
+     * Dit au marcheur pourquoi le serveur vient de le lâcher (barre d'action). Si la même cause arrête aussi la course de
+     * chakra, elle est coupée ici sans message : « Course Shinobi désactivée » recouvrirait la raison.
+     */
+    private void annoncer(Player p, String raison) {
+        if (mobility.narutoRun() != null && (MarcheMur.R_CHAKRA.equals(raison) || core.surcharge(p)
+                || refusMobilite(p.getUniqueId()) != null)) {
+            mobility.narutoRun().stop(p, false);
+        }
+        p.sendActionBar(Component.text(raison, NamedTextColor.RED));
     }
 
     /**
@@ -779,7 +960,10 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         Player p = e.getPlayer();
         UUID id = p.getUniqueId();
         lacher(p, Fin.DEPART, null);
-        permis.remove(id);
+        fermerBond(id);
+        forces.remove(id);
+        autos.remove(id);
+        marche.oublier(id);
         filets.remove(id);
         cadences.remove(id);
         Compteurs c = compteurs.get(id);
@@ -804,7 +988,10 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         Player p = e.player();
         if (!marches.containsKey(p.getUniqueId())) return;
         String refus = refusMobilite(p.getUniqueId());
-        if (refus != null) lacher(p, Fin.SERVEUR, refus);
+        if (refus != null) {
+            lacher(p, Fin.SERVEUR, refus);
+            annoncer(p, refus);
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -850,7 +1037,8 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
     @EventHandler(priority = EventPriority.MONITOR)
     public void deplacementRefuse(PlayerFailMoveEvent e) {
         UUID id = e.getPlayer().getUniqueId();
-        if (!permis.contains(id)) return;
+        // le staff sous permis forcé, et quiconque s'est déjà accroché (ses compteurs existent)
+        if (!forces.contains(id) && !compteurs.containsKey(id)) return;
         Compteurs c = compteurs(id);
         Marche m = marches.get(id);
         boolean parLeFilet = m != null && m.filetPose == e;
@@ -883,7 +1071,7 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         UUID id = cible.getUniqueId();
         if (marches.containsKey(id)) compteurs(id).coupsMelee++;
         // le marcheur est tombé (étourdi par un combo, douleur) : ces clics ne sont pas un échec de l'essai 5
-        else if (permis.contains(id)) compteurs(id).coupsHorsMur++;
+        else if (forces.contains(id)) compteurs(id).coupsHorsMur++;
     }
 
     /** Un projectile que le serveur fait toucher le marcheur (son cube de 0,6) : essai 6. */
@@ -895,12 +1083,64 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         }
     }
 
-    /** Tout dégât réellement appliqué au marcheur, techniques comprises (la chute n'en est pas un) : essai 6. */
+    /**
+     * Tout dégât réellement appliqué au marcheur, techniques comprises (la chute n'en est pas un) : compté pour
+     * l'essai 6. Un <b>coup reçu</b> (dégât d'une autre entité, ou d'un projectile qu'elle a lancé) fait lâcher si
+     * {@code lache-au-coup} est vrai, sauf sous le permis forcé du staff (l'essai 5 reste possible). La faim, le feu ou
+     * un cactus ne font pas lâcher. Le comptage et le lâcher sont dans le même écouteur : l'ordre est sûr.
+     */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void degat(EntityDamageEvent e) {
         if (marches.isEmpty() || e.getCause() == EntityDamageEvent.DamageCause.FALL) return;
-        if (e.getEntity() instanceof Player cible && marches.containsKey(cible.getUniqueId())) {
-            compteurs(cible.getUniqueId()).degats++;
+        if (!(e.getEntity() instanceof Player cible) || !marches.containsKey(cible.getUniqueId())) return;
+        UUID id = cible.getUniqueId();
+        Compteurs c = compteurs(id);
+        c.degats++;
+        if (!(e instanceof EntityDamageByEntityEvent parEntite) || forces.contains(id)) return;
+        if (!coupDAutrui(cible, parEntite) || !marche.lacheAuCoup()) return;
+        c.lachersCoup++;
+        lacher(cible, Fin.SERVEUR, "Coup reçu.");
+    }
+
+    /** Le dégât vient-il d'une autre entité (ou d'un projectile qu'un autre a lancé), pas du marcheur lui-même ? */
+    private static boolean coupDAutrui(Player cible, EntityDamageByEntityEvent e) {
+        var source = e.getDamager();
+        if (source instanceof Projectile pr && pr.getShooter() instanceof org.bukkit.entity.Entity tireur) source = tireur;
+        return !cible.equals(source);
+    }
+
+    /* ================================================================ permis automatique */
+
+    /**
+     * Le permis automatique de {@link MarcheMur} change pour ce joueur. Accordé : il rejoint les porteurs de permis
+     * et le reçoit (vitesses, course exigée). Retiré : il le perd, le reçoit avec sa raison, et lâche s'il était au
+     * mur (la raison s'affiche alors ; un permis perdu au sol n'affiche rien). Sous le permis forcé du staff, le client
+     * n'est pas prévenu : le permis forcé prime, la marche continue.
+     */
+    void accorder(Player p, Permis permis) {
+        UUID id = p.getUniqueId();
+        if (permis.on()) {
+            autos.add(id);
+            armer();
+            if (!forces.contains(id)) envoyer(p, MurRegles.permis(permis));
+            return;
+        }
+        autos.remove(id);
+        if (!forces.contains(id)) {
+            boolean auMur = marches.containsKey(id);
+            String raison = permis.r() != null ? permis.r() : "Permis retiré.";
+            envoyer(p, MurRegles.permis(permis));
+            lacher(p, Fin.SERVEUR, raison);
+            if (auMur) annoncer(p, raison);
+        }
+        desarmerSiInutile();
+    }
+
+    /** Les vitesses de la config ont changé : les porteurs du permis forcé reçoivent les nouvelles. */
+    void renvoyerForce(Permis permis) {
+        for (UUID id : forces) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) envoyer(p, MurRegles.permis(permis));
         }
     }
 }

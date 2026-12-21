@@ -22,8 +22,8 @@ commands:
     aliases: [meditate, med]
     permission: shinobicore.use
   testfeuille:
-    description: Test de la feuille — révèle ta nature de chakra (pondérée par le clan).
-    usage: /<command>
+    description: "Test de la feuille : révèle ta nature de chakra (pondérée par le clan). Staff : give donne la feuille, reset retire les natures (journalisé)."
+    usage: "/<command> [give|reset] [joueur]"
     aliases: [feuille, leaftest]
     permission: shinobicore.use
   me:
@@ -111,8 +111,8 @@ commands:
     aliases: [fiche, statistiques]
     permission: shinobicore.use
   sacoche:
-    description: Ouvre la sacoche RP (inventaire custom lié au personnage actif).
-    usage: /<command> [open|give <id> [n]|reset]
+    description: "Ouvre la sacoche RP (inventaire custom lié au personnage actif). Staff : bag, give, reset."
+    usage: "/<command> [open|bag <type>|give <id> [n]|reset]"
     aliases: [sac, inventaire, inv]
     permission: shinobicore.use
   staff:
@@ -337,6 +337,14 @@ commands:
     usage: "/<command> [etat|satiete|donner|effet|retirer] [cible] …"
     aliases: [satiete]
     permission: shinobicore.use
+  rassasier:
+    description: "Staff : met la satiété du personnage actif à un pourcentage (100 % par défaut), sur soi par défaut (journalisé)."
+    usage: "/<command> [joueur] [pourcentage]"
+    permission: shinobicore.use
+  ligoter:
+    description: "Staff, essai visuel de la corde : ligote un joueur (haut ou complet) ou le libère (off) ; sans argument, la liste. Aucun effet de jeu, oublié au redémarrage (journalisé)."
+    usage: "/<command> [<joueur> <haut|complet|off>]"
+    permission: shinobicore.use
   banque:
     description: "Banque — guichetier : sceller, refuser, client ; staff : voir, coffre, palier, geler, degeler, guichet, contrepasser, masse, solde, tresor."
     usage: "/<command> [voir|coffre|palier|geler|degeler|guichet|contrepasser|masse|solde|tresor|sceller|refuser|client] …"
@@ -371,7 +379,10 @@ permissions:
     description: "Gérer les boutiques-lieux (/boutique creer, comptoir, estrade, article, voir…) ; aussi accordé aux modérateurs du Poste de garde."
     default: op
   shinobicore.nourriture.staff:
-    description: "Outils staff de la nourriture (/nourriture satiete, donner, effet, retirer)."
+    description: "Outils staff de la nourriture (/nourriture satiete, donner, effet, retirer ; /rassasier)."
+    default: op
+  shinobicore.ligoter:
+    description: "Essai visuel de la corde (/ligoter) ; aussi accordé aux modérateurs du Poste de garde."
     default: op
   shinobicore.banque.admin:
     description: "Outils staff de la banque (/banque coffre, palier, geler, guichet, contrepasser, masse, solde, tresor ; /testament enregistrer, valider) ; aussi accordé aux admins du Poste de garde."

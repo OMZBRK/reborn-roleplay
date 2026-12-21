@@ -69,6 +69,20 @@ class ByakuganReglesTest {
         assertTrue(Double.isInfinite(ByakuganRegles.autonomieSecondes(0.5, 0)));
     }
 
+    /** Réserve à zéro = KO ({@code KoManager}) : la vision se ferme avant. */
+    @Test
+    void laVisionNeVideJamaisLaReserve() {
+        assertTrue(ByakuganRegles.peutPayer(100, 8));
+        assertFalse(ByakuganRegles.peutPayer(8, 8), "il resterait pile zéro");
+        assertFalse(ByakuganRegles.peutPayer(8.005, 8), "il ne resterait que la poussière de calcul");
+        assertFalse(ByakuganRegles.peutPayer(3, 8));
+        for (double max : new double[] {20, 16_000, 18_000, 50_000}) {
+            double cout = ByakuganRegles.coutPeriode(max, 0.1, 500), courant = max;
+            while (ByakuganRegles.peutPayer(courant, cout)) courant -= cout;
+            assertTrue(courant > 0.0001 && courant <= cout + 0.011, "réserve " + max + " : reste " + courant);
+        }
+    }
+
     @Test
     void reglagesBornes() {
         ByakuganRegles.Reglages r = new ByakuganRegles.Reglages(true, 900, -2, true, true, 99);

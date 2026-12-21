@@ -39,7 +39,9 @@ import java.util.UUID;
  * joueur, <b>seulement quand le serveur le permet</b>. Ce module décide donc du <b>permis</b> (appris, chakra, état,
  * mode staff…) et le pousse sur le canal {@code reborn:eau} à chaque changement ; il débite le chakra tant que le joueur
  * se tient à la surface (détecté ici, d'après sa position). Chakra vide, KO, douleur ou ATA, étourdi, porté, mode
- * staff… : permis retiré, le joueur tombe à l'eau.
+ * staff… : permis retiré, le joueur tombe à l'eau. La réserve n'est jamais débitée jusqu'à zéro (il serait KO au lieu de
+ * tomber, {@link MurRegles#peutDebiter}) ; épuisée, le permis attend {@value MurRegles#REPRISE_CHAKRA_POURCENT} % de la
+ * réserve pour revenir, comme au mur ({@link MurRegles#chakraPermet}).
  *
  * <h2>Protocole {@code reborn:eau} (octets bruts, S → C)</h2>
  * <ul>
@@ -63,6 +65,8 @@ public final class MarcheEau implements Listener {
 
     private final Map<UUID, Byte> envoye = new HashMap<>();
     private final Set<UUID> reglagesEnvoyes = new HashSet<>();
+    /** Personnages dont la réserve est épuisée : le permis attend que le chakra remonte, même après une reconnexion. */
+    private final Set<UUID> coupes = new HashSet<>();
     /** Dernier passage sur l'eau (ms) : la chute amortie sur l'eau reste vraie un court instant. */
     private final Map<UUID, Long> surLEau = new HashMap<>();
     /** Position au passage précédent (x, z) : vitesse horizontale observée (celle du serveur n'est pas fiable). */
@@ -96,6 +100,7 @@ public final class MarcheEau implements Listener {
         envoye.clear();
         dernieresPositions.clear();
         reglagesEnvoyes.clear();
+        coupes.clear();
         surLEau.clear();
     }
 
@@ -131,9 +136,11 @@ public final class MarcheEau implements Listener {
             if (raison == OK && surLEau(p) && p.getGameMode() != GameMode.CREATIVE) {   // créatif : gratuit
                 surLEau.put(id, System.currentTimeMillis());
                 ShinobiCharacter c = Players.active(core.characters(), p);
-                double par = coutActuel(p, dt);
-                if (c != null && par > 0 && !c.chakra().consume(par * dt)) {
-                    c.chakra().setCurrent(0);
+                double cout = coutActuel(p, dt) * dt;
+                // jamais débité jusqu'à 0 : KoManager met KO toute réserve vide, l'eau doit seulement faire tomber
+                if (c != null && cout > 0
+                        && (!MurRegles.peutDebiter(c.chakra().current(), cout) || !c.chakra().consume(cout))) {
+                    coupes.add(c.id());
                     raison = CHAKRA;
                 }
             }
@@ -179,7 +186,13 @@ public final class MarcheEau implements Listener {
         if (core.surcharge(p)) return SURCHARGE;
         if (modifs != null && modifs.refuse(id, "MARCHE_EAU")) return ETAT;
         if (!toggles.isEnabled(c.id(), MobilityActionSlot.MARCHE_EAU)) return PAS_APPRIS;
-        if (gm != GameMode.CREATIVE && c.chakra().current() <= 0.01) return CHAKRA;
+        if (gm != GameMode.CREATIVE) {
+            if (!MurRegles.chakraPermet(c.chakra().current(), c.chakra().max(), coupes.contains(c.id()))) {
+                coupes.add(c.id());
+                return CHAKRA;
+            }
+            coupes.remove(c.id());
+        }
         return OK;
     }
 

@@ -1,7 +1,9 @@
 package com.reborn.shinobiabilities.mobility;
 
 import com.reborn.shinobiabilities.mobility.MurRegles.Action;
+import com.reborn.shinobiabilities.mobility.MurRegles.AllureMur;
 import com.reborn.shinobiabilities.mobility.MurRegles.Arete;
+import com.reborn.shinobiabilities.mobility.MurRegles.BudgetVitesse;
 import com.reborn.shinobiabilities.mobility.MurRegles.Cadence;
 import com.reborn.shinobiabilities.mobility.MurRegles.CompteurRefus;
 import com.reborn.shinobiabilities.mobility.MurRegles.Compteurs;
@@ -9,11 +11,16 @@ import com.reborn.shinobiabilities.mobility.MurRegles.Demande;
 import com.reborn.shinobiabilities.mobility.MurRegles.Face;
 import com.reborn.shinobiabilities.mobility.MurRegles.Jugement;
 import com.reborn.shinobiabilities.mobility.MurRegles.LecteurBlocs;
+import com.reborn.shinobiabilities.mobility.MurRegles.Permis;
 import com.reborn.shinobiabilities.mobility.MurRegles.Raison;
+import com.reborn.shinobiabilities.mobility.MurRegles.Reglages;
 import com.reborn.shinobiabilities.mobility.MurRegles.Tenue;
 import com.reborn.shinobiabilities.mobility.MurRegles.Virage;
 import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.Yaml;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.HashMap;
@@ -28,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Règles pures de l'essai de la marche sur les murs (lot 5, étapes C0 et C1a). Les messages et la géométrie des coins
+ * Règles pures de la marche sur les murs (lot 5, étapes C0, C1a et C1b). Les messages et la géométrie des coins
  * sont le contrat avec le mod ({@code reborn-hud}, {@code mur/}) : si une chaîne ou une formule de ce fichier bouge,
  * le mod doit bouger avec.
  */
@@ -159,8 +166,10 @@ class MurReglesTest {
         assertEquals("accroche", Action.ACCROCHE.code);
         assertEquals("face", Action.FACE.code);
         assertEquals("lache", Action.LACHE.code);
+        assertEquals("bond", Action.BOND.code);
         for (Action a : Action.values()) {
-            String f = a == Action.LACHE ? "" : ",\"f\":\"E\"";
+            // un bond porte sa direction ; les autres, une face (sauf le lache)
+            String f = a == Action.LACHE ? "" : a == Action.BOND ? ",\"d\":[0,1,0]" : ",\"f\":\"E\"";
             assertEquals(a, MurRegles.lire("{\"v\":1,\"a\":\"" + a.code + "\"" + f + "}").action());
         }
     }
@@ -1166,5 +1175,379 @@ class MurReglesTest {
         List<String> m = enCours.lignes(true, false, Face.E, 120_000);
         assertTrue(m.contains("  (marche en cours non comptée, lâche le mur pour l'avoir)"), m.toString());
         assertTrue(m.contains("Corrections par minute de mur : trop tôt pour le dire"));
+    }
+
+    /* ================================================================ la mobilité (étape C1b) */
+
+    @Test
+    void permisCompletAuFormatDuCahier() {
+        assertEquals("{\"v\":1,\"t\":\"permis\",\"on\":true,\"vm\":3.2,\"vc\":5.6,\"ce\":1}",
+                texte(MurRegles.permis(Permis.accorde(3.2, 5.6, true))));
+        assertEquals("{\"v\":1,\"t\":\"permis\",\"on\":true,\"vm\":3.2,\"vc\":3.2,\"ce\":0}",
+                texte(MurRegles.permis(Permis.accorde(3.2, 3.2, false))), "chargé : pas de vitesse de course");
+        assertEquals("{\"v\":1,\"t\":\"permis\",\"on\":true,\"vm\":3.2,\"vc\":5.6,\"ce\":0,\"d\":1}",
+                texte(MurRegles.permis(Permis.force(3.2, 5.6))), "le permis forcé du staff : sans course, marqué");
+        assertEquals("{\"v\":1,\"t\":\"permis\",\"on\":false,\"r\":\"Plus de chakra.\"}",
+                texte(MurRegles.permis(Permis.retire("Plus de chakra."))));
+        assertEquals("{\"v\":1,\"t\":\"permis\",\"on\":false}", texte(MurRegles.permis(Permis.retire(null))));
+        // l'ancienne forme reste celle de l'essai
+        assertEquals(texte(MurRegles.permis(false)), texte(MurRegles.permis(Permis.retire(null))));
+        // deux permis égaux ne sont poussés qu'une fois (comparaison de la boucle)
+        assertEquals(Permis.accorde(3.2, 5.6, true), Permis.accorde(3.2, 5.6, true));
+        assertFalse(Permis.accorde(3.2, 5.6, true).equals(Permis.accorde(3.2, 3.2, true)), "chargé : renvoyé");
+        assertFalse(Permis.retire("Plus de chakra.").equals(Permis.retire("Tu es au KO.")));
+    }
+
+    @Test
+    void reglagesParDefautEtBornes() {
+        Reglages d = Reglages.DEFAUT;
+        assertTrue(d.actif());
+        assertTrue(d.courseExigee());
+        assertEquals(3.2, d.vitesseMarche(), D);
+        assertEquals(5.6, d.vitesseCourse(), D);
+        assertEquals(0.03, d.pct(AllureMur.IMMOBILE), D);
+        assertEquals(0.1, d.pct(AllureMur.MARCHE), D);
+        assertEquals(0.2, d.pct(AllureMur.COURSE), D);
+        assertTrue(d.lacheAuCoup());
+        assertEquals(1.3, d.tolerance(), D);
+        assertEquals(d, d.bornes(), "les défauts sont déjà dans les bornes");
+        Reglages fous = new Reglages(true, false, -1, 2, -0.5, 0.1, 0.2, false, 0.5).bornes();
+        assertEquals(3.2, fous.vitesseMarche(), D, "vitesse négative : le défaut");
+        assertEquals(3.2, fous.vitesseCourse(), D, "la course jamais sous la marche");
+        assertEquals(0, fous.pctImmobile(), D);
+        assertEquals(1.0, fous.tolerance(), D, "une tolérance sous 1 rendrait la vitesse permise impossible");
+        assertFalse(fous.courseExigee());
+        assertFalse(fous.lacheAuCoup());
+        // les bornes du mod (MurClient) : hors d'elles il reprendrait 3,2 et 5,6, et le budget serait faux
+        Reglages lents = new Reglages(true, true, 0.1, 0.2, 0.03, 0.1, 0.2, true, 1.3).bornes();
+        assertEquals(0.5, lents.vitesseMarche(), D);
+        assertEquals(0.5, lents.vitesseCourse(), D);
+        Reglages rapides = new Reglages(true, true, 25, 60, 0.03, 0.1, 0.2, true, 1.3).bornes();
+        assertEquals(20, rapides.vitesseMarche(), D);
+        assertEquals(20, rapides.vitesseCourse(), D);
+    }
+
+    @Test
+    void defautsDuCodeEgauxAuConfigLivre() throws IOException {
+        Map<String, Object> racine;
+        try (InputStream in = MurReglesTest.class.getResourceAsStream("/config.yml")) {
+            assertNotNull(in, "config.yml absent du classpath");
+            racine = new Yaml().load(in);
+        }
+        Map<String, Object> mur = section(section(racine, "mobility"), "marche-mur");
+        Map<String, Object> pct = section(mur, "chakra-pourcent-par-seconde");
+        Reglages d = Reglages.DEFAUT;
+        assertEquals(d.actif(), mur.get("enabled"));
+        assertEquals(d.courseExigee(), mur.get("course-exigee"));
+        assertEquals(d.vitesseMarche(), nombre(mur, "vitesse-marche"), D);
+        assertEquals(d.vitesseCourse(), nombre(mur, "vitesse-course"), D);
+        assertEquals(d.pctImmobile(), nombre(pct, "immobile"), D);
+        assertEquals(d.pctMarche(), nombre(pct, "marche"), D);
+        assertEquals(d.pctCourse(), nombre(pct, "course"), D);
+        assertEquals(d.lacheAuCoup(), mur.get("lache-au-coup"));
+        assertEquals(d.tolerance(), nombre(mur, "tolerance-vitesse"), D);
+        assertEquals(d.bondVitesse(), nombre(mur, "bond-vitesse"), D);
+        assertEquals(d.bondPct(), nombre(mur, "bond-chakra-pourcent"), D);
+        assertEquals(d.bondRecharge(), nombre(mur, "bond-recharge-ticks"), D);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> section(Map<String, Object> m, String cle) {
+        Object o = m.get(cle);
+        assertTrue(o instanceof Map, "section absente : " + cle);
+        return (Map<String, Object>) o;
+    }
+
+    private static double nombre(Map<String, Object> m, String cle) {
+        Object o = m.get(cle);
+        assertTrue(o instanceof Number, "nombre absent : " + cle);
+        return ((Number) o).doubleValue();
+    }
+
+    @Test
+    void allureDApresLeDeplacementReelEn3D() {
+        double fenetre = 0.25;
+        assertEquals(AllureMur.IMMOBILE, MurRegles.allureMur(0, fenetre, false, 3.2, 5.6));
+        assertEquals(AllureMur.IMMOBILE, MurRegles.allureMur(0.1, fenetre, true, 3.2, 5.6),
+                "la touche de sprint sans bouger : immobile");
+        assertEquals(AllureMur.MARCHE, MurRegles.allureMur(0.8, fenetre, false, 3.2, 5.6), "3,2 blocs/s");
+        assertEquals(AllureMur.COURSE, MurRegles.allureMur(0.8, fenetre, true, 3.2, 5.6), "touche de sprint");
+        assertEquals(AllureMur.COURSE, MurRegles.allureMur(1.4, fenetre, false, 3.2, 5.6),
+                "5,6 blocs/s sans drapeau de sprint : la course quand même");
+        assertEquals(AllureMur.MARCHE, MurRegles.allureMur(1.1, fenetre, false, 3.2, 5.6), "4,4 blocs/s : le milieu");
+        assertEquals(AllureMur.IMMOBILE, MurRegles.allureMur(-1, fenetre, false, 3.2, 5.6), "pas de mesure");
+        assertEquals(AllureMur.IMMOBILE, MurRegles.allureMur(1, 0, false, 3.2, 5.6), "fenêtre nulle");
+        assertEquals(0.6, MurRegles.SEUIL_IMMOBILE, D);
+    }
+
+    @Test
+    void chakraEnPartDeLaReserve() {
+        // réserve de 200 : 0,03 % par seconde = 0,06 par seconde, 0,015 par fenêtre de 5 ticks
+        assertEquals(0.015, MurRegles.coutChakra(200, 0.03, 0.25), D);
+        assertEquals(0.2 * 0.25, MurRegles.coutChakra(200, 0.1, 0.25), D);
+        assertEquals(0.4 * 0.25, MurRegles.coutChakra(200, 0.2, 0.25), D);
+        // une minute de course au mur sur une réserve de 500 : 0,2 % × 60 = 12 % = 60
+        double minute = 0;
+        for (int i = 0; i < 240; i++) minute += MurRegles.coutChakra(500, 0.2, 0.25);
+        assertEquals(60, minute, 1.0e-6);
+        assertEquals(0, MurRegles.coutChakra(0, 0.2, 0.25), D, "pas de réserve");
+        assertEquals(0, MurRegles.coutChakra(200, -1, 0.25), D);
+        assertEquals(0, MurRegles.coutChakra(200, 0.2, 0), D);
+    }
+
+    @Test
+    void reserveVideEtRemontee() {
+        assertTrue(MurRegles.chakraPermet(50, 200, false));
+        assertTrue(MurRegles.chakraPermet(0.5, 200, false), "hors coupure : un peu de chakra suffit");
+        assertFalse(MurRegles.chakraPermet(0, 200, false));
+        assertFalse(MurRegles.chakraPermet(0.005, 200, false), "poussière de calcul");
+        // après la coupure, le permis attend 1 % de la réserve
+        assertFalse(MurRegles.chakraPermet(0.5, 200, true));
+        assertFalse(MurRegles.chakraPermet(1.99, 200, true));
+        assertTrue(MurRegles.chakraPermet(2, 200, true));
+        assertFalse(MurRegles.chakraPermet(10, 0, false), "personnage sans réserve");
+        assertFalse(MurRegles.chakraPermet(0, 0, true));
+    }
+
+    /** KoManager met KO à 0,0001 ou moins : un débit de déplacement s'arrête toujours au-dessus. */
+    @Test
+    void unDebitNeVideJamaisLaReserve() {
+        assertTrue(MurRegles.peutDebiter(100, 8));
+        assertFalse(MurRegles.peutDebiter(8, 8), "il resterait pile zéro");
+        assertFalse(MurRegles.peutDebiter(8.005, 8), "il ne resterait que la poussière de calcul");
+        assertFalse(MurRegles.peutDebiter(3, 8), "réserve plus petite que le coût");
+        assertTrue(MurRegles.peutDebiter(8.02, 8));
+        // réserves vidées au mur (en part de la réserve) puis sur l'eau (coûts fixes), jusqu'au refus
+        for (double max : new double[] {20, 16_000, 100_000}) {
+            for (double cout : new double[] {MurRegles.coutChakra(max, 0.2, 0.25), MurRegles.coutChakra(max, 0.03, 0.25),
+                    1.5 * 0.25, 0.3 * 0.25}) {
+                double courant = Math.min(max, cout * 500);
+                while (MurRegles.peutDebiter(courant, cout)) courant -= cout;
+                assertTrue(courant > 0.0001, "réserve " + max + ", coût " + cout + " : reste " + courant);
+                assertTrue(courant <= cout + 0.02, "le débit va jusqu'au bout de ce qu'il peut payer");
+            }
+        }
+        // le reste d'une grande réserve ne suffit pas à rendre le permis : il ne clignote pas
+        assertFalse(MurRegles.chakraPermet(8, 16_000, true));
+        assertTrue(MurRegles.chakraPermet(160, 16_000, true));
+    }
+
+    @Test
+    void budgetDeVitesseSurUneFenetreDeCinqTicks() {
+        // course 5,6 blocs/s, 0,25 s, tolérance 1,3 : 1,82 bloc
+        assertEquals(1.82, MurRegles.budgetDistance(5.6, 0.25, 1.3, 0), 1.0e-9);
+        assertEquals(1.04, MurRegles.budgetDistance(3.2, 0.25, 1.3, 0), 1.0e-9, "chargé : la marche seule");
+        // un virage en cours ajoute la longueur du trajet de P dans le coin
+        assertEquals(1.82 + MurRegles.LONGUEUR_VIRAGE_SORTANT, MurRegles.budgetDistance(5.6, 0.25, 1.3,
+                MurRegles.longueurVirage(true)), 1.0e-9);
+        assertEquals(1.2 * Math.sqrt(2), MurRegles.longueurVirage(true), 1.0e-9);
+        assertEquals(0.6 * Math.sqrt(2), MurRegles.longueurVirage(false), 1.0e-9);
+        assertEquals(1.4, MurRegles.budgetDistance(5.6, 0.25, 0.5, -3), 1.0e-9, "tolérance au moins 1, extra jamais négatif");
+        // le trajet d'un coin sortant tient dans la longueur comptée (géométrie de MurRegles.departSortant/arriveeSortant)
+        Arete a = new Arete(5, 10, 4, 9);
+        double[] dep = MurRegles.departSortant(a, Face.E, Face.S), arr = MurRegles.arriveeSortant(a, Face.E, Face.S);
+        assertEquals(MurRegles.LONGUEUR_VIRAGE_SORTANT, Math.hypot(arr[0] - dep[0], arr[1] - dep[1]), 1.0e-9);
+    }
+
+    @Test
+    void dureeReelleDUneFenetre() {
+        assertEquals(0.25, MurRegles.fenetreSecondes(250_000_000L, 5), D);
+        assertEquals(0.25, MurRegles.fenetreSecondes(100_000_000L, 5), D, "jamais moins que la durée nominale");
+        assertEquals(0.40, MurRegles.fenetreSecondes(400_000_000L, 5), D, "serveur qui rame : le temps réel");
+        assertEquals(MurRegles.FENETRE_MAX_S, MurRegles.fenetreSecondes(9_000_000_000L, 5), D, "un gel : borné");
+        assertEquals(0.25, MurRegles.fenetreSecondes(-5L, 5), D, "horloge folle : la durée nominale");
+    }
+
+    @Test
+    void troisDepassementsDeSuiteFontLacher() {
+        BudgetVitesse b = new BudgetVitesse();
+        assertEquals(3, MurRegles.DEPASSEMENTS_MAX);
+        assertFalse(b.mesurer(1.9, 1.82));
+        assertFalse(b.mesurer(2.5, 1.82));
+        assertEquals(2, b.suite());
+        assertFalse(b.mesurer(1.0, 1.82), "une fenêtre dans le budget remet la suite à zéro");
+        assertEquals(0, b.suite());
+        assertFalse(b.mesurer(1.82, 1.82), "pile au budget : dans le budget");
+        assertFalse(b.mesurer(3, 1.82));
+        assertFalse(b.mesurer(3, 1.82));
+        assertTrue(b.mesurer(3, 1.82), "le troisième de suite");
+        // un client qui file à 8 blocs/s le long d'un mur : lâché à la troisième fenêtre
+        BudgetVitesse triche = new BudgetVitesse();
+        double budget = MurRegles.budgetDistance(5.6, 0.25, 1.3, 0);
+        int fenetres = 0;
+        boolean lache = false;
+        while (!lache && fenetres < 10) {
+            fenetres++;
+            lache = triche.mesurer(8.0 * 0.25, budget);
+        }
+        assertEquals(3, fenetres);
+        // une course honnête à 5,6 blocs/s n'est jamais lâchée, même avec un à-coup de latence isolé
+        BudgetVitesse honnete = new BudgetVitesse();
+        for (int i = 0; i < 400; i++) {
+            double d = i % 50 == 7 ? 2.4 : 5.6 * 0.25;
+            assertFalse(honnete.mesurer(d, budget), "fenêtre " + i);
+        }
+    }
+
+    @Test
+    void virageEnCoursPourLeBudget() {
+        Monde m = murEst(4, 0, 9);
+        Tenue tenue = new Tenue(Face.E);
+        assertEquals(0, tenue.virageEnCours(10), D, "aucun virage");
+        assertFalse(tenue.sortant());
+        Virage v = MurRegles.jugerFace(m, 5.9, 64.0, 9.7, Face.E, Face.S, false);
+        assertEquals(Jugement.COIN_SORTANT, v.jugement());
+        tenue.tourner(Face.S, v.arete(), 100);
+        assertTrue(tenue.sortant());
+        assertEquals(MurRegles.LONGUEUR_VIRAGE_SORTANT, tenue.virageEnCours(100), D);
+        assertEquals(MurRegles.LONGUEUR_VIRAGE_SORTANT, tenue.virageEnCours(130), D);
+        assertEquals(0, tenue.virageEnCours(131), D, "fenêtre refermée");
+        tenue.tourner(Face.E, null, 200);
+        assertFalse(tenue.sortant(), "coin rentrant");
+        assertEquals(MurRegles.LONGUEUR_VIRAGE_RENTRANT, tenue.virageEnCours(205), D);
+        tenue.poser(Face.E);
+        assertEquals(0, tenue.virageEnCours(205), D, "accroche redemandée : plus de virage");
+    }
+
+    @Test
+    void bilanDeLaMobilite() {
+        Compteurs c = new Compteurs();
+        c.depassementsVitesse = 4;
+        c.lachersVitesse = 1;
+        c.lachersCoup = 2;
+        List<String> l = c.lignes(true, false, null, 0);
+        assertTrue(l.contains("Fenêtres au-delà du budget de vitesse : 4"), l.toString());
+        assertTrue(l.contains("Lâchers pour vitesse : 1"));
+        assertTrue(l.contains("Lâchers pour coup reçu : 2"));
+        for (String ligne : l) assertTrue(ligne.length() <= 64, "ligne trop longue pour le tchat : " + ligne);
+        List<String> vide = new Compteurs().lignes(false, false, null, 0);
+        assertTrue(vide.contains("Lâchers pour coup reçu : 0"));
+    }
+
+    /* ================================================================ le bond depuis le mur (20/12) */
+
+    @Test
+    void lireUnBond() {
+        Demande d = MurRegles.lire("{\"v\":1,\"a\":\"bond\",\"f\":\"S\",\"d\":[0,0.5,0.866],\"c\":2,\"n\":14}");
+        assertNotNull(d);
+        assertEquals(Action.BOND, d.action());
+        assertEquals(Face.S, d.face());
+        assertEquals(2, d.corrections());
+        assertEquals(14, d.n());
+        double l = Math.sqrt(0.25 + 0.866 * 0.866);
+        assertEquals(0.5 / l, d.direction().y(), 1e-9, "ramenée à l'unité");
+        assertEquals(0.866 / l, d.direction().z(), 1e-9);
+        assertEquals(0.0, d.direction().x(), 1e-12);
+        // la face et les corrections sont facultatives, un champ inconnu est ignoré
+        Demande sans = MurRegles.lire("{\"v\":1,\"a\":\"bond\",\"d\":[1,0,0],\"inconnu\":3}");
+        assertNotNull(sans);
+        assertNull(sans.face());
+        assertEquals(0, sans.corrections());
+        assertNull(sans.n());
+        assertEquals(new MurRegles.Direction(1, 0, 0), sans.direction());
+        // les corrections sont bornées comme celles du lache
+        assertEquals(MurRegles.CORRECTIONS_MAX,
+                MurRegles.lire("{\"v\":1,\"a\":\"bond\",\"d\":[1,0,0],\"c\":2000000000}").corrections());
+        // sans direction valable : rien
+        assertNull(MurRegles.lire("{\"v\":1,\"a\":\"bond\",\"f\":\"S\"}"), "sans direction");
+        assertNull(MurRegles.lire("{\"v\":1,\"a\":\"bond\",\"d\":[0,1]}"), "deux composantes");
+        assertNull(MurRegles.lire("{\"v\":1,\"a\":\"bond\",\"d\":[0,1,0,0]}"), "quatre composantes");
+        assertNull(MurRegles.lire("{\"v\":1,\"a\":\"bond\",\"d\":[0,\"1\",0]}"), "un texte");
+        assertNull(MurRegles.lire("{\"v\":1,\"a\":\"bond\",\"d\":{\"x\":0}}"), "un objet");
+        assertNull(MurRegles.lire("{\"v\":1,\"a\":\"bond\",\"d\":[0,0.1,0]}"), "trop courte");
+        assertNull(MurRegles.lire("{\"v\":1,\"a\":\"bond\",\"d\":[0,3,0]}"), "trop longue");
+        assertNull(MurRegles.lire("{\"v\":1,\"a\":\"bond\",\"d\":[0,1e400,0]}"), "infinie");
+        assertNull(MurRegles.lire("{\"v\":2,\"a\":\"bond\",\"d\":[0,1,0]}"), "autre version");
+        // les autres demandes n'ont pas de direction
+        assertNull(MurRegles.lire("{\"v\":1,\"a\":\"accroche\",\"f\":\"N\",\"n\":3,\"b\":1}").direction());
+        assertEquals(new Demande(Action.ACCROCHE, Face.N, 0, 3), MurRegles.lire("{\"v\":1,\"a\":\"accroche\",\"f\":\"N\",\"n\":3,\"b\":1}"),
+                "la raccroche (b = 1) se lit comme une accroche");
+        // un bond passe par la cadence : il peut changer l'état
+        assertTrue(MurRegles.soumisACadence(d, Face.S, null));
+        assertTrue(MurRegles.lire(("{\"v\":1,\"a\":\"bond\",\"f\":\"S\",\"d\":[0.123,-0.456,0.789],\"c\":100000,\"n\":2147483647}")
+                .getBytes(StandardCharsets.UTF_8)) != null, "le plus long bond du mod tient sous la taille maximale");
+    }
+
+    @Test
+    void directionDuBond() {
+        MurRegles.Direction vers = new MurRegles.Direction(0, 0.5, Math.sqrt(0.75));
+        assertTrue(MurRegles.bondValide(Face.S, vers), "vers l'air de la face sud");
+        assertFalse(MurRegles.bondValide(Face.N, vers), "dans le mur de la face nord");
+        assertFalse(MurRegles.bondValide(Face.E, vers), "le long de la face est : rien vers l'air");
+        // le mod garantit 0,35 vers l'air ; le serveur accepte dès 0,2
+        double h = Math.sqrt(1 - 0.21 * 0.21);
+        assertTrue(MurRegles.bondValide(Face.E, new MurRegles.Direction(0.21, h, 0)));
+        assertFalse(MurRegles.bondValide(Face.E, new MurRegles.Direction(0.19, Math.sqrt(1 - 0.19 * 0.19), 0)));
+        assertFalse(MurRegles.bondValide(Face.E, new MurRegles.Direction(2, 0, 0)), "pas unitaire");
+        assertFalse(MurRegles.bondValide(null, vers));
+        assertFalse(MurRegles.bondValide(Face.S, null));
+    }
+
+    @Test
+    void porteeDeLaRaccroche() {
+        // 16 blocs/s pendant 10 ticks, tolérance 1,3, marge 2 : (0,8 × 10 + chute de 10 ticks ≈ 4,063) × 1,3 + 2
+        double chute10 = 4.063344746960006;
+        assertEquals((8.0 + chute10) * 1.3 + 2.0, MurRegles.porteeBond(16, 10, 1.3, MurRegles.BOND_MARGE), 1.0e-6);
+        assertEquals(2.0, MurRegles.porteeBond(16, 0, 1.3, 2), D, "au départ : la marge seule");
+        assertEquals(8.0 + chute10 + 2.0, MurRegles.porteeBond(16, 10, 0.5, 2), 1.0e-6, "une tolérance sous 1 compte pour 1");
+        assertEquals(chute10 * 1.3 + 2.0, MurRegles.porteeBond(-5, 10, 1.3, 2), 1.0e-6, "sans vitesse : la chute seule");
+        assertEquals(1.6, MurRegles.longueurBond(16), D, "deux ticks de vol");
+        assertEquals(0.0, MurRegles.longueurBond(0), D);
+        // la fenêtre couvre le vol que joue le mod (40 ticks au plus)
+        assertTrue(MurRegles.BOND_FENETRE >= 40);
+        // un bond vers le bas le long d'un grand mur : 30 ticks à 16 blocs/s, tolérance 1, passe au-delà de 40 blocs
+        assertTrue(MurRegles.porteeBond(16, 30, 1.0, 0) > 40);
+    }
+
+    @Test
+    void ticksDuBondComptentLeTempsReel() {
+        assertEquals(MurRegles.BOND_LATENCE, MurRegles.ticksBond(0, 0));
+        assertTrue(MurRegles.porteeBond(16, MurRegles.ticksBond(0, 0), 1.3, 2) >= 4,
+                "à-coup réseau : la raccroche à 4 blocs reste acceptée");
+        assertTrue(MurRegles.ticksBond(10, 1000) >= 30, "10 TPS : une seconde réelle compte pour 20 ticks, plus la latence");
+        assertEquals(MurRegles.BOND_FENETRE, MurRegles.ticksBond(100, 99_999));
+        assertEquals(MurRegles.BOND_LATENCE, MurRegles.ticksBond(-5, -100), "valeurs négatives : zéro");
+    }
+
+    @Test
+    void permisAvecLeBond() {
+        assertEquals("{\"v\":1,\"t\":\"permis\",\"on\":true,\"vm\":3.2,\"vc\":5.6,\"ce\":1,\"vb\":16.0,\"br\":20}",
+                texte(MurRegles.permis(Permis.accorde(3.2, 5.6, true, 16, 20))));
+        assertEquals("{\"v\":1,\"t\":\"permis\",\"on\":true,\"vm\":3.2,\"vc\":5.6,\"ce\":0,\"d\":1,\"vb\":16.0,\"br\":20}",
+                texte(MurRegles.permis(Permis.force(3.2, 5.6, 16, 20))));
+        assertEquals(texte(MurRegles.permis(Permis.accorde(3.2, 5.6, true))), texte(MurRegles.permis(Permis.accorde(3.2, 5.6, true, 0, 20))),
+                "bond fermé : vb et br sont omis (le mod garde Espace pour quitter le mur)");
+        assertFalse(Permis.accorde(3.2, 5.6, true, 16, 20).equals(Permis.accorde(3.2, 5.6, true)), "ouvrir le bond renvoie le permis");
+        assertFalse(Permis.accorde(3.2, 5.6, true, 16, 20).equals(Permis.accorde(3.2, 5.6, true, 16, 30)), "changer la recharge renvoie le permis");
+        assertEquals("{\"v\":1,\"t\":\"refus\",\"m\":\"Pas encore.\",\"a\":\"bond\",\"n\":14}",
+                texte(MurRegles.refus("Pas encore.", Action.BOND, 14)));
+    }
+
+    @Test
+    void reglagesDuBond() {
+        Reglages d = Reglages.DEFAUT;
+        assertEquals(MurRegles.BOND_VITESSE, d.bondVitesse(), D);
+        assertEquals(0.3, d.bondPct(), D);
+        assertEquals(20, d.bondRecharge());
+        assertEquals(d, new Reglages(true, true, 3.2, 5.6, 0.03, 0.1, 0.2, true, 1.3), "l'ancienne forme prend les défauts du bond");
+        Reglages ferme = new Reglages(true, true, 3.2, 5.6, 0.03, 0.1, 0.2, true, 1.3, -1, -2, -3).bornes();
+        assertEquals(0, ferme.bondVitesse(), D, "0 ou moins : le bond est fermé");
+        assertEquals(0, ferme.bondPct(), D);
+        assertEquals(0, ferme.bondRecharge());
+        assertEquals(MurRegles.BOND_VITESSE_MIN,
+                new Reglages(true, true, 3.2, 5.6, 0.03, 0.1, 0.2, true, 1.3, 1, 0.3, 20).bornes().bondVitesse(), D);
+        assertEquals(MurRegles.BOND_VITESSE_MAX,
+                new Reglages(true, true, 3.2, 5.6, 0.03, 0.1, 0.2, true, 1.3, 90, 0.3, 20).bornes().bondVitesse(), D);
+    }
+
+    @Test
+    void bilanDuBond() {
+        Compteurs c = new Compteurs();
+        c.bonds = 3;
+        c.bondsRefuses = 1;
+        List<String> l = c.lignes(true, false, null, 0);
+        assertTrue(l.contains("Bonds depuis le mur acceptés : 3"), l.toString());
+        assertTrue(l.contains("Bonds depuis le mur refusés : 1"));
+        for (String ligne : l) assertTrue(ligne.length() <= 64, "ligne trop longue pour le tchat : " + ligne);
     }
 }

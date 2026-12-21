@@ -30,6 +30,8 @@ public final class ChakraPool implements com.reborn.shinobicore.api.ResourcePool
     private double max;
     private double debt;          // >= 0: chakra owed from an overdraw
     private long lastUseMillis;
+    /** Chakra dépensé en entretien d'un déplacement (marche sur les murs) : ne creuse pas la satiété. */
+    private transient double entretien;
 
     public ChakraPool(double max) {
         this.max = Math.max(0.0, max);
@@ -73,6 +75,19 @@ public final class ChakraPool implements com.reborn.shinobicore.api.ResourcePool
         mutations++;
         return true;
     }
+
+    /**
+     * Comme {@link #consume}, pour un débit continu de déplacement compté en part de la réserve : la satiété ne le
+     * compte pas ({@code SatieteService}).
+     */
+    public boolean consumeEntretien(double amount) {
+        if (!consume(amount)) return false;
+        if (amount > 0) entretien += amount;
+        return true;
+    }
+
+    /** Cumul des dépenses d'entretien depuis le chargement du personnage (jamais enregistré). */
+    public double entretien() { return entretien; }
 
     /**
      * Spend {@code amount} even if it exceeds {@link #current}: the shortfall

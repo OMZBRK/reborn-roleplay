@@ -129,6 +129,36 @@ mobility:
       trot: 0.8
       sprint: 1.5
 
+  # Marche sur les murs (lot 5, étape C1b) : capacité MARCHE_MUR à débloquer (/sa unlock <perso> marche_mur, ou
+  # récompense d'un parcours d'entraînement), sans voie exigée. Le serveur pousse le permis (canal reborn:mur) ; on
+  # s'accroche en poussant contre un mur plein. Sorties : touche de course de chakra (X), Espace quand le bond est
+  # fermé (avec le bond, ouvert par défaut à 16 blocs/s, Espace bondit vers la visée), chakra vide, coup reçu, mobilité
+  # refusée, plus de mur, trop vite. /murtest on reste le permis forcé du staff (diagnostic). Défauts identiques dans le code.
+  marche-mur:
+    enabled: true
+    # Course de chakra active pour s'accrocher (ensuite on peut s'arrêter, marcher ou courir au mur).
+    course-exigee: true
+    # Vitesses au mur (blocs par seconde), envoyées au mod. Un personnage chargé n'a que la vitesse de marche.
+    vitesse-marche: 3.2
+    vitesse-course: 5.6
+    # Part de la réserve de chakra dépensée par seconde au mur, selon le déplacement réel (0.1 = 0,1 %).
+    chakra-pourcent-par-seconde:
+      immobile: 0.03
+      marche: 0.1
+      course: 0.2
+    # Un coup reçu (autre entité ou projectile) fait lâcher. Jamais sous le permis forcé du staff.
+    lache-au-coup: true
+    # Budget de vitesse : distance sur 5 ticks au plus égale à la vitesse permise multipliée par ce facteur (plus un
+    # virage en cours). 3 dépassements de suite : on lâche, une ligne au journal staff.
+    tolerance-vitesse: 1.3
+    # Bond depuis le mur (Espace, vers la visée) : vitesse au départ en blocs par seconde, envoyée au mod (vb) ;
+    # 0 ferme le bond (Espace quitte alors le mur), sinon borné de 4 à 40.
+    bond-vitesse: 16.0
+    # Part de la réserve de chakra payée par bond (0.3 = 0,3 %). Le permis forcé du staff ne paie pas.
+    bond-chakra-pourcent: 0.3
+    # Recharge entre deux bonds, en ticks (envoyée au mod : br).
+    bond-recharge-ticks: 20
+
   # Air-control (reworked §4.1): momentum-aware steering that is ALWAYS
   # available while airborne; the leap window only RAISES the cap. Never brakes
   # speed above the cap (a dash carries + bleeds naturally); never touches Y.

@@ -120,9 +120,13 @@ plus deux ressources. Genjutsu absent de la beta.
 ### 1.4 Les natures de chakra : le test de la Feuille
 
 - **Tirage** (inchangé, serveur autoritaire, `ShinobiCore` `character/LeafTestManager`) : objet « Test de la Feuille »
-  (clic droit) ou `/testfeuille` (`/testfeuille give [joueur]` donne l'objet) → confirmation → tirage pondéré par le
+  (clic droit) ou `/testfeuille` (`/testfeuille give [joueur]` donne l'objet, staff ; feuille d'arbre verte, modèle Nexo `reborn:feuille_chakra` depuis le 21/12) → confirmation → tirage pondéré par le
   clan (20 par nature, +40 sur celle du clan), attribution et sauvegarde. 3 natures au plus : 2ᵉ au niveau 6, 3ᵉ au
   niveau 12. L'objet est consommé au tirage.
+- **Staff (21/12)** : test à volonté — pas de niveau requis, la feuille ne s'use pas, et une fois les 3 natures éveillées
+  le tirage suivant repart de zéro (prévenu à la confirmation). `/testfeuille reset [joueur]` retire toutes les natures du
+  personnage actif (journal Staff, `RESET_NATURES`). Pour les joueurs, cette remise à zéro passera par la **boutique**
+  (pas encore vendue ; `LeafTestManager.resetNatures` est prêt pour elle).
 - **Mise en scène v2 (16/10, mod `menu/tirage/`)** : après « Confirmer », la caméra quitte l'épaule et **glisse** vers
   un plan fixe de ¾ face posé dans le monde (`CameraTirage` : premier angle dont la vue n'est coupée par aucun bloc,
   sinon raccourci devant l'obstacle) ; le personnage lève la feuille **entre deux doigts** devant son visage, l'autre

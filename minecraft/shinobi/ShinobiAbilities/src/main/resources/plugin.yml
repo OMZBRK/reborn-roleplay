@@ -37,7 +37,7 @@ commands:
     aliases: [mob, voie]
     permission: shinobiabilities.staff
   murtest:
-    description: "Staff : essai technique de la marche sur les murs (lot 5, étape C0). Rien ne se passe tant qu'il est éteint."
+    description: "Staff : permis forcé de la marche sur les murs pour soi (diagnostic, sans déblocage ni chakra ni course), filet, bilan."
     usage: "/<command> <on|off|filet on|off|bilan|raz>"
     permission: shinobiabilities.staff
   bibliotheque:

@@ -884,6 +884,11 @@ public final class ShinobiCore extends JavaPlugin {
             this.nourriture.start();
         }
 
+        // Corde de ligotage (20/12) : /ligoter, état en mémoire diffusé par reborn:corde, outil d'essai visuel sans effet
+        // de jeu (le mod dessine la corde et la pose).
+        this.ligoter = new com.reborn.shinobicore.corde.LigoterService(this);
+        this.ligoter.demarrer();
+
         // Monnaie et banque (GAMEPLAN §19-20, MONNAIE_ET_BANQUE.md, décisions du 15/10) : bourse-objet, compte et
         // guichets, échange garanti, solde du dimanche, vol sur un corps ; /ryo, /banque, /testament.
         if (!buildMode) {
@@ -930,6 +935,7 @@ public final class ShinobiCore extends JavaPlugin {
         if (etatsModule != null) etatsModule.arreter();
         if (outilsStaff != null) outilsStaff.arreter();
         if (nourriture != null) nourriture.stop();
+        if (ligoter != null) ligoter.arreter();
         if (monnaie != null) monnaie.stop();
         if (boutiques != null) boutiques.stop();
         if (communication != null) communication.stop();
@@ -1467,6 +1473,7 @@ public final class ShinobiCore extends JavaPlugin {
     public com.reborn.shinobicore.douane.DouaneManager douane() { return douane; }
 
     private com.reborn.shinobicore.nourriture.NourritureModule nourriture;
+    private com.reborn.shinobicore.corde.LigoterService ligoter;
 
     /** Nourriture, satiété, entreprises, modificateurs (14/10) ; null en mode build ou avant l'init. */
     public com.reborn.shinobicore.nourriture.NourritureModule nourriture() { return nourriture; }

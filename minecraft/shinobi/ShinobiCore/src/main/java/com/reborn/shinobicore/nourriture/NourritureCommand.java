@@ -40,7 +40,7 @@ public final class NourritureCommand implements TabExecutor {
         this.module = module;
     }
 
-    private static boolean staff(CommandSender s) {
+    static boolean staff(CommandSender s) {
         if (!(s instanceof Player p)) return true;
         return p.isOp() || p.hasPermission(PERM) || StaffGrades.of(p) >= StaffGrades.MODO;
     }

@@ -46,8 +46,13 @@ reste (commander, le prix, l'ardoise, le repas offert, la conversation au compto
 - Jauge 0-100 % par personnage, dans la **barre or actuelle des vitals** (repère de 2 px à 90 %), gelée en KO,
   porté, AFK et déconnecté. La faim vanilla est réellement neutralisée ; l'ATA et la douleur coupent le trot par les
   allures.
-- Perte **0,0125 %/s** × activité (assis ×0,5, marche ×1, trot ×1,5, sprint ×4, nage ×2, combat ×3, technique
-  −0,2 % par 10 chakra) : ≈ 1 h 30 de rassasié à affamé, **environ deux repas par soirée**.
+- Perte **0,0040 %/s** × activité (assis ×0,5, marche ×1, trot ×1,5, sprint ×4, nage ×2, combat ×3, technique
+  −0,01 % de satiété par % de la réserve dépensé, vider toute sa réserve = −1 %) : **un repas, environ 3 h de jeu actif
+  avant affamé** (ramen shōyu de 60 % ≈ 3 h 05, miso ≈ 3 h 25, bento ≈ 3 h 45), de 100 % à affamé (15 %) ≈ 4 h 20 de
+  jeu actif (20/12 : perte de base d'avant multipliée par 0,32 ; l'ancien défaut 0,0125 encore présent dans un
+  `config.yml` est remplacé au chargement ; l'ancienne clé `technique-par-10-chakra` est ignorée, remplacée par
+  `technique-par-pct-reserve: 0.01`).
+  Le chakra dépensé par la marche sur les murs ne compte pas (`ChakraPool.consumeEntretien`, 08/12).
 - **Régénération** : satiété ≥ 90 %, aucun dégât depuis 30 s, ni KO ni douleur ; **0,25 % des PV/s**, jusqu'à 100 %
   hors ATA, **30 % pendant l'ATA** (le KO garde son médic ou son repos). Pause après un coup : icône grise et
   minuteur ; vie qui remonte : lueur douce sur la barre rouge.
@@ -65,9 +70,9 @@ réduits, ni dégâts subis, ni perte de vie liée à la faim — correction de 
 | Affamé | sous `nourriture.faim.affame-seuil` = **15 %** (remplace `satiete.affame` = 20, ignorée) | alerte discrète « Affamé — va manger » en bas à droite au passage du seuil + icône ambre dans la zone d'effets ; **rien d'autre** | `SatieteService.palier` = 1, modificateur dérivé `affame` de `reborn:etat` |
 | FAIM | **0 %** | **ni sprint ni dash** (ligne `mod.faim` d'`etats.yml` : `SPRINTER`, `MOBILITE` refusés, « Tu as trop faim. ») ; course ninja refusée (contributeur) ; récupération d'endurance ×`faim.endurance-recuperation` = **0,5** ; pas de régénération ; **caméra qui tangue** (≈ 0,9° de lacet, 0,55° de tangage, 5 à 7 s, entrée et sortie en 2 s) ; alerte « Faim — ni sprint ni dash » + icône vermillon | `SatieteService.palier` = 2, dérivé `faim`, mod `FaimCamera` + `CameraFaimMixin` |
 
-- **La satiété baisse bien avec le temps** (vérifié le 19/10) : `SatieteService.tick` chaque seconde, 0,0125 %/s ×
-  activité (§3), figée en KO, porté, AFK 5 min, mode staff, créatif — de 80 % (départ) à 15 % ≈ 1 h 25 de marche, à
-  0 % ≈ 20 min de plus. `display.auto-saturation` ne touche que la faim **vanilla** (gardée pleine), pas la satiété RP.
+- **La satiété baisse bien avec le temps** (vérifié le 19/10) : `SatieteService.tick` chaque seconde, 0,0040 %/s ×
+  activité (§3, 20/12), figée en KO, porté, AFK 5 min, mode staff, créatif : de 80 % (départ) à 15 % ≈ 4 h 30 de
+  marche, à 0 % ≈ 1 h de plus. `display.auto-saturation` ne touche que la faim **vanilla** (gardée pleine), pas la satiété RP.
 - Le **dash** est refusé par le serveur (ShinobiCombat lit `MOBILITE`) et bloqué en avance par le mod (`CombatInput.dash`
   lit `mob` de `reborn:etat` : ni recharge fantôme ni traînée) ; le sprint par l'allure (`SPRINTER`) et le mod (`spr`).
 - La caméra qui tangue suit le réglage d'accessibilité vanilla **« Effets de distorsion »** (0 = coupée, proportionnel
@@ -150,6 +155,10 @@ réduits, ni dégâts subis, ni perte de vie liée à la faim — correction de 
 - Les fourneaux sont des blocs ou des meubles Nexo posés par le staff puis marqués comme postes ; dons, ventes,
   préparations et repas dans le journal universel.
 - Tests et arbitrage : `/nourriture etat|satiete|donner|effet|retirer` (journalisé).
+- `/rassasier [joueur] [pourcentage]` (staff, même droit que `/nourriture` : opérateur ou Modérateur du Poste de garde)
+  met la satiété du personnage actif à ce pourcentage (100 % par défaut, borné 0..100, accepte `75`, `75%` ou `62,5`),
+  sur soi par défaut ; avec un seul argument, c'est un joueur si quelqu'un en ligne porte ce nom, sinon un pourcentage.
+  Journal Staff `RASSASIER` (avant → après).
 
 ## 11. Valeurs V1 (`config.yml`, bloc `nourriture`)
 
@@ -157,7 +166,7 @@ réduits, ni dégâts subis, ni perte de vie liée à la faim — correction de 
 |---|---|---|
 | Qui nourrit | un joueur cuisinier (métier), de la main à la main | partout, ce qu'on porte |
 | Préparer | panier en main + fourneau, 15 s, 2 plats | — |
-| Perte de base | 0,0125 %/s (~2 repas par soirée) | 0,025 %/s |
+| Perte de base | 0,0040 %/s (un repas ≈ 3 h de jeu actif jusqu'à affamé) | 0,025 %/s |
 | Seuil / régénération | 90 % / 0,25 % PV/s, 30 % max en ATA | 95 % / 1 %/s |
 | Blocage après un dégât | 30 s | 30 s |
 | Durée d'un repas | 30 s à 1 min (÷2 assis) | 3 s |

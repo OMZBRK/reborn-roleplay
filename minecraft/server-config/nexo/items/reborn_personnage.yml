@@ -1,0 +1,13 @@
+# Reborn — objets liés au personnage (21/12)
+#
+# FEUILLE DU TEST : créée par SHINOBICORE (/testfeuille give, PAPER + item_model reborn:feuille_chakra + marqueur PDC).
+# L'entrée ci-dessous n'est que le visuel au catalogue : une feuille donnée par /nexo ne lance pas le test.
+# Modèle généré par minecraft/mod-hud/tools/gen_feuille_nexo.py ; pour le remplacer, garder l'identifiant.
+
+feuille_chakra:
+  itemname: "<#A9BC86>Feuille de test"
+  material: PAPER
+  lore:
+    - "<gray>Visuel seulement (catalogue Nexo) : la vraie se donne par /testfeuille give."
+  Pack:
+    model: reborn:item/feuille_chakra

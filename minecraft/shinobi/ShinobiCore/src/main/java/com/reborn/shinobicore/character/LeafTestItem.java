@@ -25,6 +25,8 @@ public final class LeafTestItem {
 
     private static final Material MATERIAL = Material.PAPER;
     private static final String KEY = "leaftest";
+    /** Modèle du pack Nexo (feuille d'arbre verte) : tools/gen_feuille_nexo.py. */
+    private static final NamespacedKey MODEL = new NamespacedKey("reborn", "feuille_chakra");
 
     private LeafTestItem() {}
 
@@ -48,6 +50,7 @@ public final class LeafTestItem {
                     Component.text("se fend ou s'effrite selon ta nature.", NamedTextColor.DARK_GRAY)
                             .decoration(TextDecoration.ITALIC, true)
             ));
+            m.setItemModel(MODEL);
             m.getPersistentDataContainer().set(key(plugin), PersistentDataType.BYTE, (byte) 1);
             it.setItemMeta(m);
         }

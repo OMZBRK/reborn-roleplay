@@ -31,6 +31,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * niveau 6/12, max 3), effet in-world (particules + son, vu par tous), puis envoi
  * du résultat {@code <NATURE>|<clan>|<AUTRES>} qui ouvre le test animé du mod ({@code AUTRES} = natures déjà
  * éveillées, séparées par des virgules, vide pour la première).
+ *
+ * <p>Staff ({@link #staff}, 21/12) : test à volonté — pas de niveau requis, la feuille ne s'use pas, et une fois les
+ * natures au complet le tirage suivant repart de zéro.
  */
 public final class LeafTestManager implements Listener, PluginMessageListener {
 
@@ -71,12 +74,31 @@ public final class LeafTestManager implements Listener, PluginMessageListener {
         if (!CHANNEL.equals(channel)) return;
         String msg = new String(message, StandardCharsets.UTF_8).trim();
         if (msg.equals("go")) {
-            if (runTest(p)) consumeOne(p);
+            if (runTest(p)) { if (!staff(p)) consumeOne(p); }   // staff : la feuille ne s'use pas
             else send(p, "deny");   // devenu inéligible → le client ferme l'écran
         }
     }
 
     // ── API ──────────────────────────────────────────────────────────
+    /** Droit staff du test (21/12) : console, opérateur, {@code shinobicore.staff} ou Modérateur du Poste de garde. */
+    public static boolean staff(org.bukkit.command.CommandSender s) {
+        return !(s instanceof Player p) || p.isOp() || p.hasPermission("shinobicore.staff")
+                || com.reborn.shinobicore.staff.panel.StaffGrades.of(p)
+                        >= com.reborn.shinobicore.staff.panel.StaffGrades.MODO;
+    }
+
+    /**
+     * Rend le personnage vierge de toute nature et sauvegarde ; renvoie les natures retirées. Appelé par
+     * {@code /testfeuille reset} ; la boutique vendra la même remise à zéro plus tard (décision du 21/12).
+     */
+    public List<ChakraAffinity> resetNatures(ShinobiCharacter c) {
+        List<ChakraAffinity> avant = List.copyOf(c.chakraAffinities());
+        if (avant.isEmpty()) return avant;
+        c.clearChakraAffinities();
+        plugin.characters().save(c);
+        return avant;
+    }
+
     public void giveItem(Player p) {
         com.reborn.shinobicore.inventory.InventoryManager.donner(p, LeafTestItem.create(plugin));
         p.sendMessage(Component.text("Tu reçois une Feuille de test.", NamedTextColor.GREEN));
@@ -90,6 +112,10 @@ public final class LeafTestManager implements Listener, PluginMessageListener {
             return false;
         }
         if (!eligible(p, c)) return false;
+        if (complet(c)) {   // staff seulement (eligible refuse les joueurs)
+            p.sendMessage(Component.text("Staff : tes " + c.chakraAffinities().size()
+                    + " natures seront remises à zéro au prochain tirage.", NamedTextColor.YELLOW));
+        }
         String clan = c.clan() == null ? "" : c.clan();
         send(p, "confirm|" + clan);
         return true;
@@ -103,6 +129,7 @@ public final class LeafTestManager implements Listener, PluginMessageListener {
             return false;
         }
         if (!eligible(p, c)) return false;
+        if (complet(c)) resetNatures(c);   // staff seulement : le test repart d'un personnage vierge
 
         ChakraAffinity picked = rollWeighted(c.clan(), pool(c));
         if (picked == null || !c.addChakraAffinity(picked)) {
@@ -126,9 +153,15 @@ public final class LeafTestManager implements Listener, PluginMessageListener {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────
+    /** Plus aucune nature à éveiller. */
+    private boolean complet(ShinobiCharacter c) {
+        return c.chakraAffinities().size() >= ShinobiCharacter.MAX_CHAKRA_AFFINITIES || pool(c).isEmpty();
+    }
+
     private boolean eligible(Player p, ShinobiCharacter c) {
+        if (staff(p)) return true;   // staff : ni niveau requis ni plafond (21/12)
         int owned = c.chakraAffinities().size();
-        if (owned >= ShinobiCharacter.MAX_CHAKRA_AFFINITIES || pool(c).isEmpty()) {
+        if (complet(c)) {
             p.sendMessage(Component.text("Tes affinités sont déjà éveillées.", NamedTextColor.YELLOW));
             return false;
         }

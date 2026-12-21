@@ -196,8 +196,9 @@ public final class ShinobiAbilities extends JavaPlugin {
         getServer().getPluginManager().registerEvents(marcheEau, this);
         marcheEau.start();
 
-        // Canal reborn:mur : essai technique de la marche sur les murs (lot 5, étape C0). Inerte tant qu'aucun membre du
-        // staff n'a tapé /murtest on : ni écouteur ni tâche, seuls la commande et le canal sont déclarés. Cf. MurTest.
+        // Canal reborn:mur : marche sur les murs (lot 5, étapes C0 à C1b). MurTest est le moteur (canal, tenue, coins,
+        // /murtest du staff) ; MarcheMur, qu'il porte, pousse le permis aux personnages qui ont débloqué MARCHE_MUR
+        // (boucle de 5 ticks, comme la marche sur l'eau). Sans permis : ni écouteur ni tâche de tenue. Cf. MurTest.
         this.murTest = new com.reborn.shinobiabilities.mobility.MurTest(this, core, mobility);
         murTest.demarrer();
 

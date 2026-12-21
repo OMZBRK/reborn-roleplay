@@ -79,7 +79,7 @@ public final class ModeStaff implements Listener {
             "lookdown");
     /** Sous-commandes staff permises même si la commande est RP. */
     private static final Map<String, Set<String>> EXCEPTIONS = Map.of(
-            "testfeuille", Set.of("give"), "feuille", Set.of("give"), "leaftest", Set.of("give"),
+            "testfeuille", Set.of("give", "reset"), "feuille", Set.of("give", "reset"), "leaftest", Set.of("give", "reset"),
             "hopital", Set.of("set", "suppr", "liste"), "hospital", Set.of("set", "suppr", "liste"),
             "radio", Set.of("ecouter", "stop", "couper", "retirer", "info", "donner", "reparer"));
 

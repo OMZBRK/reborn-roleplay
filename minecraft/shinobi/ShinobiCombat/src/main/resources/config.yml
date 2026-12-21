@@ -1,6 +1,7 @@
 # ShinobiCombat : réglages.
 # Lot 5, étape A (09/11) : le saut chargé (Maj + Espace), décidé par le serveur.
-# Les valeurs sont poussées au mod à la connexion : le cercle d'arrivée suit ces réglages.
+# Refait le 20/12 : saut directionnel (le long de la caméra), jauge de charge seule, presque aucun contrôle en l'air.
+# Les valeurs sont poussées au mod à la connexion : le vol joué par le mod suit ces réglages.
 # Après une retouche : redémarrage du serveur (pas de rechargement à chaud).
 
 mobility:
@@ -29,6 +30,10 @@ mobility:
     portee-max: 96
     # Écart au plus, en degrés, entre la visée envoyée par le mod et le regard connu du serveur.
     visee-max: 25
+    # Inflexion en vol vers les touches de déplacement, en degrés : au plus virage-deg-tick par tick,
+    # virage-max-deg sur tout le bond (0 et 0 : aucun contrôle en l'air). La vitesse garde sa norme.
+    virage-deg-tick: 0.8
+    virage-max-deg: 10
     # Tolérance au sol à la relâche, en millisecondes (latence).
     tolerance-sol-ms: 200
     # Protection contre la chute, en secondes au plus, jusqu'à la première réception.

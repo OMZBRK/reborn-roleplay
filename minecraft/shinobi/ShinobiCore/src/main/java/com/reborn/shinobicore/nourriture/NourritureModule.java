@@ -97,6 +97,12 @@ public final class NourritureModule implements Listener {
             nc.setExecutor(ex);
             nc.setTabCompleter(ex);
         } else plugin.getLogger().warning("Command 'nourriture' is not declared in plugin.yml.");
+        PluginCommand rc = plugin.getCommand("rassasier");
+        if (rc != null) {
+            RassasierCommand ex = new RassasierCommand(plugin, this);
+            rc.setExecutor(ex);
+            rc.setTabCompleter(ex);
+        } else plugin.getLogger().warning("Command 'rassasier' is not declared in plugin.yml.");
 
         tache = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 10L);
     }

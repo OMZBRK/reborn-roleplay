@@ -1,6 +1,7 @@
 package com.reborn.shinobicore.nourriture;
 
 import com.reborn.shinobicore.ShinobiCore;
+import com.reborn.shinobicore.chakra.ChakraPool;
 import com.reborn.shinobicore.character.ShinobiCharacter;
 import com.reborn.shinobicore.modificateur.ModificateurRegistry;
 import com.reborn.shinobicore.modificateur.TypeModificateur;
@@ -37,8 +38,10 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li><b>Faim vanilla neutralisée</b> en continu : aucune baisse naturelle (événement annulé), remise à 20 chaque
  *       seconde — sauf quand l'ATA ou la douleur la tiennent à 6 pour couper le trot (compatibilité gardée). C'est le
  *       correctif du défaut relevé le 14/10 (effet SATURATION de 90 s jamais renouvelé) ;</li>
- *   <li>perte {@code 0,0125 %/s} × activité (assis ×0,5, marche, trot ×1,5, sprint ×4, nage ×2, combat ×3) ×
- *       modificateurs {@code satiete_perte}, plus {@code 0,2 %} par 10 chakra dépensés ; <b>figée</b> en KO, porté,
+ *   <li>perte {@code 0,0040 %/s} × activité (assis ×0,5, marche, trot ×1,5, sprint ×4, nage ×2, combat ×3) ×
+ *       modificateurs {@code satiete_perte}, plus {@code 0,01 %} de satiété par % de la réserve dépensé (20/12 : un
+ *       repas tient ≈ 3 h de jeu actif avant « affamé », {@link NourritureConfig#PERTE_PS_DEFAUT}) (sauf l'entretien d'un
+ *       déplacement, {@link ChakraPool#consumeEntretien} : la marche sur les murs) ; <b>figée</b> en KO, porté,
  *       AFK, mode staff, créatif / spectateur, et hors ligne ;</li>
  *   <li><b>régénération</b> dès 90 %, 30 s sans coup, ni KO, ni douleur, ni duel, hors terrain d'entraînement :
  *       {@code 0,25 %} des PV/s × modificateurs {@code regen}, jusqu'à 100 % (30 % pendant l'ATA) ;</li>
@@ -58,6 +61,9 @@ public final class SatieteService implements Listener, ModificateurRegistry.Cont
     private static final class Suivi {
         long dernierCoup, dernierCombat, derniereActivite = System.currentTimeMillis();
         double x = Double.NaN, z, chakra = -1;
+        /** La réserve suivie (celle du personnage actif) et son cumul d'entretien au passage précédent. */
+        ChakraPool reserve;
+        double entretien;
         float yaw, pitch;
         boolean regen;
         int pauseS;
@@ -201,7 +207,13 @@ public final class SatieteService implements Listener, ModificateurRegistry.Cont
             GameMode gm = p.getGameMode();
             s.gele = ko || porte || afk || ModeStaff.horsJeu(p) || gm == GameMode.CREATIVE || gm == GameMode.SPECTATOR;
 
-            double cur = c.chakra() == null ? -1 : c.chakra().current();
+            ChakraPool reserve = c.chakra();
+            double cur = reserve == null ? -1 : reserve.current();
+            double entretien = reserve == null ? 0 : reserve.entretien();
+            if (s.reserve != reserve) {   // autre personnage : on repart de sa réserve
+                s.reserve = reserve;
+                s.chakra = -1;
+            }
             if (!s.gele) {
                 double f;
                 boolean assis = p.isInsideVehicle() || (plugin.posture() != null && plugin.posture().isPosed(p));
@@ -212,7 +224,7 @@ public final class SatieteService implements Listener, ModificateurRegistry.Cont
                 else if (p.isSprinting()) f = k.fTrot;
                 else f = k.fMarche;
                 double perte = k.pertePs * f * module.modifs().multiplicateur(id, "satiete_perte");
-                if (s.chakra >= 0 && cur >= 0 && cur < s.chakra - 0.01) perte += (s.chakra - cur) / 10.0 * k.techniqueParDix;
+                perte += perteChakra(s.chakra, cur, entretien - s.entretien, reserve == null ? 0 : reserve.max(), k.techniqueParPctReserve);
                 double avant = sat;
                 sat = Math.max(0, sat - perte);
                 if (avant > 0 && sat <= 0) module.passageFaim(p);
@@ -221,10 +233,26 @@ public final class SatieteService implements Listener, ModificateurRegistry.Cont
                 sale = true;
             }
             s.chakra = cur;
+            s.entretien = entretien;
 
             regenerer(p, c, s, sat, ko, now);
         }
         if (sale && ++ticks % 60 == 0) sauver();
+    }
+
+    /**
+     * La satiété (%) que coûte le chakra dépensé entre deux passages : {@code parPct} par % de la réserve dépensé
+     * (la taille de la réserve ne change donc rien), sans la part d'entretien d'un déplacement.
+     *
+     * @param avant     la réserve au passage précédent (négative : inconnue, rien n'est compté)
+     * @param courant   la réserve maintenant (négative : inconnue)
+     * @param entretien ce que {@link ChakraPool#consumeEntretien} a débité entre les deux
+     * @param max       la taille de la réserve (nulle ou négative : rien n'est compté)
+     */
+    static double perteChakra(double avant, double courant, double entretien, double max, double parPct) {
+        if (avant < 0 || courant < 0 || max <= 0) return 0;
+        double depense = avant - courant - entretien;
+        return depense > 0.01 ? depense / max * 100.0 * parPct : 0;
     }
 
     private void regenerer(Player p, ShinobiCharacter c, Suivi s, double sat, boolean ko, long now) {

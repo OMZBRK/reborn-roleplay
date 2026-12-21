@@ -10,7 +10,11 @@ import com.reborn.shinobicore.api.ResourceService;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.World;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -40,7 +44,16 @@ import java.util.logging.Level;
  * serveur, la visée est ramenée dans un cône de 25° autour de son regard, le chakra est débité, la recharge posée) et
  * {@link CombatChannel#KIND_SAUT_ANNULE}. Réponse {@code GO} ou {@code NON} sur {@code reborn:combat} : rien ne part sans
  * réponse, donc plus de recharge fantôme côté mod. Le serveur ne pose pas la vitesse : le mod la joue (vol à frottement
- * × 0,98, sans poussée), le serveur surveille la distance parcourue.
+ * × 0,98, inflexion légère vers les touches, norme gardée), le serveur surveille la distance parcourue.
+ *
+ * <p><b>Refait le 20/12</b> (« le trait en particule gêne, juste le chargement ; saut directionnel, peu de déplacement ») :
+ * le mod ne montre plus que la jauge ; le bond part le long de la caméra ; en l'air, au plus une inflexion de
+ * {@link Regles#virageMaxDeg()}. Retour sobre, vu de tous : au décollage, le son du bond et un anneau de poussière du sol
+ * sous les pieds ({@link #effetDepart}) ; à la réception, le son de chute du bloc et une bouffée de poussière
+ * ({@link #effetReception}). Rien ne reste dans l'air.
+ *
+ * <p><b>Chakra</b> : le saut ne vide jamais la réserve ({@link SautChargeLoi#dispoPct}, {@link SautChargeLoi#peutDebiter},
+ * même règle que la marche sur les murs) : une réserve à zéro mettait KO en plein bond.
  *
  * <p><b>Chute</b> : de {@code GO} à la première réception (10 s au plus) puis une seconde de grâce, les dégâts de chute
  * sont annulés pour tous, quelle que soit la voie. La métadonnée {@value #META_BOND} dit aux autres plugins (ShinobiAbilities)
@@ -111,6 +124,8 @@ public final class SautCharge implements Listener {
         final double coutPaye;
         final Long rechargeAvant;
         long tickDecollage = -1;
+        /** Charge du bond pour l'effet de départ ; -1 = ancien saut, sans effet. */
+        double chargeEffet = -1;
         double yMax;
         boolean controle;
         Bond(Location l, double vh, double vy, long tick0, long finMs, int delaiDecollage, double coutPaye,
@@ -149,7 +164,9 @@ public final class SautCharge implements Listener {
                 Math.round(Math.max(0, s.getDouble("recharge-min-s", d.rechargeMinMs() / 1000.0)) * 1000),
                 Math.round(Math.max(0, s.getDouble("recharge-max-s", d.rechargeMaxMs() / 1000.0)) * 1000),
                 clamp(s.getDouble("portee-max", d.porteeMax()), 8, 200),
-                clamp(s.getDouble("visee-max", d.viseeMaxDeg()), 0, 180));
+                clamp(s.getDouble("visee-max", d.viseeMaxDeg()), 0, 180),
+                clamp(s.getDouble("virage-deg-tick", d.virageDegTick()), 0, 10),
+                clamp(s.getDouble("virage-max-deg", d.virageMaxDeg()), 0, 90));
         toleranceSolMs = Math.max(0, s.getLong("tolerance-sol-ms", 200L));
         protectionMaxMs = Math.max(1000L, Math.round(s.getDouble("protection-chute-max-s", 10) * 1000));
     }
@@ -220,9 +237,9 @@ public final class SautCharge implements Listener {
         }
         double c = SautChargeLoi.charge(tenu, rg);
         byte drapeaux = 0;
-        // chakra : la charge est ramenée à ce que la réserve peut payer
+        // chakra : la charge est ramenée à ce que la réserve peut payer sans se vider (une réserve à zéro met KO)
         ResourcePool pool = pool(p);
-        double dispoPct = pool == null || pool.max() <= 0 ? 100.0 : 100.0 * pool.current() / pool.max();
+        double dispoPct = pool == null || pool.max() <= 0 ? 100.0 : SautChargeLoi.dispoPct(pool.current(), pool.max());
         if (SautChargeLoi.coutPct(c, rg) > dispoPct) {
             double payable = SautChargeLoi.chargePayable(dispoPct, rg);
             if (!SautChargeLoi.suffisante(payable, rg)) {
@@ -242,21 +259,63 @@ public final class SautCharge implements Listener {
         double cout = 0;
         if (pool != null && pool.max() > 0) {
             cout = SautChargeLoi.coutPct(c, rg) / 100.0 * pool.max();
-            if (!pool.consume(cout)) {
+            if (!SautChargeLoi.peutDebiter(pool.current(), cout) || !pool.consume(cout)) {
                 CombatChannel.sendSautNon(plugin, p, CombatChannel.SAUT_R_CHAKRA, 0);
                 return;
             }
         }
         long recharge = SautChargeLoi.rechargeMs(c, rg);
         Long avant = rechargeJusqua.put(id, now + recharge);
-        bonds.put(id, new Bond(loc, Math.hypot(v[0], v[2]), v[1], ticks, now + protectionMaxMs, delaiDecollage(p),
-                cout, avant));
+        Bond bond = new Bond(loc, Math.hypot(v[0], v[2]), v[1], ticks, now + protectionMaxMs, delaiDecollage(p),
+                cout, avant);
+        bond.chargeEffet = c;
+        bonds.put(id, bond);
         protegeJusqua.put(id, now + protectionMaxMs + GRACE_MS);
         p.setMetadata(META_BOND, new FixedMetadataValue(plugin, true));
         p.setFallDistance(0f);
         CombatChannel.sendSautGo(plugin, p, v, c, recharge, drapeaux, borne);
-        p.getWorld().playSound(loc, org.bukkit.Sound.ENTITY_BREEZE_JUMP, org.bukkit.SoundCategory.PLAYERS,
-                0.55f, 0.75f + 0.25f * (float) c);
+    }
+
+    /* ================================================================ retour sobre, vu de tous */
+
+    /** Bloc sous les pieds (poussière, son de chute) ; null si rien de solide. */
+    private static BlockData solSous(Location l) {
+        for (double dy : new double[] {0.2, 0.6}) {
+            org.bukkit.block.Block b = l.clone().subtract(0, dy, 0).getBlock();
+            if (b.getType().isSolid()) return b.getBlockData();
+        }
+        return null;
+    }
+
+    /**
+     * Départ (20/12, d'après Zenkai), joué quand le serveur voit le décollage, au point de départ : le son du bond et, au
+     * sol seulement, un anneau de poussière du bloc sous les pieds, posé autour des pieds, et quelques volutes qui montent
+     * à peine. Vu de tous, fini en moins d'une demi-seconde ; aucune traînée ne suit le joueur.
+     */
+    private static void effetDepart(Location loc, double c) {
+        World w = loc.getWorld();
+        w.playSound(loc, Sound.ENTITY_BREEZE_JUMP, SoundCategory.PLAYERS, 0.55f, 0.75f + 0.25f * (float) c);
+        BlockData sol = solSous(loc);
+        if (sol == null) return;
+        int n = 10 + (int) Math.round(8 * c);
+        double r = 0.8 + 0.2 * c;
+        for (int i = 0; i < n; i++) {
+            double a = 2 * Math.PI * i / n;
+            w.spawnParticle(Particle.BLOCK, loc.getX() + Math.cos(a) * r, loc.getY() + 0.05, loc.getZ() + Math.sin(a) * r,
+                    1, 0.04, 0.0, 0.04, 0.0, sol);
+        }
+        w.spawnParticle(Particle.DUST_PLUME, loc.getX(), loc.getY() + 0.1, loc.getZ(), 3 + (int) Math.round(3 * c),
+                0.35, 0.02, 0.35, 0.02);
+    }
+
+    /** Réception : le son de chute du bloc touché et une petite bouffée de sa poussière. Sobre, on repart aussitôt. */
+    private static void effetReception(Location loc) {
+        BlockData sol = solSous(loc);
+        if (sol == null) return;
+        World w = loc.getWorld();
+        var sons = sol.getSoundGroup();
+        w.playSound(loc, sons.getFallSound(), SoundCategory.PLAYERS, 0.7f, 0.85f);
+        w.spawnParticle(Particle.BLOCK, loc.getX(), loc.getY() + 0.05, loc.getZ(), 10, 0.3, 0.02, 0.3, 0.08, sol);
     }
 
     /**
@@ -299,7 +358,7 @@ public final class SautCharge implements Listener {
         if (auDebut && !auSol(p)) return CombatChannel.SAUT_R_SOL;
         ResourcePool pool = pool(p);
         if (pool != null && pool.max() > 0
-                && 100.0 * pool.current() / pool.max() < SautChargeLoi.coutPct(regles.seuil(), regles)) {
+                && SautChargeLoi.dispoPct(pool.current(), pool.max()) < SautChargeLoi.coutPct(regles.seuil(), regles)) {
             return CombatChannel.SAUT_R_CHAKRA;
         }
         return 0;
@@ -394,6 +453,7 @@ public final class SautCharge implements Listener {
             if (b.tickDecollage < 0) {
                 if (!sol || l.getY() > b.y0 + 0.4) {
                     b.tickDecollage = ticks;
+                    if (b.chargeEffet >= 0) effetDepart(new Location(l.getWorld(), b.x0, b.y0, b.z0), b.chargeEffet);
                 } else {
                     if (k > b.delaiDecollage) fauxDepart(id, p, b);
                     continue;
@@ -401,7 +461,12 @@ public final class SautCharge implements Listener {
             }
             b.yMax = Math.max(b.yMax, l.getY());
             long kd = ticks - b.tickDecollage;
-            if ((sol && kd >= 3) || p.isInWater() || now > b.finMs) {
+            if (sol && kd >= 3) {
+                effetReception(l);
+                finir(id, p, now);
+                continue;
+            }
+            if (p.isInWater() || now > b.finMs) {
                 finir(id, p, now);
                 continue;
             }

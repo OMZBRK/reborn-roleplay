@@ -53,7 +53,12 @@ public final class ParkourPickerGui {
         ParkourAnchor a = s.selectedAnchor();
         if (a == null) { p.closeInventory(); return; }
         Holder holder = new Holder(s, type);
-        int size = (type == Type.LOOPS) ? 18 : 9;
+        int size = switch (type) {
+            case LOOPS -> 18;
+            // une case par capacité de mobilité, plus « Terminer » : une rangée de plus si elles ne tiennent plus
+            case REWARD -> ((MobilityActionSlot.values().length + 1 + 8) / 9) * 9;
+            default -> 9;
+        };
         Inventory inv = Bukkit.createInventory(holder, size, title(type, s));
         holder.setInv(inv);
         populate(inv, type, a, s);
@@ -107,12 +112,15 @@ public final class ParkourPickerGui {
             }
             case REWARD -> {
                 MobilityActionSlot[] v = MobilityActionSlot.values();
-                for (int i = 0; i < v.length; i++) {
+                // « Terminer » dans la dernière case ; les capacités avant, décalées d'une case tant qu'il reste de la place
+                int fin = inv.getSize() - 1;
+                int depart = v.length < fin ? 1 : 0;
+                for (int i = 0; i < v.length && depart + i < fin; i++) {
                     boolean on = s.working().rewards().contains(v[i]);
-                    inv.setItem(i + 1, opt(v[i].icon(), v[i].displayName() + (on ? " ✔" : ""),
+                    inv.setItem(depart + i, opt(v[i].icon(), v[i].displayName() + (on ? " ✔" : ""),
                             v[i].name(), on));
                 }
-                inv.setItem(8, opt(Material.LIME_DYE, "Terminer", "done", false));
+                inv.setItem(fin, opt(Material.LIME_DYE, "Terminer", "done", false));
             }
         }
     }

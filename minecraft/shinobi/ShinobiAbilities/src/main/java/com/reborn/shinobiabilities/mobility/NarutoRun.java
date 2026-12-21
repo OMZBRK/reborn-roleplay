@@ -400,9 +400,12 @@ public final class NarutoRun {
                 if (core.surcharge(p)) { stop(p, true); continue; }
                 if (com.reborn.shinobicore.api.ModificateurService.refusDe(p, "COURSE_NINJA") != null) { stop(p, true); continue; }
 
-                // Drain — task runs every 10 ticks = half the per-second cost.
-                double drain = costPerSecond() / 2.0;
-                if (!c.chakra().consume(drain)) {
+                // Drain : task runs every 10 ticks = half the per-second cost. Au mur (MarcheMur), la course reste
+                // active comme état mais son débit est suspendu : un seul coût, celui du mur. Jamais débité jusqu'à 0 :
+                // KoManager met KO toute réserve vide, à court de chakra la course doit seulement s'arrêter.
+                double drain = MurTest.auMur(p) ? 0.0 : costPerSecond() / 2.0;
+                if (drain > 0
+                        && (!MurRegles.peutDebiter(c.chakra().current(), drain) || !c.chakra().consume(drain))) {
                     stop(p, true);
                     continue;
                 }

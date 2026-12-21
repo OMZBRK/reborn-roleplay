@@ -187,7 +187,8 @@ public final class AdminGui extends AbilityScreen {
                 "&7Niveau " + c.level() + " — " + c.rank().displayName(),
                 "&7Chakra max : " + (int) c.chakra().max(),
                 "&7Mobilité débloquée : "
-                        + mobility.toggles().unlockedOf(c.id()).size() + "/6 capacité(s)",
+                        + mobility.toggles().unlockedOf(c.id()).size() + "/"
+                        + com.reborn.shinobiabilities.mobility.MobilityActionSlot.values().length + " capacité(s)",
                 c.dead() ? "&c☠ Personnage mort" : "&a● Vivant"));
 
         Ui.footer(inv, true, 0, 1);

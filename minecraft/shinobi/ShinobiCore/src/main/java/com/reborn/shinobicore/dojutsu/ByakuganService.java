@@ -211,14 +211,14 @@ public final class ByakuganService implements PluginMessageListener, Listener {
         if (etait || raison == null) etat(p, false, raison);
     }
 
-    /** Une demi-seconde de vision ; faux si la réserve ne la paie plus. */
+    /** Une demi-seconde de vision ; faux si la réserve ne la paie plus sans se vider. */
     private boolean payer(Player p) {
         if (reglages.pctParSeconde() <= 0) return true;
         ShinobiCharacter c = plugin.characters() == null ? null : plugin.characters().getActive(p.getUniqueId());
         if (c == null) return false;
         var pool = c.chakra();
         double cout = ByakuganRegles.coutPeriode(pool.max(), reglages.pctParSeconde(), PERIODE_MS);
-        return cout <= 0 || pool.consume(cout);
+        return cout <= 0 || (ByakuganRegles.peutPayer(pool.current(), cout) && pool.consume(cout));
     }
 
     /* ================================================================ tick */

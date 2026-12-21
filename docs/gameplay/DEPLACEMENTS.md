@@ -2,12 +2,13 @@
 
 > **Fiche système, à jour au 2026-10-15** (lot « allures », codé, **non publié** : ShinobiAbilities, `reborn-hud` ;
 > **marche sur l'eau** ajoutée le 15/10, §10, non publiée).
-> **Saut chargé** (lot 5, étape A, 09/11) : §11, codé, **non publié** (`reborn-hud` 0.4.202, ShinobiCombat, ShinobiAbilities).
+> **Saut chargé** (lot 5, étape A, 09/11) : §11, codé, **non publié** (`reborn-hud` 0.4.202, ShinobiCombat, ShinobiAbilities) ;
+> refait le 20/12 (jauge seule, directionnel, inflexion légère, recul de la caméra en vol), `reborn-hud` 0.4.210.
 > **Byakugan** (lot 5, étape B, 09/11) : §12, codé, **non publié** (`reborn-hud` 0.4.202, ShinobiCore). Ce n'est pas un
 > déplacement, mais il appartient au même lot « Mobilité ».
-> **Marche sur les murs, essai technique** (lot 5) : §13. Étape C0 publiée le 24/11 (`reborn-hud` 0.4.207,
-> ShinobiAbilities) et validée en jeu ; étape C1a (caméra de paroi, passage de mur en mur) le 26/11 (`reborn-hud`
-> 0.4.208, ShinobiAbilities). Éteint par défaut, réservé au staff (`/murtest`).
+> **Marche sur les murs** (lot 5) : §13. Ouverte aux personnages qui ont débloqué `MARCHE_MUR` par l'étape C1b (livraison
+> `reborn-hud` 0.4.210, ShinobiAbilities et ShinobiCore ensemble ; fluidité et bond depuis le mur le 20/12). C0 (0.4.207)
+> et C1a (0.4.208) publiées et validées en jeu.
 > Elle décrit **ce qui est codé**. Décision : GAMEPLAN §7 et [`../pilotage/DECISIONS.md`](../pilotage/DECISIONS.md)
 > (14/10). Référence : RedLine *Player movements* (marche par défaut, jogging sur Shift maintenu, sprint sur double
 > Shift avec une barre qui n'apparaît qu'en sprint, ~5 s). Captures (hors dépôt) : `Maquettes/gameplan/05_deplacements/`.
@@ -80,6 +81,7 @@ qu'on ne sprinte pas.
 | Faim ≤ 30 % (vanilla) | ✅ | ❌ | ❌ |
 | **KO**, **porté**, véhicule, nage, vol, créatif | allure **neutre** (le modificateur est retiré, une autre mécanique gère la vitesse) |
 | **Course ninja** (touche X) / Voie du Flux | allure **neutre** : la course possède la vitesse ; lancer la course coupe le sprint |
+| **Marche sur les murs** (§13) | allure **neutre** : les vitesses du mur comptent |
 
 > **Depuis la refonte des états (17/10, non publiée)** : ce tableau est lu dans la matrice `etats.yml` (capacités
 > `TROTTER`, `SPRINTER`, `BOUGER`, `SAUTER`) — [`../technique/ETATS_JOUEUR.md`](../technique/ETATS_JOUEUR.md). Le sprint
@@ -141,14 +143,18 @@ La touche X (course de chakra ; le banc vérifie aussi que le triple appui ne la
 ### 10.1 Pour le joueur
 
 - **Capacité apprise** : `MARCHE_EAU` (« Marche sur l'eau »), une capacité de mobilité comme le dash ou l'escalade :
-  débloquée par un **parcours d'entraînement** qui la récompense ou par le staff (`/sa mobility unlock <perso>
+  débloquée par un **parcours d'entraînement** qui la récompense ou par le staff (`/sa unlock <perso>
   marche_eau`). La leçon d'académie « Marche sur l'eau » (ShinobiLearning) ne la débloque pas encore d'elle-même.
 - **Automatique** : on marche sur l'eau comme sur le sol — marche, trot, sprint, saut, avec les allures habituelles.
 - **Accroupi maintenu** (~0,35 s) : on **s'enfonce** volontairement. Un appui bref (dash, course ninja) ne fait pas
   couler.
 - **Dans l'eau, Saut** près de la surface : on **remonte d'un bond** sur l'eau (si on en a le droit).
 - **Chakra** : un peu, en continu, tant qu'on se tient sur l'eau — 0,3/s immobile, 0,5 en marche, 0,8 au trot, 1,5 au
-  sprint (le chakra ne remonte pas tout seul : la méditation le rend). **Chakra vide = on tombe à l'eau.**
+  sprint (le chakra ne remonte pas tout seul : la méditation le rend). **Chakra vide = on tombe à l'eau**, sans KO.
+  Le droit de marcher sur l'eau revient à **1 % de la réserve**, comme au mur (§13.2).
+  Corrigé le 08/12 (ShinobiAbilities, livraison 0.4.210) : le plugin mettait la réserve à zéro, et une réserve à zéro met
+  KO. L'eau et la course de chakra ne débitent plus jamais jusqu'à zéro, même ensemble. Vu dans le code et au calcul,
+  **pas encore en jeu** (recette : §13.7, point 14).
 - **On tombe aussi** : KO (à terre, inconscient), douleur ou ATA, étourdi, gelé, porté, mode staff, surchargé
   (tout ce que refuse `KoService.mobilityDenial`) — le serveur retire le permis, la surface redevient de l'eau.
 - Se poser sur l'eau après un saut **n'inflige pas de dégâts de chute**. En créatif : gratuit.
@@ -209,28 +215,50 @@ faire partie ; v6 : chaque pas se lit comme un impact sur l'eau.
 > loin », sommet gardé à 40, et une charge courte ne doit **jamais** aller moins loin qu'avant au même temps de maintien.
 > Cadrage : `Maquettes/gameplan/17_lot5_mobilite/CADRAGE.md` §5.1, `_etude_murs_saut_v2.md` §6 (hors dépôt). Captures :
 > `Maquettes/gameplan/17_lot5_mobilite/code_ab/saut_*.png`.
+> **Refait le 20/12** (`reborn-hud` 0.4.210 et ShinobiCombat, **non publiés**) : « le trait en particule gêne, juste avoir le
+> chargement c'est bien, et fais un truc saut directionnel et peu de possibilité de déplacement, regarde comment le fait
+> Zenkai ». Plus de traînée, d'aperçu de trajectoire ni de cercle d'arrivée : la jauge seule. Décision :
+> [`../pilotage/DECISIONS.md`](../pilotage/DECISIONS.md) (20/12).
 
 ### 11.1 Pour le joueur
 
-- **Maj + Espace tenues au sol** : un filet d'or fin se remplit au-dessus de la barre d'action, **1,2 s** pour la pleine
-  charge ; relâcher fait partir le bond. Sous le petit repère crème (135 ms, le seuil d'avant), rien ne part.
-- **Un cercle bleu** (le bleu de la course de chakra) se pose **là où l'on arrivera vraiment** : sur le sol, sur un toit, au
-  pied d'un mur si l'arc en touche un. Derrière une colline ou un muret, il se voit en pâle à travers le décor. Au-delà de
-  30 blocs, une colonne fine monte de l'arrivée (à plat, un cercle lointain ne fait qu'un ou deux pixels de haut).
-- **On ne dirige plus le bond en l'air** : Z, Q, S, D ne changent rien pendant le vol, c'est ce qui rend le cercle juste. On
-  choisit avant de partir : la visée (caméra) et la charge.
-- **Réception nette**, sans glisser hors du cercle, et **sans dégât de chute**, pour tout le monde, quelle que soit la voie.
-- Ce qui refuse (texte fin sous le filet, en vermillon) : à terre, étourdi, porté, douleur… (la raison du serveur) ; en
-  garde ; sur l'eau ; recharge en cours (« Saut chargé dans N s ») ; pas assez de chakra ; trop chargé. **Rien ne charge,
-  aucune recharge ne part** : la recharge ne démarre qu'à l'accord du serveur. Quitter le sol ou ouvrir un écran annule la
-  charge. La charge ferme la concentration.
+- **Maj + Espace tenues au sol** : une **jauge violette fine** (3 × 24 px) se remplit à droite du réticule, la même en 1re et
+  en 3e personne, **1,2 s** pour la pleine charge ; relâcher fait partir le bond. Sous le petit repère crème (135 ms, le seuil
+  d'avant), rien ne part. **C'est tout ce qu'on voit** : ni trajectoire, ni cercle d'arrivée, ni texte de portée.
+- **Chakra court** : si la réserve ne paie pas toute la charge, la jauge s'arrête à la part payable et sa crête passe au
+  **vermillon**, sans texte : tenir plus ne sert à rien.
+- **Saut directionnel** : le bond part **le long de la caméra** au moment de la relâche. Regarder le ciel donne un saut
+  presque vertical (sommet 40 blocs), regarder l'horizon un bond long et tendu ; viser le sol revient à viser à plat.
+- **Peu de contrôle en l'air** : une seule **inflexion légère** vers les touches de déplacement (Z Q S D, dans le repère de la
+  caméra), au plus 0,8° par tick et **10° sur tout le bond** ; la vitesse garde sa norme, la touche arrière ne fait rien. À
+  pleine charge, environ 6 à 7 blocs d'écart sur 60. Le chemin n'est jamais plus long que la loi pure.
+- **Caméra** : en 3e personne (épaule), elle recule à mesure qu'on charge (jusqu'à +1,5 bloc) puis **en vol de 2,8 à 5 blocs
+  selon la charge** (5 pour un bond plein), en douceur, et revient à la distance du joueur après la réception (demande du 20/12 : « c'est très proche du joueur »).
+- **Retour sobre, vu de tous** (joué par le serveur) : au décollage, le son du bond, un anneau de poussière du bloc sous les
+  pieds et quelques volutes ; à la réception, le son de chute du bloc et une petite bouffée de sa poussière. Rien ne suit le
+  joueur dans l'air.
+- **Réception nette**, sans glisser, et **sans dégât de chute**, pour tout le monde, quelle que soit la voie.
+- **La réserve n'est jamais vidée** : le saut laisse toujours au moins 0,01 de chakra (même règle que les murs). Plus de KO en
+  plein bond avec la dernière goutte.
+- Ce qui refuse (texte fin au-dessus de la barre d'action, en vermillon) : à terre, étourdi, porté, douleur… (la raison du
+  serveur) ; en garde ; sur l'eau ; recharge en cours (« Saut chargé dans N s ») ; pas assez de chakra ; trop chargé. **Rien
+  ne charge, aucune recharge ne part** : la recharge ne démarre qu'à l'accord du serveur. Quitter le sol ou ouvrir un écran
+  annule la charge. La charge ferme la concentration.
 
 ### 11.2 La loi
 
 `c` = temps tenu / 1,2 s ; vitesse `1,5 + 1,65 × c` blocs par tick le long de la visée, élan vertical `0,6 + 0,35 × c`
 ajouté même à plat, visée vers le bas comptée à plat, `vy ≤ 3,0` (sommet : **40 blocs**) ; en vol, frottement horizontal
 × 0,98 (vanilla : × 0,91), gravité vanilla. Coût `0,3 + 2,7 × c²` % de la réserve, recharge `5 + 25 × c` s. Portée à plat
-bornée à 96 blocs et par la distance de vue (§11.3).
+bornée à 96 blocs et par la distance de vue (§11.3). Loi inchangée le 20/12 (« faut aller loin » reste vrai) ; elle se règle
+dans `ShinobiCombat/config.yml` sans toucher au code.
+
+Depuis le 20/12 :
+- **Inflexion en vol** : au plus `virage-deg-tick` (0,8°) par tick et `virage-max-deg` (10°) sur tout le bond, vers la
+  direction des touches dans le repère de la caméra ; rien si cette direction est à plus de 135° de la course (touche
+  arrière). La vitesse horizontale garde sa norme, la vitesse verticale n'est pas touchée. `0` et `0` : aucun contrôle en l'air.
+- **Marge de chakra** : la charge est bridée à ce que la réserve paie moins 0,02, puis le serveur exige `courant − coût > 0,01`
+  avant de débiter, au début comme à la relâche.
 
 | Tenu | Charge | À plat | Au mieux (angle) | Avant (à plat / au mieux) | Chakra | Recharge |
 |---|---|---|---|---|---|---|
@@ -261,35 +289,44 @@ et plafonnait à 33 blocs de haut.
 - **L'ancien saut** (kind 5) ne passe plus par-dessus : fermé dès que le client parle le nouveau protocole, jamais pendant un
   bond, recharge partagée (avant : une seconde poussée gratuite en l'air et deux grands bonds par cycle).
 - **Voie du Flux** : se retire pendant le bond (ni pilotage ni plafond de vitesse en l'air, ni gravité allégée, ni bond au
-  double appui), sinon l'arrivée tombait en deçà du cercle.
-- **Le cercle ne ment pas** : banc `REBORN_LOT5_DEBUG=saut` (09/11), 11 sauts réels (135 ms à 1,2 s, visée de 0 à 60°, un
-  mur, un toit) : **écart de 0,00 bloc** entre l'arrivée prédite et l'arrivée réelle ; à plat, l'aperçu égale la loi pure.
-  Sur un vrai serveur, la charge peut différer d'un ou deux ticks de latence (quelques blocs en charge partielle) : le cercle
-  est recalculé au `GO` avec la vraie vitesse.
+  double appui), sinon l'arrivée tombait en deçà de la loi.
+- **Le vol suit la loi** : banc `REBORN_LOT5_DEBUG=saut` (20/12), 14 sauts réels (135 ms à 1,2 s, visée de 0 à 85°, un mur,
+  un toit), l'arc calculé par le banc au `GO` : **écart de 0,00 bloc** entre l'arc et l'arrivée réelle ; pleine charge à plat
+  60,51 blocs. Inflexion, touche droite tenue : 10,0° pris, 6,27 blocs de côté, 58,41 blocs parcourus (sous la loi pure) ;
+  touche arrière : 0°, arrivée identique. 59 contrôles OK, 0 échec, deux passes de suite.
 - **Distance de vue** : la **vraie arrivée**, relief compris, est gardée dans un chunk chargé, `(distance − 1) × 16`, 96 au
-  plus. À 5 chunks, 64 blocs, et le filet l'écrit. Depuis un point haut, la portée à plat mentait (pleine charge à 29° :
-  92 blocs à plat, 101 avec 20 blocs de chute, 111 avec 60) : serveur et mod simulent l'arc sur la carte des hauteurs et
-  réduisent la vitesse jusqu'à tenir la borne. Chunk non chargé sur l'arc malgré tout : point pâle au dernier point connu,
-  le saut part quand même.
+  plus. À 5 chunks, 64 blocs (rien ne l'écrit plus depuis le 20/12 : le bond s'arrête simplement plus tôt). Depuis un point
+  haut, la portée à plat mentait (pleine charge à 29° : 92 blocs à plat, 101 avec 20 blocs de chute, 111 avec 60) : serveur
+  et mod simulent l'arc sur la carte des hauteurs et réduisent la vitesse jusqu'à tenir la borne.
   **Non vérifié sur le dev** (`view-distance`, `simulation-distance`, `prevent-moving-into-unloaded-chunks`) : la recette
   du §11.4 le mesure.
 - **Abus restant** : prendre vraiment un petit bond au bord d'une falaise protège de la chute qui suit, tant que les dégâts
   de chute ne sont pas rétablis (§9) ; se laisser tomber sans prendre le bond ne protège plus.
-- Pas encore : pose de charge vue des autres (état de `reborn:anim`), son à nous (vanilla `ENTITY_BREEZE_JUMP` en attendant).
+- **Non vu à l'image** (20/12) : l'anneau de poussière du départ n'apparaît sur aucune capture du banc (la caméra suit le
+  corps, qui file aussitôt). La réception, qui passe par la même voie, se voit bien. À regarder en jeu, par un second joueur.
+- Pas encore : pose de charge vue des autres (état de `reborn:anim`), pose accroupie dédiée pendant la charge (tenir Maj
+  accroupit déjà), son à nous (vanilla `ENTITY_BREEZE_JUMP` en attendant), double saut ou ruée au sommet (option Zenkai, à
+  valider).
 
 ### 11.4 Recette en jeu
 
-1. Maj + Espace au sol : le filet se remplit en 1,2 s, le cercle se pose sur le sol, sur un toit, au pied d'un mur visé.
-2. Relâcher à 135 ms, 300 ms, 600 ms, 1,2 s, à plat puis à 30° : on arrive dans le cercle, quoi qu'on tienne en l'air ; à
-   plat environ 25, 29, 39, 60 blocs ; à 30° et pleine charge, environ 92.
-3. Chakra en baisse de 0,3 %, 0,5 %, 1 %, 3 % ; icône de recharge à 8, 11, 17,5, 30 s.
-4. Grand saut (90 blocs) : aucun dégât, aucun trou de chunk près de l'arrivée, FPS relevés (`REBORN_FPS_DEBUG=hud`).
-5. Distance de rendu à 5 : « Portée bornée : 64 blocs », on arrive à 64. Depuis le mont des Hokage, pleine charge vers le
-   village : le cercle et l'arrivée restent sous la borne, aucun trou de chunk.
-6. À terre, étourdi, surchargé, en garde, sur l'eau : rien ne charge, aucune recharge. Sans chakra : « Pas assez de chakra ».
-7. En concentration : la charge ferme le mode. En vol : double saut et Maj (escalade, onde) sans effet. Voie du Flux, course
-   allumée : pendant le bond, tourner la caméra ne pilote pas, on arrive dans le cercle.
-8. Deux comptes : l'autre voit le bond fluide et entend le départ.
+1. Maj + Espace au sol : seule la jauge violette se remplit en 1,2 s à droite du réticule ; rien dans le monde (ni trait, ni
+   cercle). En 3e personne, la caméra recule un peu.
+2. Relâcher à pleine charge en regardant le ciel : saut presque vertical (environ 40 blocs de haut). À l'horizon : bond long
+   et tendu (environ 60 blocs à plat). Vers le sol : comme à plat. En vol, la caméra recule nettement (+5 blocs à pleine charge), puis
+   revient en moins d'une seconde après la réception.
+3. En vol, tenir D (ou Q) : le bond s'infléchit à peine (environ 6 blocs de côté sur 60). Tenir S : aucun effet.
+4. Relâcher à 135 ms, 300 ms, 600 ms, 1,2 s, à plat : environ 25, 29, 39, 60 blocs ; à 30° et pleine charge, environ 92.
+   Chakra en baisse de 0,3 %, 0,5 %, 1 %, 3 % ; icône de recharge à 8, 11, 17,5, 30 s.
+5. Chakra presque vide : la jauge s'arrête avant le haut, crête vermillon ; le bond part quand même, plus court, et **aucun
+   KO** à l'arrivée (réserve jamais à zéro).
+6. Grand saut (90 blocs) : aucun dégât, aucun trou de chunk près de l'arrivée, FPS relevés (`REBORN_FPS_DEBUG=hud`).
+   Distance de rendu à 5 : on arrive à 64 blocs au plus.
+7. À terre, étourdi, surchargé, en garde, sur l'eau : rien ne charge, aucune recharge. Sans chakra : « Pas assez de chakra ».
+8. En concentration : la charge ferme le mode. En vol : double saut et Maj (escalade, onde) sans effet. Voie du Flux, course
+   allumée : pendant le bond, tourner la caméra ne pilote pas.
+9. Deux comptes : l'autre voit le bond fluide, l'anneau de poussière au départ et la bouffée à la réception, et entend le
+   départ et la chute ; aucune traînée dans l'air.
 
 ## 12. Byakugan (lot 5, étape B, 09/11)
 
@@ -397,32 +434,43 @@ et plafonnait à 33 blocs de haut.
 9. FPS relevés sans et avec, sur le portable (`REBORN_FPS_DEBUG=hud` n'en tient pas compte : comparer à la main).
 ---
 
-## 13. Marche sur les murs : essai technique (lot 5, étape C0, 24/11 ; étape C1a, 26/11)
+## 13. Marche sur les murs (lot 5, étapes C0, C1a et C1b)
 
-> **Essai C0** : publié le 24/11 (`reborn-hud` 0.4.207, ShinobiAbilities) et **validé en jeu** le même jour (« J'ai fait les
-> trucs et ça marche bien ») : le corps à 90° avec sa boîte couchée tient sur le vrai serveur, l'approche est retenue.
-> **Étape C1a** (26/11, `reborn-hud` 0.4.208, ShinobiAbilities) : les deux demandes du 24/11, une meilleure caméra et le
-> passage de mur en mur. Caméra « suit la paroi » choisie le 25/11. Déploiement dans un ordre précis : §13.4.
-> Ce n'est toujours **pas** la fonctionnalité : l'accès reste `/murtest on`, réservé au staff, pour soi.
+> **Ouverte aux joueurs par l'étape C1b** : livraison `reborn-hud` 0.4.210 (la 0.4.209 n'a jamais été publiée), ShinobiAbilities
+> et ShinobiCore, qui partent **ensemble** (§13.6). Elle ne sert qu'aux personnages qui ont débloqué `MARCHE_MUR` : le jour du
+> déploiement, personne. **20/12** : marche fluide, bond depuis le mur (Espace), raccroche en vol, descente tête la première
+> et regard derrière soi (« murs : à rendre fluides ; Espace fait bondir depuis le mur au lieu de tomber »).
+> Étapes d'avant : essai C0 publié et validé en jeu le 24/11 (0.4.207) ; C1a, caméra de paroi et passage de mur en mur,
+> publiée le 26/11 (0.4.208) et **validée en jeu le 27/11** (« le test mur marche bien c'est bon on continue »).
 > Demande du 08/11 : « la hitbox doit suivre le joueur sur le mur, il doit bien voir, et ça doit vraiment bien marcher ».
 > Étude et cadrage (hors dépôt) : `Maquettes/gameplan/17_lot5_mobilite/_etude_murs_saut_v2.md`, `CADRAGE.md` §5.3.
-> Protocole et commande : [`../technique/PLUGINS_REFERENCE.md`](../technique/PLUGINS_REFERENCE.md) §5.1 ter ; mod :
+> Protocole, réglages et commande : [`../technique/PLUGINS_REFERENCE.md`](../technique/PLUGINS_REFERENCE.md) §5.1 ter ; mod :
 > [`../technique/MOD_HUD.md`](../technique/MOD_HUD.md) §1 septies. Décisions : [`../pilotage/DECISIONS.md`](../pilotage/DECISIONS.md)
-> (24/11 et 25/11).
+> (24/11, 25/11 et 27/11).
 
-### 13.1 Ce que l'essai fait
+### 13.1 Pour le joueur
 
-- **Éteint pour tout le monde.** Un membre du staff tape `/murtest on` : lui seul peut alors s'accrocher. Aucun joueur ne
-  peut l'activer, et sans permis ni le mod ni le serveur ne font quoi que ce soit. C1a ne change rien pour un joueur sans
-  permis.
-- **S'accrocher** : pousser trois ticks contre un mur dont la face tournée vers soi est pleine (la règle du serveur, que
-  le mod suit aussi depuis C1a ; en C0 il exigeait un bloc entier). Le serveur valide, puis le corps bascule en 0,3 s :
-  **pieds sur la paroi, corps à 90°, tête vers l'air**.
-- **Marcher** (C1a) : Z Q S D comme au sol, dans le repère de la paroi. Avant = la visée de la caméra projetée sur le mur.
-  Plus de crans ni de base figée : 10° de souris donnent 10° de cap. 3,2 blocs/s, 5,6 avec la touche de sprint. On
-  s'arrête pile au bord du mur et sous un obstacle.
-- **Passer de mur en mur** (C1a) : on pousse 2 ticks contre une limite, dans la direction voulue ; la limite choisit le
-  passage. Le cap est gardé : aller à droite reste aller à droite, monter reste monter.
+- **Qui y a droit** : un personnage qui a débloqué « Marche sur les murs » (`MARCHE_MUR`), par un **parcours d'entraînement**
+  qui la récompense ou par le staff (`/sa unlock <perso> marche_mur`, permission `shinobiabilities.admin`). Aucune voie
+  n'est exigée. Il faut aussi savoir lancer la **course de chakra** (débloquée, ou Voie du Flux). Les personnages débloqués
+  autrefois par `/sa unlock <perso> all` n'ont pas `MARCHE_MUR` : il faut la leur donner.
+- **S'accrocher** : en course de chakra (X), pousser contre un mur plein. **La bascule part dès la poussée** (20/12) : un
+  seul tick de poussée en course de chakra, trois sinon ; le corps bascule en 0,3 s : **pieds sur la paroi, corps à 90°,
+  tête vers l'air**. Le serveur confirme ensuite ; un refus, ou aucune confirmation en 1 s, fait retomber. Sans la course,
+  pousser contre un mur ne fait rien de plus qu'avant.
+- **Ensuite, la course ne sert plus** : au mur on s'arrête, on marche ou on court librement. L'élan de la course de chakra est
+  gardé à l'accroche, jusqu'au premier arrêt.
+- **Marcher** : Z Q S D comme au sol, dans le repère de la paroi. Avant = la visée de la caméra projetée sur le mur.
+  3,2 blocs/s, 5,6 avec la touche de sprint. Un personnage **chargé** (sacoche 100-115 %) n'a que la vitesse de marche. La
+  vitesse suit une **rampe** (20/12) : environ 0,25 s pour partir, 0,15 s pour s'arrêter ; un bord ou un obstacle l'arrêtent
+  net (on s'arrête pile au bord du mur et sous un obstacle). Au sortir d'un coin, la marche reprend à pleine allure.
+- **Tête la première, regard derrière soi** (20/12) : en marche, le corps suit le sens de marche, vers le bas compris : on
+  **descend tête la première**. À l'arrêt, il suit le regard dès que l'écart dépasse 50°, comme au sol (même règle chez les
+  autres joueurs, d'après le regard que le serveur leur transmet). On peut regarder derrière soi et faire le tour complet de
+  la caméra autour du mur ; pour soi, la tête suit la visée de la caméra, sans retournement en regardant droit vers le haut
+  ou le bas du mur.
+- **Passer de mur en mur** : on pousse 2 ticks contre une limite, dans la direction voulue ; la limite choisit le passage.
+  Le cap est gardé : aller à droite reste aller à droite, monter reste monter.
 
   | Passage | Quand | Ce qu'on voit | Durée |
   |---|---|---|---|
@@ -431,30 +479,184 @@ et plafonnait à 33 blocs de haut.
   | **Sommet** | la montée bute sur la fin du mur, un corps debout tient sur le toit | on monte de 0,6 puis on avance de 1,2 : debout, face au toit, 0,3 derrière l'arête | 6 ticks |
   | **Pied** | le sol est à moins d'un bloc sous le corps en descendant | on se pose au sol à 0,9 du mur, dos au mur | 4 à 6 ticks |
 
-  Le serveur valide chaque coin. Un coin refusé **ne fait plus tomber** : on reste au bord, au mur, et il faut repousser.
+  Le serveur valide chaque coin. Un coin refusé **ne fait pas tomber** : on reste au bord, au mur, et il faut repousser.
   Sans réponse en une seconde, ou touche relâchée avant le départ, le coin est abandonné. Sous un auvent, le sommet n'est
   pas tenté : on reste au bord.
-- **Lâcher** : Espace, ou la touche de course de chakra (X). Le serveur lâche de lui-même s'il n'y a plus de mur, au KO,
-  à la mort, à une téléportation, si l'état du joueur refuse la mobilité (étourdi, douleur, mode staff).
-- **Boîte de collision** : couchée avec le corps (1,75 × 0,6 × 0,6) chez tous les joueurs qui ont le mod. Pendant un
-  virage, c'est le cube de 0,6. Le serveur, lui, tient un cube de 0,6 au milieu du corps (pose de nage fixée, gravité
-  nulle).
-- **Caméra** (C1a) : **la paroi devient le sol**. Le haut de l'écran suit la normale du mur (roulis compris) ; la souris
-  tourne et incline la vue comme au sol. Entrée, sortie et coins tournent la vue en douceur, à 100° par seconde au plus :
-  un quart de tour dure environ une seconde. Distance, épaule et hauteur sont celles de la caméra d'épaule du joueur. Plus
-  de recul imposé, d'épaule côté air ni de corps effacé. La 1re personne passe en épaule le temps du mur, puis revient.
-- **Réglage** « Caméra sur les murs » (Paramètres › Interface › Caméra) : « Suit la paroi » (défaut) ou « Droite ». « Droite » garde
-  la vue d'aplomb, corps couché en travers de l'écran, avec des touches fixes : Z monte, S descend, Q et D vont à gauche
-  et à droite de l'écran.
-- **Tête** : elle suit le regard, bornée à 80° de côté et 75° en hauteur. Les autres joueurs voient le corps tourner aux
-  coins, à 20° par tick au plus.
-- **Hors essai** : ni chakra, ni déblocage, ni HUD, ni plafond, ni bond d'un mur vers un autre mur visé. L'étape C1b, après
-  l'avis du propriétaire sur la caméra, apportera le déblocage par la mobilité, le chakra, la course exigée, la chute sur
-  coup reçu, le contrôle de vitesse du serveur, les sons, le cercle de pas, la pose d'attente et le HUD.
+- **Caméra** : **la paroi devient le sol**. Le haut de l'écran suit la normale du mur (roulis compris) ; la souris tourne et
+  incline la vue comme au sol. Entrée, sortie et coins tournent la vue en douceur, à **250° par seconde** au plus (20/12 ;
+  100 avant) : un quart de tour dure environ 0,5 s (0,48 mesuré). En quittant le mur, la vue garde la visée et redresse
+  le roulis. Distance, épaule et hauteur sont celles de la caméra d'épaule du joueur. La 1re personne
+  passe en épaule le temps du mur, puis revient. Réglage « Caméra sur les murs » (Paramètres › Interface › Caméra) : « Suit la
+  paroi » (défaut) ou « Droite » (vue d'aplomb, touches fixes : Z monte, S descend, Q et D à gauche et à droite de l'écran).
+- **Ce qu'on voit et entend** (tout le monde, sans réseau) : à chaque pas, un petit **cercle bleu** sous le pied, posé sur la
+  paroi, qui s'efface en 0,6 s, et le **son de pas du bloc du mur**. À l'accroche, le même son, plus fort. Sous 5 % de chakra,
+  son propre cercle passe au **vermillon** ; les autres marcheurs restent bleus. Cercles jusqu'à 56 blocs de la caméra, sons
+  jusqu'à 16. À l'arrêt, une pose d'attente, genoux un peu fléchis (provisoire).
+- **HUD** : avec le bond ouvert (20/12), deux rappels de touches, « Quitter le mur [X] » et « Bondir [Espace] » ; sans bond
+  (serveur qui n'envoie pas `vb`), une seule ligne, « Quitter le mur [Espace] ». « Arrêter la course » s'y cache : au mur, X
+  lâche la paroi. Le filet de chakra baisse sans ouvrir le bloc des vitals. La **concentration** se ferme et reste refusée
+  au mur.
+- **Boîte de collision** : couchée avec le corps (1,75 × 0,6 × 0,6) chez tous les joueurs qui ont le mod, un cube de 0,6
+  pendant un virage. Le serveur tient un cube de 0,6 au milieu du corps. La tête suit le regard (80° de côté, 75° en
+  hauteur) ; nom et bulle restent à la tête, même quand le corps n'est pas dessiné.
 
-### 13.2 Ce que l'essai doit prouver
+### 13.2 Chakra
 
-**C0, les 8 essais de l'étude §5** (validés en jeu le 24/11 : l'approche est retenue) :
+| Au mur | Part de la réserve par seconde | Depuis une réserve pleine |
+|---|---|---|
+| Immobile (moins de 0,6 bloc/s) | 0,03 % | environ 55 min |
+| Marche | 0,1 % | environ 16 min 40 |
+| Course | 0,2 % | environ 8 min 20 |
+
+- **Un seul coût** : au mur, le débit de la course de chakra est suspendu. Il reprend au sol si elle est toujours active.
+- **L'accroche se paie** : un quart de seconde au tarif de la course (0,05 % de la réserve), d'avance. Lâcher et se raccrocher
+  sans cesse ne rend pas le mur gratuit.
+- **Chakra vide = on tombe, sans KO.** Le mur ne débite jamais la réserve jusqu'à zéro (une réserve à zéro met KO). Le
+  serveur lâche, affiche « Plus de chakra. » et arrête la course. Le droit au mur revient à **1 % de la réserve**. Le chakra
+  ne remonte pas tout seul : la méditation le rend.
+- **Pas de faim en plus** : le chakra du mur ne creuse pas la satiété. Sans cette règle, une course au mur vidait la jauge en
+  deux minutes environ avec la plus petite réserve.
+
+### 13.3 Sorties
+
+- **Voulues** : la touche de course de chakra (X), **Quitter le mur** sans élan ; le sommet (on continue sur le toit avec
+  l'élan du dernier pas) et le pied du mur. Espace quitte le mur seulement si le serveur n'ouvre pas le bond (pas de `vb`
+  dans le permis : plugin d'avant le 20/12, ou `bond-vitesse: 0`).
+- **Bondir** (Espace, 20/12) : le corps part **vers la direction regardée**, à **16 blocs/s**, avec toujours au moins 35 %
+  de la direction vers l'extérieur du mur et une hauteur bornée. En vol : gravité et frottement du saut chargé, **aucune
+  poussée des touches**. Le vol s'arrête au sol, dans l'eau, sur un coup reçu, sous une autre force ou après 2 s (40 ticks).
+  Chaque bond coûte 0,3 % de la réserve ; un nouvel Espace est ignoré pendant la recharge d'une seconde (20 ticks) et l'on
+  reste au mur. Le serveur juge le bond (au mur depuis 2 ticks, état valide, direction vers l'air, recharge, chakra) ; un
+  refus arrête le vol, on tombe.
+- **Raccroche** : si le corps heurte un mur plein pendant le bond, il s'y **raccroche aussitôt**, sans poussée ni course
+  exigée (d'une ruelle, on rebondit de mur en mur). Pendant le bond (2 s au plus, fermé au sol), le double saut, le saut
+  mural, l'escalade et le pilotage en l'air restent coupés. Un bond vers le vide finit en chute ordinaire.
+- **Par le serveur**, raison en rouge dans la barre d'action : chakra vide, plus de mur plein derrière soi, état qui refuse
+  la mobilité (étourdi, douleur, ATA, porteur, menotté, en garde, surchargé, faim à 0 %, mode staff…), capacité retirée ou
+  désactivée, déplacement trop rapide. Si la même cause arrête aussi la course, seule la raison du mur s'affiche.
+- **Coup reçu** : le dégât d'une autre entité, ou d'un projectile qu'elle a lancé, fait tomber. Ni le feu, ni la faim, ni sa
+  propre flèche. Un coup paré (dégât annulé) non plus. Tout dégât coupe déjà la course de chakra pour 30 s : après un coup
+  reçu en course, pas de retour au mur avant ce délai.
+- **Sans message du mur** : coup reçu, KO, mort, téléportation, changement de monde, de personnage ou de mode de jeu.
+- **Trop vite** : trois mesures de suite au-delà de la vitesse permise (marge de 30 %) font lâcher, refusent l'accroche
+  pendant 5 s et laissent une ligne au journal du staff (`MUR_TROP_VITE`). C'est un garde-fou contre un client modifié : un
+  joueur normal ne doit jamais le voir.
+- Un refus **à l'accroche** s'affiche aussi en rouge. Perdre le droit au mur au sol n'affiche rien.
+- La chute qui suit un lâcher est une chute ordinaire, comptée depuis l'endroit du lâcher.
+
+### 13.4 Réglages
+
+`ShinobiAbilities/config.yml`, `mobility.marche-mur` (défauts identiques dans le code, relus après `/sa reload`) :
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `enabled` | `true` | Interrupteur général (le permis forcé du staff reste possible) |
+| `course-exigee` | `true` | Course de chakra active pour s'accrocher, pas pour rester au mur |
+| `vitesse-marche` / `vitesse-course` | `3.2` / `5.6` | Blocs par seconde, envoyées au mod ; bornées de 0,5 à 20, la course jamais sous la marche |
+| `chakra-pourcent-par-seconde.immobile` / `marche` / `course` | `0.03` / `0.1` / `0.2` | Part de la réserve par seconde, en % |
+| `lache-au-coup` | `true` | Un coup reçu fait tomber |
+| `tolerance-vitesse` | `1.3` | Marge du contrôle de vitesse (au moins 1) |
+| `bond-vitesse` | `16.0` | Vitesse du bond depuis le mur, blocs par seconde, envoyée au mod ; `0` ferme le bond (Espace quitte alors le mur), sinon bornée de 4 à 40 (20/12) |
+| `bond-chakra-pourcent` | `0.3` | Part de la réserve payée par bond, en % (le permis forcé du staff ne paie pas) |
+| `bond-recharge-ticks` | `20` | Ticks entre deux bonds, envoyés au mod |
+
+Dans le code, pas dans la config : la reprise à 1 % de la réserve (partagée avec la marche sur l'eau), le seuil d'immobilité,
+les trois dépassements et la pause de 5 s ; pour le bond, la fenêtre de 40 ticks, les 2 ticks au mur exigés et la part de 0,2
+au moins vers l'air.
+
+### 13.5 Ce qui est vérifié, ce qui ne l'est pas
+
+- **En jeu, sur le vrai serveur** : C0 (24/11) et C1a (27/11), sous `/murtest on`. Rien de C1b.
+- **Banc `REBORN_MUR_SPIKE=1`** (08/12, monde solo, serveur **simulé** au format du canal) : deux passes de suite à « FIN (0
+  échec(s)) », 171 contrôles. En plus de C0 et C1a : aucune accroche tentée sans la course, accroche avec ; vitesses du
+  permis ; cercles et sons de pas, vermillon, pas d'un autre marcheur et leur portée ; accroche depuis un tapis ; rappel de
+  touche ; concentration refusée ; ancre de tête ; pose d'attente ; ligne de tchat réservée au staff.
+- **Banc du 20/12** (même banc, deux passes de suite à « FIN (0 échec(s)) », 207 contrôles) : bascule partie avec la demande,
+  lâcher sans confirmation en 1 s, confirmation tardive ignorée ; rampe (0,64 bloc/s au 1er tick, 3,2 au 6e, arrêt en moins
+  de 4 ticks) ; élan de course gardé ; descente tête la première ; tour complet de la caméra à l'arrêt (au plus 12° par
+  tick, haut sur la paroi) ; regard derrière soi ; bond (format, direction), raccroche au mur d'en face en 6 ticks de vol,
+  touches sans effet en vol ; bond vers le vide ; bond refusé ; Espace pendant la recharge (on reste au mur) ; bond parti
+  après un lâcher du serveur (refusé, le vol s'arrête) ; X quitte sans bond ; quart de tour de roulis en 0,47 à 0,49 s.
+- **Tests des plugins** : `MurReglesTest` (64 : permis, réglages et config livrée, débit, réserve jamais vidée, budget de
+  vitesse, coins, bond, portée de la raccroche) et `SatieteChakraTest` (3 : une minute de course au mur ne coûte pas de
+  satiété, une technique si).
+- **Pas testé** :
+  - C1b sur un **vrai serveur** : plugin et mod n'ont jamais tourné ensemble. Le débit réel, la chute sans KO, les raisons
+    dans la barre d'action, la satiété et le contrôle de vitesse ne sont vus qu'à la lecture et dans les tests ;
+  - **deux comptes** : l'autre marcheur du banc est un mannequin. Ni les pas d'un voisin ni le coup reçu n'ont été joués ;
+  - les **sons** : le banc les compte, personne ne les a écoutés. Les volumes sont à régler à l'oreille ;
+  - les vitals au mur, et la fermeture d'une concentration déjà ouverte au moment de l'accroche ;
+  - le bond et la raccroche avec de la latence réelle (un « Pas de mur plein derrière toi » au contact reste possible : à
+    lire dans `/murtest bilan`), et l'accroche sans attente face à un refus du serveur (on bascule puis on retombe).
+- **Limites connues** :
+  - plafonds absents ; murs à face pleine seulement (ni dalle, ni barrière) ;
+  - encore un peu saccadé (20/12) : arrêt d'au moins 2 ticks au bord d'un coin, plus l'aller-retour réseau (pas de demande
+    anticipée) ; la caméra reste un peu en retard sur le corps (0,48 s contre 0,3 s pour la bascule), et pendant ce temps
+    les touches suivent le repère visé ; la cadence de l'animation de marche ne suit pas la vitesse ;
+  - bond entre deux murs parallèles : grand roulis de la vue en deux temps (redressement en vol, puis recouchage sur l'autre
+    mur), lisse mais déroutant ; le réglage « Droite » l'évite. Dans les coins sortants, la caméra passe très près du corps ;
+  - les autres joueurs voient le corps tourner un peu **avant** que le marcheur bouge ; un coin annulé après l'accord leur
+    montre un aller-retour du corps ;
+  - coins enchaînés avec beaucoup de latence : le serveur peut juger depuis une position en retard et refuser ; on reste au
+    bord, il faut repousser ;
+  - dans le creux d'un coin rentrant, la caméra est collée au corps le temps du virage ; au pied du mur en visant le haut,
+    elle bute sur le sol jusqu'au premier bloc de montée ; au pied, la vue reste penchée environ une seconde ;
+  - le cercle vermillon se lit mal sur un mur rouge ou en brique ;
+  - un marcheur invisible (potion) laisse quand même des cercles et des sons de pas ;
+  - une technique qui retire des PV sans passer par un dégât d'entité ne fait pas tomber ;
+  - un client modifié qui se raccroche toutes les 4 ticks échappe à la mesure de vitesse, mais il paie son chakra ;
+  - l'ombre au sol n'est pas retirée ; les modpacks qui cachent les entités d'après leur boîte (EntityCulling) n'ont pas été
+    vus avec un corps couché.
+
+### 13.6 Déploiement
+
+- **ShinobiCore, ShinobiAbilities et `reborn-hud` 0.4.210 partent ensemble.** Les deux plugins dans le même redémarrage du
+  serveur (par le propriétaire) : le nouveau ShinobiAbilities sur l'ancien ShinobiCore plante à la première accroche
+  (`NoSuchMethodError`, `ChakraPool.consumeEntretien`).
+- Un mod 0.4.208 face aux nouveaux plugins ignore la course exigée et les vitesses : il demande l'accroche sans courir (refus
+  en rouge) et un personnage chargé y court trop vite, donc tombe. Un mod 0.4.210 face à l'ancien plugin ne connaît que
+  `/murtest on`, sans bond (pas de `vb` : Espace quitte le mur).
+- **Le `config.yml` du serveur n'est pas remplacé au déploiement.** Si le bloc `mobility.marche-mur` y manque, les défauts du
+  code s'appliquent : la marche sur les murs est donc ouverte aux personnages débloqués dès le redémarrage. Pour changer une
+  valeur ou la fermer (`enabled: false`), ajouter le bloc à la main sous `mobility:`, puis `/sa reload`.
+
+### 13.7 Recette en jeu (C1b)
+
+1. Personnage **sans** la capacité : en course de chakra contre un mur, rien ne se passe.
+2. `/sa unlock <perso> marche_mur` (et `naruto_run` si la course n'est pas débloquée). Hors `/modestaff`, en survie, sans
+   `/murtest`.
+3. Pousser contre un mur **sans** courir : rien. Lancer la course (X), pousser : la bascule part **tout de suite**, sans
+   à-coup, l'élan de la course gardé ; un son de pas, un cercle bleu.
+4. S'arrêter, marcher, courir au mur : on y reste ; départ et arrêt en douceur (rampe), arrêt net au bord. Un cercle et un son
+   à chaque pas. En bas à droite : « Quitter le mur [X] » et « Bondir [Espace] » ; « Arrêter la course » n'y est plus.
+5. Descendre : on descend **tête la première**. À l'arrêt, tourner la caméra derrière soi : le corps suit au-delà de 50°, la
+   tête ne se retourne pas en visant droit vers le haut ou le bas. Un quart de tour de vue aux coins dure environ 0,5 s.
+6. **Bond** : Espace en visant le large, on part vers la visée ; Z Q S D sans effet en vol. Dans une ruelle de 3 à 5 blocs,
+   Espace vers le mur d'en face : **raccroche** aussitôt, puis rebondir de mur en mur. Espace répété très vite : le second
+   appui pendant la recharge (1 s) est ignoré, on reste au mur. Bond vers le vide : chute ordinaire. Chakra en baisse
+   d'environ 0,3 % par bond. Au sommet en marchant : on continue sur le toit sans s'arrêter.
+7. Une minute de course au mur : chakra en baisse d'environ 12 %, bloc des vitals fermé, satiété presque inchangée.
+8. Chakra presque vide : cercles vermillon sous 5 %. À sec : on tombe, « Plus de chakra. » en rouge, **pas de KO**. Nouvelle
+   accroche impossible avant 1 % de la réserve (méditer).
+9. Ruelle, angle de maison, pilier de 1 × 1, toit, retour au sol : on passe sans tomber. Aucun « Trop vite. ».
+10. X : on lâche sans élan. Y (concentration) au mur : refusé.
+11. Sacoche entre 100 et 115 % : au mur, la touche de sprint ne va pas plus vite que la marche.
+12. **Deux comptes** : l'autre voit le corps couché et tourner aux angles, descendre tête la première, les bonds et les
+    raccroches, les cercles bleus, et entend les pas de près. Il frappe le marcheur : celui-ci tombe. Même chose avec une
+    flèche.
+13. **À l'oreille** : volume des pas en marche, en course et à l'accroche, sur pierre, bois et laine.
+14. Marche sur l'eau jusqu'au chakra vide (§10) : on tombe à l'eau, pas de KO.
+15. `/murtest bilan` après une série de bonds : « Bonds depuis le mur acceptés » monte, « refusés » reste à 0.
+
+### 13.8 Diagnostic du staff (`/murtest`) et essais C0
+
+`/murtest on` reste le **permis forcé** du staff, pour soi : sans déblocage, sans chakra, sans course, sans tomber au coup reçu.
+Le contrôle de vitesse s'applique. Lui seul affiche au tchat la ligne de fin de marche. `/murtest off` rend aussitôt le droit
+normal si le personnage l'a. `/murtest bilan` garde ses compteurs, plus trois : fenêtres au-delà du budget de vitesse, lâchers
+pour vitesse, lâchers pour coup reçu ; et, depuis le 20/12, deux : bonds depuis le mur acceptés, refusés. Sous le permis forcé,
+le bond ne paie pas de chakra.
+
+Les 8 essais de l'étude §5 (C0, l'approche a été retenue le 24/11) restent la grille de lecture du bilan :
 
 | N° | Essai | Réussi si |
 |---|---|---|
@@ -466,64 +668,3 @@ et plafonnait à 33 blocs de haut.
 | 6 | Une flèche et trois techniques sur le marcheur | elles touchent le corps là où on le voit |
 | 7 | Six cadrages (accroche, monter, descendre, de côté, le long, dos au mur) | on voit où l'on va |
 | 8 | Nom et bulle, KO sur le mur, FPS | nom au-dessus de la tête, KO propre, pas de chute de FPS |
-
-**C1a** : on sait toujours où va Z ; les coins, le sommet et le pied passent sans chute ; le second compte voit le corps
-tourner aux angles avec la boîte sur le corps ; après deux minutes de coins, `/murtest bilan` lit 0 expulsion et 0 paquet
-refusé. La recette est au §13.5.
-
-### 13.3 Ce qui est vérifié, ce qui ne l'est pas
-
-- **Banc `REBORN_MUR_SPIKE=1`** (monde solo, serveur simulé au format du canal). Contrôles de C0 : boîte couchée sur les
-  quatre faces et qui contient le cube du serveur, pose tenue, distance à la paroi, vitesses (3,200 et 5,600 blocs/s),
-  arrêts au bord et sous un obstacle, sorties, formats des messages, rien d'envoyé sans permis, abandon après une seconde
-  sans réponse, écho d'un lâcher précédent. Ajouts de C1a :
-  - caméra : haut de l'écran = normale du mur, 85° atteints en 1,01 s, au plus 100,4° par seconde, retour au monde en
-    1,36 s sans saut (gel de 0,4 s compris), cadrage du joueur rendu, séisme au mur sans perte du roulis, « Droite » sans
-    roulis avec ses touches fixes, 1re personne rendue ;
-  - passages : `P` à 0,9000 de la nouvelle paroi après chaque coin, cap gardé, deux coins enchaînés, tour complet d'un
-    tronc de 1 × 1 en 4 messages, refus de face (toujours au mur), annulation, abandon, sommet (sur le toit, face au toit),
-    auvent (arrêt), pied (au sol à 0,900, dos au mur, aussi en visant le haut du mur), un seul `lache` par sortie ;
-  - virage vu d'un voisin : 20° par tick au plus, cube pendant le virage.
-
-  Deux passes de suite à « FIN (0 échec(s)) », 146 contrôles. 32 captures (`mur_cam_*`, `mur_coin_*`, `mur_sommet`,
-  `mur_pied`, `mur_pied_haut`, et les 9 de C0).
-- **Tests du plugin** (`MurReglesTest`, 45, contre 21 en C0) : lecture des messages et des numéros, faces voisines, arête
-  du coin sortant, coin rentrant et sortant sur les 4 faces, coordonnées négatives, tronc de 1 × 1, mur d'un bloc
-  d'épaisseur, absence de bloc d'angle, fenêtre de virage, tri de la cadence, lignes du bilan.
-- **Jamais vérifié** : C1a contre le vrai serveur. Le banc ne parle qu'à un serveur simulé, et le solo garde un corps
-  debout. Ni les coins avec de la latence, ni le sommet face au contrôle de déplacement de Paper, ni le virage vu d'un
-  second compte n'ont tourné pour de vrai.
-- **Limites connues** :
-  - les autres joueurs voient le corps tourner un peu **avant** que le marcheur bouge (le serveur annonce la nouvelle
-    face dès l'accord) ; un coin annulé après l'accord leur montre un aller-retour du corps ;
-  - dans le creux d'un coin rentrant, la caméra est collée au corps le temps du virage (anti-obstacle de l'épaule) ;
-    au pied du mur en visant le haut, elle bute sur le sol jusqu'au premier bloc de montée ;
-  - un nom sur deux lignes (nom et « NPC » d'un mannequin) se chevauche sous le roulis ; un nom d'une ligne reste lisible ;
-  - au pied, le roulis ne se défait qu'une fois debout : environ une seconde de vue encore penchée ;
-  - coins enchaînés avec beaucoup de latence : le serveur peut juger depuis une position en retard et refuser ; on reste
-    au bord, il faut repousser ;
-  - au sommet, le serveur rend la gravité dès le début de la sortie : surveiller « Paquets de déplacement refusés au mur »
-    dans `/murtest bilan` ;
-  - plafonds absents ; la caméra « Droite » aux coins n'est pas couverte par le banc ;
-  - comme en C0 : hors champ, nom et bulle sont placés comme pour un corps debout ; l'ombre au sol n'est pas retirée ;
-    les modpacks qui cachent les entités d'après leur boîte (EntityCulling) n'ont pas été vus avec un corps couché.
-- **Tout reste réservé au staff** par `/murtest on`.
-
-### 13.4 Déploiement
-
-**ShinobiAbilities d'abord**, puis redémarrage du serveur (par le propriétaire), **avant** d'essayer le mod 0.4.208. Un mod
-C1a face au plugin C0 lâche le joueur à chaque coin. Au coin rentrant, le plugin C0 accepte la face mais renvoie un `etat`
-sans numéro : le mod n'y voit pas d'accord et lâche (« face imprévue »). Au coin sortant, le plugin C0 refuse sans `a` et
-lâche. On prendrait ces chutes pour un défaut de C1a. Le plugin C1a face au mod 0.4.207 ne gêne pas : ce mod n'émet pas
-`face` et ignore les champs nouveaux.
-
-### 13.5 Recette en jeu (C1a)
-
-1. `/murtest on`, s'accrocher à un mur. Monter, longer, descendre : Z va toujours là où l'on regarde sur la paroi.
-2. Angle rentrant d'une ruelle, angle sortant d'une maison, pilier de 1 × 1 : on tourne sans tomber.
-3. Monter jusqu'au toit : on se retrouve debout sur le toit. Sous un auvent : arrêt au bord.
-4. Descendre jusqu'au sol : on se pose debout, dos au mur.
-5. Paramètres › Interface › Caméra › « Caméra sur les murs » = « Droite » : vue d'aplomb, Z monte, D va à droite de l'écran.
-6. Second compte : le corps tourne aux angles, F3 + B montre la boîte sur le corps.
-7. Après deux minutes de coins, `/murtest bilan` : 0 expulsion, 0 paquet refusé. Lire aussi « Changements de face
-   refusés » et « Dernier refus de face ».

@@ -59,7 +59,7 @@ permission déclarée ; « — » = aucune (la commande vérifie elle-même ce q
 | `/xp` | — | staff | `shinobicore.staff` | `voir`, `donner`, `retirer`, `niveau <joueur> <n>` — l'XP est invisible pour le joueur |
 | `/grade` | — | tous / gradés / staff | `shinobicore.use` | Voir son grade ; promouvoir ou rétrograder selon son propre grade |
 | `/meditation` | `meditate`, `med` | tous ; `aura <joueur> …` : `shinobicore.staff` | `shinobicore.use` | S'asseoir, régénérer du chakra, avancer le repos ATA ; `aura` : affiche la couleur de l'aura du personnage ; staff seulement (19/10, futur article RBCoins) : `aura [joueur] <#RRGGBB\|defaut>` |
-| `/testfeuille` | `feuille`, `leaftest` | tous | `shinobicore.use` | Test de la feuille : révèle la nature de chakra |
+| `/testfeuille` | `feuille`, `leaftest` | tous | `shinobicore.use` | Test de la feuille : révèle la nature de chakra. Staff (`shinobicore.staff`, op, Modérateur) : `give [joueur]`, `reset [joueur]` (retire les natures, journalisé), test à volonté |
 | `/me` | `action`, `act` | tous | `shinobicore.use` | Action RP avec le nom du personnage : ligne de tchat pour tous, bulle au-dessus de la tête pour les proches (`reborn:me`, §4) |
 | `/rencontrer` | `meet`, `introduce` | tous | `shinobicore.use` | Se présenter à la personne regardée |
 | `/amitier` | `friend`, `amis` | tous | `shinobicore.use` | Demande d'amitié |
@@ -114,6 +114,8 @@ permission déclarée ; « — » = aucune (la commande vérifie elle-même ce q
 | `/boutique` | `boutiques` | Modérateur (ou `shinobicore.boutique`) | `shinobicore.use` | **Boutiques-lieux** (15/10) : `creer <tailleur\|bazar> "<nom>" [village] [entreprise]`, `supprimer <b> confirmer`, `comptoir ajouter <b> [catégories…]` (en visant un bloc, un meuble Nexo ou un PNJ) / `comptoir retirer` / `comptoir categories <cat…>` / `comptoir articles <id…\|tous>` / `comptoir nom "<libellé>"` (en visant le comptoir), `estrade ajouter\|retirer <b>` (là où se tient le staff, regard vers la caméra), `camera <b> <distance> <hauteur>`, `article prix <b> <id> <prix\|catalogue>` / `article retirer\|remettre <b> <id>`, `ouvrir\|fermer <b>`, `info <b>`, `liste [village]`, `voir <b> [n°]` (écran à distance, test), `donner\|reprendre <cible> <tenue> "<motif>"` (garde-robe), `recharger` (catalogue) ; catégories `tenues, hauts, bas, manteaux, coiffes, masques, accessoires, vivres, cartes` ; journal Staff `BOUTIQUE_*` — [`../gameplay/BOUTIQUES.md`](../gameplay/BOUTIQUES.md) §13 |
 | `/tendre` | `donner` | Joueur | `shinobicore.use` | **Tendre** (14/10) : `/tendre <joueur>` (objet en main), `/tendre <joueur> ryo <montant>`, `/tendre prendre\|refuser` (touches F / Retour du mod) ; journal `DON` — [`../gameplay/NOURRITURE.md`](../gameplay/NOURRITURE.md) §5 |
 | `/nourriture` | `satiete` | Joueur : son état ; Modérateur (ou `shinobicore.nourriture.staff`) | `shinobicore.use` | `etat [cible]`, `satiete <cible> <0-100>`, `donner <cible> <plat:id\|panier:id\|ration\|bol> [n] [froid]`, `effet <cible> <type> <intensité> <secondes>`, `retirer <cible> <type>` ; journal Staff |
+| `/rassasier` |  | Staff | `shinobicore.use` + `NourritureCommand.staff` (opérateur ou Modérateur du Poste de garde) | Met la satiété du personnage actif à un % (100 par défaut, borné 0..100, accepte `75`, `75%` ou `62,5`), soi par défaut ; avec un seul argument, un joueur s'il en est un en ligne de ce nom, sinon un pourcentage ; journal Staff `RASSASIER` (avant → après) (20/12) |
+| `/ligoter` |  | Staff | `shinobicore.ligoter` (aussi modérateurs du Poste de garde) | `<joueur> <haut\|complet\|off>` (alias `tout` ; `aucun`/`libre`/`retirer`), sans argument : la liste ; essai visuel sans effet de jeu, en mémoire, perdu au redémarrage et à la déconnexion ; journal Staff `LIGOTER` (20/12) |
 | `/modeanim` | `modeanimation` | Animateur / MJ | `reborn.staff.animation` | **Mode animation** (14/10) : incarner un personnage pour un event — visible, mécaniques RP permises, **tout journalisé** (entrée / sortie, commandes, tchat, coups) ; exclusif avec le mode staff ; tombe à la déconnexion (§4 bis.7) |
 | `/douane` | — | candidat ; examinateur, staff Helper+ | `shinobicore.use` | **Douane** (25/10) : candidat, son statut ; examinateur : `aller`, `quitter`, `file`, `appeler`, `renvoyer`, `retirer`, `dossier`, `question`, `notes`, `decision` — §4 decies.1 |
 | `/modeexaminateur` | `modeexam` | Helper+ | `reborn.douane.examinateur` | Mode examinateur de la douane : visible, nametag « Examinateur », aucune mécanique RP, tout journalisé — §4 decies.1 |
@@ -130,7 +132,7 @@ Résolution commune : `character/PlayerIds` (`online(sender, arg)` = le joueur q
 - **ShinobiCore** : `/pid`, `/grade` (`voir` et promotion), `/stats` (`give|set|reset|jeton` — hors ligne pour
   le personnage), `/fiche edit|service|json`, `/xp`, `/ata voir|lever|appliquer`, `/execution liste|donner|retirer`,
   `/character list <joueur>`, `/ryo give|take|set`, `/carte donner`, `/meteo … <joueur>`,
-  `/cinematic … <joueur>`, `/playemote <emote> <joueur>`, `/testfeuille give`, `/vanish <cible>`.
+  `/cinematic … <joueur>`, `/playemote <emote> <joueur>`, `/testfeuille give|reset`, `/vanish <cible>`.
 - **ShinobiAbilities** : `/sa` (cibles joueur), `/sa mobility path <#N°> …`, `/parchemin donner|seance`.
 - **Commandes vanilla** `/tp`, `/teleport`, `/spectate`, `/kick`, `/gamemode`, `/clear`, `/give`, `/effect`, `/kill` :
   le `#N°` est remplacé par le pseudo avant exécution (`character/PlayerIdCommandAlias`, joueur en ligne seulement).
@@ -150,7 +152,7 @@ Résolution commune : `character/PlayerIds` (`online(sender, arg)` = le joueur q
 | `/trainingground` | `parkour`, `entrainement` | tous / staff | `shinobiabilities.use` | Parcours qui débloquent la mobilité |
 | `/mobility` | `mob`, `voie` | staff | `shinobiabilities.staff` | `path <perso> <none\|one\|two>` |
 | `/trail` | `piste` | staff | `shinobiabilities.staff` | Pistes de déplacement |
-| `/murtest` | — | staff | `shinobiabilities.staff` | Essai technique de la marche sur les murs (§5.1 ter) : `on`, `off`, `filet on\|off`, `bilan`, `raz` |
+| `/murtest` | — | staff | `shinobiabilities.staff` | Permis forcé de la marche sur les murs, pour soi, et diagnostic (§5.1 ter) : `on`, `off`, `filet on\|off`, `bilan`, `raz` |
 
 ### 2.3 Autres plugins
 
@@ -234,6 +236,8 @@ Admin. Qui sonne, qui écrit au palais, qui prend à une volière : seuils et dr
 | `shinobicore.execution.<id>` | Possède l'exécution `<id>` (alternative à `/execution donner`) |
 | `shinobicore.hopital`, `shinobicore.ata`, `shinobicore.zonerp` | Outils staff du KO |
 | `shinobicore.stats.admin`, `shinobicore.character.admin`, `shinobicore.ryo.admin` | Outils staff des persos (`character.admin` : `/character list <joueur>`, `/character cinematic` ; la gestion des personnages se fait au Poste de garde, selon le grade staff, §4 bis.2) |
+| `shinobicore.nourriture.staff` (op) | `/nourriture` côté staff et `/rassasier` (20/12) ; aussi accordé au grade Modérateur du Poste de garde |
+| `shinobicore.ligoter` (op) | `/ligoter` (20/12, essai visuel de la corde, sans effet de jeu) ; aussi accordé au grade Modérateur du Poste de garde |
 | `shinobicore.boutique` (op) | Outils staff des boutiques-lieux (`/boutique`) ; aussi accordé au grade Modérateur du Poste de garde |
 | `reborn.fonction.<fonction>` | Remplit la condition `fonction=<fonction>` d'un article de boutique (ex. `reborn.fonction.anbu` pour le masque ANBU) — en attendant le menu Faction |
 | `shinobicore.banque.admin` (op) | Outils staff de la banque (`/banque` sauf `voir`, `/testament enregistrer\|valider\|revoquer`) ; aussi accordé au grade Admin du Poste de garde |
@@ -297,8 +301,10 @@ Convention : charge utile = **JSON UTF-8 brut** (sans préfixe de longueur), sau
 | `reborn:allure` | ⇄ | `shinobiabilities.mobility.Allure` | `allure/AllurePayload` | Trois allures (14/10, octets bruts). C2S : `2` sprint / `0` arrêt + n° de demande. S2C `0` réglages (actif, marche, trot, sprint) ; S2C `1` état (allure accordée, endurance 0-1, drapeaux neutre / essoufflé, n° de demande) — [`../gameplay/DEPLACEMENTS.md`](../gameplay/DEPLACEMENTS.md) |
 | `reborn:anim` | ⇄ | `shinobiabilities.mobility.AnimRelayListener` | `animation/AnimSyncPayload` | Synchronisation d'animations |
 | `reborn:eau` | S → C | `shinobiabilities.mobility.MarcheEau` | `eau/EauPayload` | **Marche sur l'eau** (15/10, octets bruts) : `0` réglages (actif, chakra/s immobile, marche, trot, sprint) ; `1` permis (0/1 + raison : 0 aucune, 1 pas appris, 2 chakra, 3 état, 4 hors jeu, 5 surcharge, 6 désactivé). Envoyé seulement aux clients qui écoutent le canal ; les ondes vues des autres ne passent pas par le réseau — [`../gameplay/DEPLACEMENTS.md`](../gameplay/DEPLACEMENTS.md) §10 |
+| `reborn:mur` | ⇄ | `shinobiabilities.mobility.MurTest` (permis : `MarcheMur`) | `mur/MurCanal` → `MurClient` | **Marche sur les murs** (lot 5, JSON, `v` = 1). S → C : `permis` (`on`, `vm`, `vc`, `ce`, `d`, `r`), `etat`, `refus` ; C → S : `accroche`, `face`, `lache`, `bond`. Le permis porte aussi `vb` (vitesse du bond, blocs/s) et `br` (sa recharge en ticks, respectée par le mod avant de renvoyer un bond ; le serveur garde 2 ticks de marge), 20/12. Détail au §5.1 ter ; fiche : [`../gameplay/DEPLACEMENTS.md`](../gameplay/DEPLACEMENTS.md) §13 |
+| `reborn:corde` | S → C | `corde.LigoterService` (`CordeProtocole`, ShinobiCore) | `corde/CordeCanal` → `CordeLigotes` | **Corde de ligotage** (20/12, JSON `v` = 1) : `{"v":1,"t":"liens","l":[{"e":<entityId>,"m":"haut"\|"complet"}]}`, liste complète des ligotés du monde à moins de 96 blocs (soi compris), renvoyée chaque seconde seulement si elle a changé, et tout de suite après un `/ligoter` ; liste vide = tout libérer (envoyée aussi à chaque joueur au démarrage du plugin, pour un rechargement à chaud) |
 | `reborn:meditation` | S ↔ C | `character.MeditationManager` | `meditation/MeditationPayload` | **Halo de méditation** (18/10, octets bruts). S → C : `0`, nombre (int), puis pour chaque méditant à moins de `meditation.halo.portee` (48) blocs, destinataire compris : identifiant réseau de l'entité (int) et **couleur d'aura** RGB (int) — envoyé au début / à la fin d'une méditation, à un changement de couleur et toutes les 10 ticks **seulement si la liste change** ; liste vide une fois quand il n'y a plus personne ; `1`, couleur d'aura du personnage actif (int RGB) + octet « choisie » (réponse). C → S (v2) : `1` demander sa couleur, `2` + int RGB l'enregistrer sur le personnage (au plus une fois par 0,5 s), `3` revenir au défaut |
-| `reborn:combat`, `reborn:combatin` | ⇄ | `shinobicombat.net.CombatChannel` | `combat/CombatPayload`, `CombatInputPayload` | HUD combat, entrées M1 / parade. **Saut chargé** (lot 5, 09/11, octets bruts, §5.1 bis) : C → S kind `8` début de charge, `9` relâche (`float lacet`, `float tangage`), `10` annulation ; S → C type `7` réponse, type `8` réglages. L'ancien kind `5` (vitesse calculée par le client) reste accepté une version |
+| `reborn:combat`, `reborn:combatin` | ⇄ | `shinobicombat.net.CombatChannel` | `combat/CombatPayload`, `CombatInputPayload` | HUD combat, entrées M1 / parade. **Saut chargé** (lot 5, 09/11, octets bruts, §5.1 bis) : C → S kind `8` début de charge, `9` relâche (`float lacet`, `float tangage`), `10` annulation ; S → C type `7` réponse, type `8` réglages (version 2 le 20/12 : inflexion en vol). L'ancien kind `5` (vitesse calculée par le client) reste accepté une version |
 | `reborn:dojutsu` | ⇄ | `dojutsu.ByakuganService` (ShinobiCore) | `byakugan/DojutsuCanal` → `ByakuganClient` | **Byakugan** (lot 5, étape B, 09/11) : C → S `{"a":"byakugan","on":bool}` (touche O) ; S → C `regles` (droit du personnage, portée), `byakugan` (accepté / refusé / fin imposée, `raison`), `signes` (porteurs proches dont le mod peint les veines) ; aucun nom, aucune lecture de chakra (§4 duodecies) |
 | `reborn:byakugan` | S → C | `shinobisense.ByakuganVision` (jar non commité du dev) | `byakugan/ByakuganPayload` | **Ancienne** vision (`/sense dojutsu`) : toujours écoutée par le mod pour que ShinobiSense se taise (ni armure de chakra ni barre de boss) ; suivie seulement si ShinobiCore ne parle pas `reborn:dojutsu` (§4 duodecies.3) |
 | `reborn:ost`, `reborn:ost_request` | ⇄ | `ost.plugin.network.OstChannel` | `ost/network/*` (mod-ost) | Musiques |
@@ -1035,7 +1041,7 @@ le serveur décide, paie et coupe, il ne dessine rien et ne dit rien au tchat.
 | | |
 |---|---|
 | **Qui** | Personnage actif d'un clan de `dojutsu.byakugan.clans` (Hyūga, Ōtsutsuki ; accents et casse ignorés) **et**, si `yeux: true`, au moins un œil qui voit, Byakugan ou œil natif du clan (chirurgie des yeux : un Hyūga sans ses deux yeux ne l'a plus). Staff : `/sense byakugan` (permission `shinobisense.dojutsu.any`), sans clan ni coût |
-| **Coût** | `cout-pct-seconde` (0,1) % de la réserve par seconde, débité toutes les 0,5 s (`ChakraPool.consume`) ; réserve vide : fin « Ton chakra est épuisé. » |
+| **Coût** | `cout-pct-seconde` (0,1) % de la réserve par seconde, débité toutes les 0,5 s (`ChakraPool.consume`) ; réserve vide : fin « Ton chakra est épuisé. ». Depuis le 08/12, jamais débité jusqu'à zéro (`ByakuganRegles.peutPayer`, il reste toujours plus de 0,01) : une réserve à zéro met KO |
 | **Refus et fins** | Relus à l'activation, toutes les 0,5 s **et à chaque `EtatChangedEvent`** (le KO coupe au tick même) : mort RP, à terre, inconscient, spectateur, cinématique, douane, hors jeu (sélection, sans personnage, **mode staff** : aucune mécanique RP, comme ShinobiCombat ; la vision de test `/sense byakugan` du staff reste permise — `ByakuganRegles.horsJeu`), capacité `TECHNIQUE` à 0 de la matrice d'états (niveau 1, entravé ou sans mudra : permis), écran noir du staff ; mort, changement de personnage, déconnexion. 4 activations par seconde au plus (« Trop vite. »), arrêt jamais limité |
 | **Ce que voient les autres** | Rien, sauf de près (`signe-rayon`, 12 blocs) : les veines des tempes du porteur (quelques pixels peints par le mod). Ni nom, ni pourcentage, ni annonce |
 
@@ -1352,7 +1358,17 @@ figée par un coup (icône grise). Le mod décompte seul.
 `raison(compte, capacité)` / `refuse`, `poser(joueur, type, intensité, duréeMs, source)`, `retirer`, `actifs` ;
 raccourci statique `ModificateurService.refusDe(joueur, "SPRINTER")`. Effets lus aujourd'hui : `regen` (satiété),
 `satiete_perte` (satiété), `endurance_regen` (ShinobiCombat), `meditation` (méditation) ; capacités : `SPRINTER`
-(allure), `COURSE_NINJA` (course de chakra). Contributeurs dérivés : FAIM (satiété 0 %), repas en cours (pas de sprint).
+(allure), `COURSE_NINJA` (course de chakra), `MARCHE_EAU` et `MARCHE_MUR` (marches sur l'eau et sur les murs). Contributeurs
+dérivés : FAIM (satiété 0 %), repas en cours (pas de sprint).
+
+**Chakra et satiété** (08/12) : `SatieteService` retire chaque seconde `nourriture.satiete.technique-par-pct-reserve` (0,01) %
+par % de la réserve dépensé depuis le passage précédent (20/12 ; avant, `technique-par-10-chakra` (0,2) % par tranche de
+10 chakra, clé désormais ignorée : vider toute sa réserve coûte 1 %, quelle que soit sa taille). Un débit continu compté **en part de la réserve** passe par
+`ChakraPool.consumeEntretien(montant)` : même débit que `consume`, plus un cumul (`entretien()`, jamais enregistré) que la
+satiété soustrait (`SatieteService.perteChakra`, calcul pur, `SatieteChakraTest`). Seule la marche sur les murs s'en sert :
+à 0,2 % d'une réserve de 16 000, elle aurait coûté 0,64 % de satiété par seconde. Les techniques, le saut chargé, le
+Byakugan, la course de chakra et la marche sur l'eau comptent comme avant. Changer de personnage ne crée plus de fausse
+perte : le suivi repart de la nouvelle réserve.
 
 **Journal** : `OBJET` `PREPARATION`, `REPAS`, `ACHAT`, `PILULE`, `DON` (objet) ; `ECONOMIE` `DON` (ryo, plus les lignes
 `GAIN` / `DEPENSE` du journal des ryo avec le motif « don à … ») ; `STAFF` `ENTREPRISE_*`, `SATIETE`, `DONNER`,
@@ -1855,7 +1871,7 @@ l'animateur, ligne « X passe en mode animation » au chat staff. Exclusif avec 
 | `me` | `bulle.portee` (16, blocs) : portée de la bulle du `/me` au-dessus de la tête (canal `reborn:me`, 31/10) ; la ligne de tchat n'a pas de portée | §4 |
 | `meditation` | régénération, rayon d'annulation (× modificateur `meditation`) ; `halo` (18/10, v2) : `enabled`, `portee`, `couleur-defaut` (`#8CFFC2`, si le joueur n'a rien choisi ; l'ancienne clé `couleur` est ignorée), `par-nature` + `natures.<nature>`, `particules-vanilla` (anciennes particules, défaut `false`) | — |
 | `modificateurs` | `sync-secondes` ; `types.<id>` : `nom`, `famille`, `bonus`, `icone`, `empilement`, `plafond`, `persistance`, `au-ko`, `visible`, `journal`, `duree-secondes`, `valeur`, `effets`, `refuse`, `ensuite` (types livrés : `regeneration`, `satiete_prolongee`, `endurance`, `meditation`, `pilule_soldat`, `fatigue`, `poison`, `pilule_recharge`) | [`ETATS_JOUEUR.md`](./ETATS_JOUEUR.md) §4.4 |
-| `nourriture` | `actif` ; `satiete.*` (départ 80, perte 0,0125 %/s, `activite.*`, technique, vitesse du sprint, combat, AFK) ; `regeneration.*` (seuil 90, 0,25 %/s, pause 30 s, plafond ATA 30) ; `faim.affame-seuil` (15, 19/10 :
+| `nourriture` | `actif` ; `satiete.*` (départ 80, perte 0,0040 %/s (20/12, avant 0,0125 : un repas ≈ 3 h de jeu actif), `activite.*`, technique 0,01 % par % de la réserve dépensé (`technique-par-pct-reserve`), vitesse du sprint, combat, AFK) ; `regeneration.*` (seuil 90, 0,25 %/s, pause 30 s, plafond ATA 30) ; `faim.affame-seuil` (15, 19/10 :
 remplace `satiete.affame` = 20, désormais ignorée ; alerte seule, **aucun malus de dégâts**), `faim.endurance-recuperation`
 (0,5) — ni sprint ni dash à 0 % par la ligne `mod.faim` d'`etats.yml` ; `cuisine.*` (15 s, 2 plats, 4 blocs, chaud 10 min, poste de son entreprise) ; `repas.*` (assis ×2, pause 30 s, effets froids ×0,5) ; `tendre.*` (3 blocs, 10 s) ; `pilule.*` ; `ration` ; `plats.<id>` (`nom`, `satiete`, `duree-secondes`, `icone`, `reste`, `effets`) ; `vivres.<id>` (`prix`, `quantite`, `recette`, `cuisinier-seulement`) | [`gameplay/NOURRITURE.md`](../gameplay/NOURRITURE.md) §11, §13 |
 | `monnaie` | `etats.garnie` (100), `etats.lourde` (5 000), `sol-minutes` (30), `alerte-ramasse` (5 000), `vol.pourcent` (30), `vol.sans-plafond-mort-rp` (vrai), `vol.fouille-secondes` (3), `vol.alerte` (1 000), `vol.corps-minutes` (15) — **facultatif, défauts dans le code** | [`gameplay/MONNAIE_ET_BANQUE.md`](../gameplay/MONNAIE_ET_BANQUE.md) §17 |
@@ -1873,20 +1889,35 @@ remplace `satiete.affame` = 20, désormais ignorée ; alerte seule, **aucun malu
 > serveur. Pour changer une valeur déjà présente, il faut éditer `plugins/ShinobiCore/config.yml` sur le
 > serveur, **serveur arrêté** (sinon il est réécrit à l'arrêt).
 
-### 5.1 bis Saut chargé : `reborn:combat` / `reborn:combatin` et `ShinobiCombat/config.yml` (lot 5, étape A, 09/11)
+### 5.1 bis Saut chargé : `reborn:combat` / `reborn:combatin` et `ShinobiCombat/config.yml` (lot 5, étape A, 09/11 ; refait le 20/12)
 
 Code : `ShinobiCombat/…/combat/SautCharge` (serveur), `…/saut/SautChargeLoi` (loi pure, testée, **copie exacte** de
 `mod-hud/…/combat/SautChargeLoi`). Fiche : [`../gameplay/DEPLACEMENTS.md`](../gameplay/DEPLACEMENTS.md) §11.
 
+**Refait le 20/12** (ShinobiCombat et `reborn-hud` 0.4.210, **liés** : la marge de chakra et les effets vivent dans le plugin,
+la jauge et l'inflexion dans le mod). Le mod ne montre plus que la jauge (ni trajectoire ni cercle) ; le bond part le long de
+la caméra ; en vol, une **inflexion** au plus (`SautChargeLoi.virer`, réglages `virage-deg-tick` et `virage-max-deg`, norme de
+la vitesse gardée, rien au-delà de 135°) : le chemin n'est jamais plus long que la loi pure, la surveillance du vol reste donc
+valable sans nouvelle marge. Le cône de 25° côté serveur est gardé.
+- **Marge de chakra** : `SautChargeLoi.dispoPct(courant, max) = 100 × (courant − 0,02) / max` (la charge est bridée à cette
+  part) et `peutDebiter(courant, coût) = courant − coût > 0,01`, au début (refus) comme à la relâche (bridage, puis
+  vérification avant le débit). Même règle que `MurRegles.peutDebiter` : une réserve à zéro mettait KO en plein bond.
+- **Effets, vus de tous** : `SautCharge.effetDepart`, joué quand le serveur voit le **décollage**, au point de départ (avant
+  le 20/12 : au `GO`) : son `ENTITY_BREEZE_JUMP`, et au sol seulement un anneau de `Particle.BLOCK` du bloc sous les pieds
+  (10 à 18 grains, rayon `0,8 + 0,2 × charge`, `count` 1 sans vitesse) plus 3 à 6 `DUST_PLUME`. `effetReception` : son de chute
+  du bloc touché (`getFallSound`) et `Particle.BLOCK` × 10. Aucune traînée.
+- Compatibilité : un mod d'avant le 20/12 (0.4.208, le dernier publié) face à ce plugin n'a pas d'inflexion (il ignore la fin du type 8) ; ce mod
+  face à un plugin d'avant (type 8 en version 1) non plus.
+
 | Sens | Message | Corps (octets bruts, `DataOutputStream`) | Le serveur |
 |---|---|---|---|
 | C → S | kind `8` | aucun | Personnage, KO, garde, étourdi, `MOBILITE` + `SAUTER` (`EtatService`), surcharge, eau, recharge, chakra pour le seuil, aucun bond en cours, **au sol** (collision 0,25 sous les pieds ; jamais le `onGround` déclaré par le client). Note **son** heure ; refus immédiat par `NON`. Marque le client « nouveau protocole » (l'ancien kind 5 lui est fermé) |
-| C → S | kind `9` | `float lacet, float tangage` (visée caméra) | Charge calculée avec **ses deux heures** (60 ms au plus sous le seuil : arrondie au seuil) ; gardes relues, au sol ou vu au sol dans les 200 ms ; charge ramenée à ce que la réserve paie ; visée ramenée dans **25°** de son regard ; vitesse par la loi, **vraie arrivée** (relief compris) bornée par la distance de vue ; débit du chakra ; recharge ; `GO` ; protection de chute ; son `ENTITY_BREEZE_JUMP` (remplace le battement de dragon) |
+| C → S | kind `9` | `float lacet, float tangage` (visée caméra) | Charge calculée avec **ses deux heures** (60 ms au plus sous le seuil : arrondie au seuil) ; gardes relues, au sol ou vu au sol dans les 200 ms ; charge ramenée à ce que la réserve paie ; visée ramenée dans **25°** de son regard ; vitesse par la loi, **vraie arrivée** (relief compris) bornée par la distance de vue ; débit du chakra (marge : il reste toujours plus de 0,01) ; recharge ; `GO` ; protection de chute. Le son et la poussière du départ partent au décollage (`effetDepart`) |
 | C → S | kind `10` | aucun | Oublie la charge |
 | C → S | kind `11` | aucun | Le mod n'a pas joué un `GO` arrivé hors de sa fenêtre (plus de 3 s après la relâche, ou pendant une nouvelle charge) : bond pas encore décollé = **remboursé** (chakra rendu, recharge d'avant remise), aucune protection |
 | S → C | type `7`, `1` = GO | `float vx, vy, vz, float charge, int rechargeMs, byte drapeaux (1 portée bornée par la vue, 2 charge bornée par le chakra), float porteeBorne` | Le mod joue le vol, sans poussée |
 | S → C | type `7`, `0` = NON | `byte raison, int resteMs` : 1 état, 2 recharge (avec le reste), 3 chakra, 4 sol, 5 seuil, 6 eau, 7 surcharge, 8 KO, 9 aucun personnage, 10 relâche sans début, 11 garde | Rien ne part, aucune recharge |
-| S → C | type `8` | `byte 1, int chargeMs, float seuil, vitesseMin, vitessePente, elanMin, elanPente, vyMax, trainee, coutMinPct, coutMaxPct, int rechargeMinMs, int rechargeMaxMs, float porteeMax, viseeMaxDeg` | 2 s après la connexion, et à l'activation du plugin pour les joueurs en ligne |
+| S → C | type `8` | `byte version (2), int chargeMs, float seuil, vitesseMin, vitessePente, elanMin, elanPente, vyMax, trainee, coutMinPct, coutMaxPct, int rechargeMinMs, int rechargeMaxMs, float porteeMax, viseeMaxDeg`, puis en version 2 (20/12) `float virageDegTick, virageMaxDeg` | 2 s après la connexion, et à l'activation du plugin pour les joueurs en ligne. Un mod de version 1 ignore la fin (pas d'inflexion) |
 
 **En vol** (de `GO` à la première réception, 10 s au plus) : le serveur ne pose pas la vitesse, il **surveille** (toutes les
 5 ticks, distance au départ au plus celle permise à `tick + 12`, plus 3 blocs ; sinon le bond est arrêté et journalisé),
@@ -1914,8 +1945,10 @@ client bornée comme avant (5,0 à l'horizontale, −0,2 à 3,0 en vertical) ; v
 **`ShinobiCombat/config.yml`** (nouveau, `saveDefaultConfig`, lu au démarrage) : `mobility.saut-charge` : `charge-ms` (1200),
 `seuil` (0,1125, soit 135 ms), `vitesse-min` (1,5), `vitesse-pente` (1,65), `elan-min` (0,6), `elan-pente` (0,35), `vy-max`
 (3,0), `trainee` (0,98), `cout-min` (0,3), `cout-max` (3,0, en % de la réserve), `recharge-min-s` (5), `recharge-max-s` (30),
-`portee-max` (96), `visee-max` (25), `tolerance-sol-ms` (200), `protection-chute-max-s` (10). Les valeurs partent au mod :
-le cercle suit le fichier. Redémarrage du serveur après une retouche.
+`portee-max` (96), `visee-max` (25), `virage-deg-tick` (0,8, borné de 0 à 10 ; 20/12), `virage-max-deg` (10, borné de 0 à 90 ;
+20/12 ; `0` et `0` : aucun contrôle en l'air), `tolerance-sol-ms` (200), `protection-chute-max-s` (10). Les valeurs partent au
+mod : la jauge et le vol suivent le fichier. Redémarrage du serveur après une retouche. Si « peu de déplacement » doit aussi
+toucher la portée : baisser `vitesse-pente` ou `portee-max`, sans toucher au code.
 
 **Distance de vue.** La **vraie arrivée** est bornée à `min(portee-max, (distance − 1) × 16)`, avec la plus petite des
 distances du serveur (`Player#getViewDistance`) et du client (`getClientViewDistance`) : 96 blocs à 7 chunks et plus, 80 à
@@ -1924,55 +1957,82 @@ solide, feuilles et eau comprises ; chunk non chargé = sol inconnu, le vol cont
 horizontale réduite par dichotomie jusqu'à tenir la borne (`SautChargeLoi.bornerArrivee`). Critique du 09/11 : la portée à
 plat mentait depuis un point haut (pleine charge à 29° : 92 blocs à plat, 101 avec 20 de chute, 111 avec 60 ; à 6 chunks
 l'arrivée tombait vers 96 blocs, hors des chunks chargés). Le mod fait le même calcul sur sa carte des hauteurs et sa
-distance de rendu effective, et l'écrit sous le filet (« Portée bornée : N blocs »). Un toit ou une branche sous l'arc
+distance de rendu effective (depuis le 20/12, rien ne l'écrit plus à l'écran). Un toit ou une branche sous l'arc
 arrête le corps plus tôt, jamais plus loin. À 96 blocs on reste sous la distance de suivi des entités (meubles Nexo, 96 sur
 le banc local). **Non vérifié sur le dev** :
 `view-distance`, `simulation-distance`, `prevent-moving-into-unloaded-chunks`, plafond de chargement de chunks.
 
-### 5.1 ter Marche sur les murs, essai technique : `/murtest` et canal `reborn:mur` (lot 5, étape C0, 24/11 ; étape C1a, 26/11)
+### 5.1 ter Marche sur les murs : `MarcheMur`, `/murtest` et canal `reborn:mur` (lot 5, C0 24/11, C1a 26/11, C1b et bond 0.4.210)
 
-Code : `ShinobiAbilities/…/mobility/MurTest` (commande, canal, tenue au mur, retraits, mesures) et `MurRegles` (règles
-pures, testées : `MurReglesTest`, 45 tests, 21 en C0 ; JUnit 5.10.2 et surefire 3.2.5 dans le `pom.xml`).
+Code, dans `ShinobiAbilities/…/mobility/` : `MarcheMur` (C1b, la mobilité : permis automatique, course exigée, chakra, budget de
+vitesse), `MurTest` (le moteur : canal, tenue au mur, coins, retraits, mesures, commande) et `MurRegles` (règles pures, testées :
+`MurReglesTest`, 64 tests au 20/12). Réglages : `mobility.marche-mur` (§5.2).
 Fiche : [`../gameplay/DEPLACEMENTS.md`](../gameplay/DEPLACEMENTS.md) §13. Mod : [`MOD_HUD.md`](./MOD_HUD.md) §1 septies.
-**Essai, pas fonctionnalité** : aucune clé de `config.yml`, ni chakra, ni déblocage, rien dans ShinobiCore ni ShinobiCombat.
-C1a (changements de face aux coins) ne touche ni `plugin.yml`, ni `/murtest`, ni la configuration.
 
-**Déploiement C1a** : ShinobiAbilities d'abord et redémarrage du serveur, **avant** le mod 0.4.208. Face au plugin C0, ce
-mod lâche le joueur à chaque coin (un `etat` sans `n` n'est pas un accord pour lui).
+**Déploiement** : ShinobiCore, ShinobiAbilities et `reborn-hud` 0.4.210 **ensemble** (la 0.4.209 n'a jamais été publiée). Le
+nouveau ShinobiAbilities sur l'ancien ShinobiCore lève `NoSuchMethodError` à la première accroche
+(`ChakraPool.consumeEntretien`). Un mod 0.4.208 ignore `ce`, `vm`, `vc`, `vb` et `br` : accroches demandées sans course (refusées), personnage chargé lâché pour vitesse. Le `config.yml` du serveur **n'est pas
+remplacé** : sans le bloc `mobility.marche-mur`, les défauts du code s'appliquent, donc la capacité est ouverte aux personnages
+débloqués dès le redémarrage.
 
-**Inerte éteint.** Tant qu'aucun membre du staff n'a tapé `/murtest on`, le module n'a ni écouteur ni tâche : seuls la
-commande et le canal sont déclarés, et un message d'un joueur sans permis est jeté à la première ligne. Les écouteurs sont
-posés au premier permis et retirés au dernier ; la tâche (1 tick) et l'écouteur des voisins ne vivent que tant qu'un
-joueur est au mur. Les deux gardes (`MobilityListener.coreSessionActive`, `MobilityPathTwoModule.enBond`) lisent
-`MurTest.auMur(p)` : un entier statique tant que personne n'est au mur.
+**Déblocage** : emplacement `MobilityActionSlot.MARCHE_MUR`, par personnage, sans voie exigée. `/sa unlock <perso> marche_mur`
+(`/sa lock` pour retirer ; permission `shinobiabilities.admin`) ou récompense d'un parcours. `/sa unlock <perso> all` la donne
+désormais, mais un ancien `all` ne l'a pas ajoutée.
+
+**Deux permis** :
+
+| | Automatique (`MarcheMur`) | Forcé (`/murtest on`) |
+|---|---|---|
+| Pour qui | Personnage éligible (ci-dessous) | Staff, pour soi ; prime sur l'automatique |
+| Course de chakra pour s'accrocher | Oui (`course-exigee`) | Non |
+| Chakra débité | Oui | Non |
+| Lâcher au coup reçu | Oui (`lache-au-coup`) | Non |
+| Budget de vitesse | Oui | Oui |
+| Ligne de fin de marche au tchat | Non | Oui (`d` = 1) |
+
+**Permis automatique** : toutes les 5 ticks, chaque joueur qui écoute le canal est jugé (`MarcheMur.raison`), dans cet ordre :
+`enabled` ; personnage actif ; `MARCHE_MUR` débloquée ; survie ou aventure ; ni hors jeu ni KO ; `MOBILITE` accordée par
+`EtatService` ; pas surchargé ; modificateur `MARCHE_MUR` non refusé ; chakra non vide. Le permis n'est envoyé **qu'à un
+changement** ; un joueur qui ne l'a jamais eu ne reçoit rien. Chargé (palier 1 de la sacoche) : `vc` = `vm`. Vitesses changées
+par `/sa reload` : les permis automatiques et forcés sont renvoyés.
+
+**Sans permis** : ni écouteur ni tâche de tenue, seuls la commande, le canal et la boucle des permis existent ; un message d'un
+joueur sans permis est jeté à la première ligne. Les écouteurs sont posés au premier permis et retirés au dernier ; la tâche de
+tenue (1 tick) et l'écouteur des voisins ne vivent que tant qu'un joueur est au mur. `MobilityListener.coreSessionActive`,
+`MobilityPathTwoModule.enBond`, `Allure` (allure neutre au mur) et `NarutoRun` (débit suspendu au mur) lisent `MurTest.auMur(p)` :
+un entier statique tant que personne n'est au mur.
 
 **Commande `/murtest`** (permission `shinobiabilities.staff`, défaut op ; joueur en jeu seulement, pour soi) :
 
 | Sous-commande | Effet |
 |---|---|
-| `on` / `off` | Permis pour soi (refusé si le client n'écoute pas `reborn:mur`). `off` : lâcher immédiat, le filet tombe avec |
-| `filet on\|off` | Au mur, un refus `MOVED_WRONGLY` est accepté ; jamais `CLIPPED_INTO_BLOCK`. Éteint par défaut, demande le permis |
+| `on` / `off` | Permis forcé pour soi (refusé si le client n'écoute pas `reborn:mur`). `off` : lâcher immédiat, le filet tombe avec ; le permis automatique est rendu aussitôt si le personnage y a droit |
+| `filet on\|off` | Au mur, un refus `MOVED_WRONGLY` est accepté ; jamais `CLIPPED_INTO_BLOCK`. Éteint par défaut, demande le permis forcé |
 | `bilan` | Les compteurs du testeur, une phrase et un chiffre par ligne |
 | `raz` | Remise à zéro (au mur : le compte du mod court depuis l'accroche, le message le dit) |
 
-Journal `STAFF` : `MURTEST_ON`, `MURTEST_OFF`, `MURTEST_FILET_ON`, `MURTEST_FILET_OFF`. Console : « [murtest] <pseudo> lâché
-par le serveur : <raison> ». Permis et filet tombent à la déconnexion ; les compteurs restent en mémoire jusqu'à `raz` ou
-au redémarrage (une expulsion se lit après s'être reconnecté).
+Journal `STAFF` : `MURTEST_ON`, `MURTEST_OFF`, `MURTEST_FILET_ON`, `MURTEST_FILET_OFF`, et `MUR_TROP_VITE` (tout marcheur,
+plus bas). Console : « [murtest] <pseudo> lâché par le serveur : <raison> ». Permis et filet tombent à la déconnexion ; les
+compteurs restent en mémoire jusqu'à `raz` ou au redémarrage (une expulsion se lit après s'être reconnecté).
 
 **Canal `reborn:mur`** (JSON UTF-8 brut, toujours `v` = 1, champs inconnus ignorés des deux côtés ; 256 octets au plus ;
 cadence plus bas) :
 
 | Sens | Message | Effet |
 |---|---|---|
-| S → C | `{"v":1,"t":"permis","on":true}` | Le joueur peut s'accrocher. `false` : interdit, et il lâche tout de suite |
+| S → C | `{"v":1,"t":"permis","on":true,"vm":3.2,"vc":5.6,"ce":1,"vb":16.0,"br":20}` | Le joueur peut s'accrocher (champs de C1b). `vm`, `vc` : vitesses de marche et de course au mur, en blocs/s (le mod accepte de 0,5 à 20, sinon 3,2 et 5,6). `ce` : 1 si la course de chakra est exigée pour s'accrocher, 0 sinon. `"d":1` en plus sous le permis forcé du staff. `vb` (20/12) : vitesse du bond depuis le mur, blocs/s (le mod accepte de 4 à 40) ; `br` : sa recharge en ticks, respectée par le mod avant de renvoyer un bond. Les deux sont omis quand le bond est fermé (`bond-vitesse: 0`) : Espace quitte alors le mur |
+| S → C | `{"v":1,"t":"permis","on":false,"r":"Plus de chakra."}` | Interdit, et il lâche tout de suite. `r` : raison courte, absente après `/murtest off` |
 | S → C | `{"v":1,"t":"etat","e":<entityId>,"f":"N\|S\|E\|W\|-","n":13}` | L'entité marche sur un mur de face `f` (sens de la normale ; `E` : le mur est à l'ouest). `-` : elle n'y est plus. Au joueur (sa confirmation), à `getTrackedBy()`, à qui se met à le voir (1 tick après `PlayerTrackEntityEvent`) et à qui annonce le canal après coup (`PlayerRegisterChannelEvent`, connexion en pleine marche). `n` (C1a) : recopié de la demande qui a produit cet état, **dans l'exemplaire du joueur seulement** ; absent chez les voisins, au lâcher décidé par le serveur et à l'envoi aux nouveaux suiveurs |
-| S → C | `{"v":1,"t":"refus","m":"…","a":"face","n":13}` | Demande refusée. `a` (C1a) : l'action refusée, `accroche` ou `face` ; `n` recopié. Accroche refusée : le mod reste ou revient debout. Face refusée : le joueur **reste au mur**, sur sa face |
-| C → S | `{"v":1,"a":"accroche","f":"E","n":12}` | Demande d'accroche. Déjà au mur : jugée comme en C0 (un refus fait lâcher). `n` : numéro de demande, entier croissant par session, facultatif |
+| S → C | `{"v":1,"t":"refus","m":"…","a":"face","n":13}` | Demande refusée. `a` (C1a) : l'action refusée, `accroche`, `face` ou (20/12) `bond` ; `n` recopié. Bond refusé : le mod arrête son vol. Accroche refusée : le mod reste ou revient debout. Face refusée : le joueur **reste au mur**, sur sa face |
+| C → S | `{"v":1,"a":"accroche","f":"E","n":12}` | Demande d'accroche. Déjà au mur : jugée comme en C0 (un refus fait lâcher). `n` : numéro de demande, entier croissant par session, facultatif. `"b":1` (20/12) : raccroche en plein bond, indicatif (le serveur se fie à sa propre fenêtre du bond) |
+| C → S | `{"v":1,"a":"bond","f":"S","d":[x,y,z],"c":0,"n":14}` | Bond depuis le mur (20/12) : `d`, la direction unitaire (longueur de 0,5 à 1,5 acceptée à la lecture) ; tient lieu de `lache` (`c` additionné aux corrections). Jugé plus bas |
 | C → S | `{"v":1,"a":"face","f":"N","n":13}` | Changement de face à un coin, **émis depuis C1a**. Redemander la face courante ou la face quittée annule un virage |
 | C → S | `{"v":1,"a":"lache","c":3}` | Le joueur lâche ; `c` = corrections de position vues par le mod pendant la marche (additionné, borné à 100 000). Un `n` serait lu, le mod n'en met pas |
 
-Ordre d'une accroche : le mod envoie `accroche` et **attend** (1 s) ; le serveur vérifie, pose la pose et la gravité,
-**puis** envoie `etat` ; le mod lance sa bascule à la réception. Un `etat` que le mod n'attend plus est rendu par un `lache`
+Ordre d'une accroche : le mod envoie `accroche` et, **depuis le 20/12, lance sa bascule sans attendre** (avant : il attendait
+l'`etat`, et la course mourait contre le mur) ; le serveur vérifie, pose la pose et la gravité, **puis** envoie `etat`. Un refus,
+ou aucun `etat` en 1 s, fait lâcher le mod ; une confirmation tardive est ignorée. Un plugin d'avant le 20/12 reste compatible
+(il répond par `etat` avec `n`). Un `etat` que le mod n'attend plus est rendu par un `lache`
 `c` = 0. À tout retrait le serveur envoie `etat` `-` au joueur et aux voisins, y compris en écho du `lache` du mod.
 
 Ordre d'un coin (C1a) : au 1er tick de poussée contre une limite, le mod envoie `face` ; le virage part quand la poussée a
@@ -1982,10 +2042,51 @@ renvoie `face` avec l'ancienne face et `n` + 1 ; un accord arrivé ensuite est i
 lui-même. Sortie par le sommet : `lache` au **début** de la sortie animée (le serveur rend pose et gravité), écho `-`
 ignoré ; par le pied : `lache` à la fin, comme en C0.
 
-**Accroche validée si** : permis ; survie ou aventure ; vivant, pas KO ; ni monture, ni planeur, ni sommeil ; aucune
-autre pose fixée (`/ramper`, corps tenu) ; aucun autre déplacement sur le corps (`reborn_bond`, parcours, piste, grappin,
-tyrolienne) ; `MOBILITE` accordée par `EtatService` (le mode staff la refuse) ; un bloc à **face pleine** à 1,3 au plus
-derrière le joueur, à `y + 0,3` ou `y + 0,9`.
+**Accroche validée si** (`refus` sinon, et la raison en rouge dans la barre d'action) : permis ; survie ou aventure ;
+vivant, pas KO ; ni monture, ni planeur, ni sommeil ; aucune autre pose fixée (`/ramper`, corps tenu) ; aucun autre
+déplacement sur le corps (`reborn_bond`, parcours, piste, grappin, tyrolienne) ; `MOBILITE` accordée par `EtatService` (le
+mode staff la refuse) ; un bloc à **face pleine** à 1,3 au plus derrière le joueur, à `y + 0,3` ou `y + 0,9`. Sous le permis
+automatique, en plus (`MarcheMur.refusAccroche`) : l'éligibilité est relue ; pas de lâcher « Trop vite. » dans les 100 ticks
+d'avant (sinon « Trop vite. ») ; `NarutoRun.isActive` si `course-exigee` (« Il faut courir (course de chakra). »), ce qui
+couvre la Voie du Flux.
+
+**Chakra au mur** (C1b, `MarcheMur.controler`, toutes les 5 ticks) : `réserve max × % / 100 × 0,25 s`, par
+`ChakraPool.consumeEntretien` (§4 ter : sans effet sur la satiété). Allure d'après le déplacement réel en 3D : immobile sous
+0,6 bloc/s ; course avec la touche de sprint ou au-delà du milieu entre `vm` et `vc` ; marche sinon. Une fenêtre au tarif de la
+course est payée **d'avance** à chaque accroche. La réserve n'est **jamais débitée jusqu'à zéro** (`MurRegles.peutDebiter` : il
+reste plus de 0,01), car `KoManager` met KO toute réserve vide. Si elle ne paie plus : lâcher « Plus de chakra. », course arrêtée,
+permis retiré jusqu'à 1 % de la réserve (`REPRISE_CHAKRA_POURCENT`), et assez pour payer la fenêtre la plus chère. `MarcheEau`
+suit la même règle (débit et reprise à 1 %) ; `NarutoRun` s'arrête avant de vider la réserve.
+
+**Budget de vitesse** (C1b, deux permis) : toutes les 5 ticks, la distance réelle en 3D est comparée à `vitesse × durée ×
+tolerance-vitesse`, plus un trajet en cours : bascule d'accroche 1,5 (40 premiers ticks), coin sortant 1,70 ou rentrant 0,85
+(fenêtre de virage). Vitesse : `vitesse-course`, ou `vitesse-marche` pour un personnage chargé. Durée : le temps réel écoulé, de
+0,25 à 2 s (un serveur qui rame ne pénalise pas). En course, hors coin : 1,82 bloc par fenêtre. **Trois dépassements de suite** :
+lâcher « Trop vite. », accroche refusée 5 s, une ligne `MUR_TROP_VITE` au journal `STAFF` (distance, durée, budget) et une à la
+console ; une fenêtre dans le budget remet la suite à zéro.
+
+**Bond depuis le mur** (20/12, `MurTest.bondir`, `MarcheMur.payerBond`). Le mod est déjà parti : le serveur **lâche le joueur
+dans tous les cas** (pose et gravité rendues, `-` aux voisins), puis juge le bond, dans cet ordre : état valide (`refusEtat`) ;
+au mur depuis `BOND_TICKS_MUR` = 2 ticks ; direction unitaire à 1 % près avec au moins `BOND_AIR_MIN` = 0,2 vers l'air
+(`MurRegles.bondValide`, « Pas dans le mur. ») ; bond ouvert (« Le bond n'est pas ouvert. ») ; recharge `bond-recharge-ticks`
+passée, avec 2 ticks de marge pour la gigue du réseau (« Pas encore. ») ; `bond-chakra-pourcent` de la réserve payé, jamais
+jusqu'à zéro (le permis forcé du staff ne paie pas). Refus : `refus` avec `a` = `bond` et `n`, le mod arrête son vol. Un bond
+arrivé **après un lâcher du serveur** (le joueur n'est plus au mur) reçoit aussi ce refus, avec la raison du lâcher, et tient
+lieu du `lache` attendu. Accepté : **fenêtre du bond** de `BOND_FENETRE` = 40 ticks (métadonnée `reborn_mur_bond`, fermée dès
+que le joueur touche le sol, au plus tôt 4 ticks après, ou au changement de monde). Pendant la fenêtre, `MurTest.auMur` est
+vrai : `MobilityListener` (double saut, saut mural, escalade, onde), `MobilityPathTwoModule`, `Allure` et `NarutoRun` se
+retirent comme au mur. Ce n'est pas `reborn_bond` (le saut chargé), que l'accroche refuse toujours.
+
+**Raccroche dans la fenêtre** : une `accroche` y est acceptée **sans course exigée** (`MarcheMur.refusAccroche`), si la distance
+au départ du bond reste sous `MurRegles.porteeBond(vb, ticks, tolerance-vitesse, 2)` = `(vb / 20 × ticks + chute) × tolérance
++ 2`, la chute suivant la gravité du mod (0,08 par tick, frottement 0,98) ; `ticks` = `MurRegles.ticksBond` : le plus grand
+entre les ticks serveur et le temps réel écoulés depuis le bond, plus `BOND_LATENCE` = 10 ticks, plafonné à 40 (une baisse de
+TPS ou un à-coup réseau ne réduisent pas la portée). Sinon « Trop loin du départ du bond. ». La portée de la paroi derrière le
+joueur est augmentée d'un tick de vol (`vb / 20`), et le budget de vitesse de deux ticks de vol pendant la bascule qui suit
+(`MurRegles.longueurBond`). Exemple : `porteeBond(16, 10, 1.3, 2)` ≈ 17,68 blocs.
+
+**Coup reçu** (C1b) : un `EntityDamageByEntityEvent` non annulé, d'une autre entité ou d'un projectile qu'elle a lancé, fait lâcher
+si `lache-au-coup`. Jamais sous le permis forcé (l'essai 5 reste possible).
 
 **Changement de face jugé** (`MurRegles.jugerFace`, dans cet ordre) :
 1. Face demandée = face courante : simple accusé (`etat` avec `n` au joueur seul), rien n'est compté.
@@ -2011,10 +2112,13 @@ diffusée aux voisins.
 pleine à 1,5 derrière le joueur à `y + 0,3` (pendant les 40 premiers ticks, `y + 0,9` vaut aussi : la bascule du mod n'est
 vue qu'un aller-retour plus tard), `MOBILITE`, corps libre ; sinon le serveur lâche. **Fenêtre de virage** (C1a, classe
 `Tenue`) : pendant 30 ticks après un changement de face accepté, ce contrôle accepte le mur de l'ancienne face ou celui de
-la nouvelle (cube ou torse, portée 1,5), ou le bloc d'angle s'il est à 1,5 au plus de `P` (à l'horizontale) et garde une
-de ces deux faces pleine. Ensuite, la nouvelle face seule. Une accroche redemandée referme la fenêtre. **Retraits** :
+la nouvelle (cube ou torse, portée 1,5), ou le bloc d'angle s'il est à 1,5 au plus de `P` (à l'horizontale) et garde une de
+ces deux faces pleine. Ensuite, la nouvelle face seule. Une accroche redemandée referme la fenêtre. **Retraits** :
 déconnexion, mort, KO (à `KoEnterEvent`, avant la pose du KO), monde, téléportation (sauf cause `UNKNOWN`, celle des
-replacements internes), personnage, mode de jeu, état, `/murtest off`, arrêt du plugin.
+replacements internes), personnage, mode de jeu, état, `/murtest off`, arrêt du plugin ; depuis C1b, permis automatique
+retiré, coup reçu, chakra vide et budget de vitesse. La raison s'affiche en rouge dans la barre d'action pour un contrôle
+qui échoue au mur, un état qui refuse la mobilité ou un permis retiré au mur ; la course de chakra que la même cause arrête
+est alors coupée sans son propre message.
 
 **Cadence** (C1a) : 20 messages par seconde glissante et par joueur, comptés sur les seules demandes qui peuvent créer un
 état, une accroche ou une face nouvelle (`MurRegles.soumisACadence`). Un `lache` et une annulation (retour à la face
@@ -2025,31 +2129,60 @@ d'attendre une seconde), sans être comptée dans le bilan ; une accroche hors b
 **Bilan** (lecture des essais) : essai 1 = « Expulsions », « Paquets de déplacement refusés au mur » et « Corrections de
 position vues par le mod » à 0 ; essai 2 = « Corrections par minute de mur » ; essai 5 = `raz`, 30 clics sur une zone, lire
 « Coups au corps à corps comptés » et « part sur 30 clics » (27 = 90 %), avec « Clics reçus hors du mur » à 0 ; essai 6 =
-« Projectiles qui ont touché » et « Dégâts subis ». C1a : « Changements de face acceptés », « Changements de face
-refusés » et « Dernier refus de face » (seulement après un refus). Un paquet refusé compte une fois même avec deux raisons
-(Paper tire `CLIPPED_INTO_BLOCK` après un `MOVED_WRONGLY` refusé, même tick, même position). Les corrections n'arrivent
-qu'au lâcher : le bilan lu au mur le dit (« marche en cours non comptée »). « Pose de nage reposée » et « Ticks avec le vol
-autorisé » doivent rester à 0.
+« Projectiles qui ont touché » et « Dégâts subis ». C1a : « Changements de face acceptés », « Changements de face refusés »
+et « Dernier refus de face » (seulement après un refus). C1b : « Fenêtres au-delà du budget de vitesse », « Lâchers pour
+vitesse » et « Lâchers pour coup reçu » ; chez un joueur honnête, les deux premiers doivent rester bas et à 0. 20/12 :
+« Bonds depuis le mur acceptés » et « Bonds depuis le mur refusés ». Un paquet
+refusé compte une fois même avec deux raisons (Paper tire `CLIPPED_INTO_BLOCK` après un `MOVED_WRONGLY` refusé, même tick,
+même position). Les corrections n'arrivent qu'au lâcher : le bilan lu au mur le dit (« marche en cours non comptée »).
+« Pose de nage reposée » et « Ticks avec le vol autorisé » doivent rester à 0.
 
-**Limites** : le testeur doit être hors `/modestaff`, en survie ou aventure ; murs de blocs à face pleine seulement (ni
+**Limites** : le marcheur doit être hors `/modestaff`, en survie ou aventure ; murs de blocs à face pleine seulement (ni
 dalle, ni barrière, ni meuble sans collision) ; arrêt du plugin sans arrêt du serveur : le mod n'est pas prévenu ; les coups
 comptés sont les clics d'attaque acceptés par le serveur (`PrePlayerAttackEntityEvent`), pas les dégâts ; le combo de
 ShinobiCombat étourdit au 4e coup, ce qui fait lâcher le mur (essai 5 : frapper avec un objet neutre en main). C1a : les
 voisins reçoivent la nouvelle face dès l'accord, avant que le marcheur bouge (un virage annulé leur montre un aller-retour
 du corps) ; avec beaucoup de latence, des coins enchaînés peuvent être jugés depuis une position en retard et refusés (le
 joueur reste au bord) ; au sommet, le serveur rend la gravité pendant que le mod finit sa sortie sur 6 ticks : des paquets
-refusés pour écart de position sont à surveiller dans le bilan (contrôle de vitesse : étape C1b) ; plafonds absents. C1a
-n'a tourné que dans les tests unitaires et contre le serveur simulé du banc du mod, jamais sur un serveur.
+refusés pour écart de position sont à surveiller dans le bilan ; plafonds absents. C1b : des PV retirés sans dégât d'entité
+(`setHealth`) ne font pas lâcher ; avec `course-exigee: false`, le verrou de 30 s de la course après un coup n'empêche plus de se
+raccrocher ; un client modifié qui se raccroche toutes les 4 ticks échappe à la mesure de vitesse, mais paie son chakra.
+
+**Vérifié** : C0 et C1a en jeu sur le dev (24/11 et 27/11). C1b et bond : tests unitaires et lecture du code côté plugin,
+serveur **simulé** côté mod (banc `REBORN_MUR_SPIKE=1`, 207 contrôles OK le 20/12, deux passes). **Jamais essayé** sur un vrai
+serveur, avec le vrai mod, ni à deux comptes : `ticksBond`, `BOND_LATENCE` et le refus d'un bond après un lâcher ne sont
+couverts que par les tests et le serveur simulé.
 
 ### 5.2 `ShinobiAbilities/config.yml` — sections
 
 | Section | Contient |
 |---|---|
 | `jutsu` | apprentissage requis, `kenjutsu-exige-arme` (vrai : une arme à l'étui, dégainée ou en main), dépassement, coûts par stats, maîtrise, lancer rapide, incantation, MagicSpells |
-| `mobility` | jetons aériens, ressenti, Naruto run, **`allure`** (marche, trot, sprint, coût d'endurance du sprint, relance ; 14/10), **`marche-eau`** (`enabled`, `chakra-par-seconde.immobile` 0.3 / `marche` 0.5 / `trot` 0.8 / `sprint` 1.5 ; 15/10), contrôle aérien, double saut, saut mural, onde au sol, dash, escalade, pistes, entraînement |
+| `mobility` | jetons aériens, ressenti, Naruto run, **`allure`** (marche, trot, sprint, coût d'endurance du sprint, relance ; 14/10), **`marche-eau`** (`enabled`, `chakra-par-seconde.immobile` 0.3 / `marche` 0.5 / `trot` 0.8 / `sprint` 1.5 ; 15/10), **`marche-mur`** (C1b, tableau ci-dessous), contrôle aérien, double saut, saut mural, onde au sol, dash, escalade, pistes, entraînement |
 | `techniques` | répétitions des pompes, `concentration` (épreuve d'équilibre) |
 | `fuinjutsu` | sceaux |
 | `parchemins` | catégories, exclusions, `slots-s`, `slots-par-technique`, `seance-heures`, `perte-rare`, `maitre` |
+
+**`mobility.marche-mur`** (marche sur les murs, §5.1 ter ; défauts identiques dans le code, `MurRegles.Reglages.DEFAUT`, un test le
+vérifie) :
+
+| Clé | Défaut | Rôle et bornes |
+|---|---|---|
+| `enabled` | `true` | Permis automatique ouvert aux personnages débloqués |
+| `course-exigee` | `true` | Course de chakra active pour s'accrocher (`ce`) |
+| `vitesse-marche` | `3.2` | Blocs par seconde (`vm`), de 0,5 à 20 |
+| `vitesse-course` | `5.6` | Blocs par seconde (`vc`), de 0,5 à 20, jamais sous la marche |
+| `chakra-pourcent-par-seconde.immobile` | `0.03` | % de la réserve par seconde, 0 ou plus |
+| `chakra-pourcent-par-seconde.marche` | `0.1` | Idem |
+| `chakra-pourcent-par-seconde.course` | `0.2` | Idem ; sert aussi à la fenêtre payée à l'accroche |
+| `lache-au-coup` | `true` | Un coup reçu fait lâcher |
+| `tolerance-vitesse` | `1.3` | Facteur du budget de vitesse, 1 ou plus ; sert aussi à la portée de la raccroche |
+| `bond-vitesse` | `16.0` | Vitesse du bond depuis le mur, blocs par seconde (`vb`) ; `0` ferme le bond, sinon de 4 à 40 (20/12) |
+| `bond-chakra-pourcent` | `0.3` | % de la réserve payé par bond, 0 ou plus (20/12) |
+| `bond-recharge-ticks` | `20` | Ticks entre deux bonds (`br`), 0 ou plus (20/12) |
+
+Le `config.yml` déjà présent sur le serveur n'est pas remplacé au déploiement : un bloc absent prend ces défauts. Pour régler, ajouter
+le bloc sous `mobility:`, puis `/sa reload` (pris en compte en 5 ticks, permis renvoyés).
 
 ### 5.3 Autres
 

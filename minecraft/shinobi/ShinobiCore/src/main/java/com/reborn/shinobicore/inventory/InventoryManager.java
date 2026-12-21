@@ -1399,6 +1399,11 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
             push(p, true);
             return true;
         }
+        // bag, give et reset donnent ou effacent des objets : staff seulement (21/12)
+        if (!com.reborn.shinobicore.character.LeafTestManager.staff(p)) {
+            p.sendMessage("§7[Sacoche] §cRéservé au staff.");
+            return true;
+        }
         String sub = args[0].toLowerCase(Locale.ROOT);
         RpBag b = bagFor(p);
         if (b == null) {

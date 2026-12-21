@@ -79,6 +79,14 @@ public final class ByakuganRegles {
         return max * pctParSeconde / 100.0 * periodeMs / 1000.0;
     }
 
+    /**
+     * La réserve paie-t-elle ce coût sans se vider ? À zéro, {@code KoManager} mettrait le porteur KO, alors que la vision
+     * doit seulement se fermer. Même marge que les déplacements ({@code MurRegles.peutDebiter}, ShinobiAbilities).
+     */
+    public static boolean peutPayer(double courant, double cout) {
+        return courant - cout > 0.01;
+    }
+
     /** Secondes de vision que paie une réserve à {@code partRestante} (0 à 1). Infini si gratuit. */
     public static double autonomieSecondes(double partRestante, double pctParSeconde) {
         if (pctParSeconde <= 0) return Double.POSITIVE_INFINITY;

@@ -245,12 +245,14 @@ public final class Allure implements PluginMessageListener, Listener {
 
     /**
      * Allure « neutre » : le modificateur est retiré, une autre mécanique possède la vitesse (course ninja et Voie du
-     * Flux, KO, véhicule ou porté, créatif, vol, nage, planeur) ou le joueur n'a pas de personnage actif.
+     * Flux, marche sur les murs, KO, véhicule ou porté, créatif, vol, nage, planeur) ou le joueur n'a pas de
+     * personnage actif. Au mur, ce sont les vitesses du permis ({@link MarcheMur}) qui comptent.
      */
     private boolean neutre(Player p) {
         GameMode gm = p.getGameMode();
         if (gm == GameMode.CREATIVE || gm == GameMode.SPECTATOR) return true;
         if (p.isFlying() || p.isGliding() || p.isSwimming() || p.isInsideVehicle()) return true;
+        if (MurTest.auMur(p)) return true;
         if (narutoRun != null && narutoRun.isActive(p)) return true;
         if (core.ko() != null && core.ko().isKo(p.getUniqueId())) return true;
         return Players.active(core.characters(), p) == null;

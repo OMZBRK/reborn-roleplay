@@ -64,9 +64,11 @@ public final class CombatChannel {
      *  ({@link #SAUT_BRIDE_VUE}, {@link #SAUT_BRIDE_CHAKRA}), float porteeBorne}. NON : {@code byte raison
      *  (SAUT_R_*), int resteMs} (recharge restante, sinon 0). Un mod plus ancien l'ignore. */
     public static final byte TYPE_SAUT = 7;
-    /** Réglages du saut chargé, poussés à la connexion : le mod calcule le même cercle que le serveur. Corps :
-     *  {@code byte version (1), int chargeMs, float seuil, vitesseMin, vitessePente, elanMin, elanPente, vyMax,
-     *  trainee, coutMinPct, coutMaxPct, int rechargeMinMs, int rechargeMaxMs, float porteeMax, viseeMaxDeg}. */
+    /** Réglages du saut chargé, poussés à la connexion : le mod joue le vol avec la même loi que le serveur. Corps :
+     *  {@code byte version (2), int chargeMs, float seuil, vitesseMin, vitessePente, elanMin, elanPente, vyMax,
+     *  trainee, coutMinPct, coutMaxPct, int rechargeMinMs, int rechargeMaxMs, float porteeMax, viseeMaxDeg} puis, depuis
+     *  la version 2 (20/12), {@code float virageDegTick, virageMaxDeg} (inflexion en vol). Un mod de version 1 lit les
+     *  quatorze premiers champs et ignore la suite (aucune inflexion). */
     public static final byte TYPE_SAUT_REGLES = 8;
 
     public static final byte SAUT_NON = 0, SAUT_GO = 1;
@@ -227,7 +229,7 @@ public final class CombatChannel {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(b)) {
             out.writeByte(TYPE_SAUT_REGLES);
-            out.writeByte(1);
+            out.writeByte(2);
             out.writeInt((int) r.chargeMs());
             out.writeFloat((float) r.seuil());
             out.writeFloat((float) r.vitesseMin());
@@ -242,6 +244,8 @@ public final class CombatChannel {
             out.writeInt((int) r.rechargeMaxMs());
             out.writeFloat((float) r.porteeMax());
             out.writeFloat((float) r.viseeMaxDeg());
+            out.writeFloat((float) r.virageDegTick());
+            out.writeFloat((float) r.virageMaxDeg());
         } catch (IOException ignored) {
             return;
         }

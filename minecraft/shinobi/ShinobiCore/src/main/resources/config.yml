@@ -1102,7 +1102,7 @@ nourriture:
   actif: true
   satiete:
     depart: 80                    # % d'un personnage jamais vu
-    perte-par-seconde: 0.0125     # ≈ 1 h 30 de rassasié à affamé : ~2 repas par soirée
+    perte-par-seconde: 0.0040     # 20/12 : un ramen (60 %) tient ≈ 3 h 05 de jeu actif avant affamé, 100 % ≈ 4 h 20 ; avant 0.0125
     activite:
       assis: 0.5
       marche: 1.0
@@ -1110,7 +1110,7 @@ nourriture:
       sprint: 4.0
       nage: 2.0
       combat: 3.0
-    technique-par-10-chakra: 0.2  # % de satiété par 10 chakra dépensés
+    technique-par-pct-reserve: 0.01 # % de satiété par % de la réserve dépensé (vider toute sa réserve = 1 %)
     vitesse-sprint: 5.8           # blocs/s au-delà desquels on compte un sprint
     combat-secondes: 10           # « en combat » après un coup donné ou reçu
     afk-secondes: 300             # satiété figée au-delà (regard immobile)
