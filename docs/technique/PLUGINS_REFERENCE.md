@@ -1920,7 +1920,9 @@ valable sans nouvelle marge. Le cône de 25° côté serveur est gardé.
 | S → C | type `8` | `byte version (2), int chargeMs, float seuil, vitesseMin, vitessePente, elanMin, elanPente, vyMax, trainee, coutMinPct, coutMaxPct, int rechargeMinMs, int rechargeMaxMs, float porteeMax, viseeMaxDeg`, puis en version 2 (20/12) `float virageDegTick, virageMaxDeg` | 2 s après la connexion, et à l'activation du plugin pour les joueurs en ligne. Un mod de version 1 ignore la fin (pas d'inflexion) |
 
 **En vol** (de `GO` à la première réception, 10 s au plus) : le serveur ne pose pas la vitesse, il **surveille** (toutes les
-5 ticks, distance au départ au plus celle permise à `tick + 12`, plus 3 blocs ; sinon le bond est arrêté et journalisé),
+5 ticks, distance au départ au plus celle permise à `tick + 12`, plus 3 blocs ; au-delà, depuis le 22/12, le bond perd sa
+protection et sa surveillance et une ligne part au journal avec `vh`, les ticks depuis le décollage et l'état au sol — **la
+vitesse du joueur n'est plus touchée** : l'ancien arrêt net coupait un joueur qui avait fini son vol et repartait en course),
 remet la distance de chute à zéro à chaque tick, et **annule les dégâts de chute pour tous** (priorité `LOWEST`) jusqu'à une
 seconde après la réception. Métadonnée `reborn_bond` pendant le bond : ShinobiAbilities se retire, `MobilityListener`
 (ni double saut, ni saut mural, ni escalade, ni onde au sol) **et la Voie du Flux** (`MobilityPathTwoModule` : ni pilotage

@@ -483,10 +483,13 @@ public final class SautCharge implements Listener {
             if (k % 5 == 0) {
                 double max = SautChargeLoi.distanceAuTick(b.vh, (int) k + MARGE_TICKS, regles) + MARGE_BLOCS;
                 if (d > max) {
+                    // 22/12 : plus d'arrêt net. Le dépassement venait d'un joueur qui avait fini son vol (réception non
+                    // vue, vol rendu au jeu) et repartait en course de chakra : le bond était coupé en pleine course.
+                    // Le bond perd sa protection et sa surveillance ; la vitesse du joueur n'est pas touchée.
                     plugin.getLogger().log(Level.WARNING, "Saut chargé : " + p.getName() + " a parcouru "
-                            + String.format(java.util.Locale.ROOT, "%.1f", d) + " blocs en " + k + " ticks (au plus "
-                            + String.format(java.util.Locale.ROOT, "%.1f", max) + ") : bond arrêté.");
-                    p.setVelocity(new org.bukkit.util.Vector(0, Math.min(0, p.getVelocity().getY()), 0));
+                            + String.format(java.util.Locale.ROOT, "%.1f blocs en %d ticks (au plus %.1f ; vh %.3f, "
+                                    + "%d ticks depuis le décollage, au sol %s) : protection retirée.",
+                                    d, k, max, b.vh, kd, sol));
                     abandonner(id, p);
                 }
             }
