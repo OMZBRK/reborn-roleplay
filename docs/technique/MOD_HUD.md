@@ -674,6 +674,16 @@ ShinobiCore partent ensemble.
   mannequin), les sons à l'oreille (le banc les compte, personne ne les a écoutés), les vitals au mur, la fermeture d'une
   concentration déjà ouverte à l'accroche, les cercles sous F1 et en mode photo.
 
+**Mur à mur, petit saut, M1 au mur** (0.4.213, 22/12, permis avec `sa` = 1). `MurClient.espace` lit la touche (bref = saut de
+12 ticks, tenue 4 ticks = bond, appui gardé 8 ticks en vol, touche gardée = série). `MurParcours.chercher` règle le vol : mur
+regardé, puis mur d'en face décalé dans le sens des touches, puis mur perpendiculaire ; le plus petit nombre de ticks (7 à 18)
+dont la vitesse de départ est permise, corps debout lu libre à chaque tick ; `null` = bond libre d'avant. `MurCamera.parcours`
+garde le repère du monde de `commencerParcours` à `finParcours` (30 ticks après la dernière raccroche), l'image ne sautant
+jamais (11° par tick au plus au banc) ; `MurEntrees` lit alors « avant » sur le regard. `MurCombat.viser`
+(`MinecraftMurMixin`, avant `startAttack`) rend au M1 un corps couché manqué de peu. **Plantage corrigé** : `MurClient.boite`
+lisait `getId()` d'un joueur en cours de création ; tout client qui voyait quelqu'un sur un mur plantait à l'arrivée d'un autre
+joueur (0.4.207 à 0.4.212). Banc : `REBORN_MUR_SPIKE=parcours`.
+
 ## 1 octies. Corde dessinée par le mod (prototype ; v3 en 0.4.208, 26/11 ; v4 et canal `reborn:corde` en 0.4.210, 20/12)
 
 Prototype client de la corde de ligotage. La maquette en armure du 25/11 a été rejetée ; la v3 a été gardée comme base le 27/11

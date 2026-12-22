@@ -93,6 +93,13 @@ public final class MurCanal {
         envoyer(o);
     }
 
+    /** Petit saut sur la paroi (22/12) : le serveur tolère l'écart au mur le temps qu'il dure. */
+    static void saut(int n) {
+        JsonObject o = base("saut");
+        o.addProperty("n", n);
+        envoyer(o);
+    }
+
     static void lache(int corrections) {
         JsonObject o = base("lache");
         o.addProperty("c", corrections);

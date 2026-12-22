@@ -135,7 +135,7 @@ public final class MurPas {
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (d > 3.0) d = 0.0;   // téléporté, ou position d'avant pas encore connue
         s.vitesse = s.vitesse * 0.55 + d * 20.0 * 0.45;
-        boolean posee = s.couche && !s.cube && s.face != null && s.k >= 1f;
+        boolean posee = s.couche && !s.cube && !(s.local && MurClient.enSaut()) && s.face != null && s.k >= 1f;
         if (!posee || s.vitesse < ARRET) {
             // à l'arrêt, le prochain pas tombe à mi-chemin d'un pas : on n'attend pas un pas entier pour l'entendre
             s.chemin = longueur(Math.max(s.vitesse, 3.2)) * 0.5;
@@ -147,7 +147,7 @@ public final class MurPas {
         s.chemin -= l;
         s.pied = !s.pied;
         pas(level, s, e.getX(), e.getY(), e.getZ(), s.pied ? 1 : -1,
-            s.vitesse > ALLURE_COURSE ? SON_COURSE : SON_PAS);
+            s.vitesse > ALLURE_COURSE ? SON_COURSE : SON_PAS, 1f);
     }
 
     /** Longueur d'un pas à cette vitesse (blocs/s), comme sur l'eau. */
@@ -157,9 +157,14 @@ public final class MurPas {
 
     /** L'accroche (joueur local à la confirmation, autre joueur à son premier état) : le pied se pose, un peu plus fort. */
     static void accroche(ClientLevel level, MurClient.Etat s, double x, double y, double z) {
+        accroche(level, s, x, y, z, 1f);
+    }
+
+    /** @param ton hauteur du son : il monte un peu à chaque maillon d'une série de bonds */
+    static void accroche(ClientLevel level, MurClient.Etat s, double x, double y, double z, float ton) {
         if (level == null || s.face == null) return;
         s.chemin = longueur(3.2) * 0.5;
-        pas(level, s, x, y, z, 0, SON_ACCROCHE);
+        pas(level, s, x, y, z, 0, SON_ACCROCHE, ton);
     }
 
     /**
@@ -167,7 +172,7 @@ public final class MurPas {
      * et le son du bloc du mur sous lui. Sans mur sous le pied (bord, coin), ni cercle ni son ; loin de la caméra non plus
      * ({@link #PORTEE}, {@link #PORTEE_SON}), mais le chemin du marcheur reste suivi.
      */
-    private static void pas(ClientLevel level, MurClient.Etat s, double x, double y, double z, int cote, float volume) {
+    private static void pas(ClientLevel level, MurClient.Etat s, double x, double y, double z, int cote, float volume, float ton) {
         MurFace f = s.face;
         // droite du corps sur la paroi : cos(cap) t + sin(cap) haut (MurRendu)
         double cc = Math.cos(s.cap), sc = Math.sin(s.cap);
@@ -182,7 +187,7 @@ public final class MurPas {
         SoundType son = bloc.getSoundType();
         float var = 0.9f + level.getRandom().nextFloat() * 0.2f;
         level.playLocalSound(cx, py, cz, son.getStepSound(), SoundSource.PLAYERS, son.getVolume() * volume * var,
-            son.getPitch() * (0.95f + level.getRandom().nextFloat() * 0.1f), false);
+            son.getPitch() * ton * (0.95f + level.getRandom().nextFloat() * 0.1f), false);
         debugSons++;
         debugBloc = bloc;
     }
@@ -206,6 +211,13 @@ public final class MurPas {
             return true;
         }
         return false;
+    }
+
+    /** Mur à mur : le cercle posé au point d'arrivée dès le départ du bond ; il s'éteint quand le corps y est. */
+    static void cible(MurParcours.Vol v) {
+        MurFace f = v.face();
+        double demi = Minecraft.getInstance().player.getBbWidth() / 2.0 - DECOLLE;
+        cercle((float) (v.x() - f.nx * demi), (float) (v.y() + MurClient.ELAN + SEMELLES), (float) (v.z() - f.nz * demi), f, BLEU);
     }
 
     /** Bleu ; vermillon pour le marcheur local sous 5 % de chakra (la réserve des autres n'est pas connue). */

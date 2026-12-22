@@ -142,6 +142,9 @@ public final class RappelsTouches {
         final String libelle;
 
         Rappel(String libelle) { this.libelle = libelle; }
+
+        /** Au mur, permis avec les gestes (22/12) : Espace bref saute, Espace tenue bondit. */
+        String texte() { return this == BONDIR && fr.reborn.hud.mur.MurClient.gestes() ? "Sauter, tenir : bondir" : libelle; }
     }
 
     /** Ordre d'affichage, du bas vers le haut. */
@@ -515,7 +518,7 @@ public final class RappelsTouches {
                     poigneePuce(voixRgb).forme(f.puce, voixRgb, k, xp, yc - np / 2).dessinerPx(ctx, 1f);
                 }
             } else {
-                g.texte.ligne(g.rappel.libelle, TexteCache.Style.LIBELLE, CAP * k, k, 0, xLibelle, yc).dessinerPx(ctx, 1f);
+                g.texte.ligne(g.rappel.texte(), TexteCache.Style.LIBELLE, CAP * k, k, 0, xLibelle, yc).dessinerPx(ctx, 1f);
             }
             if (!apercu) {
                 if (g.rappel == Rappel.DESCENDRE) descendreAffiche = true;
@@ -637,7 +640,7 @@ public final class RappelsTouches {
         for (int i = 0; i < nActives; i++) {
             Ligne g = ACTIVES[i];
             if (i > 0) s.append(" · ");
-            s.append(g.rappel.libelle).append(" [").append(g.nom.texte()).append(']');
+            s.append(g.rappel.texte()).append(" [").append(g.nom.texte()).append(']');
         }
         if (nActives == 0) s.append("aucun");
         return s.toString();

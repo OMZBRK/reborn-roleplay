@@ -448,6 +448,10 @@ public final class MovementAnimations {
         // déplacement en 3D (monter le long d'une paroi ne bouge ni X ni Z) et l'on garde marche et course. À l'arrêt
         // (étape C1b) : la pose d'attente, genoux un peu fléchis (provisoire), au lieu du corps raide du jeu.
         if (fr.reborn.hud.mur.MurClient.auMur(player)) {
+            if (isLocal && jump != null && fr.reborn.hud.mur.MurClient.enSaut()) {
+                t.idleGrace = 0;
+                return MoveState.JUMP;   // petit saut sur la paroi (22/12)
+            }
             if (speed3dSq > MOVE_THRESHOLD_SQ) {
                 t.idleGrace = 0;
                 if (speed3dSq > 0.22 * 0.22 && run != null) return MoveState.RUN;

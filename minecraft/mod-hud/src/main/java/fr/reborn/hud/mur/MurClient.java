@@ -70,6 +70,14 @@ import java.util.List;
  * ({@code accroche} avec {@code b} = 1). Le vol finit au sol, dans l'eau, au coup reçu, sous une autre force, ou après
  * {@value #BOND_TICKS_MAX} ticks : la physique du jeu reprend. La touche de course de chakra quitte le mur sans bond.
  *
+ * <p><b>Mur à mur et saut</b> (22/12, permis avec {@code sa} = 1). Espace bref : un petit saut sur la paroi
+ * ({@value #SAUT_TICKS} ticks, {@value #SAUT_HAUT} bloc), la marche continue dessous. Espace tenue {@value #MAINTIEN}
+ * ticks : le bond, réglé pour finir collé au mur d'en face ({@link MurParcours}), décalé dans le sens des touches ; sans
+ * mur à portée, le bond libre d'avant. À la raccroche ({@value #TICKS_RACCROCHE} ticks au lieu de six) l'élan est gardé
+ * et le bond suivant n'attend que {@code bc} ticks : un simple appui suffit (même pressé un peu trop tôt, en vol), et
+ * garder Espace tenue enchaîne seul. Chaque maillon va un peu plus vite. La vue reste droite le temps de la série
+ * ({@link MurCamera#parcours}), puis se recouche sur la paroi. En garde au mur, le corps ne bouge plus mais tient.
+ *
  * <p><b>Géométrie.</b> {@code P} est la position de l'entité (bas-centre du cube du serveur), tenue à
  * {@value #DISTANCE} bloc de la paroi ; {@code n} la normale de la paroi ({@link MurFace}). Boîte du corps : de
  * {@code P − 0,85 n} à {@code P + 0,9 n}, ± 0,3 sur l'horizontale de la paroi, de {@code P.y} à {@code P.y + 0,6} : elle
@@ -126,9 +134,23 @@ public final class MurClient {
     /** Distance de {@code P} à la paroi quand on pousse debout contre elle. */
     private static final double CONTACT = 0.3;
     /** La bascule monte {@code P} d'autant : le centre du corps reste à la même hauteur. */
-    private static final double ELAN = 0.6;
+    static final double ELAN = 0.6;
 
     static final int TICKS_POUSSEE = 3, TICKS_ACCROCHE = 6, TICKS_SORTIE = 3;
+    /** Bascule d'une raccroche en plein bond (22/12). */
+    static final int TICKS_RACCROCHE = 3;
+    /** Petit saut sur la paroi : durée et hauteur. */
+    static final int SAUT_TICKS = 12;
+    static final double SAUT_HAUT = 1.1;
+    /** Espace tenue ce nombre de ticks : le saut devient un bond ; un appui en avance reste valable {@value #TAMPON} ticks. */
+    static final int MAINTIEN = 4, TAMPON = 8;
+    /** Après une raccroche : ticks où un simple appui bondit, puis où la vue droite se recouche sur la paroi. */
+    static final int ENCHAINE = 14, FIN_PARCOURS = 30;
+    /** Décalage d'un bond dans le sens des touches (blocs), en marche et en course ; sans touche, un peu plus haut. */
+    private static final double DECALAGE_MARCHE = 3.0, DECALAGE_COURSE = 5.0, DECALAGE_REPOS = 0.5;
+    /** Élan de la série : vitesse en plus par maillon, et maillons comptés. */
+    private static final double ELAN_SERIE = 0.05;
+    private static final int ELAN_SERIE_MAX = 4;
     /** Poussée contre une limite (coin, sommet) avant le passage. */
     static final int TICKS_LIMITE = 2;
     /** Attente de la réponse du serveur (1 s), contrôle de la paroi à l'arrêt, oubli d'un état sans entité (10 s). */
@@ -148,7 +170,7 @@ public final class MurClient {
     static final int BOND_TICKS_MAX = 40;
     private static final double BOND_ECART = 0.05;
     /** Loi de vol du bond, celle du saut chargé : gravité du joueur, frottements vertical et horizontal par tick. */
-    private static final double GRAVITE = 0.08, TRAINEE_V = 0.98, TRAINEE_H = 0.98;
+    static final double GRAVITE = 0.08, TRAINEE_V = 0.98, TRAINEE_H = 0.98;
     /** Bond : un corps debout est cherché à la hauteur de {@code P}, puis un peu plus bas (sous un surplomb). */
     private static final double[] DESCENTES_BOND = {0.0, -0.3, -0.6};
     /** 3,2 blocs/s en marche, 5,6 avec la touche de sprint : les vitesses d'un permis qui ne les donne pas. */
@@ -307,6 +329,25 @@ public final class MurClient {
     private static int bondTicks, numeroBond;
     private static double bondX, bondY, bondZ;
 
+    /* ---- mur à mur et petit saut (22/12) */
+    /** Le permis porte {@code sa} = 1 : le serveur connaît le petit saut et l'enchaînement. Recharge courte {@code bc}. */
+    private static boolean gestes;
+    private static int rechargeEnchaine = 20;
+    /** Vol réglé du bond en cours (null : bond libre), maillons de la série, tick de la dernière raccroche. */
+    private static MurParcours.Vol vol;
+    private static int serie, repriseMur = Integer.MIN_VALUE / 2;
+    /** Espace : ticks tenus, appui en attente et son tick, le maintien a déjà servi. */
+    private static int espaceTenue, tickAppui;
+    private static boolean appuiAttente, maintienServi;
+    /** Petit saut : tick en cours (−1 : aucun) et écart réel à la distance de marche. */
+    private static int sautTick = -1;
+    private static double sautEcart;
+    /** Durée de la bascule en cours, élan rendu à sa fin, dernier tick de garde. */
+    private static int ticksBascule = TICKS_ACCROCHE;
+    private static double repriseU, repriseV;
+    private static int derniereGarde = Integer.MIN_VALUE / 2;
+    private static final double[] VOULU = new double[2];
+
     private MurClient() {}
 
     public static void init() {
@@ -362,6 +403,15 @@ public final class MurClient {
     public static double vitesseCourse() { return pasCourse * 20.0; }
     /** Vitesse du bond du permis en cours (blocs/s) ; 0 : pas de bond, Espace quitte le mur. */
     public static double vitesseBond() { return pasBond * 20.0; }
+    /** Le permis ouvre le petit saut et le mur à mur. */
+    public static boolean gestes() { return gestes; }
+    /** Le joueur local est en plein petit saut sur la paroi. */
+    public static boolean enSaut() { return sautTick >= 0; }
+    /** Maillons de la série de bonds en cours, écart du petit saut (banc). */
+    public static int serie() { return serie; }
+    public static double sautEcart() { return sautEcart; }
+    /** Le bond en vol est réglé sur un mur (banc). */
+    public static boolean bondGuide() { return vol != null; }
     /** L'accroche en cours a été confirmée par le serveur. */
     public static boolean confirme() { return confirme; }
     /** Vitesse courante sur la paroi, en blocs par seconde (rampe comprise). */
@@ -421,7 +471,9 @@ public final class MurClient {
      */
     public static AABB boite(Entity e, Vec3 p, AABB origine) {
         if (!(e instanceof Avatar) || !e.level().isClientSide()) return origine;
-        Etat s = ETATS.get(e.getId());
+        // un joueur en cours de création (setPos dans son constructeur) n'a pas encore d'identifiant : getId() lèverait
+        // une exception, et tout client qui voyait un marcheur plantait à l'arrivée d'un autre joueur (corrigé le 22/12)
+        Etat s = ETATS.get(((fr.reborn.hud.mixin.EntityIdByakuganAccessor) e).reborn$idBrut());
         if (s == null || !s.couche || s.cube) return origine;
         MurFace f = s.face;
         double arriere = ARRIERE;
@@ -429,7 +481,7 @@ public final class MurClient {
         return couchee(f, p.x, p.y, p.z, arriere);
     }
 
-    private static AABB couchee(MurFace f, double x, double y, double z, double arriere) {
+    static AABB couchee(MurFace f, double x, double y, double z, double arriere) {
         double a = -f.sens() * arriere, b = f.sens() * AVANT;
         double min = Math.min(a, b), max = Math.max(a, b);
         return f.nx != 0
@@ -509,6 +561,9 @@ public final class MurClient {
         pasBond = vitesse(o, "vb", 0.0, BOND_VITESSE_MIN, BOND_VITESSE_MAX);
         Integer br = entier(o, "br");
         rechargeBond = br != null && br >= 0 && br <= 200 ? br : 20;
+        Integer sa = entier(o, "sa"), bc = entier(o, "bc");
+        gestes = pasBond > 0 && sa != null && sa == 1;
+        rechargeEnchaine = bc != null && bc >= 0 ? Math.min(bc, rechargeBond) : rechargeBond;
     }
 
     /** Un pas par tick tiré d'une vitesse en blocs/s du permis ; {@code defaut} si elle manque ou sort des bornes. */
@@ -668,15 +723,14 @@ public final class MurClient {
             case BOND -> {
                 // le vol est joué par voyage ; la touche de course de chakra n'y fait rien
                 toucheCourse();
+                lireEspace(mc);   // un appui un peu en avance, ou la touche gardée, compte à l'arrivée
                 if (p != joueurBond) finirBond();
             }
             case BASCULE, MARCHE, VIRAGE, SORTIE -> {
                 duree++;
                 // Espace (un nouvel appui) bondit, ou lâche sans permis de bond ; la touche de course de chakra lâche ;
                 // le clavier n'est lu qu'au mur
-                boolean espace = mc.options.keyJump.isDown() && mc.gui.screen() == null;
-                boolean appui = espace && !espaceAvant;
-                espaceAvant = espace;
+                boolean appui = lireEspace(mc);
                 if (toucheCourse()) toucheLache = true;
                 String rupture = rupture(p);
                 // l'accroche part sans attendre le serveur : sans sa confirmation en une seconde, on lâche
@@ -685,11 +739,17 @@ public final class MurClient {
                 else {
                     MurCamera.tenir(mc);
                     if (phase == Phase.MARCHE) {
+                        if (MurCamera.parcours() && horloge - repriseMur > FIN_PARCOURS && sautTick < 0) {
+                            serie = 0;
+                            MurCamera.finParcours();
+                        }
                         if (toucheLache) sortir(p);
-                        else if (appui) {
+                        else if (gestes && espace(mc, p)) {
+                            // saut ou bond parti
+                        } else if (!gestes && appui) {
                             // pendant la recharge du bond, l'appui ne fait rien : on reste au mur, sans message
                             if (pasBond <= 0) sortir(p);
-                            else if (horloge - dernierBond >= rechargeBond) bondir(mc, p);
+                            else if (horloge - dernierBond >= rechargeBond) bondir(mc, p, true);
                         } else if (++depuisControle >= TICKS_CONTROLE) {
                             depuisControle = 0;
                             // le mur a disparu sous le corps (bloc cassé, porte ouverte) : on se relève
@@ -702,6 +762,67 @@ public final class MurClient {
         toucheLache = false;
     }
 
+    /** Lit Espace (au mur ou en vol) : vrai à un nouvel appui, gardé en attente pour {@link #espace}. */
+    private static boolean lireEspace(Minecraft mc) {
+        boolean tenue = mc.options.keyJump.isDown() && mc.gui.screen() == null;
+        boolean appui = tenue && !espaceAvant;
+        espaceAvant = tenue;
+        espaceTenue = tenue ? espaceTenue + 1 : 0;
+        if (appui) {
+            appuiAttente = true;
+            maintienServi = false;
+            tickAppui = horloge;
+        }
+        return appui;
+    }
+
+    /**
+     * Espace au mur, permis avec les gestes : un appui bref fait un petit saut, la touche tenue bondit. Juste après une
+     * raccroche, un simple appui bondit déjà, et la touche restée tenue enchaîne seule (vers un mur seulement).
+     *
+     * @return vrai si le corps a quitté la marche ordinaire à ce tick
+     */
+    private static boolean espace(Minecraft mc, LocalPlayer p) {
+        if (CombatInput.INSTANCE.isBlocking()) {
+            appuiAttente = false;
+            return false;
+        }
+        int depuis = horloge - repriseMur;
+        boolean suite = serie > 0 && depuis <= ENCHAINE;
+        boolean pret = suite ? depuis >= rechargeEnchaine : horloge - dernierBond >= rechargeBond;
+        if (appuiAttente && horloge - tickAppui > TAMPON) appuiAttente = false;
+        if (appuiAttente && suite) {
+            if (!pret) return false;
+            appuiAttente = false;
+            maintienServi = true;
+            if (bondir(mc, p, false)) return true;
+            maintienServi = false;   // aucun mur à portée : l'appui redevient un petit saut, la touche tenue un bond libre
+            espaceTenue = Math.min(espaceTenue, 1);
+            sauter();
+            return false;
+        }
+        if (appuiAttente) {
+            appuiAttente = false;
+            sauter();
+            return false;
+        }
+        if (espaceTenue < MAINTIEN || maintienServi || !pret) return false;
+        // la touche gardée depuis un bond d'avant n'enchaîne qu'après un court appui au mur, et jamais dans le vide
+        boolean gardee = suite && tickAppui < repriseMur;
+        if (gardee && depuis < TICKS_RACCROCHE + MAINTIEN) return false;
+        maintienServi = true;
+        if (!bondir(mc, p, !gardee)) return false;
+        return true;
+    }
+
+    /** Le petit saut part : le mod le joue seul, le serveur est prévenu pour tolérer l'écart. */
+    private static void sauter() {
+        if (sautTick >= 0) return;
+        sautTick = 0;
+        sautEcart = 0.0;
+        MurCanal.saut(++numero);
+    }
+
     /** Ce qui retire le corps du mur sans attendre : le joueur n'est plus en état de marcher. */
     private static String rupture(LocalPlayer p) {
         if (p != joueur) return "joueur remplacé";
@@ -711,7 +832,9 @@ public final class MurClient {
         if (ChakraJump.INSTANCE.enVol()) return "saut chargé";
         var ko = fr.reborn.hud.ko.KoClient.state();
         if (ko != null && (ko.phase() == 1 || ko.phase() == 2)) return "à terre";
-        if (EtatClient.enJeu() && EtatClient.refuse("mob")) return "mouvement refusé";
+        // la garde se tient au mur (combat au mur, 22/12) ; l'état du serveur suit la relâche avec un peu de retard
+        if (CombatInput.INSTANCE.isBlocking()) derniereGarde = horloge;
+        if (EtatClient.enJeu() && EtatClient.refuse("mob") && horloge - derniereGarde > TICKS_REPONSE) return "mouvement refusé";
         return null;
     }
 
@@ -777,7 +900,7 @@ public final class MurClient {
         diag("Demande d'accroche envoyée (face " + f.code + ").");
         MurCanal.accroche(f, ++numero, false);
         numeroAccroche = numero;
-        commencer(mc, p);
+        commencer(mc, p, false);
     }
 
     /**
@@ -859,7 +982,7 @@ public final class MurClient {
      * hauteur du torse le temps qu'elle lui parvienne). {@link #face}, {@link #plan}, {@link #couche} et l'arrivée de la
      * bascule sont posés par {@link #accrochePossible}.
      */
-    private static void commencer(Minecraft mc, LocalPlayer p) {
+    private static void commencer(Minecraft mc, LocalPlayer p, boolean raccroche) {
         Etat s = new Etat(p.getId());
         s.face = face;
         s.local = true;
@@ -885,18 +1008,33 @@ public final class MurClient {
         confirme = false;
         attente = 0;
         vu = vv = 0.0;
-        elan = NarutoRun.INSTANCE.isActive();
+        // une raccroche garde l'élan du vol et bascule plus vite ; l'accroche ordinaire ouvre une nouvelle série
+        elan = raccroche || NarutoRun.INSTANCE.isActive();
+        ticksBascule = raccroche && gestes ? TICKS_RACCROCHE : TICKS_ACCROCHE;
+        sautTick = -1;
+        sautEcart = 0.0;
+        if (raccroche) {
+            repriseMur = horloge;
+            maintienServi = false;           // la touche restée tenue peut enchaîner (espace)
+            if (gestes && repriseU * repriseU + repriseV * repriseV > 0.01) s.cap = s.capAvant = (float) Math.atan2(-repriseU, repriseV);
+        } else {
+            serie = 0;
+            repriseU = repriseV = 0.0;
+            espaceTenue = 0;
+            appuiAttente = false;
+            maintienServi = true;
+        }
         oublierLimite();
         MurEntrees.oublier();
         toucheLache = false;
-        espaceAvant = true;                  // Espace tenue à l'accroche (saut contre le mur) : il faudra un nouvel appui
-        dx = (cx - p.getX()) / TICKS_ACCROCHE;
-        dy = (cy - p.getY()) / TICKS_ACCROCHE;
-        dz = (cz - p.getZ()) / TICKS_ACCROCHE;
+        if (!raccroche || !gestes) espaceAvant = true;   // Espace tenue à l'accroche (saut contre le mur) : il faudra un nouvel appui
+        dx = (cx - p.getX()) / ticksBascule;
+        dy = (cy - p.getY()) / ticksBascule;
+        dz = (cz - p.getZ()) / ticksBascule;
         toucheCourse();                      // appuis d'avant le mur : oubliés
         MurCamera.accrocher(mc, p, face);   // avant la pose : le cadrage part de l'œil debout
         corpsPris = true;
-        MurPas.accroche(mc.level, s, cx, cy, cz);   // le pied se pose sur la paroi : son de pas plus fort, un cercle
+        MurPas.accroche(mc.level, s, cx, cy, cz, 1f + 0.06f * Math.min(serie, 6));   // le pied se pose sur la paroi : son de pas plus fort, un cercle
         p.setPose(Pose.SWIMMING);
         p.refreshDimensions();
     }
@@ -927,8 +1065,8 @@ public final class MurClient {
         switch (phase) {
             case BASCULE -> {
                 p.move(MoverType.SELF, new Vec3(dx, dy, dz));
-                s.k = ++pas / (float) TICKS_ACCROCHE;
-                if (pas >= TICKS_ACCROCHE) {
+                s.k = ++pas / (float) ticksBascule;
+                if (pas >= ticksBascule) {
                     if (p.distanceToSqr(cx, cy, cz) > 0.0625) {
                         liberer(p, "accroche gênée");
                         return true;
@@ -939,6 +1077,11 @@ public final class MurClient {
                     Minecraft mc = Minecraft.getInstance();
                     vu = 0.0;
                     vv = mc.options.keyUp.isDown() && mc.gui.screen() == null ? Math.max(0.0, dy) : 0.0;
+                    if (repriseU != 0.0 || repriseV != 0.0) {
+                        vu = repriseU;   // l'élan du vol, le long de la paroi
+                        vv = repriseV;
+                        repriseU = repriseV = 0.0;
+                    }
                 }
             }
             case MARCHE -> marcher(p, s);
@@ -984,17 +1127,19 @@ public final class MurClient {
         MurFace f = s.face;
         int sens = f.sens();
         // P tenu à 0,9 de la paroi : un écart infime est rattrapé, un grand (correction du serveur ailleurs) fait lâcher
-        double ecart = (f.surNormale(p.getX(), p.getZ()) - s.plan) * sens - DISTANCE;
-        if (Math.abs(ecart) > EPS) {
+        double avantSaut = sautEcart;
+        double ecart = (f.surNormale(p.getX(), p.getZ()) - s.plan) * sens - DISTANCE - avantSaut;
+        if (sautTick >= 0) pasDeSaut(p, s, f);
+        if (Math.abs(ecart) > EPS || sautEcart != avantSaut) {
             if (Math.abs(ecart) > TOLERANCE) {
                 liberer(p, "écarté de la paroi");
                 return;
             }
-            double n = s.plan + sens * DISTANCE;
+            double n = s.plan + sens * (DISTANCE + sautEcart);
             p.setPos(f.nx != 0 ? n : p.getX(), p.getY(), f.nx != 0 ? p.getZ() : n);
         }
         // la direction voulue sur la paroi : touches continues, tirées de la caméra (MurEntrees)
-        boolean veut = MurEntrees.lire(mc, f);
+        boolean veut = MurEntrees.lire(mc, f) && !CombatInput.INSTANCE.isBlocking();   // en garde : immobile
         if (!veut) elan = false;   // l'élan de la course gardé de l'accroche tombe au premier arrêt
         double allure = MurEntrees.course || elan ? pasCourse : pasMarche;
         double tu = veut ? MurEntrees.u * allure : 0.0, tv = veut ? MurEntrees.v * allure : 0.0;
@@ -1006,7 +1151,7 @@ public final class MurClient {
 
         Level level = p.level();
         // le pied du mur : à moins d'un bloc du sol en descendant, on se redresse au sol, dos au mur
-        if (veut && MurEntrees.v < 0 && !level.noCollision(p, p.getBoundingBox().expandTowards(0, -1.0, 0))) {
+        if (veut && sautTick < 0 && MurEntrees.v < 0 && !level.noCollision(p, p.getBoundingBox().expandTowards(0, -1.0, 0))) {
             limite(p, s, null, 0);
             sortirParLeBas(p);
             return;
@@ -1022,7 +1167,7 @@ public final class MurClient {
         // un bord ou un obstacle arrêtent net : la vitesse suit ce que le corps a vraiment fait
         if (Math.abs(fait) < Math.abs(vouluU) - 1.0e-4) vu = fait * f.sensTangente();
         if (Math.abs(faitV) < Math.abs(mv) - 1.0e-4) vv = faitV;
-        if (!veut) {
+        if (!veut || sautTick >= 0) {
             limite(p, s, null, 0);   // plus de poussée : un virage pas encore parti est annulé
             return;
         }
@@ -1040,6 +1185,23 @@ public final class MurClient {
             sensLimite = 1;
         }
         limite(p, s, lim, sensLimite);
+    }
+
+    /** Un tick du petit saut : l'écart suit une cloche ; un obstacle au-dessus du corps le retient où il est. */
+    private static void pasDeSaut(LocalPlayer p, Etat s, MurFace f) {
+        if (++sautTick >= SAUT_TICKS) {
+            sautTick = -1;
+            sautEcart = 0.0;
+            MurPas.accroche(monde, s, p.getX(), p.getY(), p.getZ(), 1f);
+            return;
+        }
+        double t = sautTick / (double) SAUT_TICKS, h = 4.0 * SAUT_HAUT * t * (1.0 - t);
+        if (h > sautEcart) {
+            double n = s.plan + f.sens() * (DISTANCE + h);
+            if (!p.level().noCollision(p, couchee(f, f.nx != 0 ? n : p.getX(), p.getY(), f.nx != 0 ? p.getZ() : n, ARRIERE)
+                .deflate(1.0e-4))) return;
+        }
+        sautEcart = h;
     }
 
     /**
@@ -1109,7 +1271,7 @@ public final class MurClient {
     }
 
     /** Le mur est-il plein sous tout le corps ({@code u} : centre sur l'horizontale de la paroi, {@code y} : bas) ? */
-    private static boolean paroiPleine(Level level, MurFace f, int bloc, double u, double y) {
+    static boolean paroiPleine(Level level, MurFace f, int bloc, double u, double y) {
         for (int cu = Mth.floor(u - DEMI + EPS), u1 = Mth.floor(u + DEMI - EPS); cu <= u1; cu++) {
             for (int cy = Mth.floor(y + EPS), y1 = Mth.floor(y + HAUTEUR - EPS); cy <= y1; cy++) {
                 if (!plein(level, f, bloc, cu, cy)) return false;
@@ -1498,11 +1660,15 @@ public final class MurClient {
      * surplomb ; sans place, sortie ordinaire) et part vers la visée réelle à la vitesse du permis. {@code bond} part
      * vers le serveur avec la direction et les corrections ; la marche finit sans {@code lache} (le bond en tient lieu),
      * la caméra quitte la paroi en gardant la visée.
+     *
+     * <p>Avec les gestes (22/12), un mur à portée règle le vol ({@link MurParcours}).
+     *
+     * @param libre sans mur à portée, bondir quand même vers la visée
+     * @return faux si rien n'est parti (aucun mur à portée, {@code libre} faux)
      */
-    private static void bondir(Minecraft mc, LocalPlayer p) {
+    private static boolean bondir(Minecraft mc, LocalPlayer p, boolean libre) {
         MurFace f = moi.face;
         Vec3 regard = p.getLookAngle();
-        double[] d = directionBond(regard.x, regard.y, regard.z, f);
         Level level = p.level();
         EntityDimensions debout = p.getDimensions(Pose.STANDING);
         double x = p.getX(), y = p.getY(), z = p.getZ(), depart = Double.NaN;
@@ -1513,14 +1679,36 @@ public final class MurClient {
             }
         }
         if (Double.isNaN(depart)) {
-            sortir(p);
-            return;
+            if (libre) sortir(p);
+            return libre;
+        }
+        MurParcours.Vol v = null;
+        double u = 0.0, h = DECALAGE_REPOS;
+        if (gestes) {
+            if (MurEntrees.vers(mc, f, VOULU)) {
+                double loin = MurEntrees.course || elan ? DECALAGE_COURSE : DECALAGE_MARCHE;
+                u = VOULU[0] * loin;
+                h = VOULU[1] * loin;
+            }
+            double vite = pasBond * (1.0 + ELAN_SERIE * Math.min(serie, ELAN_SERIE_MAX));
+            v = MurParcours.chercher(level, p, f, x, depart, z, regard, u, h, vite);
+            if (v == null && !libre) return false;
+        }
+        double[] d;
+        if (v == null) d = directionBond(regard.x, regard.y, regard.z, f);
+        else {
+            double l = Math.sqrt(v.vx() * v.vx() + v.vy() * v.vy() + v.vz() * v.vz());
+            d = new double[] {v.vx() / l, v.vy() / l, v.vz() / l};
         }
         MurCanal.bond(f, d, nbCorrections, ++numero);
         dernierBond = horloge;
         numeroBond = numero;
         lacheEnvoye = true;   // le bond porte les corrections : pas de lache en plus
-        MurCamera.lacherVers(mc, d[0], d[1], d[2]);
+        if (v != null) MurCamera.commencerParcours(mc, f, u, h);
+        else {
+            MurCamera.arreterParcours();
+            MurCamera.lacherVers(mc, d[0], d[1], d[2]);
+        }
         Etat s = moi;
         terminer("bond");
         redresser(p, s);
@@ -1533,14 +1721,19 @@ public final class MurClient {
             p.setYBodyRot(vers);
             p.yBodyRotO = vers;
         }
-        bondX = d[0] * pasBond;
-        bondY = d[1] * pasBond;
-        bondZ = d[2] * pasBond;
+        if (gestes) relacheExigee = false;   // un bond manqué contre un mur s'y raccroche sans relâcher les touches
+        vol = v;
+        serie++;
+        if (v != null) MurPas.cible(v);
+        bondX = v == null ? d[0] * pasBond : v.vx();
+        bondY = v == null ? d[1] * pasBond : v.vy();
+        bondZ = v == null ? d[2] * pasBond : v.vz();
         p.setDeltaMovement(bondX, bondY, bondZ);
         phase = Phase.BOND;
         enBond = true;
         joueurBond = p;
         bondTicks = 0;
+        return true;
     }
 
     /**
@@ -1571,6 +1764,15 @@ public final class MurClient {
         p.move(MoverType.SELF, v);
         Vec3 apres = p.getDeltaMovement();   // composantes heurtées déjà mises à zéro par le jeu
         bondTicks++;
+        MurParcours.Vol but = vol;
+        if (but != null && bondTicks >= but.ticks()) {
+            // l'arrivée réglée : le corps est collé au mur prévu (les arrondis sont rattrapés)
+            vol = null;
+            if (p.distanceToSqr(but.x(), but.y(), but.z()) < 0.04) {
+                p.setPos(but.x(), but.y(), but.z());
+                if (poserAu(p, but.face(), v)) return true;
+            }
+        }
         if (p.horizontalCollision && raccrocher(p, v, apres)) return true;
         if (p.onGround() && v.y <= 0) {
             finirBond();
@@ -1598,19 +1800,37 @@ public final class MurClient {
         if (!arretX && !arretZ) return false;
         boolean surX = arretX && (!arretZ || Math.abs(v.x) >= Math.abs(v.z));
         MurFace f = surX ? MurFace.deNormale(v.x > 0 ? -1 : 1, 0) : MurFace.deNormale(0, v.z > 0 ? -1 : 1);
+        return f != null && poserAu(p, f, v);
+    }
+
+    /** Le corps en vol se pose sur la face {@code f}, avec l'élan {@code v} qu'il a le long d'elle. */
+    private static boolean poserAu(LocalPlayer p, MurFace f, Vec3 v) {
+        if (!permis || !MurCanal.disponible() || !libre(p) || !accrochePossible(p.level(), p, f)) return false;
         Minecraft mc = Minecraft.getInstance();
-        if (f == null || !libre(p) || !accrochePossible(p.level(), p, f)) return false;
-        finirBond();
+        boolean droite = MurCamera.parcours();
+        finirBond(droite);
+        repriseU = repriseV = 0.0;
+        if (gestes) {
+            double lu = v.x * f.tx + v.z * f.tz, lv = v.y, l = Math.sqrt(lu * lu + lv * lv);
+            double k = l > pasCourse ? pasCourse / l : 1.0;
+            repriseU = lu * k;
+            repriseV = lv * k;
+        }
         face = f;
         MurCanal.accroche(f, ++numero, true);
         numeroAccroche = numero;
         p.setDeltaMovement(Vec3.ZERO);
-        commencer(mc, p);
+        commencer(mc, p, true);
         return true;
     }
 
     /** Fin du vol d'un bond : la physique du jeu reprend (la caméra finit seule son retour). */
-    private static void finirBond() {
+    private static void finirBond() { finirBond(false); }
+
+    /** @param suite le vol finit sur un mur : la série et la vue droite continuent */
+    private static void finirBond(boolean suite) {
+        vol = null;
+        if (!suite) MurCamera.arreterParcours();
         if (phase == Phase.BOND) phase = Phase.REPOS;
         enBond = false;
         joueurBond = null;
@@ -1680,8 +1900,11 @@ public final class MurClient {
         corpsPris = false;
         relacheExigee = true;
         poussee = 0;
+        sautTick = -1;
+        sautEcart = 0.0;
         oublierLimite();
         MurCamera.lacher(mc);
+        if (!"bond".equals(raison)) MurCamera.arreterParcours();
     }
 
     /** Déconnexion : tout tombe, rien n'est envoyé. */
@@ -1707,6 +1930,10 @@ public final class MurClient {
         pasMarche = PAS_MARCHE;
         pasCourse = PAS_COURSE;
         pasBond = 0.0;
+        gestes = false;
+        serie = 0;
+        appuiAttente = false;
+        espaceTenue = 0;
         dernierBond = Integer.MIN_VALUE / 2;
         numeroAccroche = 0;
         confirme = false;

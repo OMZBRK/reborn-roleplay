@@ -84,6 +84,10 @@ public final class MurCamera {
     /** Le repère courant est exactement celui du monde. */
     private static boolean neutre = true;
     private static boolean tenu;
+    /** Mur à mur (22/12) : la vue reste droite (repère du monde) d'un mur à l'autre. */
+    private static boolean parcours;
+    private static final Quaternionf INVERSE = new Quaternionf();
+    private static final Vector3f LOCALE = new Vector3f();
     private static MurFace face;
     private static long imageNs;
     /** Mises à jour de la caméra du jeu depuis la dernière image de la caméra de paroi. */
@@ -98,7 +102,66 @@ public final class MurCamera {
 
     /** Réglage « Caméra sur les murs » : vrai = « Suit la paroi » (roulis), faux = « Droite ». */
     public static boolean suit() {
-        return !RebornPrefs.INSTANCE.camMurDroite && RebornCamera.INSTANCE.isEnabled();
+        return !parcours && !RebornPrefs.INSTANCE.camMurDroite && RebornCamera.INSTANCE.isEnabled();
+    }
+
+    /** Une série de bonds de mur à mur est en cours : vue droite, touches lues sur le regard ({@link MurEntrees}). */
+    public static boolean parcours() { return parcours; }
+
+    /**
+     * Premier bond d'une série : la vue se redresse et ne se recouche plus jusqu'à {@link #finParcours}. Le regard est
+     * gardé s'il longe déjà la paroi ; sinon (on regardait le mur, le ciel ou le sol) il se pose dans l'axe de la ruelle,
+     * incliné dans le sens du bond. L'image ne saute pas. Aux bonds suivants, rien ne change : la souris décide.
+     *
+     * @param du décalage du bond le long de la tangente de {@code f}, {@code dv} vers le haut
+     */
+    static void commencerParcours(Minecraft mc, MurFace f, double du, double dv) {
+        if (!tenu) return;
+        if (!RebornCamera.INSTANCE.isEnabled()) {
+            lacher(mc);
+            return;
+        }
+        boolean couchee = suit();
+        parcours = true;
+        if (couchee) {
+            orienter();
+            double long_ = VISEE.x * f.tx + VISEE.z * f.tz;
+            float l = lacet, t = tangage;
+            if (Math.abs(long_) < 0.5) {
+                double sens = Math.abs(du) > 0.5 ? Math.signum(du) : long_ < -0.02 ? -1.0 : 1.0;
+                l = (float) Math.toDegrees(Math.atan2(-f.tx * sens, f.tz * sens));
+                double n = Math.sqrt(du * du + dv * dv);
+                t = n < 1.0 ? -8f : (float) (-Math.toDegrees(Math.asin(dv / n)) * 0.7);
+            }
+            poserOrbite(l, Mth.clamp(t, -63f, 40f));
+        }
+        tenu = false;
+    }
+
+    /** La série est finie, le joueur est au mur : la vue se recouche sur la paroi, cap gardé, sans saut. */
+    static void finParcours() {
+        if (!parcours) return;
+        parcours = false;
+        if (!tenu || !suit()) return;
+        orienter();
+        CIBLE.rotationAxis(QUART, face.tx, 0f, face.tz);
+        INVERSE.set(CIBLE).conjugate().transform(VISEE, LOCALE);
+        // regard presque le long de la normale : « avant » redevient le haut du mur
+        float l = Math.abs(LOCALE.y) > 0.9f ? face.lacet : (float) Math.toDegrees(Math.atan2(-LOCALE.x, LOCALE.z));
+        float t = (float) Math.toDegrees(-Math.asin(Mth.clamp(LOCALE.y, -1f, 1f)));
+        poserOrbite(l, Mth.clamp(t, -60f, 60f));
+    }
+
+    /** La série s'arrête hors du mur (chute, sortie, déconnexion) : l'orbite est déjà celle du monde. */
+    static void arreterParcours() { parcours = false; }
+
+    /** L'orbite devient {@code (l, t)} et le repère courant ce qui l'en sépare de l'image ({@link #ORIENTATION}, à jour). */
+    private static void poserOrbite(float l, float t) {
+        RebornCamera cam = RebornCamera.INSTANCE;
+        cam.initOrientation(l, t);
+        float lu = (float) cam.camYaw(), tu = (float) cam.camPitch();
+        REPERE.set(ORIENTATION).rotateX(tu * Mth.DEG_TO_RAD).rotateY(-(DEMI_TOUR - lu * Mth.DEG_TO_RAD)).normalize();
+        neutre = false;
     }
 
     /** Angle (degrés) entre le repère courant et celui du monde : 0 au sol, 90 quand la paroi est devenue le sol. */
@@ -185,11 +248,8 @@ public final class MurCamera {
         orienter();   // l'image actuelle : ORIENTATION
         float l = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float t = (float) Math.toDegrees(-Math.asin(Mth.clamp(dy, -1.0, 1.0)));
-        cam.initOrientation(l, t);
-        float lu = (float) cam.camYaw(), tu = (float) cam.camPitch();
         // repère × R(l, t) = image actuelle  ⇒  repère = image × R(l, t)⁻¹ = image × Rx(t) × Ry(−(180 − l))
-        REPERE.set(ORIENTATION).rotateX(tu * Mth.DEG_TO_RAD).rotateY(-(DEMI_TOUR - lu * Mth.DEG_TO_RAD)).normalize();
-        neutre = false;
+        poserOrbite(l, t);
         tenu = false;
     }
 
@@ -212,6 +272,7 @@ public final class MurCamera {
     /** Fin du retour : la caméra d'épaule reprend seule, et le joueur retrouve la vue qu'il avait avant le mur. */
     private static void finir(Minecraft mc) {
         actif = false;
+        parcours = false;
         REPERE.identity();
         neutre = true;
         face = null;
@@ -282,7 +343,7 @@ public final class MurCamera {
         pivotZ = Mth.lerp(pt, e.zo, e.getZ()) + decZ;
 
         orienter();
-        if (!tenu && neutre && reste == 0.0) finir(Minecraft.getInstance());
+        if (!tenu && !parcours && neutre && reste == 0.0) finir(Minecraft.getInstance());
     }
 
     /**
