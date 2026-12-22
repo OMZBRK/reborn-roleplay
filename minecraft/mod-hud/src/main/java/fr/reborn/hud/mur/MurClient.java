@@ -9,6 +9,8 @@ import fr.reborn.hud.etat.EtatClient;
 import fr.reborn.hud.mixin.LivingEntityMurAccessor;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
@@ -312,6 +314,40 @@ public final class MurClient {
         MurPas.init();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> oublier());
         ClientTickEvents.END_CLIENT_TICK.register(MurClient::tick);
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) ->
+            dispatcher.register(ClientCommands.literal("murdiag").executes(ctx -> {
+                diagLocal = !diagLocal;
+                diagDerniere = null;
+                ctx.getSource().sendFeedback(Component.literal(diagLocal
+                    ? "§7[mur] §fDiagnostic allumé. " + etatDiag() + " Pousse contre un mur : la raison qui bloque s'affiche ici."
+                    : "§7[mur] §fDiagnostic éteint."));
+                return 1;
+            })));
+    }
+
+    /* ================================================================ diagnostic (/murdiag, client seul) */
+
+    /**
+     * Diagnostic local, sans le serveur ({@code /murdiag}, 22/12) : la condition qui empêche l'accroche s'écrit au tchat
+     * et au journal à chaque changement. Né d'un test où aucune demande ne partait, sans un mot.
+     */
+    private static boolean diagLocal;
+    private static String diagDerniere;
+    /** Pourquoi la dernière {@link #accrochePossible} a échoué. */
+    private static String pasDePlace = "";
+
+    private static String etatDiag() {
+        return "Autorisation : " + (permis ? (diagnostic ? "forcée (staff)" : "reçue") : "§cnon reçue§f")
+            + (permis ? ", course de chakra " + (courseExigee ? "exigée" : "non exigée") : "")
+            + ", canal reborn:mur " + (MurCanal.disponible() ? "ouvert" : "§cfermé§f") + ".";
+    }
+
+    private static void diag(String raison) {
+        if (!diagLocal || raison == null || raison.equals(diagDerniere)) return;
+        diagDerniere = raison;
+        LOG.info("[murdiag] {}", raison);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) mc.gui.hud.getChat().addClientSystemMessage(Component.literal("§7[mur] §f" + raison));
     }
 
     /* ================================================================ lecture (mixins, autres modules, banc) */
@@ -413,11 +449,14 @@ public final class MurClient {
                 permis = o.has("on") && o.get("on").getAsBoolean();
                 if (permis) {
                     reglages(o);
+                    diag("Autorisation reçue du serveur" + (diagnostic ? " (forcée)" : "")
+                        + (courseExigee ? ", course de chakra exigée." : ", sans course exigée."));
                     return;
                 }
                 // la raison courte du serveur (« Plus de chakra. ») : le serveur l'annonce lui-même, le mod la note
                 JsonElement r = o.get("r");
                 String raison = r != null && r.isJsonPrimitive() && r.getAsJsonPrimitive().isString() ? r.getAsString() : null;
+                diag("Autorisation retirée par le serveur" + (raison != null ? " : " + raison : "."));
                 if (corpsPris) liberer(p, raison != null ? "permis retiré : " + raison : "permis retiré");
                 else renoncer();
             }
@@ -678,12 +717,23 @@ public final class MurClient {
 
     /** Le joueur est-il en état de s'accrocher (le serveur revérifie tout) ? */
     private static boolean libre(LocalPlayer p) {
-        if (!p.isAlive() || p.isSpectator() || p.getAbilities().flying || p.isPassenger() || p.isFallFlying()) return false;
-        if (p.isInWater() || p.isInLava() || p.onClimbable()) return false;
-        if (ChakraJump.INSTANCE.phase() != ChakraJump.Phase.REPOS || CombatInput.INSTANCE.isBlocking()) return false;
+        return pasLibre(p) == null;
+    }
+
+    /** Ce qui empêche de s'accrocher dans l'état du joueur (null : rien), en clair pour {@code /murdiag}. */
+    private static String pasLibre(LocalPlayer p) {
+        if (!p.isAlive()) return "mort";
+        if (p.isSpectator()) return "en spectateur";
+        if (p.getAbilities().flying) return "en vol (créatif)";
+        if (p.isPassenger() || p.isFallFlying()) return "monture ou élytres";
+        if (p.isInWater() || p.isInLava()) return "dans l'eau";
+        if (p.onClimbable()) return "sur une échelle ou une liane";
+        if (ChakraJump.INSTANCE.phase() != ChakraJump.Phase.REPOS) return "saut chargé en cours (" + ChakraJump.INSTANCE.phase() + ")";
+        if (CombatInput.INSTANCE.isBlocking()) return "en garde";
         var ko = fr.reborn.hud.ko.KoClient.state();
-        if (ko != null && (ko.phase() == 1 || ko.phase() == 2)) return false;
-        return !(EtatClient.enJeu() && EtatClient.refuse("mob"));
+        if (ko != null && (ko.phase() == 1 || ko.phase() == 2)) return "à terre (KO)";
+        if (EtatClient.enJeu() && EtatClient.refuse("mob")) return "état qui refuse la mobilité (" + EtatClient.raison("mob") + ")";
+        return null;
     }
 
     /* ================================================================ accroche */
@@ -694,6 +744,7 @@ public final class MurClient {
      * ({@code ce}), rien n'est tenté sans elle : pousser contre un mur en marchant reste ce qu'il était.
      */
     private static void pousser(Minecraft mc, LocalPlayer p) {
+        if (diagLocal) diagPoussee(mc, p);
         if (!permis) {
             poussee = 0;
             return;
@@ -715,10 +766,37 @@ public final class MurClient {
         }
         if (++poussee < (NarutoRun.INSTANCE.isActive() ? 1 : TICKS_POUSSEE)) return;
         poussee = 0;
-        if (!MurCanal.disponible() || !accrochePossible(mc.level, p, f)) return;
+        if (!MurCanal.disponible()) {
+            diag("Canal reborn:mur fermé : le serveur n'écoute pas, la demande ne part pas.");
+            return;
+        }
+        if (!accrochePossible(mc.level, p, f)) {
+            diag(pasDePlace);
+            return;
+        }
+        diag("Demande d'accroche envoyée (face " + f.code + ").");
         MurCanal.accroche(f, ++numero, false);
         numeroAccroche = numero;
         commencer(mc, p);
+    }
+
+    /**
+     * {@code /murdiag} : touches de déplacement tenues au repos, la première condition de {@link #pousser} qui manque.
+     * Les dernières (canal, place couchée) ne se lisent qu'au bout de la poussée, dans {@link #pousser}.
+     */
+    private static void diagPoussee(Minecraft mc, LocalPlayer p) {
+        Vec2 mv = p.input.getMoveVector();
+        if (mv.x * mv.x + mv.y * mv.y < 0.01f) return;
+        String r;
+        if (!permis) r = "Pas d'autorisation du serveur : rien n'est tenté (fais /murtest on, ou vérifie le déblocage).";
+        else if (courseExigee && !NarutoRun.INSTANCE.isActive()) r = "Course de chakra pas active : elle est exigée pour s'accrocher.";
+        else if (!p.horizontalCollision) r = "Pas de contact : le jeu ne voit pas de mur devant toi.";
+        else if (mc.gui.screen() != null) r = "Un écran est ouvert.";
+        else if ((r = pasLibre(p)) != null) r = "Bloqué : " + r + ".";
+        else if (faceVisee(p) == null) r = "Tu ne pousses pas vers le mur (plus de 60° d'écart).";
+        else if (relacheExigee) r = "Relâche toutes les touches de déplacement avant de réessayer.";
+        else return;
+        diag(r);
     }
 
     /** La face du mur vers lequel le joueur pousse : direction voulue à moins de 60° de {@code −n}. */
@@ -748,12 +826,23 @@ public final class MurClient {
         double c = f.surNormale(p.getX(), p.getZ());
         int bloc = Mth.floor(c - sens * (CONTACT + TOLERANCE));
         double paroi = sens > 0 ? bloc + 1 : bloc;
-        if (Math.abs((c - paroi) * sens - CONTACT) > 0.02) return false;
+        double ecart = (c - paroi) * sens - CONTACT;
+        if (Math.abs(ecart) > 0.02) {
+            pasDePlace = String.format(java.util.Locale.ROOT,
+                "Pas collé à une paroi plate (écart %.3f bloc) : mur en relief, dalle, escalier, barrière ou vitre ?", ecart);
+            return false;
+        }
         double y = p.getY() + ELAN;
-        if (!paroiPleine(level, f, bloc, f.surParoi(p.getX(), p.getZ()), y)) return false;
+        if (!paroiPleine(level, f, bloc, f.surParoi(p.getX(), p.getZ()), y)) {
+            pasDePlace = "Mur pas plein sur toute la hauteur du corps couché (environ 3 blocs au-dessus des pieds).";
+            return false;
+        }
         double n = paroi + sens * DISTANCE;
         double x = f.nx != 0 ? n : p.getX(), z = f.nx != 0 ? p.getZ() : n;
-        if (!level.noCollision(p, couchee(f, x, y, z, ARRIERE).deflate(1.0e-4))) return false;
+        if (!level.noCollision(p, couchee(f, x, y, z, ARRIERE).deflate(1.0e-4))) {
+            pasDePlace = "Pas de place devant le mur pour le corps couché (un bloc gêne à côté ou au-dessus).";
+            return false;
+        }
         plan = paroi;
         couche = bloc;
         cx = x;

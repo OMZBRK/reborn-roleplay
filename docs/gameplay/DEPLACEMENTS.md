@@ -281,7 +281,8 @@ et plafonnait à 33 blocs de haut.
 - **Le serveur décide** : il calcule la charge avec ses propres heures, vérifie le sol (par collision sous les pieds, jamais
   sur la parole du client), l'état, la garde, l'eau, la recharge et le chakra, ramène la visée dans 25° de son regard et
   répond `GO` ou `NON` (protocole : [`../technique/PLUGINS_REFERENCE.md`](../technique/PLUGINS_REFERENCE.md) §5.1 bis). Le
-  mod joue le vol ; le serveur surveille la distance parcourue.
+  mod joue le vol ; le serveur surveille la distance parcourue. Au-delà (22/12), le bond perd seulement sa protection contre
+  la chute : le serveur ne coupe plus la vitesse (test du 22/12 : un petit saut suivi d'une course de chakra était arrêté net).
 - **Le bond doit être pris** (critique du 09/11) : sans décollage dans `10 ticks + 2 × ping`, il tombe et il est remboursé
   (chakra, recharge) ; un `GO` arrivé trop tard n'est pas joué par le mod, qui le dit au serveur (remboursé aussi, aucune
   recharge à l'écran). Huit ticks après le décollage, le corps doit avoir suivi l'arc : se laisser tomber d'une falaise à la
@@ -621,6 +622,12 @@ au moins vers l'air.
   valeur ou la fermer (`enabled: false`), ajouter le bloc à la main sous `mobility:`, puis `/sa reload`.
 
 ### 13.7 Recette en jeu (C1b)
+
+> **Diagnostic `/murdiag`** (22/12, `reborn-hud` 0.4.211, commande du mod, sans le serveur) : allumé, il écrit au tchat et
+> au journal du jeu, à chaque changement, ce qui empêche l'accroche — autorisation non reçue, course absente, pas de
+> contact, état du joueur, direction, canal fermé, paroi pas plate ou pas pleine sur la hauteur du corps couché, pas de place
+> devant —, puis « Demande d'accroche envoyée ». Né du test du 22/12 : avec `/murtest on`, aucune demande ne partait, sans un
+> mot (bilan du serveur : 0 accroche reçue).
 
 1. Personnage **sans** la capacité : en course de chakra contre un mur, rien ne se passe.
 2. `/sa unlock <perso> marche_mur` (et `naruto_run` si la course n'est pas débloquée). Hors `/modestaff`, en survie, sans

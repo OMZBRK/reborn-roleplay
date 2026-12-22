@@ -487,6 +487,13 @@ ne fait rien.
 
 ## 1 septies. Marche sur les murs (lot 5 : C0, 0.4.207, 24/11 ; C1a, 0.4.208, 26/11 ; C1b et bond, 0.4.210, 20/12)
 
+**Diagnostic `/murdiag`** (0.4.211, 22/12) : commande du mod (client seul, aucun réseau). Allumée, la condition qui empêche
+l'accroche s'écrit au tchat et au journal (`[murdiag]`) à chaque changement, touches de déplacement tenues : autorisation non
+reçue, course exigée absente, pas de collision horizontale, écran ouvert, état du joueur (`MurClient.pasLibre`), direction à
+plus de 60°, relâche exigée, canal `reborn:mur` fermé, paroi pas plate (écart chiffré), pas pleine sur la hauteur du corps
+couché, pas de place devant ; puis « Demande d'accroche envoyée ». Les messages du serveur (autorisation reçue ou retirée)
+s'y écrivent aussi.
+
 Inerte sans le permis du serveur : rien n'est lu au clavier ni envoyé, et les mixins ne font qu'une lecture de booléen. Depuis
 C1b, le serveur donne ce permis aux personnages qui ont débloqué `MARCHE_MUR` ; `/murtest on` reste le permis forcé du staff.
 C0 (corps à 90°, boîte couchée) et C1a (caméra de paroi, touches continues, quatre passages) sont publiées et validées en jeu
