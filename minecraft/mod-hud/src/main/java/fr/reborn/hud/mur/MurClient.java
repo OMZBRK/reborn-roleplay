@@ -824,9 +824,12 @@ public final class MurClient {
     private static boolean accrochePossible(Level level, LocalPlayer p, MurFace f) {
         int sens = f.sens();
         double c = f.surNormale(p.getX(), p.getZ());
-        int bloc = Mth.floor(c - sens * (CONTACT + TOLERANCE));
+        // demi-largeur réelle du corps debout : la taille du personnage (attribut d'échelle de ShinobiCore) la change ;
+        // avec 0,3 fixe, tout personnage qui n'était pas à l'échelle 1 n'était jamais « collé » (test du 22/12)
+        double contact = p.getBbWidth() / 2.0;
+        int bloc = Mth.floor(c - sens * (contact + TOLERANCE));
         double paroi = sens > 0 ? bloc + 1 : bloc;
-        double ecart = (c - paroi) * sens - CONTACT;
+        double ecart = (c - paroi) * sens - contact;
         if (Math.abs(ecart) > 0.02) {
             pasDePlace = String.format(java.util.Locale.ROOT,
                 "Pas collé à une paroi plate (écart %.3f bloc) : mur en relief, dalle, escalier, barrière ou vitre ?", ecart);
@@ -1383,7 +1386,9 @@ public final class MurClient {
         cz = p.getZ();
         boolean trouve = false;
         for (int essai = 0; essai < 2 && !trouve; essai++) {
-            double x = p.getX() - (essai == 0 ? f.nx * (DISTANCE - CONTACT) : 0), z = p.getZ() - (essai == 0 ? f.nz * (DISTANCE - CONTACT) : 0);
+            // debout contre le mur, à la demi-largeur réelle du corps (taille du personnage comprise)
+            double recul = DISTANCE - debout.width() / 2.0;
+            double x = p.getX() - (essai == 0 ? f.nx * recul : 0), z = p.getZ() - (essai == 0 ? f.nz * recul : 0);
             for (double d : DESCENTES) {
                 if (!level.noCollision(p, debout.makeBoundingBox(x, p.getY() + d, z).deflate(1.0e-4))) continue;
                 cx = x;

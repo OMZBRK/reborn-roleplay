@@ -230,6 +230,9 @@ public final class MurSpike {
             if (srv != null) { heure = srv.overworld().getOverworldClockTime(); pluie = srv.overworld().isRaining(); }
             RebornSession.debugForceRp = true;
             c.sendCommand("gamemode creative");
+            // REBORN_MUR_ECHELLE=0.9 : taille de personnage autre que 1, comme l'attribut d'échelle de ShinobiCore (22/12)
+            String echelle = System.getenv("REBORN_MUR_ECHELLE");
+            if (echelle != null && echelle.matches("\\d+(\\.\\d+)?")) c.sendCommand("attribute @s minecraft:scale base set " + echelle);
             c.sendCommand("time set 6000");
             c.sendCommand("gamerule advance_time false");
             c.sendCommand("weather clear");
@@ -302,6 +305,7 @@ public final class MurSpike {
             c.sendCommand(String.format("fill %d %d %d %d %d %d minecraft:air", ox - 10, oy, oz, ox - 6, oy + 6, oz + 4));
             c.sendCommand(String.format("fill %d %d %d %d %d %d minecraft:air", ox - 4, oy, oz + 14, ox + 4, oy + 11, oz + 14));
             c.sendCommand("gamerule advance_time true");
+            if (System.getenv("REBORN_MUR_ECHELLE") != null) c.sendCommand("attribute @s minecraft:scale base set 1");
             if (heure >= 0) c.sendCommand("time set " + heure);
             c.sendCommand(pluie ? "weather rain" : "weather clear");
             c.sendCommand("difficulty " + difficulte);
@@ -651,7 +655,9 @@ public final class MurSpike {
             verifie(RECUS.size() == 1 && cles(m, "v", "a", "c") && "lache".equals(action(m)) && m.get("c").getAsInt() == 1,
                 "Espace lâche, format et compte des corrections : " + m);
             double paroi = Math.abs(mc.player.getZ() - (oz + 6));
-            verifie(Math.abs(paroi - 0.3) < 0.01, String.format(Locale.ROOT, "sortie contre le mur, à %.3f de la paroi (0,3)", paroi));
+            // collé à la paroi : la demi-largeur du corps debout (0,3 à l'échelle 1)
+            double demi = mc.player.getDimensions(Pose.STANDING).width() / 2.0;
+            verifie(Math.abs(paroi - demi) < 0.01, String.format(Locale.ROOT, "sortie contre le mur, à %.3f de la paroi (%.3f)", paroi, demi));
         }, "bilan de la sortie");
         attendre(mc -> mc.player.onGround(), 60, "retombé au sol");
         pas(4, mc -> verifie(mc.player.getPose() == Pose.STANDING && debout(mc.player) && !MurClient.auMur(mc.player),
@@ -1614,11 +1620,14 @@ public final class MurSpike {
     }
 
     private static double[] pied(MurFace f, double d) {
+        // collé au mur : la demi-largeur du corps debout (0,3 à l'échelle 1, REBORN_MUR_ECHELLE la change)
+        var p = Minecraft.getInstance().player;
+        double w = p != null ? p.getDimensions(Pose.STANDING).width() / 2.0 : 0.3;
         return switch (f) {
-            case N -> new double[] {ox + d, oz + 6 - 0.3};
-            case S -> new double[] {ox + d, oz + 9 + 0.3};
-            case E -> new double[] {ox + 5 + 0.3, oz + d};
-            case W -> new double[] {ox - 4 - 0.3, oz + d};
+            case N -> new double[] {ox + d, oz + 6 - w};
+            case S -> new double[] {ox + d, oz + 9 + w};
+            case E -> new double[] {ox + 5 + w, oz + d};
+            case W -> new double[] {ox - 4 - w, oz + d};
         };
     }
 
@@ -1767,7 +1776,10 @@ public final class MurSpike {
     /** Boîte debout du jeu : 0,6 × 1,8. */
     private static boolean debout(Entity e) {
         AABB b = e.getBoundingBox();
-        return Math.abs(b.getXsize() - 0.6) < 1e-4 && Math.abs(b.getZsize() - 0.6) < 1e-4 && Math.abs(b.getYsize() - 1.8) < 1e-4;
+        // la boîte debout du jeu, échelle du personnage comprise (REBORN_MUR_ECHELLE)
+        var d = e.getDimensions(Pose.STANDING);
+        return Math.abs(b.getXsize() - d.width()) < 1e-4 && Math.abs(b.getZsize() - d.width()) < 1e-4
+            && Math.abs(b.getYsize() - d.height()) < 1e-4;
     }
 
     /** Cube de la pose de nage : 0,6 de côté. */

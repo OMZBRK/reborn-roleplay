@@ -494,6 +494,12 @@ plus de 60°, relâche exigée, canal `reborn:mur` fermé, paroi pas plate (éca
 couché, pas de place devant ; puis « Demande d'accroche envoyée ». Les messages du serveur (autorisation reçue ou retirée)
 s'y écrivent aussi.
 
+**Taille du personnage** (0.4.212, 22/12) : l'accroche (`accrochePossible`) et la sortie (`sortir`) lisent la demi-largeur
+réelle du corps debout (`getBbWidth`, dimensions debout) au lieu de 0,3 fixe : l'attribut d'échelle de ShinobiCore la change,
+et à toute échelle autre que 1 l'accroche n'était jamais tentée. Banc : `REBORN_MUR_ECHELLE=<échelle>` avec
+`REBORN_MUR_SPIKE` pose l'attribut `minecraft:scale` du joueur pendant le banc (remis à 1 à la fin) ; les contrôles « debout »
+et « sortie contre le mur » suivent les dimensions réelles.
+
 Inerte sans le permis du serveur : rien n'est lu au clavier ni envoyé, et les mixins ne font qu'une lecture de booléen. Depuis
 C1b, le serveur donne ce permis aux personnages qui ont débloqué `MARCHE_MUR` ; `/murtest on` reste le permis forcé du staff.
 C0 (corps à 90°, boîte couchée) et C1a (caméra de paroi, touches continues, quatre passages) sont publiées et validées en jeu

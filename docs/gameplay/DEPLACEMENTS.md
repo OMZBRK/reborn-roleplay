@@ -628,6 +628,11 @@ au moins vers l'air.
 > contact, état du joueur, direction, canal fermé, paroi pas plate ou pas pleine sur la hauteur du corps couché, pas de place
 > devant —, puis « Demande d'accroche envoyée ». Né du test du 22/12 : avec `/murtest on`, aucune demande ne partait, sans un
 > mot (bilan du serveur : 0 accroche reçue).
+>
+> **Cause trouvée par `/murdiag`, corrigée en 0.4.212 (22/12)** : le mod voulait le corps à 0,3 bloc pile de la paroi (± 0,02),
+> la demi-largeur d'un joueur à l'échelle 1. ShinobiCore donne à chaque personnage une échelle de taille : à toute autre
+> échelle, l'accroche n'était jamais tentée. Le mod lit maintenant la demi-largeur réelle du corps (accroche et sortie).
+> Banc `REBORN_MUR_ECHELLE=0.9` sans le correctif : aucune accroche ; avec : comme à l'échelle 1.
 
 1. Personnage **sans** la capacité : en course de chakra contre un mur, rien ne se passe.
 2. `/sa unlock <perso> marche_mur` (et `naruto_run` si la course n'est pas débloquée). Hors `/modestaff`, en survie, sans
