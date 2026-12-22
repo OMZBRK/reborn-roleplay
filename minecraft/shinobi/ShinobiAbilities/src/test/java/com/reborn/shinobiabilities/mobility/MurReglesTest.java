@@ -1208,7 +1208,7 @@ class MurReglesTest {
         assertEquals(0.03, d.pct(AllureMur.IMMOBILE), D);
         assertEquals(0.1, d.pct(AllureMur.MARCHE), D);
         assertEquals(0.2, d.pct(AllureMur.COURSE), D);
-        assertTrue(d.lacheAuCoup());
+        assertFalse(d.lacheAuCoup(), "combat au mur : un M1 ne fait pas tomber");
         assertEquals(1.3, d.tolerance(), D);
         assertEquals(d, d.bornes(), "les défauts sont déjà dans les bornes");
         Reglages fous = new Reglages(true, false, -1, 2, -0.5, 0.1, 0.2, false, 0.5).bornes();
@@ -1244,7 +1244,7 @@ class MurReglesTest {
         assertEquals(d.pctImmobile(), nombre(pct, "immobile"), D);
         assertEquals(d.pctMarche(), nombre(pct, "marche"), D);
         assertEquals(d.pctCourse(), nombre(pct, "course"), D);
-        assertEquals(d.lacheAuCoup(), mur.get("lache-au-coup"));
+        assertEquals(d.lacheAuCoup(), mur.get("coup-fait-tomber"));
         assertEquals(d.tolerance(), nombre(mur, "tolerance-vitesse"), D);
         assertEquals(d.bondVitesse(), nombre(mur, "bond-vitesse"), D);
         assertEquals(d.bondPct(), nombre(mur, "bond-chakra-pourcent"), D);
@@ -1511,9 +1511,9 @@ class MurReglesTest {
 
     @Test
     void permisAvecLeBond() {
-        assertEquals("{\"v\":1,\"t\":\"permis\",\"on\":true,\"vm\":3.2,\"vc\":5.6,\"ce\":1,\"vb\":16.0,\"br\":20}",
+        assertEquals("{\"v\":1,\"t\":\"permis\",\"on\":true,\"vm\":3.2,\"vc\":5.6,\"ce\":1,\"vb\":16.0,\"br\":20,\"sa\":1}",
                 texte(MurRegles.permis(Permis.accorde(3.2, 5.6, true, 16, 20))));
-        assertEquals("{\"v\":1,\"t\":\"permis\",\"on\":true,\"vm\":3.2,\"vc\":5.6,\"ce\":0,\"d\":1,\"vb\":16.0,\"br\":20}",
+        assertEquals("{\"v\":1,\"t\":\"permis\",\"on\":true,\"vm\":3.2,\"vc\":5.6,\"ce\":0,\"d\":1,\"vb\":16.0,\"br\":20,\"sa\":1}",
                 texte(MurRegles.permis(Permis.force(3.2, 5.6, 16, 20))));
         assertEquals(texte(MurRegles.permis(Permis.accorde(3.2, 5.6, true))), texte(MurRegles.permis(Permis.accorde(3.2, 5.6, true, 0, 20))),
                 "bond fermé : vb et br sont omis (le mod garde Espace pour quitter le mur)");
@@ -1529,7 +1529,7 @@ class MurReglesTest {
         assertEquals(MurRegles.BOND_VITESSE, d.bondVitesse(), D);
         assertEquals(0.3, d.bondPct(), D);
         assertEquals(20, d.bondRecharge());
-        assertEquals(d, new Reglages(true, true, 3.2, 5.6, 0.03, 0.1, 0.2, true, 1.3), "l'ancienne forme prend les défauts du bond");
+        assertEquals(d, new Reglages(true, true, 3.2, 5.6, 0.03, 0.1, 0.2, false, 1.3), "l'ancienne forme prend les défauts du bond");
         Reglages ferme = new Reglages(true, true, 3.2, 5.6, 0.03, 0.1, 0.2, true, 1.3, -1, -2, -3).bornes();
         assertEquals(0, ferme.bondVitesse(), D, "0 ou moins : le bond est fermé");
         assertEquals(0, ferme.bondPct(), D);
@@ -1549,5 +1549,20 @@ class MurReglesTest {
         assertTrue(l.contains("Bonds depuis le mur acceptés : 3"), l.toString());
         assertTrue(l.contains("Bonds depuis le mur refusés : 1"));
         for (String ligne : l) assertTrue(ligne.length() <= 64, "ligne trop longue pour le tchat : " + ligne);
+    }
+
+    @Test
+    void enchainementEtPetitSaut() {
+        assertEquals("{\"v\":1,\"t\":\"permis\",\"on\":true,\"vm\":3.2,\"vc\":5.6,\"ce\":1,\"vb\":16.0,\"br\":20,\"bc\":3,\"sa\":1}",
+                texte(MurRegles.permis(Permis.accorde(3.2, 5.6, true, 16, 20).enchaine(3))));
+        assertEquals(20, Permis.accorde(3.2, 5.6, true, 16, 20).enchaine(50).bc(), "jamais plus que la recharge");
+        assertEquals(MurRegles.BOND_ENCHAINE, Reglages.DEFAUT.bondEnchaine());
+        Demande d = MurRegles.lire("{\"v\":1,\"a\":\"saut\",\"n\":9}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(Action.SAUT, d.action());
+        // un mur plein occupe la colonne z = 0 ; P saute jusqu'à 2,15 de sa face sud (z = 1)
+        MurRegles.LecteurBlocs mur = (x, y, z) -> z == 0 ? List.of(new double[] {0, 0, 0, 1, 1, 1}) : List.of();
+        assertTrue(MurRegles.murEnSaut(mur, 0.5, 5, 3.15, Face.S), "au plus haut du saut");
+        assertFalse(MurRegles.murDeMarche(mur, 0.5, 5, 3.15, Face.S, false), "hors du saut : trop loin");
+        assertFalse(MurRegles.murEnSaut(mur, 0.5, 5, 4.5, Face.S), "l'écart reste borné");
     }
 }

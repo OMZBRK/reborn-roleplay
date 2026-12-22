@@ -154,20 +154,21 @@ public final class MarcheMur {
                 c.getDouble(pct + "immobile", d.pctImmobile()),
                 c.getDouble(pct + "marche", d.pctMarche()),
                 c.getDouble(pct + "course", d.pctCourse()),
-                c.getBoolean(k + "lache-au-coup", d.lacheAuCoup()),
+                c.getBoolean(k + "coup-fait-tomber", d.lacheAuCoup()),
                 c.getDouble(k + "tolerance-vitesse", d.tolerance()),
                 c.getDouble(k + "bond-vitesse", d.bondVitesse()),
                 c.getDouble(k + "bond-chakra-pourcent", d.bondPct()),
-                c.getInt(k + "bond-recharge-ticks", d.bondRecharge())).bornes();
+                c.getInt(k + "bond-recharge-ticks", d.bondRecharge()),
+                c.getInt(k + "bond-enchaine-ticks", d.bondEnchaine())).bornes();
     }
 
     /** Le permis forcé du staff, aux vitesses de la config. */
     Permis permisForce() {
         Reglages r = reglages();
-        return Permis.force(r.vitesseMarche(), r.vitesseCourse(), r.bondVitesse(), r.bondRecharge());
+        return Permis.force(r.vitesseMarche(), r.vitesseCourse(), r.bondVitesse(), r.bondRecharge()).enchaine(r.bondEnchaine());
     }
 
-    /** Un coup reçu fait-il lâcher ({@code lache-au-coup}) ? */
+    /** Un coup reçu fait-il lâcher ({@code coup-fait-tomber}) ? */
     boolean lacheAuCoup() {
         return reglages().lacheAuCoup();
     }
@@ -210,7 +211,7 @@ public final class MarcheMur {
             repriseBond.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
         }
         Reglages r = reglages();
-        Permis force = Permis.force(r.vitesseMarche(), r.vitesseCourse(), r.bondVitesse(), r.bondRecharge());
+        Permis force = permisForce();
         if (!force.equals(dernierForce)) {
             dernierForce = force;
             mur.renvoyerForce(force);
@@ -229,7 +230,7 @@ public final class MarcheMur {
         String refus = raison(p, r);
         Permis voulu = refus != null ? Permis.retire(refus)
                 : Permis.accorde(r.vitesseMarche(), charge(id) ? r.vitesseMarche() : r.vitesseCourse(), r.courseExigee(),
-                        r.bondVitesse(), r.bondRecharge());
+                        r.bondVitesse(), r.bondRecharge()).enchaine(r.bondEnchaine());
         Permis avant = dernier.get(id);
         if (Objects.equals(avant, voulu)) return;
         // jamais eu de permis : le mod n'en a pas, rien à lui dire
@@ -262,7 +263,10 @@ public final class MarcheMur {
         EtatService etats = EtatService.get();
         if (etats != null) {
             Verdict v = etats.verifier(id, Capacite.MOBILITE);
-            if (v != null && !v.ok()) return v.refus() != null ? v.refus() : R_ETAT;
+            // la garde ne retire pas le permis : elle se tient au mur (combat au mur, 22/12)
+            if (v != null && !v.ok() && etats.etat(id).controle() != com.reborn.shinobicore.api.etat.Controle.GARDE) {
+                return v.refus() != null ? v.refus() : R_ETAT;
+            }
         } else if (core.ko() != null && core.ko().mobilityDenial(id) != null) {
             return core.ko().mobilityDenial(id);
         }
@@ -329,6 +333,12 @@ public final class MarcheMur {
         }
         repriseBond.put(id, maintenant + r.bondRecharge());
         return null;
+    }
+
+    /** Raccroche acceptée en plein bond : le bond suivant n'attend plus que l'enchaînement court (mur à mur, 22/12). */
+    void raccroche(Player p) {
+        int bientot = Bukkit.getCurrentTick() + reglages().bondEnchaine();
+        repriseBond.computeIfPresent(p.getUniqueId(), (id, reprise) -> Math.min(reprise, bientot));
     }
 
     /**

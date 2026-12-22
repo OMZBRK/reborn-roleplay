@@ -146,8 +146,9 @@ mobility:
       immobile: 0.03
       marche: 0.1
       course: 0.2
-    # Un coup reçu (autre entité ou projectile) fait lâcher. Jamais sous le permis forcé du staff.
-    lache-au-coup: true
+    # Combat au mur (22/12, remplace lache-au-coup) : false = les M1 ne font plus tomber, seul le coup final (étourdi) projette hors du mur.
+    # true = tout coup reçu (autre entité ou projectile) fait lâcher. Jamais sous le permis forcé du staff.
+    coup-fait-tomber: false
     # Budget de vitesse : distance sur 5 ticks au plus égale à la vitesse permise multipliée par ce facteur (plus un
     # virage en cours). 3 dépassements de suite : on lâche, une ligne au journal staff.
     tolerance-vitesse: 1.3
@@ -158,6 +159,8 @@ mobility:
     bond-chakra-pourcent: 0.3
     # Recharge entre deux bonds, en ticks (envoyée au mod : br).
     bond-recharge-ticks: 20
+    # Mur à mur : ticks entre une raccroche et le bond suivant (envoyés au mod : bc).
+    bond-enchaine-ticks: 3
 
   # Air-control (reworked §4.1): momentum-aware steering that is ALWAYS
   # available while airborne; the leap window only RAISES the cap. Never brakes

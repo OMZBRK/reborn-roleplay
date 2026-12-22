@@ -493,7 +493,7 @@ et plafonnait à 33 blocs de haut.
   paroi, qui s'efface en 0,6 s, et le **son de pas du bloc du mur**. À l'accroche, le même son, plus fort. Sous 5 % de chakra,
   son propre cercle passe au **vermillon** ; les autres marcheurs restent bleus. Cercles jusqu'à 56 blocs de la caméra, sons
   jusqu'à 16. À l'arrêt, une pose d'attente, genoux un peu fléchis (provisoire).
-- **HUD** : avec le bond ouvert (20/12), deux rappels de touches, « Quitter le mur [X] » et « Bondir [Espace] » ; sans bond
+- **HUD** : avec le bond ouvert (20/12), deux rappels de touches, « Quitter le mur [X] » et « Sauter, tenir : bondir [Espace] » (22/12, 0.4.213) ; sans bond
   (serveur qui n'envoie pas `vb`), une seule ligne, « Quitter le mur [Espace] ». « Arrêter la course » s'y cache : au mur, X
   lâche la paroi. Le filet de chakra baisse sans ouvrir le bloc des vitals. La **concentration** se ferme et reste refusée
   au mur.
@@ -523,7 +523,16 @@ et plafonnait à 33 blocs de haut.
 - **Voulues** : la touche de course de chakra (X), **Quitter le mur** sans élan ; le sommet (on continue sur le toit avec
   l'élan du dernier pas) et le pied du mur. Espace quitte le mur seulement si le serveur n'ouvre pas le bond (pas de `vb`
   dans le permis : plugin d'avant le 20/12, ou `bond-vitesse: 0`).
-- **Bondir** (Espace, 20/12) : le corps part **vers la direction regardée**, à **16 blocs/s**, avec toujours au moins 35 %
+- **Sauter** (Espace **bref**, 22/12) : un petit saut sur la paroi (1,1 bloc, 0,6 s), la marche continue dessous ; de quoi
+  esquiver un coup. On retombe sur le mur. Gratuit.
+- **Mur à mur** (Espace **tenue** 0,2 s, 22/12) : le petit saut devient un bond **réglé pour finir collé au mur d'en face**.
+  Les touches choisissent où : Z et une direction décalent l'arrivée de 3 blocs (5 en course), sans touche on arrive en face,
+  un peu plus haut ; regarder franchement un mur le choisit. Un cercle bleu marque le point d'arrivée. Sans mur à 9 blocs,
+  c'est le bond libre ci-dessous. À l'arrivée : bascule en 0,15 s, élan gardé, et **un simple appui repart** (même pressé un
+  peu trop tôt, en vol) ; garder Espace enchaîne tout seul. Chaque bond de la série va 5 % plus vite (20 % au plus).
+  **Caméra** : elle reste droite toute la série, avant = là où l'on regarde ; elle se recouche sur la paroi 1,5 s après le
+  dernier bond.
+- **Bond libre** (20/12) : le corps part **vers la direction regardée**, à **16 blocs/s**, avec toujours au moins 35 %
   de la direction vers l'extérieur du mur et une hauteur bornée. En vol : gravité et frottement du saut chargé, **aucune
   poussée des touches**. Le vol s'arrête au sol, dans l'eau, sur un coup reçu, sous une autre force ou après 2 s (40 ticks).
   Chaque bond coûte 0,3 % de la réserve ; un nouvel Espace est ignoré pendant la recharge d'une seconde (20 ticks) et l'on
@@ -533,12 +542,14 @@ et plafonnait à 33 blocs de haut.
   exigée (d'une ruelle, on rebondit de mur en mur). Pendant le bond (2 s au plus, fermé au sol), le double saut, le saut
   mural, l'escalade et le pilotage en l'air restent coupés. Un bond vers le vide finit en chute ordinaire.
 - **Par le serveur**, raison en rouge dans la barre d'action : chakra vide, plus de mur plein derrière soi, état qui refuse
-  la mobilité (étourdi, douleur, ATA, porteur, menotté, en garde, surchargé, faim à 0 %, mode staff…), capacité retirée ou
+  la mobilité (étourdi, douleur, ATA, porteur, menotté, surchargé, faim à 0 %, mode staff…), capacité retirée ou
   désactivée, déplacement trop rapide. Si la même cause arrête aussi la course, seule la raison du mur s'affiche.
-- **Coup reçu** : le dégât d'une autre entité, ou d'un projectile qu'elle a lancé, fait tomber. Ni le feu, ni la faim, ni sa
-  propre flèche. Un coup paré (dégât annulé) non plus. Tout dégât coupe déjà la course de chakra pour 30 s : après un coup
+- **Combat au mur** (22/12) : on y frappe (M1, combo, arme) et on y **garde** (immobile, sans tomber). Un M1 reçu **ne fait
+  plus tomber** et ne pousse plus ; le **coup final** du combo, une parade réussie ou une garde brisée étourdissent, et là on
+  tombe (le coup final éjecte hors de la paroi). Le mod aide un peu la visée quand un corps couché est à portée et presque
+  dans le viseur (30°). `coup-fait-tomber: true` rend l'ancienne règle. Tout dégât coupe déjà la course de chakra pour 30 s : après un coup
   reçu en course, pas de retour au mur avant ce délai.
-- **Sans message du mur** : coup reçu, KO, mort, téléportation, changement de monde, de personnage ou de mode de jeu.
+- **Sans message du mur** : KO, mort, téléportation, changement de monde, de personnage ou de mode de jeu.
 - **Trop vite** : trois mesures de suite au-delà de la vitesse permise (marge de 30 %) font lâcher, refusent l'accroche
   pendant 5 s et laissent une ligne au journal du staff (`MUR_TROP_VITE`). C'est un garde-fou contre un client modifié : un
   joueur normal ne doit jamais le voir.
@@ -555,17 +566,23 @@ et plafonnait à 33 blocs de haut.
 | `course-exigee` | `true` | Course de chakra active pour s'accrocher, pas pour rester au mur |
 | `vitesse-marche` / `vitesse-course` | `3.2` / `5.6` | Blocs par seconde, envoyées au mod ; bornées de 0,5 à 20, la course jamais sous la marche |
 | `chakra-pourcent-par-seconde.immobile` / `marche` / `course` | `0.03` / `0.1` / `0.2` | Part de la réserve par seconde, en % |
-| `lache-au-coup` | `true` | Un coup reçu fait tomber |
+| `coup-fait-tomber` | `false` | `true` : tout coup reçu fait tomber (22/12 ; remplace `lache-au-coup`, qui n'est plus lu) |
 | `tolerance-vitesse` | `1.3` | Marge du contrôle de vitesse (au moins 1) |
 | `bond-vitesse` | `16.0` | Vitesse du bond depuis le mur, blocs par seconde, envoyée au mod ; `0` ferme le bond (Espace quitte alors le mur), sinon bornée de 4 à 40 (20/12) |
 | `bond-chakra-pourcent` | `0.3` | Part de la réserve payée par bond, en % (le permis forcé du staff ne paie pas) |
 | `bond-recharge-ticks` | `20` | Ticks entre deux bonds, envoyés au mod |
+| `bond-enchaine-ticks` | `3` | Mur à mur : ticks entre une raccroche et le bond suivant, envoyés au mod (22/12) |
 
 Dans le code, pas dans la config : la reprise à 1 % de la réserve (partagée avec la marche sur l'eau), le seuil d'immobilité,
 les trois dépassements et la pause de 5 s ; pour le bond, la fenêtre de 40 ticks, les 2 ticks au mur exigés et la part de 0,2
 au moins vers l'air.
 
 ### 13.5 Ce qui est vérifié, ce qui ne l'est pas
+
+**22/12 (0.4.213)** : petit saut, mur à mur, garde et aide au M1 passés au banc solo, serveur simulé (`REBORN_MUR_SPIKE=1`, 231
+contrôles sans échec ; `parcours` aussi à l'échelle 0,9). **Pas encore vérifié** : avec le vrai serveur, sa latence, et deux
+comptes (dégâts des M1 au mur, éjection par le coup final). Connu : pas de guidage vers un mur dans le même plan de l'autre
+côté d'un vide (bond libre) ; le banc n'est fiable qu'à une cadence normale (à 15 i/s, 8 contrôles de délai échouent).
 
 - **En jeu, sur le vrai serveur** : C0 (24/11) et C1a (27/11), sous `/murtest on`. Rien de C1b.
 - **Banc `REBORN_MUR_SPIKE=1`** (08/12, monde solo, serveur **simulé** au format du canal) : deux passes de suite à « FIN (0
@@ -640,12 +657,11 @@ au moins vers l'air.
 3. Pousser contre un mur **sans** courir : rien. Lancer la course (X), pousser : la bascule part **tout de suite**, sans
    à-coup, l'élan de la course gardé ; un son de pas, un cercle bleu.
 4. S'arrêter, marcher, courir au mur : on y reste ; départ et arrêt en douceur (rampe), arrêt net au bord. Un cercle et un son
-   à chaque pas. En bas à droite : « Quitter le mur [X] » et « Bondir [Espace] » ; « Arrêter la course » n'y est plus.
+   à chaque pas. En bas à droite : « Quitter le mur [X] » et « Sauter, tenir : bondir [Espace] » ; « Arrêter la course » n'y est plus.
 5. Descendre : on descend **tête la première**. À l'arrêt, tourner la caméra derrière soi : le corps suit au-delà de 50°, la
    tête ne se retourne pas en visant droit vers le haut ou le bas. Un quart de tour de vue aux coins dure environ 0,5 s.
-6. **Bond** : Espace en visant le large, on part vers la visée ; Z Q S D sans effet en vol. Dans une ruelle de 3 à 5 blocs,
-   Espace vers le mur d'en face : **raccroche** aussitôt, puis rebondir de mur en mur. Espace répété très vite : le second
-   appui pendant la recharge (1 s) est ignoré, on reste au mur. Bond vers le vide : chute ordinaire. Chakra en baisse
+6. **Saut et mur à mur** : Espace bref, petit saut, on retombe sur le mur. Dans une ruelle de 3 à 8 blocs, Espace tenue : on
+   arrive collé au mur d'en face ; taper Espace à chaque arrivée, puis la garder tenue : la série continue. Bond vers le vide : chute ordinaire. Chakra en baisse
    d'environ 0,3 % par bond. Au sommet en marchant : on continue sur le toit sans s'arrêter.
 7. Une minute de course au mur : chakra en baisse d'environ 12 %, bloc des vitals fermé, satiété presque inchangée.
 8. Chakra presque vide : cercles vermillon sous 5 %. À sec : on tombe, « Plus de chakra. » en rouge, **pas de KO**. Nouvelle
@@ -654,8 +670,8 @@ au moins vers l'air.
 10. X : on lâche sans élan. Y (concentration) au mur : refusé.
 11. Sacoche entre 100 et 115 % : au mur, la touche de sprint ne va pas plus vite que la marche.
 12. **Deux comptes** : l'autre voit le corps couché et tourner aux angles, descendre tête la première, les bonds et les
-    raccroches, les cercles bleus, et entend les pas de près. Il frappe le marcheur : celui-ci tombe. Même chose avec une
-    flèche.
+    raccroches, les cercles bleus, et entend les pas de près. Il frappe le marcheur : trois M1 sans tomber, le coup
+    final l'éjecte. Le marcheur garde (C) au mur, puis rend les coups.
 13. **À l'oreille** : volume des pas en marche, en course et à l'accroche, sur pierre, bois et laine.
 14. Marche sur l'eau jusqu'au chakra vide (§10) : on tombe à l'eau, pas de KO.
 15. `/murtest bilan` après une série de bonds : « Bonds depuis le mur acceptés » monte, « refusés » reste à 0.

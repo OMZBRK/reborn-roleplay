@@ -157,7 +157,7 @@ import java.util.logging.Level;
  * {@code reborn_bond} (le saut chargé), que {@link #corpsPris} refuse.
  *
  * <h2>Retrait</h2>
- * Permis retiré, coup reçu ({@code lache-au-coup}, jamais sous le permis forcé), chakra vide, budget de vitesse dépassé,
+ * Permis retiré, coup reçu ({@code coup-fait-tomber}, jamais sous le permis forcé), chakra vide, budget de vitesse dépassé,
  * déconnexion, mort, KO, changement de monde, téléportation, changement de personnage, changement de mode de jeu, arrêt
  * du plugin : pose, gravité et métadonnée sont retirées, l'état {@code "-"} part aux voisins. <b>Au KO</b>, on lâche à
  * {@link KoEnterEvent} (priorité la plus basse), donc avant que le KO ne pose sa propre pose de nage ; passé ce point la
@@ -214,6 +214,8 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
 
         /** Raccroche en plein bond : les premiers contrôles de vitesse comptent les positions de vol reçues en retard. */
         boolean depuisBond;
+        /** Petit saut sur la paroi : l'écart au mur est permis jusqu'à ce tick de marche. */
+        int finSaut;
 
         Marche(Face face) { this.tenue = new Tenue(face); }
 
@@ -480,6 +482,10 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
             }
             // sans permis, la garde ci-dessus ne laisse passer que l'attente du compte : bondir répond alors par un refus
             case BOND -> bondir(p, d);
+            case SAUT -> {
+                // le petit saut sur la paroi (Espace bref) : le mod le joue seul, le serveur tolère l'écart le temps qu'il dure
+                if (m != null && m.ticks >= m.finSaut - MurRegles.SAUT_TICKS / 2) m.finSaut = m.ticks + MurRegles.SAUT_TICKS;
+            }
         }
     }
 
@@ -603,13 +609,17 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         }
         if (m != null) {
             m.tenue.poser(face);
+            marquer(p, face);
             diffuser(p, face, n);
             return;
         }
         if (bond != null) fermerBond(id);
         accrocher(p, face, c, n);
         Marche neuve = marches.get(id);
-        if (neuve != null && bond != null) neuve.depuisBond = true;
+        if (neuve != null && bond != null) {
+            neuve.depuisBond = true;
+            marche.raccroche(p);
+        }
     }
 
     /**
@@ -645,6 +655,7 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         }
         c.faces++;
         m.tenue.tourner(face, virage.arete(), m.ticks);
+        marquer(p, face);
         diffuser(p, face, n);
     }
 
@@ -697,6 +708,8 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         if (etats != null) {
             Verdict v = etats.verifier(id, Capacite.MOBILITE);
             if (v == null || v.ok()) return null;
+            // combat au mur (22/12) : la garde se tient sur la paroi, elle ne fait pas tomber
+            if (marches.containsKey(id) && etats.etat(id).controle() == com.reborn.shinobicore.api.etat.Controle.GARDE) return null;
             return v.refus() != null ? v.refus() : "Ton état ne permet pas la mobilité.";
         }
         return core.ko() != null ? core.ko().mobilityDenial(id) : null;
@@ -726,6 +739,7 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
      */
     private boolean tientLaParoi(Player p, Marche m) {
         Location l = p.getLocation();
+        if (m.ticks <= m.finSaut && MurRegles.murEnSaut(lecteur(l.getWorld()), l.getX(), l.getY(), l.getZ(), m.face())) return true;
         return m.tenue.tient(lecteur(l.getWorld()), l.getX(), l.getY(), l.getZ(), m.ticks, m.ticks <= TICKS_BASCULE);
     }
 
@@ -744,6 +758,11 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
 
     /* ================================================================ au mur */
 
+    /** La métadonnée du mur porte la lettre de la face : ShinobiCombat projette hors de la paroi au coup final. */
+    private void marquer(Player p, Face face) {
+        p.setMetadata(META_MUR, new FixedMetadataValue(plugin, face.name()));
+    }
+
     private void accrocher(Player p, Face face, Compteurs c, Integer n) {
         UUID id = p.getUniqueId();
         // ce qui tenait encore le corps dans la Voie du Chakra s'efface : agrippement, onde au sol, dash
@@ -752,7 +771,7 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
         mobility.dash().clear(p);
         marches.put(id, new Marche(face));
         marcheurs = marches.size();
-        p.setMetadata(META_MUR, new FixedMetadataValue(plugin, true));
+        marquer(p, face);
         marche.debut(p, forces.contains(id));
         if (c.attendCompte) {
             c.sansCompte++;
@@ -813,7 +832,8 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
                 if (fin == null && !tientLaParoi(p, m)) fin = "Plus de mur plein derrière toi.";
                 if (fin == null) {
                     double extra = m.tenue.virageEnCours(m.ticks)
-                            + (m.depuisBond && m.ticks <= TICKS_BASCULE ? MurRegles.longueurBond(marche.vitesseBond()) : 0.0);
+                            + (m.depuisBond && m.ticks <= TICKS_BASCULE ? MurRegles.longueurBond(marche.vitesseBond()) : 0.0)
+                            + (m.ticks <= m.finSaut ? MurRegles.SAUT_CHEMIN : 0.0);
                     fin = marche.controler(p, m.ticks, m.ticks <= TICKS_BASCULE, extra, forces.contains(id), compteurs(id));
                     parLaMobilite = fin != null;
                 }
@@ -1086,7 +1106,7 @@ public final class MurTest implements Listener, CommandExecutor, TabCompleter, P
     /**
      * Tout dégât réellement appliqué au marcheur, techniques comprises (la chute n'en est pas un) : compté pour
      * l'essai 6. Un <b>coup reçu</b> (dégât d'une autre entité, ou d'un projectile qu'elle a lancé) fait lâcher si
-     * {@code lache-au-coup} est vrai, sauf sous le permis forcé du staff (l'essai 5 reste possible). La faim, le feu ou
+     * {@code coup-fait-tomber} est vrai, sauf sous le permis forcé du staff (l'essai 5 reste possible). La faim, le feu ou
      * un cactus ne font pas lâcher. Le comptage et le lâcher sont dans le même écouteur : l'ordre est sûr.
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

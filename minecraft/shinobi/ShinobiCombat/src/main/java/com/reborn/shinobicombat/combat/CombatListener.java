@@ -721,7 +721,31 @@ public final class CombatListener implements Listener, PluginMessageListener {
         }
         dir.normalize().multiply(horizontal);
         dir.setY(vertical);
+        Vector mur = normaleDuMur(victim);
+        // au mur (22/12), les petits coups ne poussent pas (le corps tient à la paroi) ; le coup final l'en arrache
+        if (mur != null) {
+            if (horizontal < PARRY_ATTACKER_KB) return;
+            dir.multiply(0.35).add(mur.multiply(horizontal * 0.8)).setY(Math.min(vertical, 0.25));
+        }
         victim.setVelocity(dir);
+    }
+
+    /**
+     * La normale (vers l'air) de la paroi où marche cette victime, ou null : ShinobiAbilities pose la lettre de la face
+     * en métadonnée {@code reborn_mur} le temps de la marche sur les murs.
+     */
+    private static Vector normaleDuMur(LivingEntity e) {
+        if (!(e instanceof Player) || !e.hasMetadata("reborn_mur")) return null;
+        for (var m : e.getMetadata("reborn_mur")) {
+            switch (m.asString()) {
+                case "N": return new Vector(0, 0, -1);
+                case "S": return new Vector(0, 0, 1);
+                case "E": return new Vector(1, 0, 0);
+                case "W": return new Vector(-1, 0, 0);
+                default: break;
+            }
+        }
+        return null;
     }
 
     /**

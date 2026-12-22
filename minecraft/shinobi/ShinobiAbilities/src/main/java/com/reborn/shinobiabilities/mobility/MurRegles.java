@@ -133,7 +133,7 @@ public final class MurRegles {
     /* ================================================================ protocole, C → S */
 
     public enum Action {
-        ACCROCHE("accroche"), FACE("face"), LACHE("lache"), BOND("bond");
+        ACCROCHE("accroche"), FACE("face"), LACHE("lache"), BOND("bond"), SAUT("saut");
 
         /** Le mot du protocole : champ {@code a} d'une demande, et d'un refus. */
         public final String code;
@@ -179,6 +179,7 @@ public final class MurRegles {
                 case "accroche" -> avecFace(Action.ACCROCHE, o, n);
                 case "face" -> avecFace(Action.FACE, o, n);
                 case "lache" -> new Demande(Action.LACHE, null, corrections(o), n);
+                case "saut" -> new Demande(Action.SAUT, null, 0, n);
                 case "bond" -> {
                     Direction d = direction(o.get("d"));
                     yield d == null ? null : new Demande(Action.BOND, Face.de(texte(o, "f")), corrections(o), n, d);
@@ -256,6 +257,9 @@ public final class MurRegles {
             if (p.diag()) o.addProperty("d", 1);
             if (p.vb() > 0) o.addProperty("vb", p.vb());
             if (p.vb() > 0) o.addProperty("br", p.br());
+            // mur à mur (22/12) : recharge courte après une raccroche, et le petit saut sur la paroi (Espace bref)
+            if (p.vb() > 0 && p.bc() < p.br()) o.addProperty("bc", p.bc());
+            if (p.vb() > 0) o.addProperty("sa", 1);
         } else if (p.r() != null) {
             o.addProperty("r", p.r());
         }
@@ -699,19 +703,29 @@ public final class MurRegles {
      * @param bondVitesse    vitesse du bond depuis le mur (blocs par seconde), envoyée au mod ({@code vb}) ; 0 le ferme
      * @param bondPct        part de la réserve de chakra payée par un bond (0,3 = 0,3 %)
      * @param bondRecharge   ticks entre deux bonds
+     * @param bondEnchaine   ticks entre une raccroche et le bond suivant (mur à mur, 22/12), au plus {@code bondRecharge}
      */
     public record Reglages(boolean actif, boolean courseExigee, double vitesseMarche, double vitesseCourse,
                            double pctImmobile, double pctMarche, double pctCourse, boolean lacheAuCoup,
-                           double tolerance, double bondVitesse, double bondPct, int bondRecharge) {
+                           double tolerance, double bondVitesse, double bondPct, int bondRecharge,
+                           int bondEnchaine) {
 
-        public static final Reglages DEFAUT = new Reglages(true, true, 3.2, 5.6, 0.03, 0.1, 0.2, true, 1.3,
-                BOND_VITESSE, 0.3, 20);
+        public static final Reglages DEFAUT = new Reglages(true, true, 3.2, 5.6, 0.03, 0.1, 0.2, false, 1.3,
+                BOND_VITESSE, 0.3, 20, BOND_ENCHAINE);
 
         /** Les réglages d'avant le bond : celui-ci prend ses défauts. */
         public Reglages(boolean actif, boolean courseExigee, double vitesseMarche, double vitesseCourse,
                         double pctImmobile, double pctMarche, double pctCourse, boolean lacheAuCoup, double tolerance) {
             this(actif, courseExigee, vitesseMarche, vitesseCourse, pctImmobile, pctMarche, pctCourse, lacheAuCoup,
-                    tolerance, BOND_VITESSE, 0.3, 20);
+                    tolerance, BOND_VITESSE, 0.3, 20, BOND_ENCHAINE);
+        }
+
+        /** Les réglages d'avant le mur à mur : l'enchaînement prend son défaut. */
+        public Reglages(boolean actif, boolean courseExigee, double vitesseMarche, double vitesseCourse,
+                        double pctImmobile, double pctMarche, double pctCourse, boolean lacheAuCoup, double tolerance,
+                        double bondVitesse, double bondPct, int bondRecharge) {
+            this(actif, courseExigee, vitesseMarche, vitesseCourse, pctImmobile, pctMarche, pctCourse, lacheAuCoup,
+                    tolerance, bondVitesse, bondPct, bondRecharge, BOND_ENCHAINE);
         }
 
         /**
@@ -726,7 +740,7 @@ public final class MurRegles {
             double vb = bondVitesse <= 0 ? 0.0 : Math.clamp(bondVitesse, BOND_VITESSE_MIN, BOND_VITESSE_MAX);
             return new Reglages(actif, courseExigee, vm, vc, Math.max(0, pctImmobile), Math.max(0, pctMarche),
                     Math.max(0, pctCourse), lacheAuCoup, Math.max(1.0, tolerance), vb, Math.max(0, bondPct),
-                    Math.max(0, bondRecharge));
+                    Math.max(0, bondRecharge), Math.clamp(bondEnchaine, 0, Math.max(0, bondRecharge)));
         }
 
         /** Le débit de chakra de cette allure (part de la réserve, pour cent par seconde). */
@@ -746,10 +760,20 @@ public final class MurRegles {
      * quand il est accordé) ; {@code diag} : le permis forcé du staff ({@code /murtest on}) ; {@code vb} : la vitesse
      * du bond depuis le mur (0 : pas de bond) ; {@code br} : sa recharge en ticks.
      */
-    public record Permis(boolean on, double vm, double vc, boolean ce, String r, boolean diag, double vb, int br) {
+    public record Permis(boolean on, double vm, double vc, boolean ce, String r, boolean diag, double vb, int br, int bc) {
 
         public Permis(boolean on, double vm, double vc, boolean ce, String r, boolean diag) {
-            this(on, vm, vc, ce, r, diag, 0.0, 0);
+            this(on, vm, vc, ce, r, diag, 0.0, 0, 0);
+        }
+
+        /** Sans enchaînement : la recharge ordinaire partout. */
+        public Permis(boolean on, double vm, double vc, boolean ce, String r, boolean diag, double vb, int br) {
+            this(on, vm, vc, ce, r, diag, vb, br, br);
+        }
+
+        /** Le même permis, avec la recharge courte qui suit une raccroche ({@code bc}, ticks). */
+        public Permis enchaine(int bc) {
+            return new Permis(on, vm, vc, ce, r, diag, vb, br, Math.min(bc, br));
         }
 
         /** Accordé au personnage qui a débloqué la marche sur les murs, sans bond. */
@@ -784,6 +808,20 @@ public final class MurRegles {
     public static final double BOND_VITESSE = 16.0, BOND_VITESSE_MIN = 4.0, BOND_VITESSE_MAX = 40.0;
     /** Part de la direction d'un bond qui doit partir vers l'air, au moins (le mod en garantit 0,35). */
     public static final double BOND_AIR_MIN = 0.2;
+    /** Mur à mur (22/12) : ticks entre une raccroche acceptée et le bond suivant, par défaut. */
+    public static final int BOND_ENCHAINE = 3;
+    /**
+     * Petit saut sur la paroi (22/12, Espace bref) : ticks pendant lesquels le corps peut s'écarter du mur, écart permis
+     * en plus de {@link #PORTEE_MARCHE} (le saut du mod monte à 1,25), et chemin ajouté au budget d'une fenêtre de vitesse.
+     */
+    public static final int SAUT_TICKS = 18;
+    public static final double SAUT_ECART = 1.5, SAUT_CHEMIN = 1.6;
+
+    /** Le mur est-il derrière un marcheur en plein petit saut (l'écart du saut ajouté à la portée de la marche) ? */
+    public static boolean murEnSaut(LecteurBlocs blocs, double px, double py, double pz, Face face) {
+        return murDerriere(blocs, px, py + HAUTEUR_CUBE, pz, face, PORTEE_MARCHE + SAUT_ECART);
+    }
+
     /** Le bond n'est accepté qu'après tant de ticks au mur (la bascule du mod, latence comprise). */
     public static final int BOND_TICKS_MUR = 2;
     /** Fenêtre du bond (ticks) : la raccroche y est acceptée sans course, la mobilité du sol s'y retire. */

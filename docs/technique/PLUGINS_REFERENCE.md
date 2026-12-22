@@ -1988,7 +1988,7 @@ désormais, mais un ancien `all` ne l'a pas ajoutée.
 | Pour qui | Personnage éligible (ci-dessous) | Staff, pour soi ; prime sur l'automatique |
 | Course de chakra pour s'accrocher | Oui (`course-exigee`) | Non |
 | Chakra débité | Oui | Non |
-| Lâcher au coup reçu | Oui (`lache-au-coup`) | Non |
+| Lâcher au coup reçu | Non (`coup-fait-tomber`, 22/12) | Non |
 | Budget de vitesse | Oui | Oui |
 | Ligne de fin de marche au tchat | Non | Oui (`d` = 1) |
 
@@ -2088,7 +2088,16 @@ joueur est augmentée d'un tick de vol (`vb / 20`), et le budget de vitesse de d
 (`MurRegles.longueurBond`). Exemple : `porteeBond(16, 10, 1.3, 2)` ≈ 17,68 blocs.
 
 **Coup reçu** (C1b) : un `EntityDamageByEntityEvent` non annulé, d'une autre entité ou d'un projectile qu'elle a lancé, fait lâcher
-si `lache-au-coup`. Jamais sous le permis forcé (l'essai 5 reste possible).
+si `coup-fait-tomber` (faux par défaut depuis le 22/12, l'ancienne clé `lache-au-coup` n'est plus lue). Jamais sous le permis
+forcé. **Combat au mur** (22/12) : la métadonnée `reborn_mur` porte la **lettre de la face** ; `CombatListener.applyKnockback`
+(ShinobiCombat) y annule les petits reculs et projette le coup final le long de la normale. L'étourdi fait lâcher (il refuse
+`MOBILITE`) ; la garde non (`MurTest.refusEtat` et `MarcheMur.raison` l'exceptent).
+
+**Mur à mur et petit saut** (22/12). Le permis porte `bc` (ticks entre une raccroche `b` = 1 acceptée et le bond suivant,
+`bond-enchaine-ticks`, 3) et `sa` = 1 (gestes ouverts : sans lui, le mod garde Espace = bond immédiat). C → S
+`{"v":1,"a":"saut","n":15}` : pendant `SAUT_TICKS` = 18 ticks, la paroi est cherchée `SAUT_ECART` = 1,5 bloc plus loin
+(`MurRegles.murEnSaut`) et le budget de vitesse gagne `SAUT_CHEMIN` = 1,6. Aucune réponse. Le bond réglé reste un `bond`
+ordinaire : même contrôle de direction, de recharge, de chakra et de portée.
 
 **Changement de face jugé** (`MurRegles.jugerFace`, dans cet ordre) :
 1. Face demandée = face courante : simple accusé (`etat` avec `n` au joueur seul), rien n'est compté.
@@ -2177,11 +2186,12 @@ vérifie) :
 | `chakra-pourcent-par-seconde.immobile` | `0.03` | % de la réserve par seconde, 0 ou plus |
 | `chakra-pourcent-par-seconde.marche` | `0.1` | Idem |
 | `chakra-pourcent-par-seconde.course` | `0.2` | Idem ; sert aussi à la fenêtre payée à l'accroche |
-| `lache-au-coup` | `true` | Un coup reçu fait lâcher |
+| `coup-fait-tomber` | `false` | `true` : tout coup reçu fait lâcher (22/12, remplace `lache-au-coup`) |
 | `tolerance-vitesse` | `1.3` | Facteur du budget de vitesse, 1 ou plus ; sert aussi à la portée de la raccroche |
 | `bond-vitesse` | `16.0` | Vitesse du bond depuis le mur, blocs par seconde (`vb`) ; `0` ferme le bond, sinon de 4 à 40 (20/12) |
 | `bond-chakra-pourcent` | `0.3` | % de la réserve payé par bond, 0 ou plus (20/12) |
 | `bond-recharge-ticks` | `20` | Ticks entre deux bonds (`br`), 0 ou plus (20/12) |
+| `bond-enchaine-ticks` | `3` | Ticks entre une raccroche et le bond suivant (`bc`), au plus la recharge (22/12) |
 
 Le `config.yml` déjà présent sur le serveur n'est pas remplacé au déploiement : un bloc absent prend ces défauts. Pour régler, ajouter
 le bloc sous `mobility:`, puis `/sa reload` (pris en compte en 5 ticks, permis renvoyés).
