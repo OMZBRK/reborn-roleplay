@@ -105,7 +105,10 @@ proximité ; bon **modèle de code**). Où vit l'addon serveur : §11.
 
 - Objet **Nexo** `reborn:oreillette` (écouteur laqué cerclé de laiton, fil vers un micro à pince au col), portée dans
   l'emplacement **Boucle d'oreille**. Dans la sacoche, elle ne sert à rien.
-- **Chaque oreillette est unique** (numéro) et garde : **son escouade**, **le nom de son propriétaire d'origine**, son
+- **La mettre** (24/12) : **clic droit** avec l'oreillette en main, ou la glisser sur « Boucle d'oreille » (Sacoche, onglet
+  Cosmétique). Une boucle déjà portée revient au joueur ; un coffre ou une porte gardent leur clic droit.
+- **Chaque oreillette est unique** (numéro ; une copie faite en créatif en reçoit un nouveau quand elle rejoint une
+  escouade, 24/12) et garde : **son escouade**, **le nom de son propriétaire d'origine**, son
   état (**en marche / coupée**).
 - **C'est l'oreillette qui donne l'accès** à l'escouade (comme le Den Den Mushi garde ses données) : qui la porte entend
   et parle sur **son** escouade.
@@ -133,7 +136,7 @@ proximité ; bon **modèle de code**). Où vit l'addon serveur : §11.
 | Distance pour ajouter | 3 blocs, face à face |
 | Taille maximale | **8** membres |
 | Quitter | À tout moment, depuis l'écran de l'escouade |
-| Exclure | Le **créateur seul**, à distance (exclure un membre **ou une oreillette** précise : parade au vol) |
+| Exclure | Le **créateur seul**, à distance (exclure un membre **ou une oreillette** précise : parade au vol). Le membre exclu garde son oreillette, sans escouade : il peut en créer ou en rejoindre une autre aussitôt (24/12) |
 | Créateur qui quitte | Le **plus ancien** membre devient créateur |
 | Dissolution | Par le créateur ; automatique si l'escouade est vide, ou si **personne ne s'est connecté depuis 30 jours** |
 

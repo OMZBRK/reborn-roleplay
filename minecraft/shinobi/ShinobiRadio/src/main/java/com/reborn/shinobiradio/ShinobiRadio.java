@@ -12,8 +12,11 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.ServicesManager;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -177,6 +180,17 @@ public final class ShinobiRadio extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onEtat(EtatChangedEvent e) {
         aTerre.etat(e.player(), e.apres());
+    }
+
+    /** Clic droit avec une oreillette en main = la porter ; un coffre, une porte… gardent leur clic. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onUtiliser(PlayerInteractEvent e) {
+        if (radio == null || e.getHand() != EquipmentSlot.HAND) return;
+        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        if (!radio.estOreillette(e.getItem())) return;
+        if (e.getClickedBlock() != null && e.getClickedBlock().getType().isInteractable() && !e.getPlayer().isSneaking()) return;
+        e.setCancelled(true);
+        radio.porter(e.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

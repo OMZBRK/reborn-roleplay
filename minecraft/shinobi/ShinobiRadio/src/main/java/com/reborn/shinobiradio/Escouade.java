@@ -58,6 +58,17 @@ final class Escouade {
 
     boolean estCreateur(UUID perso) { return perso != null && perso.equals(createur); }
 
+    /**
+     * L'oreillette n° {@code numero} (de {@code proprio}), portée par {@code perso}, capte-t-elle encore l'escouade ?
+     * Un membre qui porte sa propre oreillette capte toujours : exclure une copie de même numéro (objet dupliqué en
+     * créatif) ne doit pas le couper, lui.
+     */
+    boolean capte(UUID perso, UUID proprio, int numero) {
+        if (!exclues.contains(numero)) return true;
+        Membre m = membre(perso);
+        return m != null && m.oreillette == numero && m.perso.equals(proprio);
+    }
+
     /** Membres, le créateur d'abord puis par ancienneté. */
     List<Membre> ordonnes() {
         List<Membre> l = new ArrayList<>(membres.values());

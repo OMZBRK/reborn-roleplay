@@ -222,7 +222,7 @@ final class Radio {
         Escouade canalE = null;
         if (info != null && info.liee() && !info.coupee()) {
             Escouade e = escouades.get(info.escouade());
-            if (e != null && !e.exclues.contains(info.numero())) canalE = e;
+            if (e != null && e.capte(c.id(), info.proprio(), info.numero())) canalE = e;
         }
         boolean koB = ko != null && ko.isKo(id);
         boolean aTerre = koB && ko.isDowned(id);
@@ -261,7 +261,8 @@ final class Radio {
         if (i == null) ore = "aucune";
         else if (i.coupee()) ore = "coupee";
         else if (!i.liee() || escouades.get(i.escouade()) == null) ore = "neuve";
-        else if (v.canal() == null) ore = "exclue";
+        // sorti de l'escouade avec sa propre oreillette : rien à réparer, il lui faut juste une escouade
+        else if (v.canal() == null) ore = v.membreDe() == null && v.c().id().equals(i.proprio()) ? "neuve" : "exclue";
         else ore = "ok";
         b.append(',').append(Canal.kv("ore", ore));
         if (i != null && i.numero() >= 0) b.append(",\"num\":").append(i.numero());
@@ -538,7 +539,7 @@ final class Radio {
     /** Lie l'oreillette portée par {@code p} à l'escouade et l'inscrit (ou la relie) ; renvoie le numéro. */
     private int lierEtAjouter(Escouade e, Player p, Vu v, UUID ajoutePar, long now) {
         Oreillettes.Info i = v.info();
-        int n = i.numero() >= 0 ? i.numero() : escouades.nouveauNumero();
+        int n = i.numero() >= 0 && !escouades.numeroPris(i.numero(), v.c().id()) ? i.numero() : escouades.nouveauNumero();
         ItemStack lie = oreillettes.lier(v.item(), n, e.id, v.c().id(), p.getUniqueId(), v.c().name());
         inv.poserCosmetique(p, cfg.emplacement, lie);
         Escouade.Membre m = e.membre(v.c().id());
@@ -609,6 +610,10 @@ final class Radio {
         journal.entree(Categorie.RADIO, "EXCLUSION").acteur(p).ciblePersonnage(m.compte, m.perso)
                 .detail("Escouade " + e.nom + (m.oreillette >= 0 ? " · oreillette n° " + m.oreillette + " exclue" : "")).ecrire();
         Player cp = m.compte == null ? null : Bukkit.getPlayer(m.compte);
+        Vu cv = cp == null ? null : vuFrais(cp);
+        if (cv != null && cv.c().id().equals(m.perso) && cv.info() != null && e.id.equals(cv.info().escouade())) {
+            inv.poserCosmetique(cp, cfg.emplacement, oreillettes.delier(cv.item()));
+        }
         if (cp != null) dire(cp, "info", "Exclu", "de l'escouade " + e.nom);
         dire(p, "info", m.nom + " exclu", null);
         maintenant();
@@ -657,6 +662,40 @@ final class Radio {
         Player p = Bukkit.getPlayerExact(cible);
         if (p != null) for (Escouade.Membre m : e.membres.values()) if (p.getUniqueId().equals(m.compte)) return m;
         return null;
+    }
+
+    /* ------------------------------------------------------------------ porter l'oreillette tenue en main */
+
+    /** Clic droit : l'objet tenu est-il une oreillette ? */
+    boolean estOreillette(ItemStack s) { return oreillettes.est(s); }
+
+    /**
+     * Clic droit avec l'oreillette en main : elle passe à l'oreille (emplacement Boucle d'oreille), comme en la
+     * glissant dans la Sacoche. La boucle qui s'y trouvait revient au joueur.
+     */
+    void porter(Player p) {
+        ItemStack main = p.getInventory().getItemInMainHand();
+        if (!oreillettes.est(main)) return;
+        Vu v = vuFrais(p);
+        String r = refusActeur(v);
+        if (r != null) { refus(p, r); return; }
+        String verrou = inv.lockReason(p);
+        if (verrou != null) { refus(p, "Impossible (" + verrou + ")."); return; }
+        if (v.info() != null) { refus(p, "Tu portes déjà une oreillette."); return; }
+        ItemStack une = main.clone();
+        une.setAmount(1);
+        ItemStack reste = main.clone();
+        reste.setAmount(main.getAmount() - 1);
+        p.getInventory().setItemInMainHand(reste.getAmount() > 0 ? reste : null);
+        ItemStack avant = inv.poserCosmetique(p, cfg.emplacement, une);
+        if (inv.cosmetique(p, cfg.emplacement) == null) {   // rien n'a été posé (personnage pas encore chargé)
+            p.getInventory().setItemInMainHand(main);
+            return;
+        }
+        if (avant != null) inv.give(p, avant);
+        v = vuFrais(p);
+        dire(p, "info", "Oreillette portée", v != null && v.canal() != null ? "escouade " + v.canal().nom : "aucune escouade");
+        maintenant();
     }
 
     /* ------------------------------------------------------------------ l'oreillette d'un joueur à terre */

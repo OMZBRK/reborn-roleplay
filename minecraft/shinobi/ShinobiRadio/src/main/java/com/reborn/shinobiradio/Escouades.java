@@ -44,6 +44,19 @@ final class Escouades {
         return e == null ? null : parId.get(e);
     }
 
+    /**
+     * Ce numéro est-il celui d'un autre personnage, toutes escouades confondues ? Vrai pour un objet copié (mode
+     * créatif) ; une oreillette prise à son propriétaire garde son numéro.
+     */
+    boolean numeroPris(int numero, UUID perso) {
+        for (Escouade e : parId.values()) {
+            for (Escouade.Membre m : e.membres.values()) {
+                if (m.oreillette == numero && !m.prise && !m.perso.equals(perso)) return true;
+            }
+        }
+        return false;
+    }
+
     int nouveauNumero() {
         sale = true;
         return prochainNumero++;
