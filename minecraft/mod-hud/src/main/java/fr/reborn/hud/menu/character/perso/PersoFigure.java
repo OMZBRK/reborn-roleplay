@@ -94,7 +94,8 @@ final class PersoFigure {
                 as.leftHandItemState.clear();
                 as.rightArmPose = HumanoidModel.ArmPose.EMPTY;
                 as.leftArmPose = HumanoidModel.ArmPose.EMPTY;
-                as.attackTime = 0f;
+                as.currentSwing = null;
+                as.swingAnimation = 0f;
             }
             Quaternionf cam = new Quaternionf().rotateX((float) Math.toRadians(SIGNE_TANGAGE * tangage));
             Quaternionf pose = new Quaternionf().rotateZ((float) Math.PI).mul(cam);

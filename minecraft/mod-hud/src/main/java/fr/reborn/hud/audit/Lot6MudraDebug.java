@@ -13,7 +13,6 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.util.Util;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -79,10 +78,10 @@ public final class Lot6MudraDebug {
         /* ---- touche et règles */
         pas(20, mc -> {
             InputConstants.Key k = KeyMappingHelper.getBoundKeyOf(HudKeybinds.MUDRAS);
-            verifie(HudKeybinds.MUDRAS.getDefaultKey().getValue() == GLFW.GLFW_KEY_U, "touche par défaut : U");
+            verifie(HudKeybinds.MUDRAS.getDefaultKey().getValue() == InputConstants.KEY_U, "touche par défaut : U");
             System.out.println("[mudra] touche liée : " + k.getName());
-            verifie(MudraClient.indexTouche(GLFW.GLFW_KEY_1) == 0 && MudraClient.indexTouche(GLFW.GLFW_KEY_0) == 9
-                && MudraClient.indexTouche(GLFW.GLFW_KEY_EQUAL) == 11 && MudraClient.indexTouche(GLFW.GLFW_KEY_A) == -1,
+            verifie(MudraClient.indexTouche(InputConstants.KEY_1) == 0 && MudraClient.indexTouche(InputConstants.KEY_0) == 9
+                && MudraClient.indexTouche(InputConstants.KEY_EQUALS) == 11 && MudraClient.indexTouche(InputConstants.KEY_A) == -1,
                 "rangée des chiffres : 12 touches, les autres ignorées");
             MudraClient.basculer();
             verifie(ouvertures == 0 && !MudraClient.ouverte(), "sans règles du serveur, la touche ne fait rien");
@@ -223,13 +222,13 @@ public final class Lot6MudraDebug {
 
         if (complet) {
         /* ---- 1366 × 768 */
-        pas(2, mc -> { mc.getWindow().setWindowed(1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
+        pas(2, mc -> { FenetreBanc.taille(mc, 1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
         pas(10, mc -> { h += 2500; MudraClient.basculer(); }, "ouverture");
         attendre(mc -> MudraClient.ouverte(), 40, "barre ouverte");
         pas(1, mc -> h += 800, "barre posée");
         pas(12, mc -> shot(mc, "mudra_768"), "capture");
         pas(1, mc -> MudraClient.fermer(), "fermeture");
-        pas(2, mc -> { mc.getWindow().setWindowed(1920, 1080); mc.resizeGui(); }, "fenêtre 1920 × 1080");
+        pas(2, mc -> { FenetreBanc.taille(mc, 1920, 1080); mc.resizeGui(); }, "fenêtre 1920 × 1080");
         }
 
         pas(10, mc -> {

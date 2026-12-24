@@ -12,7 +12,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /**
  * Scène de mort (KO-7). Un écran : le mort ne peut <b>absolument rien faire</b> (ni bouger, ni parler, ni ouvrir
@@ -198,7 +198,7 @@ public final class DeathScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
-        if (watchSince < 0 && asked && e.button() == 0) {
+        if (watchSince < 0 && asked && e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (in(yes, e.x(), e.y())) answer(true);
             else if (in(no, e.x(), e.y())) answer(false);
         }
@@ -218,7 +218,7 @@ public final class DeathScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
-        if (watchSince >= 0 && e.key() == GLFW.GLFW_KEY_ESCAPE) answer(false);
+        if (watchSince >= 0 && e.key() == InputConstants.KEY_ESCAPE) answer(false);
         return true;
     }
 

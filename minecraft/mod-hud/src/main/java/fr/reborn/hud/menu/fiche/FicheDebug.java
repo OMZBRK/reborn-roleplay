@@ -95,7 +95,7 @@ public final class FicheDebug {
         if (k == 0) {
             mc.setScreenAndShow(null);
             if (s.fw() > 0 && (mc.getWindow().getScreenWidth() != s.fw() || mc.getWindow().getScreenHeight() != s.fh())) {
-                mc.getWindow().setWindowed(s.fw(), s.fh());
+                fr.reborn.hud.audit.FenetreBanc.taille(mc, s.fw(), s.fh());
             }
             mc.options.guiScale().set(s.echelle());
             mc.resizeGui();

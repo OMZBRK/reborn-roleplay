@@ -1,6 +1,7 @@
 package fr.reborn.hud.audit;
 
 import com.google.gson.JsonObject;
+import fr.reborn.hud.keybind.Entrees;
 import fr.reborn.hud.combat.CombatState;
 import fr.reborn.hud.concentration.ModeConcentration;
 import fr.reborn.hud.interaction.InteractionMenus;
@@ -17,7 +18,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -180,7 +181,7 @@ public final class Lot4Debug {
         pas(2, mc -> mc.setScreenAndShow(null), "tchat fermé");
         pas(3, mc -> {
             verifie(ModeConcentration.actif() && InteractionMode.INSTANCE.isActive(), "tchat fermé : toujours concentré");
-            mc.setScreenAndShow(new net.minecraft.client.gui.screens.options.OptionsScreen(null, mc.options, true));
+            mc.setScreenAndShow(new net.minecraft.client.gui.screens.options.OptionsScreen(null, mc.options));
         }, "Paramètres ouverts");
         pas(3, mc -> {
             verifie(!ModeConcentration.actif() && "ECRAN".equals(ModeConcentration.derniereSortie()),
@@ -190,7 +191,7 @@ public final class Lot4Debug {
         }, "vérif");
         // Échap, par le vrai chemin du clavier : sortie, pas de pause
         pas(3, mc -> verifie(entre(), "entrée (avant Échap)"), "entrée");
-        pas(3, mc -> { touche(mc, GLFW.GLFW_KEY_ESCAPE, true); touche(mc, GLFW.GLFW_KEY_ESCAPE, false); }, "Échap");
+        pas(3, mc -> { touche(mc, InputConstants.KEY_ESCAPE, true); touche(mc, InputConstants.KEY_ESCAPE, false); }, "Échap");
         pas(3, mc -> {
             verifie(!ModeConcentration.actif() && "ECHAP".equals(ModeConcentration.derniereSortie())
                 && mc.gui.screen() == null, "Échap : sortie sans pause (écran : " + mc.gui.screen() + ")");
@@ -216,7 +217,7 @@ public final class Lot4Debug {
 
         // ───────── 1366 × 768
         pas(2, mc -> {
-            mc.getWindow().setWindowed(1366, 768);
+            FenetreBanc.taille(mc, 1366, 768);
             mc.resizeGui();
         }, "fenêtre 1366 × 768");
         serie("jour", "1366", false);
@@ -382,16 +383,15 @@ public final class Lot4Debug {
     }
 
     /** Une touche par le vrai chemin du clavier (comme {@code TouchesDebug}). */
-    private static void touche(Minecraft mc, int glfw, boolean appui) {
-        if (glfw < 0) { verifie(false, "touche non liée au clavier"); return; }
+    private static void touche(Minecraft mc, int touche, boolean appui) {
+        if (touche <= 0) { verifie(false, "touche non liée au clavier"); return; }
         try {
             if (keyPress == null) {
                 keyPress = net.minecraft.client.KeyboardHandler.class.getDeclaredMethod("keyPress", long.class, int.class, KeyEvent.class);
                 keyPress.setAccessible(true);
             }
-            int scan = GLFW.glfwGetKeyScancode(glfw);
-            keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), appui ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE,
-                new KeyEvent(glfw, scan, 0));
+            keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), appui ? InputConstants.PRESS : InputConstants.RELEASE,
+                Entrees.evenement(touche, 0));
         } catch (ReflectiveOperationException e) {
             verifie(false, "keyPress indisponible : " + e);
         }

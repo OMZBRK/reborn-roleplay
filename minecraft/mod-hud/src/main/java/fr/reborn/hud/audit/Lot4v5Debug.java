@@ -1,6 +1,7 @@
 package fr.reborn.hud.audit;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import fr.reborn.hud.keybind.Entrees;
 import fr.reborn.hud.keybind.HudKeybinds;
 import fr.reborn.hud.keybind.RappelsTouches;
 import fr.reborn.hud.keybind.TouchesConflits;
@@ -19,7 +20,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.entity.Entity;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,10 +54,10 @@ public final class Lot4v5Debug {
     private static int versionAvant;
     private static String mode = "survival";
 
-    private static final InputConstants.Key R = InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_R),
-        Y = InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_Y),
-        T = InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_T),
-        L = InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_L),
+    private static final InputConstants.Key R = InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_R),
+        Y = InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_Y),
+        T = InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_T),
+        L = InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_L),
         AUCUNE = InputConstants.UNKNOWN;
 
     private Lot4v5Debug() {}
@@ -87,7 +87,7 @@ public final class Lot4v5Debug {
 
         // ───────── règle pure
         pas(2, mc -> {
-            int r = GLFW.GLFW_KEY_R, y = GLFW.GLFW_KEY_Y, tt = GLFW.GLFW_KEY_T;
+            int r = InputConstants.KEY_R, y = InputConstants.KEY_Y, tt = InputConstants.KEY_T;
             verifie(TouchesMigration.retraitR(r, r, y), "règle : options neuves (R au défaut, Concentration sur Y) → R déliée");
             verifie(!TouchesMigration.retraitR(tt, r, y), "règle : Interaction personnalisée (T) → gardée");
             verifie(!TouchesMigration.retraitR(r, r, -1), "règle : Concentration sans touche → R gardée");
@@ -95,7 +95,7 @@ public final class Lot4v5Debug {
             verifie(!TouchesMigration.retraitR(-1001, r, y), "règle : Interaction sur un bouton de souris → gardée");
             verifie(TouchesMigration.retraitR(r, r, r), "règle : Concentration mise sur R → l'ancienne R déliée (pas de double bascule)");
             // claviers où la touche US R n'affiche pas « r » : la version 2 a pu poser Interaction sur celle qui l'affiche
-            int l = GLFW.GLFW_KEY_L, o = GLFW.GLFW_KEY_O, s = GLFW.GLFW_KEY_S;
+            int l = InputConstants.KEY_L, o = InputConstants.KEY_O, s = InputConstants.KEY_S;
             verifie(TouchesMigration.retraitR(l, r, y, BEPO), "règle BÉPO : Interaction sur US L (affiche « r ») = défaut → déliée");
             verifie(TouchesMigration.retraitR(r, r, y, BEPO), "règle BÉPO : Interaction restée sur US R → déliée");
             verifie(!TouchesMigration.retraitR(tt, r, y, BEPO), "règle BÉPO : Interaction personnalisée (T) → gardée");
@@ -171,14 +171,14 @@ public final class Lot4v5Debug {
             mc.setScreenAndShow(new ConfigShellScreen(null, Onglet.COMMANDES, 2));
         }, "Commandes › Monde, Concentration sans touche");
         pas(10, mc -> {
-            verifie(appuyer(mc, HudKeybinds.CONCENTRATION, GLFW.GLFW_KEY_Y), "case Concentration trouvée");
+            verifie(appuyer(mc, HudKeybinds.CONCENTRATION, InputConstants.KEY_Y), "case Concentration trouvée");
             verifie(Y.equals(KeyMappingHelper.getBoundKeyOf(HudKeybinds.CONCENTRATION)), "Concentration liée sur Y par sa case");
         }, "le joueur lie Concentration sur Y");
         pas(10, mc -> {
             verifie(boutons(mc, HudKeybinds.INTERACTION) == 1, "ligne Interaction toujours là (R gardée)");
             shot(mc, "lot4v5_06_concentration_liee_dans_l_ecran");
         }, "capture : aide d'Interaction à jour");
-        pas(4, mc -> verifie(appuyer(mc, HudKeybinds.INTERACTION, GLFW.GLFW_KEY_ESCAPE), "case Interaction trouvée"),
+        pas(4, mc -> verifie(appuyer(mc, HudKeybinds.INTERACTION, InputConstants.KEY_ESCAPE), "case Interaction trouvée"),
             "le joueur retire Interaction (Échap)");
         pas(10, mc -> {
             verifie(HudKeybinds.INTERACTION.isUnbound(), "Interaction déliée par Échap");
@@ -237,17 +237,17 @@ public final class Lot4v5Debug {
         ClientTickEvents.END_CLIENT_TICK.register(Lot4v5Debug::tick);
     }
 
-    /** Clavier simulé (ce qu'affiche chaque touche, noms GLFW US) : BÉPO, Dvorak, Colemak, réduits aux touches utiles. */
+    /** Clavier simulé (ce qu'affiche chaque touche, noms US) : BÉPO, Dvorak, Colemak, réduits aux touches utiles. */
     private static final java.util.function.IntFunction<String> BEPO = k ->
-        k == GLFW.GLFW_KEY_R ? "o" : k == GLFW.GLFW_KEY_L ? "r" : k == GLFW.GLFW_KEY_O ? "l" : us(k);
+        k == InputConstants.KEY_R ? "o" : k == InputConstants.KEY_L ? "r" : k == InputConstants.KEY_O ? "l" : us(k);
     private static final java.util.function.IntFunction<String> DVORAK = k ->
-        k == GLFW.GLFW_KEY_R ? "p" : k == GLFW.GLFW_KEY_O ? "r" : k == GLFW.GLFW_KEY_P ? "l" : us(k);
+        k == InputConstants.KEY_R ? "p" : k == InputConstants.KEY_O ? "r" : k == InputConstants.KEY_P ? "l" : us(k);
     private static final java.util.function.IntFunction<String> COLEMAK = k ->
-        k == GLFW.GLFW_KEY_R ? "p" : k == GLFW.GLFW_KEY_S ? "r" : k == GLFW.GLFW_KEY_P ? ";" : us(k);
+        k == InputConstants.KEY_R ? "p" : k == InputConstants.KEY_S ? "r" : k == InputConstants.KEY_P ? ";" : us(k);
 
     /** Ce qu'affiche une lettre sur un QWERTY US. */
     private static String us(int k) {
-        return k >= GLFW.GLFW_KEY_A && k <= GLFW.GLFW_KEY_Z ? String.valueOf((char) ('a' + k - GLFW.GLFW_KEY_A)) : null;
+        return k >= InputConstants.KEY_A && k <= InputConstants.KEY_Z ? String.valueOf((char) ('a' + k - InputConstants.KEY_A)) : null;
     }
 
     /** Cases de touche de l'écran ouvert pour cette liaison. */
@@ -264,12 +264,12 @@ public final class Lot4v5Debug {
     }
 
     /** Clic sur la case puis la touche, comme un joueur (KeybindButton.assign). */
-    private static boolean appuyer(Minecraft mc, KeyMapping km, int glfw) {
+    private static boolean appuyer(Minecraft mc, KeyMapping km, int touche) {
         List<KeybindButton> l = casesDe(mc, km);
         if (l.isEmpty()) return false;
         KeybindButton b = l.get(0);
         b.onPress(null);
-        b.keyPressed(new KeyEvent(glfw, GLFW.glfwGetKeyScancode(glfw), 0));
+        b.keyPressed(Entrees.evenement(touche, 0));
         return true;
     }
 

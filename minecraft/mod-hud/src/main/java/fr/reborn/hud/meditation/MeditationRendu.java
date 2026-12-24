@@ -1,23 +1,24 @@
 package fr.reborn.hud.meditation;
 
-import com.mojang.blaze3d.PrimitiveTopology;
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.BindGroupLayout;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.BlendFactor;
-import com.mojang.blaze3d.platform.BlendOp;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.BlendFactor;
+import com.mojang.renderpearl.api.pipeline.BlendOp;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import fr.reborn.hud.rendu.DessinsDirects;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
@@ -102,7 +103,7 @@ final class MeditationRendu {
         derniere = Double.NaN;
     }
 
-    static void apresTranslucide(LevelRenderContext ctx) {
+    static void avantPasse(LevelTerrainRenderContext ctx) {
         if (enPanne || (MeditationClient.aucun() && vivantes == 0)) { derniere = Double.NaN; return; }
         long t0 = MeditationClient.debug ? System.nanoTime() : 0L;
         try {
@@ -145,7 +146,8 @@ final class MeditationRendu {
     private static RenderPipeline pipeline(String nom, BlendFunction melange, DepthStencilState profondeur, boolean eclaire) {
         RenderPipeline.Builder b = RenderPipeline.builder()
                 .withBindGroupLayout(BindGroupLayouts.GLOBALS)
-                .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
+                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
                 .withBindGroupLayout(BindGroupLayouts.FOG)
                 .withLocation(Identifier.fromNamespaceAndPath("reborn", "pipeline/" + nom))
                 .withVertexShader("core/entity")
@@ -422,7 +424,7 @@ final class MeditationRendu {
 
     /* ------------------------------------------------------------------ envoi */
 
-    /** Envoie le maillage dans un tampon GPU réutilisé (rotation) et le dessine tout de suite. */
+    /** Envoie le maillage dans un tampon GPU réutilisé (rotation) ; dessiné dans la passe du monde ({@link DessinsDirects}). */
     private static void tirer(RenderType rt, BufferBuilder bb) {
         MeshData m = bb.build();
         if (m == null) return;
@@ -439,9 +441,8 @@ final class MeditationRendu {
                 TAMPONS[image] = tampon = dev.createBuffer(() -> "reborn meditation", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, cap);
             }
             dev.createCommandEncoder().writeToBuffer(tampon.slice(0, taille), data);
-            var seq = RenderSystem.getSequentialBuffer(rt.primitiveTopology());
             int n = m.drawState().indexCount();
-            rt.prepare().drawFromBuffer(tampon, seq.getBuffer(n), seq.type(), 0, 0, n);
+            DessinsDirects.ajouter(rt, tampon, n);
         }
     }
 }

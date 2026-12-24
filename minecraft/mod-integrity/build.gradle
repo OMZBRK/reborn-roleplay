@@ -18,6 +18,13 @@ base {
 }
 
 loom {
+    // Arguments Java de la fiche Mojang 26.3, que Loom ne reprend pas : sans StackShadowPages, le client
+    // plante une fois sur deux au chargement (docs/technique/MIGRATION_26.3.md §5).
+    runs {
+        configureEach {
+            vmArgs '-XX:StackShadowPages=32', '--add-exports', 'java.base/jdk.internal.misc=ALL-UNNAMED'
+        }
+    }
     mods {
         "reborn-integrity" {
             sourceSet sourceSets.main

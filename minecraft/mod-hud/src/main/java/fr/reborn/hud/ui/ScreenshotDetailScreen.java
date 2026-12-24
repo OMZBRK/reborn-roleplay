@@ -1,5 +1,6 @@
 package fr.reborn.hud.ui;
 
+import com.mojang.blaze3d.Blaze3D;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.screenshot.ScreenshotLibrary;
 import fr.reborn.hud.screenshot.ScreenshotLibrary.Entry;
@@ -9,8 +10,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.List;
 
@@ -187,7 +187,7 @@ public class ScreenshotDetailScreen extends Screen {
                 case 0 -> ScreenshotLibrary.toggleFavorite(cur().name());
                 case 1 -> Minecraft.getInstance().setScreenAndShow(new ScreenshotEditorScreen(this, cur()));
                 case 2 -> Minecraft.getInstance().setScreenAndShow(new ScreenshotShareScreen(this, cur()));
-                case 3 -> Util.getPlatform().openUri(cur().path().toUri());
+                case 3 -> Blaze3D.openUri(cur().path().toUri());
                 case 4 -> confirm = true;
                 default -> onClose();
             }
@@ -209,13 +209,13 @@ public class ScreenshotDetailScreen extends Screen {
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         int key = event.key();
         if (confirm) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) { confirm = false; return true; }
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) { confirm = false; deleteCurrent(); return true; }
+            if (key == InputConstants.KEY_ESCAPE) { confirm = false; return true; }
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) { confirm = false; deleteCurrent(); return true; }
             return true;
         }
-        if (key == GLFW.GLFW_KEY_LEFT) { nav(-1); return true; }
-        if (key == GLFW.GLFW_KEY_RIGHT) { nav(1); return true; }
-        if (key == GLFW.GLFW_KEY_DELETE) { confirm = true; return true; }
+        if (key == InputConstants.KEY_LEFT) { nav(-1); return true; }
+        if (key == InputConstants.KEY_RIGHT) { nav(1); return true; }
+        if (key == InputConstants.KEY_DELETE) { confirm = true; return true; }
         return super.keyPressed(event);
     }
 

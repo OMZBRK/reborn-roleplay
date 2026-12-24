@@ -8,7 +8,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -196,8 +196,8 @@ public final class CombienScreen extends Screen {
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
         int k = e.key();
-        if (k == GLFW.GLFW_KEY_ESCAPE) { retour(); return true; }
-        if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) { confirmer(); return true; }
+        if (k == InputConstants.KEY_ESCAPE) { retour(); return true; }
+        if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) { confirmer(); return true; }
         erreur = null;
         if (champ.keyPressed(e)) return true;
         return super.keyPressed(e);

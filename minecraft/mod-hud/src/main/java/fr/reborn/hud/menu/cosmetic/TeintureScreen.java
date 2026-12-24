@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.cosmetic;
 
+import fr.reborn.hud.keybind.SaisieLibre;
 import fr.reborn.hud.cosmetic.CosmeticFeatureRenderer;
 import fr.reborn.hud.cosmetic.CosmeticTransform;
 import fr.reborn.hud.cosmetic.RepositionMode;
@@ -21,7 +22,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.Locale;
 
@@ -37,7 +38,7 @@ import java.util.Locale;
  * {@code reborn:inventory} : ShinobiCore réécrit le composant {@code dyed_color} de l'objet, le persiste et le rediffuse
  * à tous ({@code reborn:cosmetics}). Libre : aucun coût ni teinture à posséder.
  */
-public class TeintureScreen extends Screen {
+public class TeintureScreen extends Screen implements SaisieLibre {
 
     /**
      * Couleurs canon : la première est la couleur d'origine du bandeau de l'utilisateur ({@code bandeau_ninja},
@@ -319,7 +320,7 @@ public class TeintureScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
         layout();
         double mx = e.x(), my = e.y();
-        if (e.button() != 0) return super.mouseClicked(e, dbl);
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(e, dbl);
         if (picker != null) {
             boolean[] ok = {false};
             if (picker.clic(mx, my, ok)) {
@@ -381,13 +382,13 @@ public class TeintureScreen extends Screen {
     public boolean keyPressed(KeyEvent e) {
         int k = e.key();
         if (picker != null) {
-            if (k == GLFW.GLFW_KEY_ESCAPE) fermerLibre(false);
-            else if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) fermerLibre(true);
-            else if (k == GLFW.GLFW_KEY_BACKSPACE) picker.effacer();
+            if (k == InputConstants.KEY_ESCAPE) fermerLibre(false);
+            else if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) fermerLibre(true);
+            else if (k == InputConstants.KEY_BACKSPACE) picker.effacer();
             return true;
         }
-        if (k == GLFW.GLFW_KEY_ESCAPE) { retour(Minecraft.getInstance()); return true; }
-        if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) { appliquer(); return true; }
+        if (k == InputConstants.KEY_ESCAPE) { retour(Minecraft.getInstance()); return true; }
+        if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) { appliquer(); return true; }
         return super.keyPressed(e);
     }
 

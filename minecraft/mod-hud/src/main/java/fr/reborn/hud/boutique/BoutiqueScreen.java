@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -842,7 +842,7 @@ public final class BoutiqueScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
         double mx = e.x(), my = e.y();
-        if (e.button() == 0) {
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             for (Zone z : zones) {
                 if (z.dans(mx, my)) { z.act().run(); return true; }
             }
@@ -889,11 +889,11 @@ public final class BoutiqueScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent e) {
         int k = e.key();
-        if (confirmer != null && (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER)) {
+        if (confirmer != null && (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER)) {
             acheter(confirmer, confirmer.tenue() || confirmer.slot() != null);
             return true;
         }
-        if (k == GLFW.GLFW_KEY_TAB && !BoutiqueClient.categories.isEmpty()) {
+        if (k == InputConstants.KEY_TAB && !BoutiqueClient.categories.isEmpty()) {
             int i = 0;
             for (int j = 0; j < BoutiqueClient.categories.size(); j++) if (BoutiqueClient.categories.get(j).id().equals(categorie)) i = j;
             changerCategorie(BoutiqueClient.categories.get((i + 1) % BoutiqueClient.categories.size()).id());

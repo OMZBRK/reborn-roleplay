@@ -187,7 +187,7 @@ public final class ByakuganClient {
     /** Le filtre du Byakugan est-il réellement à l'écran (sinon le KO l'a pris) ? */
     public static boolean filtreAffiche() {
         Minecraft mc = Minecraft.getInstance();
-        return mc.gameRenderer != null && FILTRE.equals(mc.gameRenderer.currentPostEffect());
+        return mc.gameRenderer != null && FILTRE.equals(mc.gameRenderer.spectatedEntityPostEffect());
     }
 
     /** Image d'animation du flux de chakra (impulsions qui partent du cœur), 5 images / s. */

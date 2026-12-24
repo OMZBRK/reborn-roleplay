@@ -96,7 +96,7 @@ public final class SlimDebug {
             mc.options.pauseOnLostFocus = false;
             echelleAvant = mc.options.guiScale().get();
             if (mc.getWindow().getScreenWidth() != 1920 || mc.getWindow().getScreenHeight() != 1080) {
-                mc.getWindow().setWindowed(1920, 1080);
+                fr.reborn.hud.audit.FenetreBanc.taille(mc, 1920, 1080);
             }
             mc.options.guiScale().set(2);
             mc.resizeGui();

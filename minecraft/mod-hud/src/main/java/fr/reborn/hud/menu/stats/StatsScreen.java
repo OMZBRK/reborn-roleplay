@@ -11,7 +11,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -1231,14 +1231,14 @@ public class StatsScreen extends Screen {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent e, boolean dbl) {
         int mx = (int) e.x(), my = (int) e.y();
-        clickShift = (e.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
+        clickShift = (e.modifiers() & InputConstants.MOD_SHIFT) != 0;
         if (!interactive()) { skipIntro(); return true; }
         // Lanternes : clic = +1, clic droit = −1.
-        if (tab == TAB_ATTR && hoveredLantern >= 0 && (e.button() == 0 || e.button() == 1)) {
-            step(hoveredLantern, e.button() == 0 ? +1 : -1, clickShift);
+        if (tab == TAB_ATTR && hoveredLantern >= 0 && (e.button() == InputConstants.MOUSE_BUTTON_LEFT || e.button() == InputConstants.MOUSE_BUTTON_RIGHT)) {
+            step(hoveredLantern, e.button() == InputConstants.MOUSE_BUTTON_LEFT ? +1 : -1, clickShift);
             return true;
         }
-        if (e.button() != 0) return super.mouseClicked(e, dbl);
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(e, dbl);
         for (Btn b : new ArrayList<>(buttons)) {
             if (b.hit(mx, my)) { b.act().run(); return true; }
         }
@@ -1257,13 +1257,13 @@ public class StatsScreen extends Screen {
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
         int k = e.key();
-        boolean shift = (e.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
-        if (k == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
+        boolean shift = (e.modifiers() & InputConstants.MOD_SHIFT) != 0;
+        if (k == InputConstants.KEY_ESCAPE) { onClose(); return true; }
         if (!interactive()) { skipIntro(); return true; }
-        if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) { validate(); return true; }
-        if (k == GLFW.GLFW_KEY_TAB) { switchTab(tab == TAB_ATTR ? TAB_TECH : TAB_ATTR); return true; }
-        if (k >= GLFW.GLFW_KEY_1 && k <= GLFW.GLFW_KEY_6) {
-            step(k - GLFW.GLFW_KEY_1, shift ? -1 : +1, false);
+        if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) { validate(); return true; }
+        if (k == InputConstants.KEY_TAB) { switchTab(tab == TAB_ATTR ? TAB_TECH : TAB_ATTR); return true; }
+        if (k >= InputConstants.KEY_1 && k <= InputConstants.KEY_6) {
+            step(k - InputConstants.KEY_1, shift ? -1 : +1, false);
             return true;
         }
         if (fr.reborn.hud.keybind.HudKeybinds.STATS != null && fr.reborn.hud.keybind.HudKeybinds.STATS.matches(e)) {

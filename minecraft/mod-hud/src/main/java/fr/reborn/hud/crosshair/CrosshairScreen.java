@@ -1,5 +1,6 @@
 package fr.reborn.hud.crosshair;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.RebornHudClient;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.menu.settings.ReglagesArt;
@@ -271,7 +272,7 @@ public class CrosshairScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != 0) return super.mouseClicked(event, doubleClick);
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
         double mx = event.x(), my = event.y();
         RebornPrefs p = RebornPrefs.INSTANCE;
         for (Ligne l : lignes) {

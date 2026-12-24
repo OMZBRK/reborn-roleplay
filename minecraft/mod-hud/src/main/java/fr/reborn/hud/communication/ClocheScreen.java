@@ -1,5 +1,6 @@
 package fr.reborn.hud.communication;
 
+import fr.reborn.hud.keybind.SaisieLibre;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -10,7 +11,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -25,7 +26,7 @@ import java.util.Set;
  * importante / danger) et « pour qui » : tout le village ou des sections (recherche, liste qui défile, cochées en tête ;
  * jamais une section cachée). En pied : personnes dans la zone et concernées (comptées par le serveur), Sonner · Entrée.
  */
-public final class ClocheScreen extends Screen {
+public final class ClocheScreen extends Screen implements SaisieLibre {
 
     static final String[] TYPES = {"normale", "importante", "danger"};
     static final String[] TYPES_LIB = {"Normale", "Importante", "Danger"};
@@ -459,13 +460,13 @@ public final class ClocheScreen extends Screen {
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
         int k = e.key();
-        if (k == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
-        if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) {
+        if (k == InputConstants.KEY_ESCAPE) { onClose(); return true; }
+        if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
             if (focusTexte && e.hasShiftDown()) { CommClient.annonce.inserer("\n"); return true; }
             sonner();
             return true;
         }
-        if (k == GLFW.GLFW_KEY_TAB) {
+        if (k == InputConstants.KEY_TAB) {
             focusTexte = !focusTexte || !recherche.visible;
             recherche.setFocused(!focusTexte);
             setFocused(focusTexte ? null : recherche);

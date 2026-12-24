@@ -1,5 +1,7 @@
 package fr.reborn.hud.menu.esc;
 
+import com.mojang.blaze3d.Blaze3D;
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.menu.RebornBranding;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.menu.screens.ConfigShellScreen;
@@ -16,7 +18,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.util.Util;
 
 import java.net.URI;
 import java.util.List;
@@ -878,7 +879,7 @@ public final class EscTokonoma {
     // ═════════════════════════════════════════════════════════════ clics
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0 || closingAt > 0) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || closingAt > 0) return false;
         var win = Minecraft.getInstance().getWindow();
         m.calculer(win.getWidth(), win.getHeight(), staff());
         double gs = Math.max(1, win.getGuiScale());
@@ -924,7 +925,7 @@ public final class EscTokonoma {
     private static void open(String url) {
         if (url == null || url.isBlank()) return;
         select();
-        try { Util.getPlatform().openUri(URI.create(url)); } catch (Exception ignored) {}
+        try { Blaze3D.openUri(URI.create(url)); } catch (Exception ignored) {}
     }
 
     // ═════════════════════════════════════════════════════════════ bancs

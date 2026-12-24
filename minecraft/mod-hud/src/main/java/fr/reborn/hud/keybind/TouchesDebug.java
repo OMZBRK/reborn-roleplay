@@ -11,7 +11,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
@@ -146,8 +145,8 @@ public final class TouchesDebug {
         pas(1, mc -> touche(mc, cle(HudKeybinds.PHOTO), false), "");
         pas(14, mc -> verifie(ecran(mc) instanceof fr.reborn.hud.ui.PhotoModeScreen, "P ouvre le mode photo : " + nom(mc)), "vérif");
         pas(1, mc -> shot(mc, "touches_07_mode_photo_bouton_galerie"), "capture");
-        pas(2, mc -> touche(mc, GLFW.GLFW_KEY_G, true), "G dans le mode photo");
-        pas(1, mc -> touche(mc, GLFW.GLFW_KEY_G, false), "");
+        pas(2, mc -> touche(mc, InputConstants.KEY_G, true), "G dans le mode photo");
+        pas(1, mc -> touche(mc, InputConstants.KEY_G, false), "");
         pas(12, mc -> verifie(ecran(mc) instanceof fr.reborn.hud.ui.GalleryScreen, "G ouvre la galerie : " + nom(mc)), "vérif");
         pas(1, mc -> shot(mc, "touches_08_galerie_depuis_photo"), "capture");
         pas(2, mc -> echap(mc), "Échap (galerie)");
@@ -183,8 +182,8 @@ public final class TouchesDebug {
         pas(2, mc -> mc.setScreenAndShow(null), "fermer");
 
         // N : menu OST ; « . » : animations
-        pas(6, mc -> touche(mc, GLFW.GLFW_KEY_N, true), "N");
-        pas(1, mc -> touche(mc, GLFW.GLFW_KEY_N, false), "");
+        pas(6, mc -> touche(mc, InputConstants.KEY_N, true), "N");
+        pas(1, mc -> touche(mc, InputConstants.KEY_N, false), "");
         pas(12, mc -> verifie(KeyMapping.get("key.reborn-ost.open_menu") == null
             || nom(mc).contains("Ost"), "N ouvre le menu OST : " + nom(mc)
             + (KeyMapping.get("key.reborn-ost.open_menu") == null ? " (mod-ost absent)" : "")), "vérif");
@@ -294,51 +293,51 @@ public final class TouchesDebug {
     private static void dispositions(Minecraft mc) {
         java.util.function.IntFunction<String> qwerty = TouchesMigration::nomUs;
         Map<Integer, String> az = new java.util.HashMap<>();
-        az.put(GLFW.GLFW_KEY_Q, "a"); az.put(GLFW.GLFW_KEY_A, "q"); az.put(GLFW.GLFW_KEY_W, "z"); az.put(GLFW.GLFW_KEY_Z, "w");
-        az.put(GLFW.GLFW_KEY_SEMICOLON, "m"); az.put(GLFW.GLFW_KEY_M, ","); az.put(GLFW.GLFW_KEY_COMMA, ";");
-        az.put(GLFW.GLFW_KEY_PERIOD, ":"); az.put(GLFW.GLFW_KEY_SLASH, "!");
+        az.put(InputConstants.KEY_Q, "a"); az.put(InputConstants.KEY_A, "q"); az.put(InputConstants.KEY_W, "z"); az.put(InputConstants.KEY_Z, "w");
+        az.put(InputConstants.KEY_SEMICOLON, "m"); az.put(InputConstants.KEY_M, ","); az.put(InputConstants.KEY_COMMA, ";");
+        az.put(InputConstants.KEY_PERIOD, ":"); az.put(InputConstants.KEY_SLASH, "!");
         java.util.function.IntFunction<String> azerty = k -> az.containsKey(k) ? az.get(k) : TouchesMigration.nomUs(k);
-        java.util.function.IntFunction<String> qwertz = k -> k == GLFW.GLFW_KEY_Y ? "z" : k == GLFW.GLFW_KEY_Z ? "y"
+        java.util.function.IntFunction<String> qwertz = k -> k == InputConstants.KEY_Y ? "z" : k == InputConstants.KEY_Z ? "y"
             : TouchesMigration.nomUs(k);
-        int[] defauts = {GLFW.GLFW_KEY_K, GLFW.GLFW_KEY_M, GLFW.GLFW_KEY_R, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_B,
-            GLFW.GLFW_KEY_PERIOD, GLFW.GLFW_KEY_P, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_C, GLFW.GLFW_KEY_N, GLFW.GLFW_KEY_ENTER,
-            GLFW.GLFW_KEY_LEFT_ALT, GLFW.GLFW_KEY_F1};
+        int[] defauts = {InputConstants.KEY_K, InputConstants.KEY_M, InputConstants.KEY_R, InputConstants.KEY_F, InputConstants.KEY_Z, InputConstants.KEY_B,
+            InputConstants.KEY_PERIOD, InputConstants.KEY_P, InputConstants.KEY_G, InputConstants.KEY_C, InputConstants.KEY_N, InputConstants.KEY_RETURN,
+            InputConstants.KEY_LALT, InputConstants.KEY_F1};
         boolean okQwerty = true;
         for (int d : defauts) okQwerty &= TouchesMigration.cible(d, qwerty) == null;
         verifie(okQwerty, "QWERTY simulé : aucune touche ne bouge");
-        verifie(eq(TouchesMigration.cible(GLFW.GLFW_KEY_M, azerty), GLFW.GLFW_KEY_SEMICOLON), "AZERTY simulé : Carte M → touche US « ; » (affiche m)");
-        verifie(eq(TouchesMigration.cible(GLFW.GLFW_KEY_Z, azerty), GLFW.GLFW_KEY_W), "AZERTY simulé : Dégainer Z → touche US W (affiche z ; prise par Avancer, donc gardée)");
-        verifie(eq(TouchesMigration.cible(GLFW.GLFW_KEY_PERIOD, azerty), GLFW.GLFW_KEY_COMMA), "AZERTY simulé : Animations . → touche US « , » (gravée « ; . »)");
+        verifie(eq(TouchesMigration.cible(InputConstants.KEY_M, azerty), InputConstants.KEY_SEMICOLON), "AZERTY simulé : Carte M → touche US « ; » (affiche m)");
+        verifie(eq(TouchesMigration.cible(InputConstants.KEY_Z, azerty), InputConstants.KEY_W), "AZERTY simulé : Dégainer Z → touche US W (affiche z ; prise par Avancer, donc gardée)");
+        verifie(eq(TouchesMigration.cible(InputConstants.KEY_PERIOD, azerty), InputConstants.KEY_COMMA), "AZERTY simulé : Animations . → touche US « , » (gravée « ; . »)");
         boolean autres = true;
-        for (int d : defauts) if (d != GLFW.GLFW_KEY_M && d != GLFW.GLFW_KEY_Z && d != GLFW.GLFW_KEY_PERIOD) autres &= TouchesMigration.cible(d, azerty) == null;
+        for (int d : defauts) if (d != InputConstants.KEY_M && d != InputConstants.KEY_Z && d != InputConstants.KEY_PERIOD) autres &= TouchesMigration.cible(d, azerty) == null;
         verifie(autres, "AZERTY simulé : K R F B P G C N Entrée Alt F1 ne bougent pas");
-        verifie(eq(TouchesMigration.cible(GLFW.GLFW_KEY_Z, qwertz), GLFW.GLFW_KEY_Y), "QWERTZ simulé : Dégainer Z → touche US Y (affiche z)");
-        verifie(TouchesMigration.cible(GLFW.GLFW_KEY_M, qwertz) == null && TouchesMigration.cible(GLFW.GLFW_KEY_PERIOD, qwertz) == null,
+        verifie(eq(TouchesMigration.cible(InputConstants.KEY_Z, qwertz), InputConstants.KEY_Y), "QWERTZ simulé : Dégainer Z → touche US Y (affiche z)");
+        verifie(TouchesMigration.cible(InputConstants.KEY_M, qwertz) == null && TouchesMigration.cible(InputConstants.KEY_PERIOD, qwertz) == null,
             "QWERTZ simulé : Carte et Animations ne bougent pas");
         StringBuilder vrai = new StringBuilder("clavier du poste :");
         for (KeyMapping km : HudKeybinds.REBORN_KEYS) vrai.append(' ').append(HudKeybinds.nom(km, "?"));
         LOG.append(vrai).append(System.lineSeparator());
-        verifie("M".equals(HudKeybinds.nom(HudKeybinds.MAP, "?")) || "M".equals(HudKeybinds.nom(GLFW.GLFW_KEY_M)),
+        verifie("M".equals(HudKeybinds.nom(HudKeybinds.MAP, "?")) || "M".equals(HudKeybinds.nom(InputConstants.KEY_M)),
             "la carte affiche « M » sur le clavier du poste (" + HudKeybinds.nom(HudKeybinds.MAP, "?") + ")");
 
         // Lot 3 (migration 4) : Concentration Y et micro I, sur des clients neufs et déjà migrés
-        verifie(TouchesMigration.cible(GLFW.GLFW_KEY_Y, qwerty) == null && TouchesMigration.cible(GLFW.GLFW_KEY_I, qwerty) == null
-            && TouchesMigration.cible(GLFW.GLFW_KEY_Y, azerty) == null && TouchesMigration.cible(GLFW.GLFW_KEY_I, azerty) == null,
+        verifie(TouchesMigration.cible(InputConstants.KEY_Y, qwerty) == null && TouchesMigration.cible(InputConstants.KEY_I, qwerty) == null
+            && TouchesMigration.cible(InputConstants.KEY_Y, azerty) == null && TouchesMigration.cible(InputConstants.KEY_I, azerty) == null,
             "QWERTY et AZERTY simulés : Concentration Y et micro I ne bougent pas");
-        verifie(eq(TouchesMigration.cible(GLFW.GLFW_KEY_Y, qwertz), GLFW.GLFW_KEY_Z) && TouchesMigration.cible(GLFW.GLFW_KEY_I, qwertz) == null,
+        verifie(eq(TouchesMigration.cible(InputConstants.KEY_Y, qwertz), InputConstants.KEY_Z) && TouchesMigration.cible(InputConstants.KEY_I, qwertz) == null,
             "QWERTZ simulé : Concentration → touche US Z (gravée Y), micro I ne bouge pas");
         // QWERTZ neuf : Dégainer (US Z → US Y) et Concentration (US Y → US Z) s'échangent dans la même passe
-        Map<String, Integer> neuf = TouchesMigration.planifier(simule(GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_Y), qwertz);
-        verifie(eq(neuf.get("degainer"), GLFW.GLFW_KEY_Y) && eq(neuf.get("concentration"), GLFW.GLFW_KEY_Z),
+        Map<String, Integer> neuf = TouchesMigration.planifier(simule(InputConstants.KEY_Z, InputConstants.KEY_Y), qwertz);
+        verifie(eq(neuf.get("degainer"), InputConstants.KEY_Y) && eq(neuf.get("concentration"), InputConstants.KEY_Z),
             "QWERTZ neuf : Dégainer et Concentration s'échangent (" + neuf + ")");
         // QWERTZ déjà migré : Dégainer est sur US Y (personnalisée par la version 2), la Concentration va sur US Z
-        Map<String, Integer> migre = TouchesMigration.planifier(simule(GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_Y), qwertz);
-        verifie(!migre.containsKey("degainer") && eq(migre.get("concentration"), GLFW.GLFW_KEY_Z),
+        Map<String, Integer> migre = TouchesMigration.planifier(simule(InputConstants.KEY_Y, InputConstants.KEY_Y), qwertz);
+        verifie(!migre.containsKey("degainer") && eq(migre.get("concentration"), InputConstants.KEY_Z),
             "QWERTZ déjà migré : Concentration → US Z, Dégainer reste (" + migre + ")");
         // AZERTY neuf et déjà migré : rien ne bouge pour Y et I (Dégainer reste sur Z, W étant Avancer)
-        Map<String, Integer> az0 = TouchesMigration.planifier(simule(GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_Y), azerty);
+        Map<String, Integer> az0 = TouchesMigration.planifier(simule(InputConstants.KEY_Z, InputConstants.KEY_Y), azerty);
         verifie(az0.isEmpty(), "AZERTY neuf : ni Dégainer ni Concentration ne bougent (" + az0 + ")");
-        Map<String, Integer> qw0 = TouchesMigration.planifier(simule(GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_Y), qwerty);
+        Map<String, Integer> qw0 = TouchesMigration.planifier(simule(InputConstants.KEY_Z, InputConstants.KEY_Y), qwerty);
         verifie(qw0.isEmpty(), "QWERTY neuf : rien ne bouge (" + qw0 + ")");
 
         // Carte réelle après migration : Concentration et micro, touches cachées, Plasmo
@@ -376,13 +375,13 @@ public final class TouchesDebug {
      */
     private static List<TouchesMigration.Liaison> simule(int degainer, int concentration) {
         List<TouchesMigration.Liaison> l = new ArrayList<>();
-        l.add(new TouchesMigration.Liaison("avancer", GLFW.GLFW_KEY_W, -1, false));
-        l.add(new TouchesMigration.Liaison("gauche", GLFW.GLFW_KEY_A, -1, false));
-        l.add(new TouchesMigration.Liaison("reculer", GLFW.GLFW_KEY_S, -1, false));
-        l.add(new TouchesMigration.Liaison("droite", GLFW.GLFW_KEY_D, -1, false));
-        l.add(new TouchesMigration.Liaison("degainer", degainer, GLFW.GLFW_KEY_Z, degainer == GLFW.GLFW_KEY_Z));
-        l.add(new TouchesMigration.Liaison("concentration", concentration, GLFW.GLFW_KEY_Y, concentration == GLFW.GLFW_KEY_Y));
-        l.add(new TouchesMigration.Liaison("micro", GLFW.GLFW_KEY_I, GLFW.GLFW_KEY_I, true));
+        l.add(new TouchesMigration.Liaison("avancer", InputConstants.KEY_W, -1, false));
+        l.add(new TouchesMigration.Liaison("gauche", InputConstants.KEY_A, -1, false));
+        l.add(new TouchesMigration.Liaison("reculer", InputConstants.KEY_S, -1, false));
+        l.add(new TouchesMigration.Liaison("droite", InputConstants.KEY_D, -1, false));
+        l.add(new TouchesMigration.Liaison("degainer", degainer, InputConstants.KEY_Z, degainer == InputConstants.KEY_Z));
+        l.add(new TouchesMigration.Liaison("concentration", concentration, InputConstants.KEY_Y, concentration == InputConstants.KEY_Y));
+        l.add(new TouchesMigration.Liaison("micro", InputConstants.KEY_I, InputConstants.KEY_I, true));
         return l;
     }
 
@@ -415,9 +414,9 @@ public final class TouchesDebug {
     private static void clicViseur(Minecraft mc) {
         if (!(ecran(mc) instanceof fr.reborn.hud.ui.HudEditScreen h)) { verifie(false, "pas d'éditeur pour cliquer"); return; }
         int[] c = h.debugCentreViseur();
-        h.mouseClicked(new MouseButtonEvent(c[0], c[1], new MouseButtonInfo(0, 0)), false);
+        h.mouseClicked(new MouseButtonEvent(c[0], c[1], new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
         Screen s = ecran(mc);
-        if (s != null) s.mouseReleased(new MouseButtonEvent(c[0], c[1], new MouseButtonInfo(0, 0)));
+        if (s != null) s.mouseReleased(new MouseButtonEvent(c[0], c[1], new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)));
     }
 
     /**
@@ -437,20 +436,19 @@ public final class TouchesDebug {
 
     private static int cle(KeyMapping km) {
         InputConstants.Key k = KeyMappingHelper.getBoundKeyOf(km);
-        return k.getType() == InputConstants.Type.KEYSYM ? k.getValue() : -1;
+        return k.getType() == InputConstants.Type.KEYBOARD ? k.getValue() : -1;
     }
 
     /** Une touche par le vrai chemin du clavier (écran ouvert ou non, toutes les liaisons, mods à l'écoute). */
-    private static void touche(Minecraft mc, int glfw, boolean appui) {
-        if (glfw < 0) { verifie(false, "touche non liée au clavier"); return; }
+    private static void touche(Minecraft mc, int touche, boolean appui) {
+        if (touche <= 0) { verifie(false, "touche non liée au clavier"); return; }
         try {
             if (keyPress == null) {
                 keyPress = net.minecraft.client.KeyboardHandler.class.getDeclaredMethod("keyPress", long.class, int.class, KeyEvent.class);
                 keyPress.setAccessible(true);
             }
-            int scan = GLFW.glfwGetKeyScancode(glfw);
-            keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), appui ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE,
-                new KeyEvent(glfw, scan, 0));
+            keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(), appui ? InputConstants.PRESS : InputConstants.RELEASE,
+                Entrees.evenement(touche, 0));
         } catch (ReflectiveOperationException e) {
             verifie(false, "keyPress indisponible : " + e);
         }
@@ -459,8 +457,8 @@ public final class TouchesDebug {
     private static void appuiSprint(Minecraft mc, boolean appui) { touche(mc, cle(mc.options.keySprint), appui); }
 
     private static void echap(Minecraft mc) {
-        touche(mc, GLFW.GLFW_KEY_ESCAPE, true);
-        touche(mc, GLFW.GLFW_KEY_ESCAPE, false);
+        touche(mc, InputConstants.KEY_ESCAPE, true);
+        touche(mc, InputConstants.KEY_ESCAPE, false);
     }
 
     // ------------------------------------------------------------------ carte réelle et conflits

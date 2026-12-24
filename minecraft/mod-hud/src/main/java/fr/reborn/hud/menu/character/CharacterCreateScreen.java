@@ -12,7 +12,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.List;
 import java.util.Locale;
@@ -1406,7 +1406,7 @@ public class CharacterCreateScreen extends Screen {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x(), mouseY = event.y(); int button = event.button();
-        if (button != 0) return super.mouseClicked(event, doubleClick);
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
         int mx = (int) mouseX, my = (int) mouseY;
         // Feedback sonore de clic dans la création de perso.
         fr.reborn.hud.menu.RebornSounds.uiClick();
@@ -1495,7 +1495,7 @@ public class CharacterCreateScreen extends Screen {
     public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dX, double dY) {
         int mx = (int) event.x();
         // Clic droit maintenu = rotation horizontale du perso.
-        if (event.button() == 1) { avatarSpin += (float) dX; return true; }
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) { avatarSpin += (float) dX; return true; }
         if (hsvDrag >= 0) { updateHsv(mx); return true; }
         if (skinDrag) { setSkinFromTrack(mx); return true; }
         if (draggingSize) { setSizeFromTrack(mx); return true; }
@@ -1551,30 +1551,30 @@ public class CharacterCreateScreen extends Screen {
         // Étape Apparence — raccourcis clavier KORVEX.
         if (step == 2) {
             int k = event.key();
-            if (k == GLFW.GLFW_KEY_ESCAPE) {
+            if (k == InputConstants.KEY_ESCAPE) {
                 if (cat >= 0) { cat = -1; pickerOpen = false; } else goToStep(1);
                 return true;
             }
             if (cat < 0) {
-                if (k >= GLFW.GLFW_KEY_1 && k <= GLFW.GLFW_KEY_4) {
-                    int i = k - GLFW.GLFW_KEY_1;
+                if (k >= InputConstants.KEY_1 && k <= InputConstants.KEY_4) {
+                    int i = k - InputConstants.KEY_1;
                     if (!(appearance.useOwnSkin && i != 2)) { cat = i; subCat = 0; pickerOpen = false; }
                     return true;
                 }
-                if (k == GLFW.GLFW_KEY_F) { goToStep(3); return true; }
+                if (k == InputConstants.KEY_F) { goToStep(3); return true; }
             } else {
-                if (k == GLFW.GLFW_KEY_A && facetHasStyle()) { cycleFacet(-1); return true; }
-                if (k == GLFW.GLFW_KEY_D && facetHasStyle()) { cycleFacet(+1); return true; }
-                if (k == GLFW.GLFW_KEY_E && cat == 1 && subCat == 0) { cycleEyeSel(); return true; } // œil édité
-                if (k == GLFW.GLFW_KEY_G && CharacterData.staffExempt()) { // staff : aperçu gating joueur
+                if (k == InputConstants.KEY_A && facetHasStyle()) { cycleFacet(-1); return true; }
+                if (k == InputConstants.KEY_D && facetHasStyle()) { cycleFacet(+1); return true; }
+                if (k == InputConstants.KEY_E && cat == 1 && subCat == 0) { cycleEyeSel(); return true; } // œil édité
+                if (k == InputConstants.KEY_G && CharacterData.staffExempt()) { // staff : aperçu gating joueur
                     previewAsPlayer = !previewAsPlayer; return true;
                 }
-                if (k == GLFW.GLFW_KEY_F) { cat = -1; pickerOpen = false; return true; }
+                if (k == InputConstants.KEY_F) { cat = -1; pickerOpen = false; return true; }
             }
             return true;
         }
 
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) { onBack(); return true; }
+        if (event.key() == InputConstants.KEY_ESCAPE) { onBack(); return true; }
         return super.keyPressed(event);
     }
 

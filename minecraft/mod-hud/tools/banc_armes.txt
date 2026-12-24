@@ -1,0 +1,352 @@
+# Banc du combat d'armes (audit/ArmesDebug, docs/technique/MOD_HUD.md §5) : tour complet, seul en jeu.
+# Serveur LOCAL avec les plugins Shinobi et le plugin de combat, joueur opérateur, un personnage déjà créé, monde plat (sol à -60).
+# Le mur des lignes « mur » est posé puis retiré ici. Captures : run/screenshots/armes_*.png.
+present 1200
+attendre 60
+presser key.keyboard.enter
+attendre 140
+serveur gamemode adventure
+serveur time set day
+serveur kill @e[type=item]
+serveur tp @s 0.5 -60 0.5 0 0
+regard 0 5
+attendre 60
+touches
+etat
+capture 01_sans_style
+# --- sans style : le clic et la garde ne donnent rien
+paquets
+clic key.mouse.left
+tenir key.keyboard.c 6
+attendre 15
+paquets
+# --- Poings
+prendre 3
+style 3 60
+attendre 12
+capture 02_poings
+paquets
+clic key.mouse.left
+attendre 5
+capture 03_poings_coup
+attendre 25
+paquets
+tenir key.keyboard.c 24
+attendre 3
+capture 04_garde_parade
+attendre 14
+capture 05_garde
+attendre 20
+paquets
+clic key.keyboard.g
+attendre 5
+capture 06_esquive
+attendre 30
+paquets
+tenir key.keyboard.r 14
+attendre 24
+capture 07_coup_lourd
+attendre 40
+paquets
+clic key.keyboard.1
+attendre 8
+capture 08_technique
+attendre 60
+paquets
+tenir key.keyboard.x 60
+attendre 40
+etat
+capture 09_recharge
+attendre 60
+etat
+paquets
+# --- écrans du mod
+ecran EcranStyle false
+attendre 15
+capture 10_roue
+ecran
+attendre 6
+ecran EcranTechniques
+attendre 12
+capture 11_techniques
+ecran
+attendre 6
+ecran EcranArbre 3
+attendre 12
+capture 12_arbre
+ecran
+attendre 6
+reglages
+attendre 20
+capture 13_commandes
+ecran
+attendre 15
+# --- ce qui suspend les coups
+concentration 40
+attendre 12
+clic key.mouse.left
+attendre 4
+capture 14_concentration
+attendre 50
+paquets
+clic key.keyboard.t
+attendre 8
+clic key.mouse.left
+tenir key.keyboard.c 5
+attendre 10
+ecran
+attendre 15
+paquets
+# --- Jambes, puis rangement
+prendre 4
+style 4 60
+attendre 14
+capture 15_jambes
+clic key.mouse.left
+attendre 5
+capture 16_jambes_coup
+attendre 30
+prendre 0
+style 0 60
+attendre 20
+etat
+capture 17_range
+# --- mur : nos M1, le style revient en descendant
+serveur fill -3 -60 18 4 -34 20 minecraft:stone_bricks
+serveur murtest on
+serveur tp @s 0.5 -60 16.5 0 0
+regard 0 0
+prendre 3
+style 3 60
+attendre 20
+tenir key.keyboard.w 50
+attendre 45
+paquets
+clic key.mouse.left
+attendre 4
+etat
+capture 18_mur_m1
+attendre 12
+paquets
+clic key.keyboard.x
+attendre 80
+etat
+capture 19_mur_quitte
+serveur murtest off
+serveur fill -3 -60 18 4 -34 20 minecraft:air
+# --- Shikotsumyaku (style 7) : personnage du clan Kaguya, ou joueur opérateur. Cible : un zombie momifié immobile, 1000 PV.
+# « os » écrit combien d'images montrent des os, et combien où il en restait sans corps : 0 ou 1, au moment du changement.
+serveur kill @e[tag=banc]
+serveur summon minecraft:husk 0.9 -60 3.6 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:["banc"],attributes:[{id:"minecraft:max_health",base:1000}],Health:1000f}
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+prendre 7
+style 7 80
+attendre 30
+os
+capture 20_os_repos
+paquets
+# les six temps
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+serveur tp @e[tag=banc] 0.9 -60 3.6
+attendre 12
+clic key.mouse.left
+attendre 6
+capture 21_os_temps1
+attendre 4
+clic key.mouse.left
+attendre 6
+capture 21_os_temps2
+attendre 4
+clic key.mouse.left
+attendre 6
+capture 21_os_temps3
+attendre 4
+clic key.mouse.left
+attendre 6
+capture 21_os_temps4
+attendre 4
+clic key.mouse.left
+attendre 6
+capture 21_os_temps5
+attendre 4
+clic key.mouse.left
+attendre 6
+capture 21_os_temps6
+attendre 4
+attendre 40
+paquets
+# R seul : percée ; R tenu : charge puis salve
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+serveur tp @e[tag=banc] 0.9 -60 3.6
+attendre 12
+clic key.keyboard.r
+attendre 7
+capture 22_os_percee
+attendre 60
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+serveur tp @e[tag=banc] 0.9 -60 3.6
+attendre 12
+tenir key.keyboard.r 22
+attendre 12
+capture 23_os_charge
+attendre 12
+capture 24_os_salve
+attendre 60
+# R après 3 clics : phalanges ; après 5 : os géant. 16 ticks d'attente : plus tôt, c'est un Black Flash
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+serveur tp @e[tag=banc] 0.9 -60 5
+attendre 12
+clic key.mouse.left
+attendre 10
+clic key.mouse.left
+attendre 10
+clic key.mouse.left
+attendre 16
+clic key.keyboard.r
+attendre 5
+capture 25_os_phalanges
+attendre 70
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+serveur tp @e[tag=banc] 0.9 -60 3.6
+attendre 12
+clic key.mouse.left
+attendre 10
+clic key.mouse.left
+attendre 10
+clic key.mouse.left
+attendre 10
+clic key.mouse.left
+attendre 10
+clic key.mouse.left
+attendre 16
+clic key.keyboard.r
+attendre 14
+capture 26_os_geant
+attendre 6
+capture 26b_os_geant
+attendre 70
+# en l'air, puis défense
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+serveur tp @e[tag=banc] 0.9 -60 3.2
+attendre 12
+tenir key.keyboard.space 4
+attendre 5
+clic key.keyboard.r
+attendre 6
+capture 27_os_plongeon
+attendre 60
+tenir key.keyboard.c 24
+attendre 3
+capture 28_os_parade
+attendre 12
+capture 29_os_garde
+attendre 30
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+serveur tp @e[tag=banc] 0.9 -60 7.5
+attendre 12
+clic key.keyboard.g
+attendre 3
+capture 30_os_esquive
+clic key.mouse.left
+attendre 6
+capture 31_os_contre
+attendre 60
+# Black Flash : R dans les 4 ticks après l'impact
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+serveur tp @e[tag=banc] 0.9 -60 3.6
+attendre 12
+clic key.mouse.left
+attendre 10
+clic key.mouse.left
+attendre 10
+clic key.mouse.left
+attendre 10
+clic key.mouse.left
+attendre 10
+clic key.mouse.left
+attendre 10
+clic key.keyboard.r
+attendre 6
+capture 32_os_blackflash
+attendre 8
+capture 32b_os_blackflash
+attendre 70
+# technique de nature en Os puis en Jambes (cases Katon : le personnage doit en avoir l'affinité), et recharge
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+serveur tp @e[tag=banc] 0.9 -60 6
+attendre 12
+clic key.keyboard.2
+attendre 14
+capture 33_os_jutsu
+attendre 12
+capture 33b_os_jutsu
+attendre 70
+etat
+tenir key.keyboard.x 60
+attendre 35
+capture 34_os_recharge
+os
+attendre 60
+prendre 4
+style 4 60
+attendre 20
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+serveur tp @e[tag=banc] 0.9 -60 6
+attendre 12
+clic key.keyboard.7
+attendre 30
+capture 35_jambes_jutsu
+attendre 70
+etat
+tenir key.keyboard.x 60
+attendre 35
+capture 36_jambes_recharge
+attendre 60
+# les os rentrent : première personne, émote, KO, rangement
+prendre 7
+style 7 80
+attendre 30
+os
+vue premiere
+attendre 12
+os
+capture 37_os_premiere_personne
+vue epaule
+attendre 12
+serveur playemote salut
+attendre 25
+os
+capture 38_os_emote
+serveur stopemote
+attendre 25
+os
+prendre 0
+style 0 60
+attendre 2
+capture 39_os_range
+attendre 14
+os
+prendre 7
+style 7 80
+attendre 30
+os
+# à terre, les commandes sont refusées : la cible part avant
+serveur kill @e[tag=banc]
+serveur damage @s 100000 minecraft:mob_attack
+attendre 4
+capture 40_os_ko
+attendre 16
+os
+etat
+# le personnage reste à terre : il se relève seul, ou par l'Infirmerie du poste de garde

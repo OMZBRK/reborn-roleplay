@@ -131,7 +131,7 @@ public final class Lot6PortesDebug {
             grade = 2;
             donnees();
             creerD3();
-            mc.getWindow().setWindowed(1366, 768);
+            FenetreBanc.taille(mc, 1366, 768);
             mc.resizeGui();
         }, "fenêtre 1366 × 768");
         pas(20, mc -> {
@@ -144,7 +144,7 @@ public final class Lot6PortesDebug {
             verifie(GardePortesDebug.plaqueVisible(mc), "1366 × 768 : la liste tient dans le volet (« Nouvelle porte » visible sans défiler)");
             shot(mc, "portes_768");
         }, "capture 1366 × 768");
-        pas(4, mc -> { mc.getWindow().setWindowed(1920, 1080); mc.resizeGui(); }, "fenêtre 1920 × 1080");
+        pas(4, mc -> { FenetreBanc.taille(mc, 1920, 1080); mc.resizeGui(); }, "fenêtre 1920 × 1080");
 
         pas(10, mc -> {
             GardePortesDebug.fermer(mc);

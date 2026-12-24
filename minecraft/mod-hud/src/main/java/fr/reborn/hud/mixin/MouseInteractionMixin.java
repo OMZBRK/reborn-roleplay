@@ -4,10 +4,9 @@ import fr.reborn.hud.interaction.InteractionMode;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonInfo;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -27,25 +26,11 @@ public abstract class MouseInteractionMixin {
     @Shadow private double xpos;
     @Shadow private double ypos;
 
-    @Unique private double reborn$lastX;
-    @Unique private double reborn$lastY;
-    @Unique private boolean reborn$has;
 
     @Inject(method = "onMove", at = @At("HEAD"), cancellable = true)
-    private void reborn$onCursorPos(long window, double cx, double cy, CallbackInfo ci) {
-        if (!InteractionMode.INSTANCE.isCapturing()) {
-            reborn$has = false;
-            return;
-        }
-        if (!reborn$has) {
-            reborn$lastX = cx;
-            reborn$lastY = cy;
-            reborn$has = true;
-        }
-        double dx = cx - reborn$lastX;
-        double dy = cy - reborn$lastY;
-        reborn$lastX = cx;
-        reborn$lastY = cy;
+    private void reborn$onCursorPos(long window, double cx, double cy, double dx, double dy, CallbackInfo ci) {
+        // SDL (26.3) : souris prise par le jeu, la position reste figée et seul le déplacement relatif (dx, dy) bouge.
+        if (!InteractionMode.INSTANCE.isCapturing()) return;
         // Concentration, clic droit maintenu : la caméra tourne (le jeu reçoit le mouvement), le curseur reste en place.
         // La position interne de MouseHandler (xpos / ypos) est restée à jour : pas de saut.
         if (fr.reborn.hud.concentration.ModeConcentration.rotation()) return;
@@ -61,12 +46,12 @@ public abstract class MouseInteractionMixin {
     // le n° de bouton et les mods sont portés par le record MouseButtonInfo.
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void reborn$onMouseButton(long window, MouseButtonInfo button, int action, CallbackInfo ci) {
-        if (action == GLFW.GLFW_PRESS) fr.reborn.hud.concentration.ModeConcentration.boutonPresse(button.button());
+        if (action == InputConstants.PRESS) fr.reborn.hud.concentration.ModeConcentration.boutonPresse(button.button());
         // EN PARADE ON NE TAPE PAS : tant que la garde (touche C) est maintenue en jeu,
         // on annule le clic gauche (attaque). Le serveur refuse aussi le coup, mais on
         // coupe ici le swing/anim pour un feel propre. Uniquement hors écran (sinon on
         // casserait les clics de menu).
-        if (button.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT
+        if (button.button() == InputConstants.MOUSE_BUTTON_LEFT
                 && Minecraft.getInstance().gui.screen() == null
                 && fr.reborn.hud.combat.CombatInput.INSTANCE.isBlocking()) {
             ci.cancel();
@@ -76,8 +61,9 @@ public abstract class MouseInteractionMixin {
         // une cible visée. Seulement une ENTITÉ visée : casser un bloc, cliquer dans le vide restent libres.
         // Curseur actif (concentration) : le clic gauche ouvre un menu, ce n'est pas un coup ; le viseur central
         // (hitResult) n'a rien à voir avec le curseur, ce refus ne doit pas avaler le clic.
-        if (button.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT
+        if (button.button() == InputConstants.MOUSE_BUTTON_LEFT
                 && !InteractionMode.INSTANCE.isCapturing()
+                && !fr.reborn.hud.armes.ArmesLien.actif()   // style pris : le serveur arbitre chaque coup du moteur d'armes
                 && Minecraft.getInstance().gui.screen() == null
                 && fr.reborn.hud.etat.EtatClient.enJeu() && fr.reborn.hud.etat.EtatClient.refuse("fra")
                 && Minecraft.getInstance().hitResult instanceof net.minecraft.world.phys.EntityHitResult) {
@@ -87,9 +73,9 @@ public abstract class MouseInteractionMixin {
         if (!InteractionMode.INSTANCE.isCapturing()) return;
         // Les RELÂCHEMENTS passent toujours au jeu : un bouton enfoncé avant l'entrée (manger, poser, miner) doit être
         // relâché côté vanilla, sinon la touche reste « enfoncée » et l'action continue en boucle sur le viseur central.
-        if (button.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            if (action == GLFW.GLFW_RELEASE) return;
-            if (action == GLFW.GLFW_PRESS && !fr.reborn.hud.concentration.ModeConcentration.rotation()) {
+        if (button.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            if (action == InputConstants.RELEASE) return;
+            if (action == InputConstants.PRESS && !fr.reborn.hud.concentration.ModeConcentration.rotation()) {
                 InteractionMode.INSTANCE.onClick();
             }
             ci.cancel(); // pas d'attaque ; ne ferme pas le menu
@@ -97,12 +83,12 @@ public abstract class MouseInteractionMixin {
         }
         // Concentration : clic droit maintenu = la caméra tourne (pas d'« utiliser » sur l'objet en main) ; refusé menu
         // ouvert (le panneau resterait figé à côté d'une cible qui s'éloigne).
-        if (button.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && fr.reborn.hud.concentration.ModeConcentration.actif()) {
-            if (action == GLFW.GLFW_RELEASE) {
+        if (button.button() == InputConstants.MOUSE_BUTTON_RIGHT && fr.reborn.hud.concentration.ModeConcentration.actif()) {
+            if (action == InputConstants.RELEASE) {
                 fr.reborn.hud.concentration.ModeConcentration.clicDroit(false);
                 return;
             }
-            if (action == GLFW.GLFW_PRESS) fr.reborn.hud.concentration.ModeConcentration.clicDroit(true);
+            if (action == InputConstants.PRESS) fr.reborn.hud.concentration.ModeConcentration.clicDroit(true);
             ci.cancel();
         }
         // Autres boutons : laissés au jeu, ne ferment pas le menu.

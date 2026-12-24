@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.widget;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import fr.reborn.hud.menu.Colors;
@@ -236,7 +237,7 @@ public class ReportScreen extends Screen {
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             double mx = event.x(), my = event.y();
             int x = px(), y = py(), fx = x + 20, sw = (FW + 2) / CATEGORIES.length;
             for (int i = 0; i < CATEGORIES.length; i++) {

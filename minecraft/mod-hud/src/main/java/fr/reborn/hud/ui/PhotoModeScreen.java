@@ -12,7 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.nio.file.Files;
 import java.util.List;
@@ -166,7 +166,7 @@ public class PhotoModeScreen extends Screen {
             if (hover != lastHover) { if (hover >= 0) RebornSounds.playReborn("esc.hover", 1.2f, 0.12f); lastHover = hover; }
             DaKit.aides(g, f, fr.reborn.hud.menu.settings.ReglagesArt.PIECES, 0, 0, 120, 40, new String[][]{
                 {"ZQSD", "voler"}, {"Molette", "champ"}, {"Maj+molette", "incliner"}, {"Entrée", "capturer"},
-                {HudKeybinds.nom(GLFW.GLFW_KEY_G), "galerie"}, {quitKey(), "quitter"}}, this.width - 18, this.height - 8, 1f);
+                {HudKeybinds.nom(InputConstants.KEY_G), "galerie"}, {quitKey(), "quitter"}}, this.width - 18, this.height - 8, 1f);
         }
 
         // Flash après la capture.
@@ -316,7 +316,7 @@ public class PhotoModeScreen extends Screen {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
-        if (event.button() == 0 && !moving() && hideFrames == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && !moving() && hideFrames == 0) {
             PhotoMode p = PhotoMode.INSTANCE;
             Minecraft mc = Minecraft.getInstance();
             for (int i = 0; i < SLIDERS.length; i++) {
@@ -353,7 +353,7 @@ public class PhotoModeScreen extends Screen {
     @Override
     public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
         if (draggingSlider >= 0) { dragSlider(event.x()); return true; }
-        if (event.button() == 0 && !Da.in(event.x(), event.y(), pX, pY, PW, PH)) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && !Da.in(event.x(), event.y(), pX, pY, PW, PH)) {
             draggingView = true;
             PhotoMode.INSTANCE.rotate(dx, dy);
             return true;
@@ -381,8 +381,8 @@ public class PhotoModeScreen extends Screen {
 
     private static boolean hasShiftDown() {
         var w = Minecraft.getInstance().getWindow();
-        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, GLFW.GLFW_KEY_LEFT_SHIFT)
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, GLFW.GLFW_KEY_RIGHT_SHIFT);
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
     }
 
     private String quitKey() {
@@ -396,8 +396,8 @@ public class PhotoModeScreen extends Screen {
             onClose();
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) { capture(); return true; }
-        if (event.key() == GLFW.GLFW_KEY_G && hideFrames == 0) { ouvrirGalerie(); return true; }
+        if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) { capture(); return true; }
+        if (event.key() == InputConstants.KEY_G && hideFrames == 0) { ouvrirGalerie(); return true; }
         // Ouvre le chat par-dessus la freecam (touche chat = T, ou commande = /).
         Minecraft mc = Minecraft.getInstance();
         if (mc.options != null) {

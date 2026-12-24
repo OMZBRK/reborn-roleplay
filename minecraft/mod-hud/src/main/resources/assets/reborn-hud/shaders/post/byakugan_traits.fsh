@@ -1,6 +1,7 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <reborn-hud:byakugan.glsl>
+#include <reborn-hud:byakugan.glsl>
 
 // Byakugan, passe 1 sur 2 (mod reborn-hud, lot 5 du Game Plan n° 17, étape B ; 8e tour, 14/11) : l'ENCRE, lue dans la
 // profondeur seule (jamais dans les textures). 7e tour rejeté : « des fils de partout […] ne les mettre que sur la fin des
@@ -23,19 +24,19 @@
 
 uniform sampler2D DepthSampler;
 
-in vec2 texCoord;
-in vec3 rayon;
-flat in vec4 etat;
-flat in vec4 reglage;
-flat in vec4 monde;
-flat in vec4 porteurEcran;
+layout(location = 0) in vec2 texCoord;
+layout(location = 1) in vec3 rayon;
+layout(location = 2) flat in vec4 etat;
+layout(location = 3) flat in vec4 reglage;
+layout(location = 4) flat in vec4 monde;
+layout(location = 6) flat in vec4 porteurEcran;
 
 layout(std140) uniform SamplerInfo {
     vec2 OutSize;
     vec2 DepthSize;
 };
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 // écart demandé entre un volume et ce qu'il cache, en blocs, à la distance du pixel (une fois par pixel)
 float ecart;

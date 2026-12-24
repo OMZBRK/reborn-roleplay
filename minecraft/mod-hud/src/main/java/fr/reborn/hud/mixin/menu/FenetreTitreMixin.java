@@ -8,8 +8,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Titre de la fenêtre du jeu : « 26.2* Reborn » dans tous les états (menu, solo, multijoueur), au lieu de
- * « Minecraft* 26.2 - Multijoueur (serveur tiers) ». Vanilla recalcule le titre par {@code Minecraft#updateTitle}
+ * Titre de la fenêtre du jeu : « 26.3* Reborn » dans tous les états (menu, solo, multijoueur), au lieu de
+ * « Minecraft* 26.3 - Multijoueur (serveur tiers) ». Vanilla recalcule le titre par {@code Minecraft#updateTitle}
  * (changement d'écran, de monde, de connexion), qui passe toujours par {@code createTitle} : on remplace son retour,
  * le titre reste donc juste après chaque changement.
  */

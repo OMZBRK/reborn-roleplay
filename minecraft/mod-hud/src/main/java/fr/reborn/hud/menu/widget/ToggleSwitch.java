@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.widget;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.menu.Colors;
 import fr.reborn.hud.menu.DrawHelpers;
 import net.minecraft.client.Minecraft;
@@ -66,7 +67,7 @@ public class ToggleSwitch extends AbstractWidget {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x(), mouseY = event.y(); int button = event.button();
-        if (button == 0 && this.active && this.visible && isMouseOver(mouseX, mouseY)) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && this.active && this.visible && isMouseOver(mouseX, mouseY)) {
             onToggle.accept(!getter.getAsBoolean());
             playDownSound(Minecraft.getInstance().getSoundManager());
             return true;

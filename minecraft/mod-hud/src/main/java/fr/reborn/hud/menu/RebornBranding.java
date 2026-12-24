@@ -1,12 +1,12 @@
 package fr.reborn.hud.menu;
 
+import com.mojang.blaze3d.Blaze3D;
 import fr.reborn.hud.menu.esc.EscData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.util.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -118,7 +118,7 @@ public final class RebornBranding {
         }
     }
 
-    /** Bouton "Site web" → ouvre le navigateur systeme via Util.getPlatform(). */
+    /** Bouton "Site web" → ouvre le navigateur systeme via Blaze3D.openUri. */
     public static void openSite() {
         openUri(SITE_URL);
     }
@@ -141,7 +141,7 @@ public final class RebornBranding {
 
     private static void openUri(String url) {
         try {
-            Util.getPlatform().openUri(URI.create(url));
+            Blaze3D.openUri(URI.create(url));
         } catch (Exception e) {
             LOGGER.warn("openUri {} echec", url, e);
         }

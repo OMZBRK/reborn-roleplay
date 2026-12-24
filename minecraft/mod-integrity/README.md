@@ -70,7 +70,7 @@ JDK 25 requis. Projet isolé du monorepo pnpm.
 
 ```pwsh
 ./gradlew build       # → build/libs/reborn-integrity-<ver>.jar
-./gradlew runClient   # client MC 26.2 avec le mod
+./gradlew runClient   # client MC 26.3 avec le mod
 ```
 
 ## Packaging par le launcher
@@ -81,9 +81,10 @@ JDK 25 requis. Projet isolé du monorepo pnpm.
 
 ## Versions
 
-Alignées sur `REBORN_MC_VERSION=26.2`. À bumper en lockstep avec le
-serveur Paper et le plugin Guardian. 0.3.2 : jeton relu à chaque
-connexion, jeton dev choisi selon l'adresse rejointe.
+Alignées sur `REBORN_MC_VERSION=26.3`. À bumper en lockstep avec le
+serveur Paper et le plugin Guardian. **0.4.0** : première
+version 26.3. 0.3.2 : jeton relu à chaque connexion, jeton dev choisi selon
+l'adresse rejointe.
 
 ## Voir aussi
 

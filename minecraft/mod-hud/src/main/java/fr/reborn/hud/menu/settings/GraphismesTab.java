@@ -72,7 +72,7 @@ public final class GraphismesTab {
         p.bascule("Synchronisation verticale", "Limite les déchirures, plafonne aux Hz de l'écran.", o.enableVsync().get(),
             v -> set(o, o.enableVsync(), v));
         Minecraft mc = Minecraft.getInstance();
-        p.bascule("Plein écran", "Aussi avec F11.", mc.getWindow().isFullscreen(), GraphismesTab::applyFullscreen);
+        p.bascule("Plein écran", "Aussi avec F11.", mc.options.fullscreen().get(), GraphismesTab::applyFullscreen);
     }
 
     private static void resetAffichage() {
@@ -227,13 +227,10 @@ public final class GraphismesTab {
         SectionedTab.demanderRedimension();
     }
 
-    /** Bascule le plein écran réel de la fenêtre (idempotent via l'état courant). */
+    /** Bascule le plein écran : l'option prévient la fenêtre, qui change de mode au début de l'image suivante. */
     private static void applyFullscreen(boolean fullscreen) {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.options == null) return;
-        if (mc.getWindow().isFullscreen() != fullscreen) {
-            mc.getWindow().toggleFullScreen();
-        }
         mc.options.fullscreen().set(fullscreen);
         mc.options.save();
     }

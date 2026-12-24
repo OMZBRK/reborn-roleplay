@@ -11,7 +11,6 @@ import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Bouton de re-bind d'une {@link KeyMapping} (style Reborn), pour lister les
@@ -73,7 +72,7 @@ public final class KeybindButton extends Button {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (!isListening()) return super.keyPressed(event);
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == InputConstants.KEY_ESCAPE) {
             assign(null); // dé-bind
         } else {
             assign(InputConstants.getKey(event));

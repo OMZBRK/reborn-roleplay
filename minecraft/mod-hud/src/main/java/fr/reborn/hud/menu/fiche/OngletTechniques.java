@@ -8,7 +8,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -499,7 +499,7 @@ final class OngletTechniques implements Onglet {
 
     @Override
     public boolean click(FicheScreen s, double mx, double my, int button, boolean shift) {
-        if (button != 0) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return false;
         FicheLayout L = s.lay();
         int X1 = L.listeX + FicheArt.PW - 16;
         if (maxDefile() > 0 && mx >= X1 + 4 && mx < X1 + 13 && my >= L.panY + 36 && my < L.panY + hListe - 12) {
@@ -541,8 +541,8 @@ final class OngletTechniques implements Onglet {
 
     @Override
     public boolean key(FicheScreen s, int key, boolean shift) {
-        if (key != GLFW.GLFW_KEY_UP && key != GLFW.GLFW_KEY_DOWN) return false;
-        int dir = key == GLFW.GLFW_KEY_UP ? -1 : 1;
+        if (key != InputConstants.KEY_UP && key != InputConstants.KEY_DOWN) return false;
+        int dir = key == InputConstants.KEY_UP ? -1 : 1;
         int i = ligneDe(choix);
         for (int j = i + dir; j >= 0 && j < lignes.size(); j += dir) {
             if (lignes.get(j).type() != Type.TITRE) {

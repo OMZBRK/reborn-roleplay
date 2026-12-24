@@ -80,6 +80,9 @@ public abstract class KeyboardInputMixin {
         if (mc.options.keyAttack.isDown() || mc.options.keyUse.isDown()) {
             reborn$aimHold = 10;
         }
+        // Style de combat pris (23/12) : le corps fait toujours face à la visée. Coups, esquives et techniques partent de
+        // là côté serveur, et les touches gardent leur sens (reculer recule). ALT libère le regard comme d'habitude.
+        if (fr.reborn.hud.armes.ArmesLien.actif() && !cam.freeLook()) reborn$aimHold = Math.max(reborn$aimHold, 2);
         // Saut chargé (lot 5) : pendant la charge et l'attente de la réponse, le corps suit la caméra, pour que le
         // regard connu du serveur reste dans le cône de 25° autour de la visée envoyée.
         var saut = fr.reborn.hud.combat.ChakraJump.INSTANCE.phase();

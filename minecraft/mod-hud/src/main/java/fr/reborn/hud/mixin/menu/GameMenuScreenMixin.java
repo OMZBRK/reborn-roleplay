@@ -6,7 +6,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -70,7 +70,7 @@ public abstract class GameMenuScreenMixin extends Screen {
     // Échap : fermeture animée, comme CONTINUER (PauseScreen ne déclare pas keyPressed non plus).
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        if (reborn$ui != null && event.key() == GLFW.GLFW_KEY_ESCAPE && this.shouldCloseOnEsc() && reborn$ui.continuer()) return true;
+        if (reborn$ui != null && event.key() == InputConstants.KEY_ESCAPE && this.shouldCloseOnEsc() && reborn$ui.continuer()) return true;
         return super.keyPressed(event);
     }
 }

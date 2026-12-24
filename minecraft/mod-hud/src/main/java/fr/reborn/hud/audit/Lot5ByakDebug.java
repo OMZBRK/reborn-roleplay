@@ -285,7 +285,7 @@ public final class Lot5ByakDebug {
         attendre(mc -> !KoClient.actif(), 60, "KO fini");
 
         // ── 10. 1366 × 768 ─────────────────────────────────────────────────────────────────────────────────────────
-        pas(2, mc -> { mc.getWindow().setWindowed(1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
+        pas(2, mc -> { FenetreBanc.taille(mc, 1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
         pas(25, mc -> { }, "fenêtre posée");
         vue(-46, true, 0, +25, -90f, 2f, "rue");
         paire("byak_1366_rue");
@@ -293,7 +293,7 @@ public final class Lot5ByakDebug {
         paire("byak_1366_champ");
         vue(-46, true, 0, +72, -90f, 2f, "forêt");
         paire("byak_1366_foret", true);
-        pas(2, mc -> { mc.getWindow().setWindowed(1920, 1080); mc.resizeGui(); }, "fenêtre 1920 × 1080");
+        pas(2, mc -> { FenetreBanc.taille(mc, 1920, 1080); mc.resizeGui(); }, "fenêtre 1920 × 1080");
         pas(20, mc -> { }, "fenêtre posée");
         }
 

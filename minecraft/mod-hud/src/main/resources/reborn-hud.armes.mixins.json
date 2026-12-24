@@ -1,0 +1,23 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "fr.reborn.hud.mixin.armes",
+  "plugin": "fr.reborn.hud.armes.ArmesMixins",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ArmeTenueMixin",
+    "CorpsArmesMixin",
+    "GestesArmesMixin",
+    "HudArmesMixin",
+    "ImpactArmesMixin",
+    "OsArmesMixin",
+    "RoueArmesMixin",
+    "SautArmesMixin",
+    "TechniquesArmesMixin",
+    "ViseurArmesMixin",
+    "VueArmesMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

@@ -220,7 +220,7 @@ public final class DouaneDebug {
             case 462 -> shot(mc, "douane_17_mode_examinateur");
             // ───────────── petite fenêtre : 1366 × 768
             case 464 -> {
-                mc.getWindow().setWindowed(1366, 768);
+                fr.reborn.hud.audit.FenetreBanc.taille(mc, 1366, 768);
                 mc.options.guiScale().set(2);
                 mc.resizeGui();
             }
@@ -256,7 +256,7 @@ public final class DouaneDebug {
                 c.sendCommand("kill @e[type=minecraft:mannequin,distance=..40]");
                 if (heure >= 0) c.sendCommand("time set " + heure);
                 c.sendCommand(pluie ? "weather rain" : "weather clear");
-                mc.getWindow().setWindowed(1920, 1080);
+                fr.reborn.hud.audit.FenetreBanc.taille(mc, 1920, 1080);
                 if (echelleAvant >= 0) mc.options.guiScale().set(echelleAvant);
                 mc.resizeGui();
             }

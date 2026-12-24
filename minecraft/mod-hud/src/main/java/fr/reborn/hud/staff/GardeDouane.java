@@ -1,5 +1,6 @@
 package fr.reborn.hud.staff;
 
+import com.mojang.blaze3d.Blaze3D;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -912,7 +913,7 @@ final class GardeDouane {
 
     private void ouvrirLien(String lien) {
         if (lien == null || !lien.startsWith("https://")) return;
-        try { net.minecraft.util.Util.getPlatform().openUri(URI.create(lien)); } catch (RuntimeException ignored) { }
+        try { Blaze3D.openUri(URI.create(lien)); } catch (RuntimeException ignored) { }
         RebornSounds.uiClick();
     }
 

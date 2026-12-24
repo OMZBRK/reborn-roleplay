@@ -7,7 +7,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -459,20 +459,20 @@ final class OngletAttributs implements Onglet {
     @Override
     public boolean click(FicheScreen s, double mx, double my, int button, boolean shift) {
         Repartition r = s.rep();
-        if (button == 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             if (dansBouton(mx, my, valX, VAL_W)) { appliquer(s, -1, r.validate()); return true; }
             if (dansBouton(mx, my, annX, ANN_W)) { appliquer(s, -1, r.annuler()); return true; }
             if (r.canRespec() && dansBouton(mx, my, reiX, REI_W)) { appliquer(s, -1, r.respec()); return true; }
         }
-        if (chevilleSurvol >= 0 && button == 0) {
+        if (chevilleSurvol >= 0 && button == InputConstants.MOUSE_BUTTON_LEFT) {
             int i = chevilleSurvol / 2;
             chevillePressee = chevilleSurvol;
             chevillePresseeAt = System.currentTimeMillis();
             appliquer(s, i, r.step(i, chevilleSurvol % 2 == 0 ? -1 : 1, shift));
             return true;
         }
-        if (survol >= 0 && (button == 0 || button == 1)) {
-            appliquer(s, survol, r.step(survol, button == 0 ? 1 : -1, shift));
+        if (survol >= 0 && (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT)) {
+            appliquer(s, survol, r.step(survol, button == InputConstants.MOUSE_BUTTON_LEFT ? 1 : -1, shift));
             return true;
         }
         return false;
@@ -480,12 +480,12 @@ final class OngletAttributs implements Onglet {
 
     @Override
     public boolean key(FicheScreen s, int key, boolean shift) {
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             appliquer(s, -1, s.rep().validate());
             return true;
         }
-        if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_6) {
-            int i = key - GLFW.GLFW_KEY_1;
+        if (key >= InputConstants.KEY_1 && key <= InputConstants.KEY_6) {
+            int i = key - InputConstants.KEY_1;
             appliquer(s, i, s.rep().step(i, shift ? -1 : 1, false));
             return true;
         }

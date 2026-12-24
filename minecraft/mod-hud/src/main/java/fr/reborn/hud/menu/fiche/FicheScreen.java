@@ -10,7 +10,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -517,9 +517,9 @@ public class FicheScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
         double mx = e.x(), my = e.y();
-        boolean shift = (e.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
+        boolean shift = (e.modifiers() & InputConstants.MOD_SHIFT) != 0;
         if (introEnCours()) passerIntro();
-        if (e.button() == 0) {
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             for (int i = 0; i < 4; i++) {
                 if (dansOnglet(i, mx, my)) { changerOnglet(i); return true; }
             }
@@ -528,7 +528,7 @@ public class FicheScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque 
         }
         Onglet o = onglets[onglet];
         if (o.click(this, mx, my, e.button(), shift)) return true;
-        if (e.button() == 0 && FichePortrait.dans(mx, my, o.persoX(this), lay.piedsY, lay.echelle)) {
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT && FichePortrait.dans(mx, my, o.persoX(this), lay.piedsY, lay.echelle)) {
             if (dbl) portrait.deFace();
             else portrait.commencerGlisser();
             lastMx = mx;
@@ -564,20 +564,20 @@ public class FicheScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque 
     @Override
     public boolean keyPressed(KeyEvent e) {
         int k = e.key();
-        boolean shift = (e.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
-        if (k == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
+        boolean shift = (e.modifiers() & InputConstants.MOD_SHIFT) != 0;
+        if (k == InputConstants.KEY_ESCAPE) { onClose(); return true; }
         if (fr.reborn.hud.keybind.HudKeybinds.STATS != null && fr.reborn.hud.keybind.HudKeybinds.STATS.matches(e)) {
             onClose();
             return true;
         }
         if (introEnCours()) passerIntro();
-        if (k == GLFW.GLFW_KEY_TAB) {
+        if (k == InputConstants.KEY_TAB) {
             changerOnglet(Math.floorMod(onglet + (shift ? -1 : 1), 4));
             return true;
         }
         if (onglets[onglet].key(this, k, shift)) return true;
-        if (k == GLFW.GLFW_KEY_LEFT) { portrait.tourner(-15f); return true; }
-        if (k == GLFW.GLFW_KEY_RIGHT) { portrait.tourner(15f); return true; }
+        if (k == InputConstants.KEY_LEFT) { portrait.tourner(-15f); return true; }
+        if (k == InputConstants.KEY_RIGHT) { portrait.tourner(15f); return true; }
         return super.keyPressed(e);
     }
 

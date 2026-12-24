@@ -20,6 +20,8 @@ import java.util.Map;
  *   <li>les raccourcis de débogage (F3 + touche, catégorie DEBUG) : ils ne partent qu'avec F3 ;</li>
  *   <li>Contextuel et « Main secondaire » de Minecraft sur F : partage voulu (Contextuel ne prend F que si un objet
  *       est visé, {@code sol/RamasserClient}) ;</li>
+ *   <li>Garde, Esquive, Recharge et Coup lourd de Reborn Combat avec Parer, Dash, Course de chakra et l'ancienne
+ *       Interaction : une seule des deux agit, selon qu'un style est pris ({@link TouchesArmes}) ;</li>
  *   <li>une touche Reborn fusionnée et son raccourci de Plasmo : c'est la même liaison.</li>
  * </ul>
  *
@@ -116,10 +118,10 @@ public final class TouchesConflits {
         });
     }
 
-    /** Partages voulus : Contextuel et Main secondaire (F). */
+    /** Partages voulus : Contextuel et Main secondaire (F), gestes de Reborn et gestes du mode combat. */
     private static boolean toleres(KeyMapping a, KeyMapping b) {
         KeyMapping offhand = Minecraft.getInstance().options.keySwapOffhand;
         KeyMapping ctx = HudKeybinds.PICKUP;
-        return ctx != null && (a == ctx && b == offhand || a == offhand && b == ctx);
+        return ctx != null && (a == ctx && b == offhand || a == offhand && b == ctx) || TouchesArmes.partagees(a, b);
     }
 }

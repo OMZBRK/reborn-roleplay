@@ -3,7 +3,7 @@ package fr.reborn.hud.keybind;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLScancode;
 
 import java.util.Locale;
 import java.util.Map;
@@ -72,62 +72,65 @@ public final class NomTouche {
         int v = k.getValue();
         if (k.getType() == InputConstants.Type.MOUSE) {
             switch (v) {
-                case GLFW.GLFW_MOUSE_BUTTON_LEFT -> { n.texte = "Clic G"; n.picto = SOURIS_G; }
-                case GLFW.GLFW_MOUSE_BUTTON_RIGHT -> { n.texte = "Clic D"; n.picto = SOURIS_D; }
-                case GLFW.GLFW_MOUSE_BUTTON_MIDDLE -> { n.texte = "Clic M"; n.picto = SOURIS_M; }
-                default -> n.texte = "Souris " + (v + 1);
+                case InputConstants.MOUSE_BUTTON_LEFT -> { n.texte = "Clic G"; n.picto = SOURIS_G; }
+                case InputConstants.MOUSE_BUTTON_RIGHT -> { n.texte = "Clic D"; n.picto = SOURIS_D; }
+                case InputConstants.MOUSE_BUTTON_MIDDLE -> { n.texte = "Clic M"; n.picto = SOURIS_M; }
+                default -> n.texte = "Souris " + v;
             }
             return;
         }
-        String special = k.getType() == InputConstants.Type.KEYSYM ? special(v) : null;
+        String special = k.getType() == InputConstants.Type.KEYBOARD ? special(v) : null;
         if (special != null) {
             n.texte = special;
-            if (v == GLFW.GLFW_KEY_SPACE) n.picto = ESPACE;
+            if (v == InputConstants.KEY_SPACE) n.picto = ESPACE;
             return;
         }
-        // imprimable : le nom que le clavier du joueur lui donne (glfwGetKeyName, comme les Commandes de Minecraft)
+        // imprimable : le nom que le clavier du joueur lui donne (comme les Commandes de Minecraft)
         String s = km.getTranslatedKeyMessage().getString();
         n.texte = s == null || s.isBlank() ? "?" : s.toUpperCase(Locale.ROOT);
     }
 
     /** Touches nommées en français court ; null pour une touche imprimable. */
     private static String special(int v) {
-        if (v >= GLFW.GLFW_KEY_F1 && v <= GLFW.GLFW_KEY_F25) return "F" + (v - GLFW.GLFW_KEY_F1 + 1);
-        if (v >= GLFW.GLFW_KEY_KP_0 && v <= GLFW.GLFW_KEY_KP_9) return "Pav " + (v - GLFW.GLFW_KEY_KP_0);
+        // scancodes SDL : F13 ne suit pas F12, et le 0 du pavé vient après le 9
+        if (v >= InputConstants.KEY_F1 && v <= InputConstants.KEY_F12) return "F" + (v - InputConstants.KEY_F1 + 1);
+        if (v >= InputConstants.KEY_F13 && v <= InputConstants.KEY_F24) return "F" + (v - InputConstants.KEY_F13 + 13);
+        if (v >= InputConstants.KEY_NUMPAD1 && v <= InputConstants.KEY_NUMPAD9) return "Pav " + (v - InputConstants.KEY_NUMPAD1 + 1);
+        if (v == InputConstants.KEY_NUMPAD0) return "Pav 0";
         return switch (v) {
-            case GLFW.GLFW_KEY_SPACE -> "Espace";
-            case GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT -> "Maj";
-            case GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL -> "Ctrl";
-            case GLFW.GLFW_KEY_LEFT_ALT -> "Alt";
-            case GLFW.GLFW_KEY_RIGHT_ALT -> "Alt Gr";
-            case GLFW.GLFW_KEY_LEFT_SUPER, GLFW.GLFW_KEY_RIGHT_SUPER -> "Win";
-            case GLFW.GLFW_KEY_ENTER -> "Entrée";
-            case GLFW.GLFW_KEY_BACKSPACE -> "Retour";
-            case GLFW.GLFW_KEY_TAB -> "Tab";
-            case GLFW.GLFW_KEY_ESCAPE -> "Échap";
-            case GLFW.GLFW_KEY_UP -> "Haut";
-            case GLFW.GLFW_KEY_DOWN -> "Bas";
-            case GLFW.GLFW_KEY_LEFT -> "Gauche";
-            case GLFW.GLFW_KEY_RIGHT -> "Droite";
-            case GLFW.GLFW_KEY_INSERT -> "Inser";
-            case GLFW.GLFW_KEY_DELETE -> "Suppr";
-            case GLFW.GLFW_KEY_HOME -> "Début";
-            case GLFW.GLFW_KEY_END -> "Fin";
-            case GLFW.GLFW_KEY_PAGE_UP -> "Pg préc";
-            case GLFW.GLFW_KEY_PAGE_DOWN -> "Pg suiv";
-            case GLFW.GLFW_KEY_CAPS_LOCK -> "Verr Maj";
-            case GLFW.GLFW_KEY_NUM_LOCK -> "Verr Num";
-            case GLFW.GLFW_KEY_SCROLL_LOCK -> "Arrêt défil";
-            case GLFW.GLFW_KEY_PRINT_SCREEN -> "Impr";
-            case GLFW.GLFW_KEY_PAUSE -> "Pause";
-            case GLFW.GLFW_KEY_MENU -> "Menu";
-            case GLFW.GLFW_KEY_KP_DECIMAL -> "Pav ,";
-            case GLFW.GLFW_KEY_KP_DIVIDE -> "Pav /";
-            case GLFW.GLFW_KEY_KP_MULTIPLY -> "Pav *";
-            case GLFW.GLFW_KEY_KP_SUBTRACT -> "Pav -";
-            case GLFW.GLFW_KEY_KP_ADD -> "Pav +";
-            case GLFW.GLFW_KEY_KP_ENTER -> "Pav Entrée";
-            case GLFW.GLFW_KEY_KP_EQUAL -> "Pav =";
+            case InputConstants.KEY_SPACE -> "Espace";
+            case InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT -> "Maj";
+            case InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL -> "Ctrl";
+            case InputConstants.KEY_LALT -> "Alt";
+            case InputConstants.KEY_RALT -> "Alt Gr";
+            case InputConstants.KEY_LGUI, InputConstants.KEY_RGUI -> "Win";
+            case InputConstants.KEY_RETURN -> "Entrée";
+            case InputConstants.KEY_BACKSPACE -> "Retour";
+            case InputConstants.KEY_TAB -> "Tab";
+            case InputConstants.KEY_ESCAPE -> "Échap";
+            case InputConstants.KEY_UP -> "Haut";
+            case InputConstants.KEY_DOWN -> "Bas";
+            case InputConstants.KEY_LEFT -> "Gauche";
+            case InputConstants.KEY_RIGHT -> "Droite";
+            case InputConstants.KEY_INSERT -> "Inser";
+            case InputConstants.KEY_DELETE -> "Suppr";
+            case InputConstants.KEY_HOME -> "Début";
+            case InputConstants.KEY_END -> "Fin";
+            case InputConstants.KEY_PAGEUP -> "Pg préc";
+            case InputConstants.KEY_PAGEDOWN -> "Pg suiv";
+            case InputConstants.KEY_CAPSLOCK -> "Verr Maj";
+            case InputConstants.KEY_NUMLOCK -> "Verr Num";
+            case InputConstants.KEY_SCROLLLOCK -> "Arrêt défil";
+            case InputConstants.KEY_PRINTSCREEN -> "Impr";
+            case InputConstants.KEY_PAUSE -> "Pause";
+            case SDLScancode.SDL_SCANCODE_APPLICATION -> "Menu";
+            case SDLScancode.SDL_SCANCODE_KP_PERIOD -> "Pav ,";
+            case SDLScancode.SDL_SCANCODE_KP_DIVIDE -> "Pav /";
+            case InputConstants.KEY_MULTIPLY -> "Pav *";
+            case SDLScancode.SDL_SCANCODE_KP_MINUS -> "Pav -";
+            case InputConstants.KEY_ADD -> "Pav +";
+            case InputConstants.KEY_NUMPADENTER -> "Pav Entrée";
+            case InputConstants.KEY_NUMPADEQUALS -> "Pav =";
             default -> null;
         };
     }

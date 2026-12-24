@@ -1,3 +1,6 @@
+#ifndef REBORN_BYAKUGAN_GLSL
+#define REBORN_BYAKUGAN_GLSL
+
 // Byakugan : outils communs des deux passes du filtre (mod reborn-hud, lot 5 du Game Plan n° 17, étape B ; 7e tour, 11/11).
 // Les paramètres sont lus une fois par sommet (post/byakugan.vsh) et arrivent aux pixels en variables plates :
 //   etat    = (avancement du fondu, obscurité au joueur, phase des boucles d'encre, 1 à l'entrée / 0 à la sortie) ;
@@ -7,7 +10,7 @@
 //   rayon   = décalage du point vu, en blocs du monde, par bloc de distance le long du regard (interpolé : exact à chaque
 //             pixel, balancement de la marche et nausée compris).
 
-// plan proche du monde en 26.2 (GameRenderer, 0,05) ; profondeur inversée : 1 au plan proche, 0 à l'infini (ciel)
+// plan proche du monde (GameRenderer, 0,05) ; profondeur inversée : 1 au plan proche, 0 à l'infini (ciel)
 const float NEAR = 0.05;
 
 // distance (en blocs, le long du regard) d'une profondeur inversée ; ciel au loin
@@ -15,7 +18,7 @@ float dist(float d) {
     return d <= 0.0 ? 1.0e4 : NEAR / d;
 }
 
-// Nuages : en 26.2 ils écrivent la profondeur à leur hauteur. Un point vu dont la hauteur tombe dans la couche des nuages
+// Nuages : ils écrivent la profondeur à leur hauteur. Un point vu dont la hauteur tombe dans la couche des nuages
 // (4 blocs d'épaisseur ; marge de 1,5 bloc plus 3 % de la distance dessous, 1,5 bloc plus 6 % dessus) est du ciel. f est la
 // composante verticale du rayon du pixel : le point vu à la profondeur d est à NEAR × f / d au-dessus de l'œil (sans division).
 bool nuage(vec4 m, float f, float d) {
@@ -34,3 +37,5 @@ float cylindre(vec3 r) {
 float bord(float c, float fin) {
     return smoothstep(0.955 * fin, fin, c);
 }
+
+#endif

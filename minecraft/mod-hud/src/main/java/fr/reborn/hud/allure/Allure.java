@@ -126,7 +126,8 @@ public final class Allure {
         boolean toucheCourse = false;
         KeyMapping kc = fr.reborn.hud.keybind.HudKeybinds.COURSE_CHAKRA;
         if (kc != null) while (kc.consumeClick()) toucheCourse = true;
-        courseDeChakra(mc, toucheCourse);
+        // Style pris (Reborn Combat) : la même touche recharge le chakra.
+        courseDeChakra(mc, toucheCourse && fr.reborn.hud.armes.ArmesRegles.mobiliteReborn());
 
         boolean mcSprint = p.isSprinting();
         // Sprint lancé sans la touche (double appui sur Avancer, vanilla) : on le garde jusqu'à l'arrêt.
@@ -138,7 +139,7 @@ public final class Allure {
         boolean neutre = srvNeutre || neutreLocal(p);
         boolean interdit = neutre || srvEssouffle
             || fr.reborn.hud.notif.NotifClient.sprintBloque()
-            || fr.reborn.hud.combat.CombatInput.INSTANCE.isBlocking()
+            || fr.reborn.hud.armes.ArmesRegles.enGarde()
             || fr.reborn.hud.etat.EtatClient.refuse("spr")      // état du serveur (reborn:etat) : SPRINTER refusé
             || endurance <= 0.02f;
         if (doubleAppui && !interdit) sprintVoulu = true;

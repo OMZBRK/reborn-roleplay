@@ -1,6 +1,7 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <reborn-hud:byakugan.glsl>
+#include <reborn-hud:byakugan.glsl>
 
 // Byakugan : sommets des deux passes du filtre (mod reborn-hud, lot 5 du Game Plan n° 17, étape B ; 7e tour, 11/11). Le
 // triangle plein écran de minecraft:core/screenquad ; la texture de paramètres (21 × 1, ByakuganClient.vue, écrite pendant
@@ -28,16 +29,16 @@
 
 uniform sampler2D ParamsSampler;
 
-out vec2 texCoord;
-out vec3 rayon;
-flat out vec4 etat;
-flat out vec4 reglage;
-flat out vec4 monde;
-flat out vec3 horizon;
-flat out vec4 porteurEcran;
+layout(location = 0) out vec2 texCoord;
+layout(location = 1) out vec3 rayon;
+layout(location = 2) flat out vec4 etat;
+layout(location = 3) flat out vec4 reglage;
+layout(location = 4) flat out vec4 monde;
+layout(location = 5) flat out vec3 horizon;
+layout(location = 6) flat out vec4 porteurEcran;
 // boucles d'encre : rayon et présence des quatre anneaux, les mêmes pour tous les pixels (un tour de phase en 64 s)
-flat out vec4 boucleRayon;
-flat out vec4 boucleForce;
+layout(location = 7) flat out vec4 boucleRayon;
+layout(location = 8) flat out vec4 boucleForce;
 
 vec4 px(int i) {
     return texelFetch(ParamsSampler, ivec2(i, 0), 0);
@@ -63,7 +64,7 @@ vec3 vecteur(int i) {
 }
 
 void main() {
-    vec2 uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    vec2 uv = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
     vec2 ndc = uv * 2.0 - 1.0;
     gl_Position = vec4(ndc, 0.0, 1.0);
     texCoord = uv;

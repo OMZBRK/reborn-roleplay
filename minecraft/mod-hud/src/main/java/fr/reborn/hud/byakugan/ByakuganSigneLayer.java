@@ -25,6 +25,6 @@ public final class ByakuganSigneLayer<S extends LivingEntityRenderState, M exten
     public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, S state, float yRot, float xRot) {
         if (!(state instanceof ByakuganRenderState b) || !b.reborn$signe() || b.reborn$byakugan()) return;
         collector.order(1).submitModel(getParentModel(), state, poseStack, RenderTypes.entityCutoutZOffset(ByakuganClient.SIGNE),
-            light, OverlayTexture.NO_OVERLAY, 0, null);
+            light, OverlayTexture.NO_OVERLAY, 0);
     }
 }

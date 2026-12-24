@@ -1,5 +1,6 @@
 package fr.reborn.hud.parchemin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.gson.JsonObject;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.ui.DaKit;
@@ -771,20 +772,20 @@ public final class BibliothequeScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
         if (stealing()) return true;                            // la fouille occupe les mains
-        if (e.button() == 0) {
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             for (int i = hits.size() - 1; i >= 0; i--) {
                 Hit h = hits.get(i);
                 if (DaKit.dans(e.x(), e.y(), h.x, h.y, h.w, h.h)) { h.r.run(); return true; }
             }
         }
         if (picking || log != null) {                           // clic hors du calque : on revient à l'étagère
-            if (e.button() == 0) { picking = false; log = null; }
+            if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) { picking = false; log = null; }
             return true;
         }
         int i = hovered((int) e.x(), (int) e.y());
         if (i < 0) return super.mouseClicked(e, dbl);
         Technique[] shelf = shelf();
-        if (e.button() == 1) {
+        if (e.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             if (v2 && tab == FONDS && onsite && fonds[i] != null && fonds[i].rank() != 'S') {
                 RebornSounds.uiClick();
                 JsonObject o = new JsonObject();
@@ -793,7 +794,7 @@ public final class BibliothequeScreen extends Screen {
             }
             return true;
         }
-        if (e.button() != 0) return true;
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT) return true;
         if (shelf[i] != null) take(i);
         else if (v2 && tab == FONDS && canDeposit) { RebornSounds.uiClick(); openPicker(i); }
         else if (v2 && tab == FONDS) toast(whyNoDeposit());
@@ -809,18 +810,18 @@ public final class BibliothequeScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent e) {
         int k = e.key();
-        if (k == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && stealing()) {   // renoncer, sans fermer l'écran
+        if (k == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE && stealing()) {   // renoncer, sans fermer l'écran
             if (libId != null) ParcheminClient.send("steal_cancel", libId, null);
             stealCell = -1;
             return true;
         }
         if (stealing()) return true;
-        if (k == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && (picking || log != null)) {
+        if (k == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE && (picking || log != null)) {
             picking = false;
             log = null;
             return true;
         }
-        if (k == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB && v2 && draws && !picking && log == null) {
+        if (k == com.mojang.blaze3d.platform.InputConstants.KEY_TAB && v2 && draws && !picking && log == null) {
             tab = tab == FONDS ? ARRIVAGES : FONDS;
             RebornSounds.uiClick();
             return true;

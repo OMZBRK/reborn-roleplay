@@ -2,7 +2,7 @@ package fr.reborn.hud.staff;
 
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -92,12 +92,12 @@ public final class GardePortesDebug {
     /** Entrée (ou Ctrl + Entrée) passée à l'outil, comme {@code StaffScreen.keyPressed}. */
     public static boolean entree(Minecraft mc, boolean ctrl) {
         GardePortes v = vue(mc);
-        return v != null && v.touche(GLFW.GLFW_KEY_ENTER, ctrl);
+        return v != null && v.touche(InputConstants.KEY_RETURN, ctrl);
     }
 
     public static boolean retourArriere(Minecraft mc) {
         GardePortes v = vue(mc);
-        return v != null && v.touche(GLFW.GLFW_KEY_BACKSPACE, false);
+        return v != null && v.touche(InputConstants.KEY_BACKSPACE, false);
     }
 
     public static boolean echap(Minecraft mc) {

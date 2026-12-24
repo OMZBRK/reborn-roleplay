@@ -6,7 +6,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -36,15 +36,15 @@ public abstract class KeyboardMudraMixin {
     // 26.x : KeyboardHandler#keyPress(long window, int action, KeyEvent event).
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void reborn$mudras(long window, int action, KeyEvent event, CallbackInfo ci) {
-        if (action == GLFW.GLFW_REPEAT && Minecraft.getInstance().gui.screen() == null
+        if (action == InputConstants.REPEAT && Minecraft.getInstance().gui.screen() == null
             && (reborn$bascule(HudKeybinds.MUDRAS, event) || reborn$bascule(HudKeybinds.BYAKUGAN, event))) {
             ci.cancel();
             return;
         }
         int k = event.key();
-        int i = k == GLFW.GLFW_KEY_ESCAPE ? MudraClient.N : MudraClient.indexTouche(k);
+        int i = k == InputConstants.KEY_ESCAPE ? MudraClient.N : MudraClient.indexTouche(k);
         if (i < 0) return;
-        if (action == GLFW.GLFW_PRESS) {
+        if (action == InputConstants.PRESS) {
             if (!MudraClient.capte()) return;
             reborn$prises[i] = true;
             if (i == MudraClient.N) MudraClient.fermer();
@@ -52,7 +52,7 @@ public abstract class KeyboardMudraMixin {
             ci.cancel();
         } else if (reborn$prises[i]) {
             // répétition, puis relâche de l'appui pris
-            if (action == GLFW.GLFW_RELEASE) reborn$prises[i] = false;
+            if (action == InputConstants.RELEASE) reborn$prises[i] = false;
             ci.cancel();
         }
     }

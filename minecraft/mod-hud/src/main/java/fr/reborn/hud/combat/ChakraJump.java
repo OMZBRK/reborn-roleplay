@@ -129,7 +129,7 @@ public final class ChakraJump {
      */
     private String refusLocal(Minecraft mc, LocalPlayer p) {
         if (p.isSpectator() || p.getAbilities().flying || p.isPassenger() || p.isFallFlying()) return "";
-        if (CombatInput.INSTANCE.isBlocking()) return "En garde";
+        if (fr.reborn.hud.armes.ArmesRegles.enGarde()) return "En garde";
         var ko = fr.reborn.hud.ko.KoClient.state();
         if (ko != null && (ko.phase() == 1 || ko.phase() == 2)) return "À terre";
         if (EtatClient.enJeu() && (EtatClient.refuse("mob") || EtatClient.refuse("sau"))) {

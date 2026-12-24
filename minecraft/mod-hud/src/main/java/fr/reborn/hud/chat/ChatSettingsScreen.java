@@ -1,5 +1,6 @@
 package fr.reborn.hud.chat;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.RebornHudClient;
 import fr.reborn.hud.menu.settings.ReglagesArt;
 import fr.reborn.hud.ui.DaKit;
@@ -238,7 +239,7 @@ public final class ChatSettingsScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
-        if (event.button() != 0) return super.mouseClicked(event, doubleClick);
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
         for (Ligne l : lignes) {
             switch (l) {
                 case Bascule b -> {

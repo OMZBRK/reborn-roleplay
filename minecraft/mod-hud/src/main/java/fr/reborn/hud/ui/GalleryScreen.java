@@ -1,5 +1,7 @@
 package fr.reborn.hud.ui;
 
+import com.mojang.blaze3d.Blaze3D;
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.screenshot.ScreenshotLibrary;
 import fr.reborn.hud.screenshot.ScreenshotLibrary.Entry;
@@ -9,7 +11,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -273,7 +274,7 @@ public class GalleryScreen extends Screen {
         int idx = cellAt(mx, my);
         if (idx >= 0) {
             Entry hit = entries.get(idx);
-            if (button == 1) { ctxEntry = hit; ctxX = mx; ctxY = my; click(); return true; }
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT) { ctxEntry = hit; ctxX = mx; ctxY = my; click(); return true; }
             int x = cellX(idx), y = cellY(idx);
             if (Da.in(mx, my, x + cellW - FRAME - 12, y + FRAME + imgH + 1, 14, 11)) {
                 ScreenshotLibrary.toggleFavorite(hit.name());
@@ -297,10 +298,10 @@ public class GalleryScreen extends Screen {
             if (Da.in(mx, my, x, iy, w, 14)) {
                 click();
                 switch (i) {
-                    case 0 -> Util.getPlatform().openUri(ctxEntry.path().toUri());
+                    case 0 -> Blaze3D.openUri(ctxEntry.path().toUri());
                     case 1 -> { ScreenshotLibrary.toggleFavorite(ctxEntry.name()); if (onlyFav) refresh(false); }
                     case 2 -> confirmDelete = ctxEntry;
-                    case 3 -> Util.getPlatform().openUri(ScreenshotLibrary.dir().toUri());
+                    case 3 -> Blaze3D.openUri(ScreenshotLibrary.dir().toUri());
                 }
                 return;
             }
@@ -327,7 +328,7 @@ public class GalleryScreen extends Screen {
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        if ((ctxEntry != null || confirmDelete != null) && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+        if ((ctxEntry != null || confirmDelete != null) && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
             ctxEntry = null; confirmDelete = null; return true;
         }
         return super.keyPressed(event);

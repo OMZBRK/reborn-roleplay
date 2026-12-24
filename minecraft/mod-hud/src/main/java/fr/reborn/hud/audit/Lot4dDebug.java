@@ -3,6 +3,7 @@ package fr.reborn.hud.audit;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
+import fr.reborn.hud.keybind.Entrees;
 import fr.reborn.hud.camera.RebornCamera;
 import fr.reborn.hud.combat.CombatState;
 import fr.reborn.hud.concentration.ConcentrationCanal;
@@ -29,7 +30,6 @@ import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -39,7 +39,7 @@ import java.util.function.Consumer;
 
 /**
  * Banc de la concentration <b>maintenue</b> et de l'effet K+ (retours des 08 et 09/11), <b>inactif en production</b> :
- * {@code REBORN_LOT4_DEBUG=d} (monde solo de dev, jamais de serveur). Seule la lecture GLFW est simulée ({@link ClavierBanc}) ;
+ * {@code REBORN_LOT4_DEBUG=d} (monde solo de dev, jamais de serveur). Seule la lecture SDL est simulée ({@link ClavierBanc}) ;
  * le serveur simulé applique la vraie limite de {@code PlaqueRegles.Limiteur} (quatre {@code on} par seconde glissante).
  * <ol>
  *   <li>Le maintien, horloge réelle : entrée à l'appui, sortie au relâchement, marche, accroupi, clic droit ; pas de nouvelle
@@ -119,7 +119,7 @@ public final class Lot4dDebug {
             concentrationAvant = KeyMappingHelper.getBoundKeyOf(HudKeybinds.CONCENTRATION);
             interactionAvant = KeyMappingHelper.getBoundKeyOf(HudKeybinds.INTERACTION);
             ClavierBanc.poser();
-            lier(HudKeybinds.CONCENTRATION, InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_Y));
+            lier(HudKeybinds.CONCENTRATION, InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_Y));
             lier(HudKeybinds.INTERACTION, InputConstants.UNKNOWN);
             ConcentrationCanal.debugServeur = Lot4dDebug::serveur;
         }, "préparation");
@@ -135,7 +135,7 @@ public final class Lot4dDebug {
         rapides();
         liaisons();
         captures("1080", true);
-        pas(2, mc -> { mc.getWindow().setWindowed(1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
+        pas(2, mc -> { FenetreBanc.taille(mc, 1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
         pas(25, mc -> { }, "fenêtre posée");
         captures("1366", false);
 
@@ -199,12 +199,12 @@ public final class Lot4dDebug {
             verifie(d > 0.05, String.format(Locale.ROOT, "le joueur a marché (%.2f bloc)", d));
             mc.options.keyShift.setDown(false);
             mc.options.keyUp.setDown(false);
-            ClavierBanc.I.bouton(GLFW.GLFW_MOUSE_BUTTON_RIGHT, true);
+            ClavierBanc.I.bouton(InputConstants.MOUSE_BUTTON_RIGHT, true);
             ModeConcentration.clicDroit(true);
         }, "clic droit tenu");
         pas(5, mc -> {
             verifie(ModeConcentration.rotation(), "clic droit tenu : la caméra tourne, le mode reste");
-            ClavierBanc.I.bouton(GLFW.GLFW_MOUSE_BUTTON_RIGHT, false);
+            ClavierBanc.I.bouton(InputConstants.MOUSE_BUTTON_RIGHT, false);
             ModeConcentration.clicDroit(false);
         }, "clic droit relâché");
         pas(3, mc -> {
@@ -274,8 +274,8 @@ public final class Lot4dDebug {
         pas(8, mc -> ClavierBanc.tenir(true), "appui");
         pas(3, mc -> {
             verifie(ModeConcentration.actif(), "avant Échap : concentré");
-            touche(mc, GLFW.GLFW_KEY_ESCAPE, true);
-            touche(mc, GLFW.GLFW_KEY_ESCAPE, false);
+            touche(mc, InputConstants.KEY_ESCAPE, true);
+            touche(mc, InputConstants.KEY_ESCAPE, false);
         }, "Échap");
         pas(6, mc -> {
             verifie(!ModeConcentration.actif() && "ECHAP".equals(ModeConcentration.derniereSortie()) && mc.gui.screen() == null, "Échap : sortie sans pause");
@@ -284,7 +284,7 @@ public final class Lot4dDebug {
 
         // un écran : sortie ; refermé touche tenue, rien
         pas(8, mc -> ClavierBanc.tenir(true), "appui");
-        pas(3, mc -> mc.setScreenAndShow(new net.minecraft.client.gui.screens.options.OptionsScreen(null, mc.options, true)), "Paramètres");
+        pas(3, mc -> mc.setScreenAndShow(new net.minecraft.client.gui.screens.options.OptionsScreen(null, mc.options)), "Paramètres");
         pas(3, mc -> {
             verifie(!ModeConcentration.actif() && "ECRAN".equals(ModeConcentration.derniereSortie()), "écran : sortie (" + ModeConcentration.derniereSortie() + ")");
             mc.setScreenAndShow(null);
@@ -359,7 +359,7 @@ public final class Lot4dDebug {
         pas(8, mc -> ClavierBanc.tenir(true), "appui");
         pas(2, Lot4dDebug::surMannequin, "curseur sur le mannequin");
         pas(4, mc -> { InteractionMode.INSTANCE.onClick(); ClavierBanc.tenir(false); }, "clic, relâchement");
-        pas(4, mc -> { touche(mc, GLFW.GLFW_KEY_ESCAPE, true); touche(mc, GLFW.GLFW_KEY_ESCAPE, false); }, "Échap");
+        pas(4, mc -> { touche(mc, InputConstants.KEY_ESCAPE, true); touche(mc, InputConstants.KEY_ESCAPE, false); }, "Échap");
         pas(3, mc -> verifie(!ModeConcentration.actif() && "ECHAP".equals(ModeConcentration.derniereSortie()) && mc.gui.screen() == null, "Échap menu ouvert : tout finit, pas de pause"), "vérif");
         pas(8, mc -> { }, "repos");
     }
@@ -436,7 +436,7 @@ public final class Lot4dDebug {
         pas(8, mc -> verifie(!ModeConcentration.actif(), "tchat fermé : rien"), "vérif");
 
         // « Action RP (/me)… » du menu, Y tenue : le système répète Y dans le tchat qui vient de s'ouvrir
-        pas(8, mc -> { touche(mc, GLFW.GLFW_KEY_Y, true); ClavierBanc.tenir(true); }, "Y pressée hors écran");
+        pas(8, mc -> { touche(mc, InputConstants.KEY_Y, true); ClavierBanc.tenir(true); }, "Y pressée hors écran");
         pas(3, mc -> {
             verifie(ModeConcentration.actif(), "Y tenue : concentré");
             meDuMenu();
@@ -444,54 +444,54 @@ public final class Lot4dDebug {
         pas(3, mc -> {
             verifie(mc.gui.screen() instanceof ChatScreen && ModeConcentration.actif(), "/me du menu, Y tenue : tchat ouvert, le mode reste");
             verifie("/me ".equals(saisie(mc)), "/me du menu : pré-rempli (« " + saisie(mc) + " »)");
-            repetition(mc, GLFW.GLFW_KEY_Y, 'y', 8);
-            repetition(mc, GLFW.GLFW_KEY_Y, 'Y', 2);
+            repetition(mc, InputConstants.KEY_Y, 'y', 8);
+            repetition(mc, InputConstants.KEY_Y, 'Y', 2);
             verifie("/me ".equals(saisie(mc)), "/me du menu : répétition de Y écartée (« " + saisie(mc) + " »)");
             // une autre lettre prend la répétition et se tape, elle et sa répétition
-            touche(mc, GLFW.GLFW_KEY_A, true);
+            touche(mc, InputConstants.KEY_A, true);
             caractere(mc, 'a');
-            repetition(mc, GLFW.GLFW_KEY_A, 'a', 2);
-            touche(mc, GLFW.GLFW_KEY_A, false);
+            repetition(mc, InputConstants.KEY_A, 'a', 2);
+            touche(mc, InputConstants.KEY_A, false);
             verifie("/me aaa".equals(saisie(mc)), "/me du menu : une autre lettre se tape (« " + saisie(mc) + " »)");
-            touche(mc, GLFW.GLFW_KEY_Y, false);
+            touche(mc, InputConstants.KEY_Y, false);
             ClavierBanc.tenir(false);
         }, "répétition, autre lettre, relâchement");
         pas(3, mc -> {
             verifie(!ModeConcentration.actif() && mc.gui.screen() instanceof ChatScreen, "relâchement : le mode finit, le tchat reste");
             // relâchée puis pressée sous le tchat, c'est une vraie lettre
-            touche(mc, GLFW.GLFW_KEY_Y, true);
+            touche(mc, InputConstants.KEY_Y, true);
             caractere(mc, 'y');
-            repetition(mc, GLFW.GLFW_KEY_Y, 'y', 1);
-            touche(mc, GLFW.GLFW_KEY_Y, false);
+            repetition(mc, InputConstants.KEY_Y, 'y', 1);
+            touche(mc, InputConstants.KEY_Y, false);
             verifie("/me aaayy".equals(saisie(mc)), "Y pressée sous le tchat : se tape, répétition comprise (« " + saisie(mc) + " »)");
             mc.setScreenAndShow(null);
         }, "vraie lettre");
         // la marche : Z (US W) pressée après Y, c'est elle que le système répète
-        pas(8, mc -> { touche(mc, GLFW.GLFW_KEY_Y, true); ClavierBanc.tenir(true); }, "appui");
-        pas(2, mc -> touche(mc, GLFW.GLFW_KEY_W, true), "marche");
+        pas(8, mc -> { touche(mc, InputConstants.KEY_Y, true); ClavierBanc.tenir(true); }, "appui");
+        pas(2, mc -> touche(mc, InputConstants.KEY_W, true), "marche");
         pas(2, mc -> meDuMenu(), "menu Moi, Action RP (/me)…, en marchant");
         pas(3, mc -> {
-            repetition(mc, GLFW.GLFW_KEY_W, 'z', 6);
+            repetition(mc, InputConstants.KEY_W, 'z', 6);
             verifie("/me ".equals(saisie(mc)), "/me en marchant : répétition de la marche écartée (« " + saisie(mc) + " »)");
-            touche(mc, GLFW.GLFW_KEY_W, false);
-            touche(mc, GLFW.GLFW_KEY_Y, false);
+            touche(mc, InputConstants.KEY_W, false);
+            touche(mc, InputConstants.KEY_Y, false);
             ClavierBanc.tenir(false);
             mc.setScreenAndShow(null);
         }, "répétition de la marche");
         // Retour arrière tenu : sa répétition (un événement du clavier, pas un caractère) n'efface pas le pré-rempli
-        pas(8, mc -> { touche(mc, GLFW.GLFW_KEY_Y, true); ClavierBanc.tenir(true); }, "appui");
-        pas(2, mc -> touche(mc, GLFW.GLFW_KEY_BACKSPACE, true), "retour arrière tenu");
+        pas(8, mc -> { touche(mc, InputConstants.KEY_Y, true); ClavierBanc.tenir(true); }, "appui");
+        pas(2, mc -> touche(mc, InputConstants.KEY_BACKSPACE, true), "retour arrière tenu");
         pas(2, mc -> meDuMenu(), "menu Moi, Action RP (/me)…");
         pas(3, mc -> {
-            for (int i = 0; i < 6; i++) evenement(mc, GLFW.GLFW_KEY_BACKSPACE, GLFW.GLFW_REPEAT);
+            for (int i = 0; i < 6; i++) evenement(mc, InputConstants.KEY_BACKSPACE, InputConstants.REPEAT);
             verifie("/me ".equals(saisie(mc)), "/me : répétition du retour arrière écartée (« " + saisie(mc) + " »)");
-            touche(mc, GLFW.GLFW_KEY_BACKSPACE, false);
-            touche(mc, GLFW.GLFW_KEY_Y, false);
+            touche(mc, InputConstants.KEY_BACKSPACE, false);
+            touche(mc, InputConstants.KEY_Y, false);
             ClavierBanc.tenir(false);
             mc.setScreenAndShow(null);
         }, "répétition du retour arrière");
         // appui bref hors écran : rien ne reste armé pour le prochain tchat
-        pas(8, mc -> { touche(mc, GLFW.GLFW_KEY_Y, true); touche(mc, GLFW.GLFW_KEY_Y, false); }, "appui bref");
+        pas(8, mc -> { touche(mc, InputConstants.KEY_Y, true); touche(mc, InputConstants.KEY_Y, false); }, "appui bref");
         pas(1, mc -> mc.setScreenAndShow(new ChatScreen("", false)), "tchat ouvert");
         pas(3, mc -> {
             caractere(mc, 'y');
@@ -501,7 +501,7 @@ public final class Lot4dDebug {
 
         // lettre puis fermeture de l'écran dans le même tick : l'appui lui-même est relevé
         fermetureEnRoulement("tchat", () -> new ChatScreen("", false));
-        fermetureEnRoulement("autre écran", () -> new net.minecraft.client.gui.screens.options.OptionsScreen(null, Minecraft.getInstance().options, true));
+        fermetureEnRoulement("autre écran", () -> new net.minecraft.client.gui.screens.options.OptionsScreen(null, Minecraft.getInstance().options));
     }
 
     /** Menu « Moi » et clic sur « Action RP (/me)… » : la vraie entrée, le vrai {@code openChat}. */
@@ -513,14 +513,14 @@ public final class Lot4dDebug {
     private static void fermetureEnRoulement(String nom, java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> ecran) {
         pas(8, mc -> mc.setScreenAndShow(ecran.get()), nom + " ouvert");
         pas(3, mc -> {
-            touche(mc, GLFW.GLFW_KEY_Y, true);
+            touche(mc, InputConstants.KEY_Y, true);
             ClavierBanc.tenir(true);
             mc.setScreenAndShow(null);
             verifie(ModeConcentration.attendRelache(), nom + " : appui sous l'écran relevé sans attendre un tick");
         }, nom + " : lettre puis fermeture, sans tick entre les deux");
         pas(8, mc -> {
             verifie(!ModeConcentration.actif(), nom + " : lettre encore tenue, écran fermé : pas de mode");
-            touche(mc, GLFW.GLFW_KEY_Y, false);
+            touche(mc, InputConstants.KEY_Y, false);
             ClavierBanc.tenir(false);
         }, "relâchement");
         pas(3, mc -> verifie(!ModeConcentration.attendRelache(), nom + " : relâchée, un nouvel appui est permis"), "vérif");
@@ -584,11 +584,11 @@ public final class Lot4dDebug {
 
     private static void liaisons() {
         // bouton de souris
-        pas(1, mc -> lier(HudKeybinds.CONCENTRATION, InputConstants.Type.MOUSE.getOrCreate(3)), "Concentration sur le bouton 4");
-        pas(2, mc -> ClavierBanc.I.touche(GLFW.GLFW_KEY_Y, true), "Y tenue");
+        pas(1, mc -> lier(HudKeybinds.CONCENTRATION, InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_4)), "Concentration sur le bouton 4");
+        pas(2, mc -> ClavierBanc.I.touche(InputConstants.KEY_Y, true), "Y tenue");
         pas(3, mc -> {
             verifie(!ModeConcentration.actif(), "bouton de souris lié : Y ne fait rien");
-            ClavierBanc.I.touche(GLFW.GLFW_KEY_Y, false);
+            ClavierBanc.I.touche(InputConstants.KEY_Y, false);
             ClavierBanc.I.bouton(3, true);
         }, "bouton 4 tenu");
         pas(3, mc -> {
@@ -599,14 +599,14 @@ public final class Lot4dDebug {
         // bouton pressé sous un écran, refermé dans le même tick : l'appui lui-même est relevé
         pas(8, mc -> mc.setScreenAndShow(new ChatScreen("", false)), "tchat ouvert");
         pas(3, mc -> {
-            bouton(mc, 3, true);
+            bouton(mc, InputConstants.MOUSE_BUTTON_4, true);
             ClavierBanc.I.bouton(3, true);
             mc.setScreenAndShow(null);
             verifie(ModeConcentration.attendRelache(), "bouton de souris sous l'écran : relevé sans attendre un tick");
         }, "bouton 4 sous le tchat, fermeture");
         pas(8, mc -> {
             verifie(!ModeConcentration.actif(), "bouton de souris encore tenu, écran fermé : pas de mode");
-            bouton(mc, 3, false);
+            bouton(mc, InputConstants.MOUSE_BUTTON_4, false);
             ClavierBanc.I.bouton(3, false);
         }, "bouton 4 relâché");
         // aucune touche
@@ -614,27 +614,27 @@ public final class Lot4dDebug {
         pas(5, mc -> {
             verifie(!ModeConcentration.actif(), "non liée : pas de mode");
             ClavierBanc.I.tout(false);
-            lier(HudKeybinds.INTERACTION, InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_T));
+            lier(HudKeybinds.INTERACTION, InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_T));
         }, "ancienne touche sur T");
         // ancienne touche : se maintient, aucune bascule
-        pas(4, mc -> ClavierBanc.I.touche(GLFW.GLFW_KEY_T, true), "T tenue");
+        pas(4, mc -> ClavierBanc.I.touche(InputConstants.KEY_T, true), "T tenue");
         pas(3, mc -> {
             verifie(ModeConcentration.actif(), "ancienne touche tenue : entrée");
-            ClavierBanc.I.touche(GLFW.GLFW_KEY_T, false);
+            ClavierBanc.I.touche(InputConstants.KEY_T, false);
         }, "T relâchée");
         pas(3, mc -> {
             verifie(!ModeConcentration.actif(), "ancienne touche relâchée : sortie (aucune bascule)");
-            lier(HudKeybinds.CONCENTRATION, InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_Y));
+            lier(HudKeybinds.CONCENTRATION, InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_Y));
         }, "Concentration sur Y, ancienne touche sur T");
-        pas(8, mc -> ClavierBanc.I.touche(GLFW.GLFW_KEY_T, true), "T tenue");
+        pas(8, mc -> ClavierBanc.I.touche(InputConstants.KEY_T, true), "T tenue");
         pas(3, mc -> {
             verifie(ModeConcentration.actif(), "alias : T tenue entre aussi");
-            ClavierBanc.I.touche(GLFW.GLFW_KEY_Y, true);
-            ClavierBanc.I.touche(GLFW.GLFW_KEY_T, false);
+            ClavierBanc.I.touche(InputConstants.KEY_Y, true);
+            ClavierBanc.I.touche(InputConstants.KEY_T, false);
         }, "Y prise, T lâchée");
         pas(3, mc -> {
             verifie(ModeConcentration.actif(), "l'une ou l'autre tenue : le mode reste");
-            ClavierBanc.I.touche(GLFW.GLFW_KEY_Y, false);
+            ClavierBanc.I.touche(InputConstants.KEY_Y, false);
             lier(HudKeybinds.INTERACTION, InputConstants.UNKNOWN);
         }, "relâchement");
         pas(8, mc -> verifie(!ModeConcentration.actif(), "relâchement : sortie"), "vérif");
@@ -1005,21 +1005,21 @@ public final class Lot4dDebug {
     }
 
     /** Une touche par le vrai chemin du clavier. */
-    private static void touche(Minecraft mc, int glfw, boolean appui) {
-        evenement(mc, glfw, appui ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE);
+    private static void touche(Minecraft mc, int touche, boolean appui) {
+        evenement(mc, touche, appui ? InputConstants.PRESS : InputConstants.RELEASE);
     }
 
-    private static void evenement(Minecraft mc, int glfw, int action) {
+    private static void evenement(Minecraft mc, int touche, int action) {
         try {
             var m = net.minecraft.client.KeyboardHandler.class.getDeclaredMethod("keyPress", long.class, int.class, KeyEvent.class);
             m.setAccessible(true);
-            m.invoke(mc.keyboardHandler, mc.getWindow().handle(), action, new KeyEvent(glfw, GLFW.glfwGetKeyScancode(glfw), 0));
+            m.invoke(mc.keyboardHandler, mc.getWindow().handle(), action, Entrees.evenement(touche, 0));
         } catch (ReflectiveOperationException e) {
             verifie(false, "keyPress indisponible : " + e);
         }
     }
 
-    /** Un caractère par le vrai chemin du clavier (le rappel de GLFW, ensuite celui de l'écran). */
+    /** Un caractère par le vrai chemin du clavier (le rappel de SDL, ensuite celui de l'écran). */
     private static void caractere(Minecraft mc, int cp) {
         try {
             var m = net.minecraft.client.KeyboardHandler.class.getDeclaredMethod("charTyped", long.class, CharacterEvent.class);
@@ -1031,9 +1031,9 @@ public final class Lot4dDebug {
     }
 
     /** La répétition du système : l'événement {@code REPEAT} puis le caractère, {@code n} fois. */
-    private static void repetition(Minecraft mc, int glfw, int cp, int n) {
+    private static void repetition(Minecraft mc, int touche, int cp, int n) {
         for (int i = 0; i < n; i++) {
-            evenement(mc, glfw, GLFW.GLFW_REPEAT);
+            evenement(mc, touche, InputConstants.REPEAT);
             caractere(mc, cp);
         }
     }
@@ -1042,7 +1042,7 @@ public final class Lot4dDebug {
         try {
             var m = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onButton", long.class, MouseButtonInfo.class, int.class);
             m.setAccessible(true);
-            m.invoke(mc.mouseHandler, mc.getWindow().handle(), new MouseButtonInfo(b, 0), appui ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE);
+            m.invoke(mc.mouseHandler, mc.getWindow().handle(), new MouseButtonInfo(b, 0), appui ? InputConstants.PRESS : InputConstants.RELEASE);
         } catch (ReflectiveOperationException e) {
             verifie(false, "onButton indisponible : " + e);
         }

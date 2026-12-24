@@ -1,6 +1,7 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <reborn-hud:byakugan.glsl>
+#include <reborn-hud:byakugan.glsl>
 
 // Byakugan, passe 2 sur 2 (mod reborn-hud, lot 5 du Game Plan n° 17, étape B ; 8e tour, 14/11 : « l'effet d'encre » de la
 // référence, les traits seulement en fin de volume). La passe 1 (byakugan_traits) a tiré le trait de la profondeur seule.
@@ -27,14 +28,14 @@ uniform sampler2D InSampler;
 uniform sampler2D TraitsSampler;
 uniform sampler2D DepthSampler;
 
-in vec2 texCoord;
-in vec3 rayon;
-flat in vec4 etat;
-flat in vec4 reglage;
-flat in vec4 monde;
-flat in vec3 horizon;
-flat in vec4 boucleRayon;
-flat in vec4 boucleForce;
+layout(location = 0) in vec2 texCoord;
+layout(location = 1) in vec3 rayon;
+layout(location = 2) flat in vec4 etat;
+layout(location = 3) flat in vec4 reglage;
+layout(location = 4) flat in vec4 monde;
+layout(location = 5) flat in vec3 horizon;
+layout(location = 7) flat in vec4 boucleRayon;
+layout(location = 8) flat in vec4 boucleForce;
 
 layout(std140) uniform SamplerInfo {
     vec2 OutSize;
@@ -42,7 +43,7 @@ layout(std140) uniform SamplerInfo {
     vec2 TraitsSize;
 };
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
 // part de couleur gardée, dominante froide

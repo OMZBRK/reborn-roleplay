@@ -1,5 +1,6 @@
 package fr.reborn.hud.boutique;
 
+import fr.reborn.hud.keybind.Entrees;
 import fr.reborn.hud.skin.RebornSkins;
 import fr.reborn.hud.skin.SkinSpec;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -10,7 +11,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -296,7 +296,7 @@ public final class BoutiqueDebug {
 
     private static void curseur(Minecraft mc, float guiX, float guiY) {
         double k = mc.getWindow().getGuiScale();
-        GLFW.glfwSetCursorPos(mc.getWindow().handle(), guiX * k, guiY * k);
+        Entrees.poserCurseur(guiX * k, guiY * k);
         try {
             var fx = mc.mouseHandler.getClass().getDeclaredField("xpos");
             var fy = mc.mouseHandler.getClass().getDeclaredField("ypos");

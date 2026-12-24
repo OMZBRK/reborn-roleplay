@@ -1,5 +1,6 @@
 package fr.reborn.hud.staff;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -713,7 +714,7 @@ public class GardeScreen extends StaffScreen {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent e, boolean dbl) {
         double x = e.x(), y = e.y();
-        if (menu == null && "reglages".equals(outil) && e.button() == 0) for (Slider s : sliders) {
+        if (menu == null && "reglages".equals(outil) && e.button() == InputConstants.MOUSE_BUTTON_LEFT) for (Slider s : sliders) {
             if (x >= s.x() && x < s.x() + Math.max(8, s.w()) && y >= s.y() && y < s.y() + s.h()) {
                 dragSlider = s;
                 dragSliderStart = v(s.key());
@@ -724,7 +725,7 @@ public class GardeScreen extends StaffScreen {
         }
         if (menu == null && inMap(x, y)) {
             JsonObject ko = StaffClient.koSnapshot();
-            if (e.button() == 1 || e.button() == 2) { dragMode = "pan"; dragStartX = x; dragStartY = y; dragWx = camX; dragWz = camZ; return true; }
+            if (e.button() == InputConstants.MOUSE_BUTTON_RIGHT || e.button() == InputConstants.MOUSE_BUTTON_MIDDLE) { dragMode = "pan"; dragStartX = x; dragStartY = y; dragWx = camX; dragWz = camZ; return true; }
             if ("hopitaux".equals(outil) || ko == null) return true;
             double wxv = wx(x), wzv = wz(y);
             if (edit != null) {

@@ -1,5 +1,6 @@
 package fr.reborn.hud.communication;
 
+import fr.reborn.hud.keybind.SaisieLibre;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -11,7 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -31,7 +32,7 @@ import java.util.UUID;
  *       Lire / Prendre au survol, filtres Toutes · Pour toi · Scellées.</li>
  * </ul>
  */
-public final class VoliereScreen extends Screen {
+public final class VoliereScreen extends Screen implements SaisieLibre {
 
     private record Zone(float x, float y, float w, float h, Runnable act) {
         boolean dans(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
@@ -669,15 +670,15 @@ public final class VoliereScreen extends Screen {
     public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
         int k = e.key();
         if (ajout) {
-            if (k == GLFW.GLFW_KEY_ESCAPE) { fermerAjout(); return true; }
-            if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) { validerAjout(); return true; }
-            if (k == GLFW.GLFW_KEY_DOWN) { ajoutSel++; return true; }
-            if (k == GLFW.GLFW_KEY_UP) { ajoutSel = Math.max(0, ajoutSel - 1); return true; }
+            if (k == InputConstants.KEY_ESCAPE) { fermerAjout(); return true; }
+            if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) { validerAjout(); return true; }
+            if (k == InputConstants.KEY_DOWN) { ajoutSel++; return true; }
+            if (k == InputConstants.KEY_UP) { ajoutSel = Math.max(0, ajoutSel - 1); return true; }
             if (ajoutBox.keyPressed(e)) return true;
             return true;
         }
-        if (k == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
-        if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) {
+        if (k == InputConstants.KEY_ESCAPE) { onClose(); return true; }
+        if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
             if (onglet == 0 && focusTexte && e.hasShiftDown() && !transfert) { CommClient.lettre.inserer("\n"); return true; }
             if (onglet == 0) envoyer();
             return true;

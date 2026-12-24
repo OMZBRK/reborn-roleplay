@@ -3,7 +3,7 @@ package fr.reborn.hud.communication;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -142,20 +142,20 @@ final class Editeur {
     /** Touche du clavier : true si l'éditeur l'a prise. */
     boolean touche(int key, boolean maj, boolean ctrl) {
         switch (key) {
-            case GLFW.GLFW_KEY_LEFT -> { if (!maj && selection()) aller(Math.min(cur, ancre), false); else aller(ctrl ? motPrecedent() : cur - 1, maj); return true; }
-            case GLFW.GLFW_KEY_RIGHT -> { if (!maj && selection()) aller(Math.max(cur, ancre), false); else aller(ctrl ? motSuivant() : cur + 1, maj); return true; }
-            case GLFW.GLFW_KEY_UP -> { aller(vertical(-1), maj); return true; }
-            case GLFW.GLFW_KEY_DOWN -> { aller(vertical(1), maj); return true; }
-            case GLFW.GLFW_KEY_HOME -> { aller(ctrl ? 0 : debutLigne(), maj); return true; }
-            case GLFW.GLFW_KEY_END -> { aller(ctrl ? txt.length() : finLigne(), maj); return true; }
-            case GLFW.GLFW_KEY_BACKSPACE -> {
+            case InputConstants.KEY_LEFT -> { if (!maj && selection()) aller(Math.min(cur, ancre), false); else aller(ctrl ? motPrecedent() : cur - 1, maj); return true; }
+            case InputConstants.KEY_RIGHT -> { if (!maj && selection()) aller(Math.max(cur, ancre), false); else aller(ctrl ? motSuivant() : cur + 1, maj); return true; }
+            case InputConstants.KEY_UP -> { aller(vertical(-1), maj); return true; }
+            case InputConstants.KEY_DOWN -> { aller(vertical(1), maj); return true; }
+            case InputConstants.KEY_HOME -> { aller(ctrl ? 0 : debutLigne(), maj); return true; }
+            case InputConstants.KEY_END -> { aller(ctrl ? txt.length() : finLigne(), maj); return true; }
+            case InputConstants.KEY_BACKSPACE -> {
                 if (selection()) supprimerSelection();
                 else if (cur > 0) { int a = ctrl ? motPrecedent() : cur - 1; txt.delete(a, cur); stl.delete(a, cur); cur = a; }
                 attente = -1;
                 bouge = System.currentTimeMillis();
                 return true;
             }
-            case GLFW.GLFW_KEY_DELETE -> {
+            case InputConstants.KEY_DELETE -> {
                 if (selection()) supprimerSelection();
                 else if (cur < txt.length()) { int b = ctrl ? motSuivant() : cur + 1; txt.delete(cur, b); stl.delete(cur, b); }
                 bouge = System.currentTimeMillis();
@@ -165,18 +165,18 @@ final class Editeur {
         }
         if (!ctrl) return false;
         switch (key) {
-            case GLFW.GLFW_KEY_A -> { ancre = 0; cur = txt.length(); return true; }
-            case GLFW.GLFW_KEY_C, GLFW.GLFW_KEY_X -> {
+            case InputConstants.KEY_A -> { ancre = 0; cur = txt.length(); return true; }
+            case InputConstants.KEY_C, InputConstants.KEY_X -> {
                 if (selection()) {
                     int a = Math.min(cur, ancre), b = Math.max(cur, ancre);
                     Minecraft.getInstance().keyboardHandler.setClipboard(txt.substring(a, b));
-                    if (key == GLFW.GLFW_KEY_X) supprimerSelection();
+                    if (key == InputConstants.KEY_X) supprimerSelection();
                 }
                 return true;
             }
-            case GLFW.GLFW_KEY_V -> { inserer(Minecraft.getInstance().keyboardHandler.getClipboard()); return true; }
-            case GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_G -> { basculer(G); return true; }
-            case GLFW.GLFW_KEY_I -> { basculer(I); return true; }
+            case InputConstants.KEY_V -> { inserer(Minecraft.getInstance().keyboardHandler.getClipboard()); return true; }
+            case InputConstants.KEY_B, InputConstants.KEY_G -> { basculer(G); return true; }
+            case InputConstants.KEY_I -> { basculer(I); return true; }
             default -> { return false; }
         }
     }

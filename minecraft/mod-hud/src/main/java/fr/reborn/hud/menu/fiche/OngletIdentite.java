@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.fiche;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.menu.stats.StatDef;
 import fr.reborn.hud.menu.stats.StatsData;
 import net.minecraft.client.gui.Font;
@@ -304,7 +305,7 @@ final class OngletIdentite implements Onglet {
 
     @Override
     public boolean click(FicheScreen s, double mx, double my, int button, boolean shift) {
-        if (button == 0 && survol >= 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && survol >= 0) {
             s.changerOnglet(FicheScreen.ATTRIBUTS);
             return true;
         }

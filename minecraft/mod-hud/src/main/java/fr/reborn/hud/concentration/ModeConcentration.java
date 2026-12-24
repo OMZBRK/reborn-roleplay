@@ -2,6 +2,7 @@ package fr.reborn.hud.concentration;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
+import fr.reborn.hud.keybind.Entrees;
 import fr.reborn.hud.allure.Allure;
 import fr.reborn.hud.animation.NarutoRun;
 import fr.reborn.hud.byakugan.ByakuganClient;
@@ -36,7 +37,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,7 +51,7 @@ import java.util.function.LongSupplier;
  * <ul>
  *   <li><b>Touche maintenue</b> (décision du 08/11, {@link #maintien}) : on est concentré tant qu'on tient
  *       {@link HudKeybinds#CONCENTRATION} (Y), ou l'ancienne touche R si elle est restée liée ; relâcher sort. L'état
- *       physique est relu à GLFW à chaque tick ({@link Clavier}), celui de {@code KeyMapping} étant vidé sous un écran.
+ *       physique est relu à SDL à chaque tick ({@link Clavier}), celui de {@code KeyMapping} étant vidé sous un écran.
  *       Un refus d'entrée ou une sortie imposée par le jeu demandent un <b>nouvel appui</b> (rien ne clignote en combat) ;
  *       le menu ouvert au clic reste après le relâchement et le mode finit à sa fermeture ; Échap sort aussi, sans ouvrir la
  *       pause. {@link #ANTI_REBOND_MS} entre deux entrées (le serveur en refuse au-delà de quatre par seconde).
@@ -116,20 +116,20 @@ public final class ModeConcentration {
 
     /** L'état physique lu à chaque tick ; le banc remplace cette lecture, et rien d'autre. */
     public interface Clavier {
-        boolean touche(int glfw);
-        boolean bouton(int glfw);
+        boolean touche(int touche);
+        boolean bouton(int bouton);
         boolean fenetreActive();
     }
 
     public static final Clavier CLAVIER_REEL = new Clavier() {
         @Override
-        public boolean touche(int glfw) {
-            return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().handle(), glfw) == GLFW.GLFW_PRESS;
+        public boolean touche(int touche) {
+            return Entrees.touche(touche);
         }
 
         @Override
-        public boolean bouton(int glfw) {
-            return GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(), glfw) == GLFW.GLFW_PRESS;
+        public boolean bouton(int bouton) {
+            return Entrees.bouton(bouton);
         }
 
         @Override
@@ -341,7 +341,7 @@ public final class ModeConcentration {
     /** Le filtre de la concentration est-il réellement à l'écran (sinon le KO ou le Byakugan a pris l'emplacement) ? */
     public static boolean filtreAffiche() {
         Minecraft mc = Minecraft.getInstance();
-        return mc.gameRenderer != null && FILTRE.equals(mc.gameRenderer.currentPostEffect());
+        return mc.gameRenderer != null && FILTRE.equals(mc.gameRenderer.spectatedEntityPostEffect());
     }
 
     /** À chaque image (avant le rendu) : avancement écrit dans la texture du filtre, seulement s'il a changé. */
@@ -386,7 +386,8 @@ public final class ModeConcentration {
      */
     private static void maintien(Minecraft mc) {
         boolean focus = clavier.fenetreActive();
-        if (!focus || !(tenue(HudKeybinds.CONCENTRATION) || tenue(HudKeybinds.INTERACTION))) {
+        if (!focus || !(tenue(HudKeybinds.CONCENTRATION)
+                || tenue(HudKeybinds.INTERACTION) && !fr.reborn.hud.keybind.TouchesArmes.prisParLeLourd(HudKeybinds.INTERACTION))) {
             // le menu ouvert au clic reste : le mode finit à sa fermeture ; le tchat, lui, reste ouvert
             if (actif && !InteractionMode.INSTANCE.menuOuvert()) sortir(Raison.TOUCHE);
             // revenir dans la fenêtre touche enfoncée n'est pas un appui
@@ -407,9 +408,8 @@ public final class ModeConcentration {
         if (km == null || km.isUnbound()) return false;
         InputConstants.Key k = KeyMappingHelper.getBoundKeyOf(km);
         return switch (k.getType()) {
-            case KEYSYM -> clavier.touche(k.getValue());
+            case KEYBOARD -> clavier.touche(k.getValue());
             case MOUSE -> clavier.bouton(k.getValue());
-            case SCANCODE -> km.isDown();   // touche sans code GLFW : GLFW ne sait pas la relire
         };
     }
 
@@ -426,15 +426,15 @@ public final class ModeConcentration {
      */
     public static boolean evenementClavier(int action, KeyEvent ev) {
         boolean ecran = ecranOuvert();
-        if (action == GLFW.GLFW_PRESS) {
+        if (action == InputConstants.PRESS) {
             repetee = !ecran;
             repeteeTouche = ev.key();
-            repeteeCode = ev.scancode();
+            repeteeCode = ev.keycode();
             if (ecran && (estTouche(HudKeybinds.CONCENTRATION, ev) || estTouche(HudKeybinds.INTERACTION, ev))) attendRelache = true;
             return false;
         }
-        boolean meme = repetee && ev.key() == repeteeTouche && ev.scancode() == repeteeCode;
-        if (action == GLFW.GLFW_RELEASE) {
+        boolean meme = repetee && ev.key() == repeteeTouche && ev.keycode() == repeteeCode;
+        if (action == InputConstants.RELEASE) {
             if (meme) repetee = false;
             return false;
         }
@@ -489,7 +489,7 @@ public final class ModeConcentration {
             return;
         }
         // clic droit relâché hors de la fenêtre ou pendant le tchat : la rotation s'arrête
-        if (rotation && (ecran != null || !clavier.bouton(GLFW.GLFW_MOUSE_BUTTON_RIGHT))) rotation = false;
+        if (rotation && (ecran != null || !clavier.bouton(InputConstants.MOUSE_BUTTON_RIGHT))) rotation = false;
         survoler(mc);
     }
 
@@ -547,7 +547,7 @@ public final class ModeConcentration {
         if (DouaneClient.masqueHud()) return "douane";
         // demande d'un autre joueur (porter, fouiller) : elle passe devant et ferme la concentration (comme chez Ketto)
         if (fr.reborn.hud.ko.CorpsClient.demande() != null) return "demande";
-        if (CombatInput.INSTANCE.isBlocking()) return "garde";
+        if (fr.reborn.hud.armes.ArmesRegles.enGarde()) return "garde";
         if (Allure.INSTANCE.sprinte()) return "sprint";
         if (NarutoRun.INSTANCE.isActive()) return "course de chakra";
         // marche sur les murs (lot 5, C1b) : l'accroche ferme le mode, comme sprint, course et dash

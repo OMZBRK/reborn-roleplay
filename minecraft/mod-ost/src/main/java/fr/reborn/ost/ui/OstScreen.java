@@ -1,5 +1,6 @@
 package fr.reborn.ost.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.ost.RebornOstClient;
 import fr.reborn.ost.audio.OstAudioEngine;
 import fr.reborn.ost.audio.OstCategory;
@@ -380,7 +381,7 @@ public class OstScreen extends Screen {
         if (super.mouseClicked(event, doubleClick)) return true;
         layout();
         int mx = (int) event.x(), my = (int) event.y();
-        if (event.button() != 0) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
 
         if (in(mx, my, bx + bw - 16, plateY + 7, 14, 14)) { onClose(); return true; }
 

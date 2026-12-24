@@ -1,4 +1,5 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
 // Mode photo Reborn : étalonnage (matrice de couleur + saturation + teinte) et flou doux séparable.
 // Passe 1 : étalonnage + flou horizontal ; passe 2 : flou vertical seul (matrice identité).
@@ -6,7 +7,7 @@
 
 uniform sampler2D InSampler;
 
-in vec2 texCoord;
+layout(location = 0) in vec2 texCoord;
 
 layout(std140) uniform SamplerInfo {
     vec2 OutSize;
@@ -21,7 +22,7 @@ layout(std140) uniform PhotoConfig {
     vec4 Tint;       // rgb : teinte multipliée, a : vignettage (0..1)
 };
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 vec3 grade(vec3 c) {
     vec3 o = vec3(dot(c, RedRow.xyz), dot(c, GreenRow.xyz), dot(c, BlueRow.xyz));

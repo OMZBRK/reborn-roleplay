@@ -29,6 +29,8 @@ public final class MobilityInput {
     public void tick(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null || mc.gui.screen() != null) { wasSpace = false; return; }
+        // Style pris : Reborn Combat a son propre double saut, sur le même geste.
+        if (!fr.reborn.hud.armes.ArmesRegles.mobiliteReborn()) { wasSpace = mc.options.keyJump.isDown(); lastSpaceTap = 0L; return; }
         // Pas de double saut sous garde/parade : le joueur est immobilisé.
         if (CombatInput.INSTANCE.isBlocking()) { wasSpace = mc.options.keyJump.isDown(); return; }
         // Saut chargé en vol : aucune poussée en l'air, sinon l'aperçu d'arrivée mentirait (lot 5).

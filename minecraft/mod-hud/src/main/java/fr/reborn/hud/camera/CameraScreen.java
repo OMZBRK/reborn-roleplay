@@ -1,5 +1,6 @@
 package fr.reborn.hud.camera;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.menu.settings.ReglagesArt;
 import fr.reborn.hud.ui.DaKit;
@@ -217,7 +218,7 @@ public class CameraScreen extends Screen {
     // ── interactions ─────────────────────────────────────────────
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != 0) return super.mouseClicked(event, doubleClick);
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
         int mx = (int) Math.floor(event.x()) - px, my = (int) Math.floor(event.y()) - py;
         RebornCamera cam = RebornCamera.INSTANCE;
         Minecraft mc = Minecraft.getInstance();

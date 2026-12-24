@@ -1,5 +1,6 @@
 package fr.reborn.hud.parchemin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.ui.DaKit;
 import fr.reborn.hud.ui.LotBlit;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -193,7 +194,7 @@ public final class LectureScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
-        if (e.button() == 0 && button != null && DaKit.dans(e.x(), e.y(), button[0], button[1], button[2], button[3])) {
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT && button != null && DaKit.dans(e.x(), e.y(), button[0], button[1], button[2], button[3])) {
             fr.reborn.hud.menu.RebornSounds.uiClick();
             com.google.gson.JsonObject o = new com.google.gson.JsonObject();
             o.addProperty("tech", t.id());

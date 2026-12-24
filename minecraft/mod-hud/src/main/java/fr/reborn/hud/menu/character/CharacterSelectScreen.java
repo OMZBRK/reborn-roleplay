@@ -8,7 +8,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
@@ -341,13 +341,13 @@ public class CharacterSelectScreen extends Screen {
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         switch (event.key()) {
-            case GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_Q -> { moveFocus(-1); return true; }
-            case GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_D -> { moveFocus(1); return true; }
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> { confirmFocused(); return true; }
+            case InputConstants.KEY_LEFT, InputConstants.KEY_A, InputConstants.KEY_Q -> { moveFocus(-1); return true; }
+            case InputConstants.KEY_RIGHT, InputConstants.KEY_D -> { moveFocus(1); return true; }
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> { confirmFocused(); return true; }
             // ÉCHAP est neutralisé : jouer exige d'avoir choisi un personnage. Sans
             // ça, ÉCHAP fermait l'écran et lâchait un joueur NON sélectionné dans le
             // monde (aucune interaction possible). Le seul moyen d'en sortir = choisir.
-            case GLFW.GLFW_KEY_ESCAPE -> { return true; }
+            case InputConstants.KEY_ESCAPE -> { return true; }
             default -> { return super.keyPressed(event); }
         }
     }
@@ -358,7 +358,7 @@ public class CharacterSelectScreen extends Screen {
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             layout();
             int mx = (int) event.x(), my = (int) event.y();
             if (overButton(mx, my)) { confirmFocused(); return true; }

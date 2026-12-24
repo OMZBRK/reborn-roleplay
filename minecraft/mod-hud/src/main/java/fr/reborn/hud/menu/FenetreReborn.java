@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * La fenêtre du jeu aux couleurs Reborn (docs/technique/MOD_HUD.md) : titre « 26.2* Reborn » et logo du launcher en
+ * La fenêtre du jeu aux couleurs Reborn (docs/technique/MOD_HUD.md) : titre « 26.3* Reborn » et logo du launcher en
  * icône. Appelé par {@code mixin.menu.FenetreTitreMixin} et {@code mixin.menu.FenetreIconeMixin} (un mixin ne peut pas
  * se référencer lui-même à l'exécution, d'où cette classe).
  */
@@ -20,7 +20,7 @@ public final class FenetreReborn {
 
     private FenetreReborn() {}
 
-    /** « 26.2* Reborn » : version lue du jeu, l'astérisque des clients moddés gardée. */
+    /** « 26.3* Reborn » : version lue du jeu, l'astérisque des clients moddés gardée. */
     public static String titre() {
         return SharedConstants.getCurrentVersion().name() + "* Reborn";
     }

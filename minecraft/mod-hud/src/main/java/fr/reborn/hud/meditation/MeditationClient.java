@@ -82,7 +82,7 @@ public final class MeditationClient {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { vider(); maCouleurConnue = false; });
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(MeditationRendu::prechauffer));
         ClientTickEvents.END_CLIENT_TICK.register(MeditationClient::tick);
-        LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN.register(MeditationRendu::apresTranslucide);
+        LevelRenderEvents.BEFORE_RENDER_PASS.register(MeditationRendu::avantPasse);
         MeditationAnimation.register();
         MeditationDebug.init();
     }
@@ -97,8 +97,12 @@ public final class MeditationClient {
     /** Le joueur local médite (dans la liste du serveur, hors fondu de sortie) : rappel « Se lever [Maj] » (lot 2). */
     public static boolean jeMedite() {
         var p = net.minecraft.client.Minecraft.getInstance().player;
-        if (p == null || actifs == 0) return false;
-        int id = p.getId();
+        return p != null && medite(p.getId());
+    }
+
+    /** Ce joueur médite (même liste, fondu de sortie exclu) : la pose de son style de combat s'efface. */
+    public static boolean medite(int id) {
+        if (actifs == 0) return false;
         for (int i = 0; i < CAPACITE; i++) if (ACTIF[i] && ID[i] == id && Double.isNaN(FIN[i])) return true;
         return false;
     }

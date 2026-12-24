@@ -10,6 +10,7 @@ import fr.reborn.hud.element.HudElementState;
 import fr.reborn.hud.menu.settings.RebornPrefs;
 import fr.reborn.hud.staff.EffetsStaff;
 import fr.reborn.hud.ui.DaKit;
+import fr.reborn.hud.ui.Fenetre;
 import fr.reborn.hud.ui.TexteCache;
 import fr.reborn.hud.ui.TexteRaster;
 import fr.reborn.hud.ui.TexteRaster.Masque;
@@ -408,10 +409,10 @@ public final class OstHud {
 
     /** Boîte de l'élément à l'échelle 1, en GUI (éditeur de HUD) : la place du plus long bloc (220 px), haut à 20 px. */
     public static HudElementBounds boite(int largeurGui, int hauteurGui) {
-        var win = Minecraft.getInstance().getWindow();
-        int gs = Math.max(1, win.getGuiScale());
-        double k0 = TexteRaster.kHud() / 2.0;
-        int droite = win.getWidth() - arr(DROITE * k0), haut = arr(HAUT * k0);
+        Fenetre win = Fenetre.lire(largeurGui, hauteurGui);
+        int gs = win.gs();
+        double k0 = win.k0();
+        int droite = win.largeur() - arr(DROITE * k0), haut = arr(HAUT * k0);
         int x = Math.floorDiv(droite - arr(GROUPE_MAX * k0), gs), y = Math.floorDiv(haut, gs);
         return new HudElementBounds(x, y, Math.ceilDiv(droite, gs) - x, Math.ceilDiv(haut + arr(BOITE_H * k0), gs) - y);
     }

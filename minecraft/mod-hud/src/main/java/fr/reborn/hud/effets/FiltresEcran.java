@@ -24,13 +24,13 @@ public final class FiltresEcran {
                 : ByakuganClient.filtreVoulu() ? ByakuganClient.FILTRE
                 : ModeConcentration.filtreVoulu() ? ModeConcentration.FILTRE
                 : MeteoClient.actif() ? MeteoClient.FILTRE : null;
-        Identifier courant = mc.gameRenderer.currentPostEffect();
+        Identifier courant = mc.gameRenderer.spectatedEntityPostEffect();
         if (voulu != null) {
             if (!voulu.equals(courant)) ((GameRendererByakuganAccessor) mc.gameRenderer).reborn$setPostEffect(voulu);
         } else if (ByakuganClient.FILTRE.equals(courant) || MeteoClient.FILTRE.equals(courant)
                 || ModeConcentration.FILTRE.equals(courant)
                 || fr.reborn.hud.ko.KoClient.FILTRE.equals(courant)) {
-            mc.gameRenderer.clearPostEffect();
+            mc.gameRenderer.clearSpectatedEntityPostEffect();
         }
     }
 }

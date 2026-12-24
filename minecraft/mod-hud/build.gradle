@@ -19,6 +19,18 @@ base {
     archivesName = project.archives_base_name
 }
 
+loom {
+    // Arguments Java de la fiche Mojang 26.3, que Loom ne reprend pas : sans StackShadowPages, le client
+    // plante une fois sur deux au chargement (docs/technique/MIGRATION_26.3.md §5).
+    runs {
+        configureEach {
+            vmArgs '-XX:StackShadowPages=32', '--add-exports', 'java.base/jdk.internal.misc=ALL-UNNAMED'
+            // Essai avec Reborn Combat : -PcombatJar=<chemin du jar adapté>. Ce jar n'entre jamais dans le dépôt.
+            if (project.hasProperty('combatJar')) vmArgs "-Dfabric.addMods=${project.property('combatJar')}"
+        }
+    }
+}
+
 repositories {
     mavenCentral()
     maven { url = 'https://maven.fabricmc.net/' }
@@ -54,15 +66,17 @@ dependencies {
     //   jars 26.1 déjà en noms officiels (client deobf) -> compileOnly (compile) +
     //   runtimeOnly (chargés comme mods en dev pour tester). Présents dans le
     //   modpack au runtime prod ; MovementAnimations fallback inerte si absents.
-    compileOnly  files('libs/PlayerAnimationLibMerged-1.2.6+mc.26.2.jar')
-    compileOnly  files('libs/emotecraft-for-MC26.2-3.4.0-b.build.165.jar')
-    runtimeOnly  files('libs/PlayerAnimationLibMerged-1.2.6+mc.26.2.jar')
-    runtimeOnly  files('libs/emotecraft-for-MC26.2-3.4.0-b.build.165.jar')
+    compileOnly  files('libs/PlayerAnimationLibMerged-1.3.1+mc.26.x.jar')
+    compileOnly  files('libs/emotecraft-for-MC26.1-26.4-3.6.0-b.build.182.jar')
+    runtimeOnly  files('libs/PlayerAnimationLibMerged-1.3.1+mc.26.x.jar')
+    runtimeOnly  files('libs/emotecraft-for-MC26.1-26.4-3.6.0-b.build.182.jar')
+    // Coudes et genoux pliés : exigé par Reborn Combat, lu par PlayerAnimationLib s'il est là.
+    runtimeOnly  files('libs/BendableCuboidsMerged-2.2.0+mc.26.x.jar')
 
     // PlasmoVoice (API client, pour la bulle de parole + icônes voix). Jar deobf
     // du modpack en compileOnly ; fourni au runtime par le mod plasmovoice du
     // modpack. La feature voix se désactive proprement si la classe est absente.
-    compileOnly  files('libs/plasmovoice-fabric-26.2-2.1.17.jar')
+    compileOnly  files('libs/plasmovoice-fabric-26.3-2.2.1.jar')
 }
 
 processResources {

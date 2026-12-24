@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.character.perso;
 
+import fr.reborn.hud.keybind.SaisieLibre;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.menu.character.CharacterCard;
 import fr.reborn.hud.menu.character.CharacterData;
@@ -23,7 +24,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +42,7 @@ import static fr.reborn.hud.menu.character.perso.PersoArt.*;
  * <p>Ouverture : la scène, les trois murmures et leur voix off, « appuie sur une touche ». Chaque étape joue sa voix
  * ; la question s'allume au rythme de la parole.
  */
-public final class PersoCreationScreen extends Screen implements MenuScale.Plancher, EcranOpaque {
+public final class PersoCreationScreen extends Screen implements MenuScale.Plancher, EcranOpaque, SaisieLibre {
 
     static final int S_VILLAGE = 0, S_CLAN = 1, S_SEXE = 2, S_NOM = 3, S_AGE = 4, S_TAILLE = 5, S_LOOK = 6,
         S_RECAP = 7, STEPS = 8;
@@ -705,19 +706,19 @@ public final class PersoCreationScreen extends Screen implements MenuScale.Planc
         if (leaveAt >= 0) return true;
         if (intro < 2) { if (System.currentTimeMillis() - introAt > 700) beginScene(); return true; }
         if (picker != null) {
-            if (k == GLFW.GLFW_KEY_ESCAPE) fermerLibre(false);
-            else if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) fermerLibre(true);
-            else if (k == GLFW.GLFW_KEY_BACKSPACE) picker.effacer();
+            if (k == InputConstants.KEY_ESCAPE) fermerLibre(false);
+            else if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) fermerLibre(true);
+            else if (k == InputConstants.KEY_BACKSPACE) picker.effacer();
             return true;
         }
         if (toutes) {
-            if (k == GLFW.GLFW_KEY_ESCAPE || k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) fermerToutes();
+            if (k == InputConstants.KEY_ESCAPE || k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) fermerToutes();
             return true;
         }
         boolean typing = step == S_NOM || (step == S_CLAN && isCustomClan());
-        if (k == GLFW.GLFW_KEY_ESCAPE) { back(); return true; }
-        if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) { next(); return true; }
-        if (k == GLFW.GLFW_KEY_BACKSPACE) {
+        if (k == InputConstants.KEY_ESCAPE) { back(); return true; }
+        if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) { next(); return true; }
+        if (k == InputConstants.KEY_BACKSPACE) {
             if (step == S_NOM && !name.isEmpty()) { name = name.substring(0, name.length() - 1); SceneSounds.key(); return true; }
             if (step == S_CLAN && isCustomClan() && !customClan.isEmpty()) {
                 customClan = customClan.substring(0, customClan.length() - 1);
@@ -726,8 +727,8 @@ public final class PersoCreationScreen extends Screen implements MenuScale.Planc
             if (!typing) back();
             return true;
         }
-        boolean up = k == GLFW.GLFW_KEY_UP, down = k == GLFW.GLFW_KEY_DOWN;
-        boolean left = k == GLFW.GLFW_KEY_LEFT, right = k == GLFW.GLFW_KEY_RIGHT;
+        boolean up = k == InputConstants.KEY_UP, down = k == InputConstants.KEY_DOWN;
+        boolean left = k == InputConstants.KEY_LEFT, right = k == InputConstants.KEY_RIGHT;
         switch (step) {
             case S_VILLAGE -> { if (up) setVillage(stepFree(village, -1, true)); if (down) setVillage(stepFree(village, 1, true)); }
             case S_CLAN -> {
@@ -781,7 +782,7 @@ public final class PersoCreationScreen extends Screen implements MenuScale.Planc
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
-        if (e.button() != 0) return super.mouseClicked(e, dbl);
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(e, dbl);
         if (intro < 2) { if (System.currentTimeMillis() - introAt > 700) beginScene(); return true; }
         if (leaveAt >= 0) return true;
         double mx = e.x(), my = e.y();

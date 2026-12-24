@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.widget;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.menu.settings.ReglagesArt;
 import fr.reborn.hud.ui.DaKit;
@@ -74,7 +75,7 @@ public class DisconnectConfirmScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (DaKit.dans(event.x(), event.y(), b1(), by(), BW, 20)) { RebornSounds.uiClick(); onClose(); return true; }
             if (DaKit.dans(event.x(), event.y(), b2(), by(), BW, 20)) { RebornSounds.confirm(); disconnect(); return true; }
         }

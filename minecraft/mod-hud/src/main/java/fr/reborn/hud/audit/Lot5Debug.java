@@ -356,7 +356,7 @@ public final class Lot5Debug {
     /** 4. Refus, en 1920 × 1080 puis 1366 × 768. */
     private static void refusSeries() {
         refus("1920");
-        pas(2, mc -> { mc.getWindow().setWindowed(1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
+        pas(2, mc -> { FenetreBanc.taille(mc, 1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
         pas(25, mc -> { }, "fenêtre posée");
         placer(0, 6f);
         pas(2, mc -> { CooldownState.INSTANCE.clear(); touches = true; cumul = 0; }, "Maj + Espace");

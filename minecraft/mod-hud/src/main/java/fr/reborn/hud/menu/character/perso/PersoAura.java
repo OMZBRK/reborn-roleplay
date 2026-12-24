@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.character.perso;
 
+import fr.reborn.hud.keybind.SaisieLibre;
 import com.mojang.blaze3d.platform.NativeImage;
 import fr.reborn.hud.meditation.Aura;
 import fr.reborn.hud.meditation.MeditationClient;
@@ -14,7 +15,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.io.InputStream;
 
@@ -31,7 +32,7 @@ import static fr.reborn.hud.menu.character.perso.PersoArt.*;
  * l'écran (le monde reste visible). Valider l'enregistre ; Échap annule ; « Par défaut » revient au menthe de la
  * référence.
  */
-public final class PersoAura extends Screen {
+public final class PersoAura extends Screen implements SaisieLibre {
 
     private static final int AW = 236, AH = PersoCouleur.H, TUILE = 64, IMG = 128;
     /** L'aperçu couvre 2⅔ blocs de côté (48 px par bloc, 3 px par texel d'herbe). */
@@ -123,9 +124,9 @@ public final class PersoAura extends Screen {
     @Override
     public boolean keyPressed(KeyEvent e) {
         int k = e.key();
-        if (k == GLFW.GLFW_KEY_ESCAPE) { annuler(); return true; }
-        if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) { valider(); return true; }
-        if (k == GLFW.GLFW_KEY_BACKSPACE) { picker.effacer(); return true; }
+        if (k == InputConstants.KEY_ESCAPE) { annuler(); return true; }
+        if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) { valider(); return true; }
+        if (k == InputConstants.KEY_BACKSPACE) { picker.effacer(); return true; }
         return super.keyPressed(e);
     }
 
@@ -137,7 +138,7 @@ public final class PersoAura extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
-        if (e.button() != 0) return super.mouseClicked(e, dbl);
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(e, dbl);
         double mx = e.x(), my = e.y();
         int[] d = rectDefaut();
         if (dans(mx, my, d[0], d[1], d[2], d[3])) {

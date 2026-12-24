@@ -143,7 +143,7 @@ public final class MurRendu {
         if (!Float.isNaN(vise) && debugCapSortie != null) debugCapSortie.accept(cap * Mth.RAD_TO_DEG);
         float jeu = (180f - corps) * Mth.DEG_TO_RAD;   // la rotation que le jeu pose juste après, avec le vrai lacet du corps
         pile.translate(0f, CENTRE - 0.6f * k, 0f);
-        pile.mulPose(Q.rotationY((180f - mur) * Mth.DEG_TO_RAD).rotateX(QUART * k).rotateY(cap - jeu));
+        pile.rotate(Q.rotationY((180f - mur) * Mth.DEG_TO_RAD).rotateX(QUART * k).rotateY(cap - jeu));
     }
 
     /** Fin de {@code AvatarRenderer.setupRotations} : les pieds repartent du centre. */

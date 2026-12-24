@@ -12,7 +12,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -89,7 +88,7 @@ public final class StaffClient {
             synchronized (NOTES) { NOTES.clear(); }
         });
         key = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.reborn-hud.staff_panel", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, RebornKeyCategory.REBORN));
+                "key.reborn-hud.staff_panel", InputConstants.Type.KEYBOARD, InputConstants.KEY_F7, RebornKeyCategory.REBORN));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (key.consumeClick()) {
                 if (client.gui.screen() == null) send("open");

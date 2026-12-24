@@ -255,7 +255,7 @@ public final class MicroATerreHud {
         private static void touche(Minecraft mc, boolean appui) {
             var k = net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(
                 fr.reborn.hud.keybind.HudKeybinds.VOIX_PORTEE);
-            if (k.getType() != com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM) {
+            if (k.getType() != com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD) {
                 verifie(false, "touche « Portée de la voix » hors clavier");
                 return;
             }
@@ -265,10 +265,10 @@ public final class MicroATerreHud {
                         net.minecraft.client.input.KeyEvent.class);
                     keyPress.setAccessible(true);
                 }
-                int glfw = k.getValue();
+                int touche = k.getValue();
                 keyPress.invoke(mc.keyboardHandler, mc.getWindow().handle(),
-                    appui ? org.lwjgl.glfw.GLFW.GLFW_PRESS : org.lwjgl.glfw.GLFW.GLFW_RELEASE,
-                    new net.minecraft.client.input.KeyEvent(glfw, org.lwjgl.glfw.GLFW.glfwGetKeyScancode(glfw), 0));
+                    appui ? com.mojang.blaze3d.platform.InputConstants.PRESS : com.mojang.blaze3d.platform.InputConstants.RELEASE,
+                    fr.reborn.hud.keybind.Entrees.evenement(touche, 0));
             } catch (ReflectiveOperationException e) {
                 verifie(false, "keyPress indisponible : " + e);
             }

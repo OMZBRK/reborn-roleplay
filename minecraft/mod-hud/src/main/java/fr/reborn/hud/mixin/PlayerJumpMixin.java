@@ -27,7 +27,7 @@ public abstract class PlayerJumpMixin {
             return;
         }
         // ÉTAT DU SERVEUR : SAUTER refusé (à terre, inconscient, étourdi, garde, surchargé…) — pas de saut fantôme.
-        // La Volonté (Espace à terre) lit la touche brute (GLFW) : elle n'est pas touchée.
+        // La Volonté (Espace à terre) lit la touche brute (SDL) : elle n'est pas touchée.
         if (fr.reborn.hud.etat.EtatClient.enJeu() && fr.reborn.hud.etat.EtatClient.refuse("sau")) ci.cancel();
     }
 }

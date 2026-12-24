@@ -1,5 +1,6 @@
 package fr.reborn.hud.audit;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.gson.JsonObject;
 import fr.reborn.hud.anchor.ProjectionMonde;
 import fr.reborn.hud.byakugan.ByakuganClient;
@@ -156,7 +157,7 @@ public final class Lot4c7Debug {
             serieAuto();
         } else {
             serie("1080");
-            pas(2, mc -> { mc.getWindow().setWindowed(1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
+            pas(2, mc -> { FenetreBanc.taille(mc, 1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
             pas(25, mc -> { }, "fenêtre posée");
             serie("1366");
         }
@@ -418,7 +419,7 @@ public final class Lot4c7Debug {
         }, "bilan du réglage");
         pas(1, mc -> mc.setScreenAndShow(null), "Paramètres fermés");
         // ── 1366 × 768 ──
-        pas(2, mc -> { mc.getWindow().setWindowed(1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
+        pas(2, mc -> { FenetreBanc.taille(mc, 1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
         pas(25, mc -> { }, "fenêtre posée");
         scene(Lot4c7Debug::sceneSols, "sols");
         pas(3, mc -> epaule(mc, -0.3, 0.0, 12f), "joueur sur la pierre");
@@ -962,7 +963,7 @@ public final class Lot4c7Debug {
 
     private static void clic(Minecraft mc, int point) {
         int[] p = CouleurTracesBanc.point(point);
-        var ev = new net.minecraft.client.input.MouseButtonEvent(p[0], p[1], new net.minecraft.client.input.MouseButtonInfo(0, 0));
+        var ev = new net.minecraft.client.input.MouseButtonEvent(p[0], p[1], new net.minecraft.client.input.MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
         mc.gui.screen().mouseClicked(ev, false);
         mc.gui.screen().mouseReleased(ev);
     }

@@ -120,7 +120,7 @@ public final class VitalsMode {
             return;
         }
 
-        // Restent ouverts : arme dégainée, duel en cours, à terre.
+        // Restent ouverts : arme dégainée, style de combat pris (sa seule jauge de chakra est ici), duel en cours, à terre.
         // Sans snapshot serveur, get() fabrique un inventaire de démonstration à chaque appel (et jamais dégainé).
         boolean arme = debugArme;
         if (!arme && fr.reborn.hud.menu.inventory.InventoryData.fromServer()) {
@@ -128,7 +128,7 @@ public final class VitalsMode {
             arme = inv != null && inv.armeDegainee();
         }
         fr.reborn.hud.ko.KoPayload ko = fr.reborn.hud.ko.KoClient.state();
-        if (arme || fr.reborn.hud.duel.DuelClient.inDuel() || (ko != null && ko.phase() != 0)) combat(now);
+        if (arme || fr.reborn.hud.armes.ArmesLien.actif() || fr.reborn.hud.duel.DuelClient.inDuel() || (ko != null && ko.phase() != 0)) combat(now);
 
         // Coup donné, parade (canal reborn:combat).
         long c = CombatState.INSTANCE.dernierCoupMs();

@@ -1,5 +1,6 @@
 package fr.reborn.hud.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.RebornHudClient;
 import fr.reborn.hud.chat.ChatPanel;
 import fr.reborn.hud.chat.ChatSettings;
@@ -120,7 +121,7 @@ public abstract class ChatScreenMixin {
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void reborn$click(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick,
                               CallbackInfoReturnable<Boolean> cir) {
-        if (event.button() != 0) return;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return;
         Minecraft mc = Minecraft.getInstance();
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
@@ -132,7 +133,7 @@ public abstract class ChatScreenMixin {
             return;
         }
         var screen = (ChatScreen) (Object) this;
-        boolean shift = (event.modifiers() & org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT) != 0;
+        boolean shift = (event.modifiers() & com.mojang.blaze3d.platform.InputConstants.MOD_SHIFT) != 0;
         if (shift) {
             String line = ChatPanel.plainAt(ly);
             if (line != null && !line.isBlank()) {
@@ -178,7 +179,7 @@ public abstract class ChatScreenMixin {
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void reborn$searchKeys(net.minecraft.client.input.KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-        boolean ctrl = (event.modifiers() & org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL) != 0;
+        boolean ctrl = (event.modifiers() & com.mojang.blaze3d.platform.InputConstants.MOD_CONTROL) != 0;
         if (ChatPanel.searchKey(event.key(), ctrl)) cir.setReturnValue(true);
     }
 

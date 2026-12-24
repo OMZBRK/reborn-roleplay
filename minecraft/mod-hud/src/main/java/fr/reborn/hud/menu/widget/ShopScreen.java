@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.widget;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.menu.shop.EchoppeArt;
 import fr.reborn.hud.menu.shop.ShopData;
@@ -381,7 +382,7 @@ public class ShopScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean dbl) {
         int mx = (int) event.x(), my = (int) event.y();
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (hit(backBtn, mx, my)) { RebornSounds.uiClick(); onClose(); return true; }
             if (hit(buyBtn, mx, my)) { buy(); return true; }
             if (hit(equipBtn, mx, my)) { equip(); return true; }
@@ -420,7 +421,7 @@ public class ShopScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque {
     @Override
     public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dX, double dY) {
         // Clic droit maintenu = rotation horizontale libre du modèle (comme le créateur).
-        if (event.button() == 1) { avatarSpin += (float) dX; return true; }
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) { avatarSpin += (float) dX; return true; }
         return super.mouseDragged(event, dX, dY);
     }
 
@@ -457,9 +458,9 @@ public class ShopScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque {
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         int k = event.key();
         int n = list().size();
-        if (k == org.lwjgl.glfw.GLFW.GLFW_KEY_UP && n > 0) { selected = Math.max(0, selected - 1); ensureVisible(); preview(); RebornSounds.playReborn("shop.select", 1.0f, 0.5f); return true; }
-        if (k == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN && n > 0) { selected = Math.min(n - 1, selected + 1); ensureVisible(); preview(); RebornSounds.playReborn("shop.select", 1.0f, 0.5f); return true; }
-        if (k == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB) {
+        if (k == com.mojang.blaze3d.platform.InputConstants.KEY_UP && n > 0) { selected = Math.max(0, selected - 1); ensureVisible(); preview(); RebornSounds.playReborn("shop.select", 1.0f, 0.5f); return true; }
+        if (k == com.mojang.blaze3d.platform.InputConstants.KEY_DOWN && n > 0) { selected = Math.min(n - 1, selected + 1); ensureVisible(); preview(); RebornSounds.playReborn("shop.select", 1.0f, 0.5f); return true; }
+        if (k == com.mojang.blaze3d.platform.InputConstants.KEY_TAB) {
             int nt = tab == TAB_OUTFITS ? TAB_MAPS : tab == TAB_MAPS && !ShopData.vivres().isEmpty() ? TAB_VIVRES : TAB_OUTFITS;
             switchTab(nt);
             return true;

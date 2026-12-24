@@ -24,7 +24,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -209,10 +209,10 @@ public final class SceneSelectScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent e) {
         switch (e.key()) {
-            case GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_Q -> setFocus(focus - 1);
-            case GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_D -> setFocus(focus + 1);
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_SPACE -> enter();
-            case GLFW.GLFW_KEY_ESCAPE -> { }
+            case InputConstants.KEY_LEFT, InputConstants.KEY_A, InputConstants.KEY_Q -> setFocus(focus - 1);
+            case InputConstants.KEY_RIGHT, InputConstants.KEY_D -> setFocus(focus + 1);
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER, InputConstants.KEY_SPACE -> enter();
+            case InputConstants.KEY_ESCAPE -> { }
             default -> { return super.keyPressed(e); }
         }
         return true;
@@ -226,7 +226,7 @@ public final class SceneSelectScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
-        if (e.button() != 0 || leaveAt >= 0) return super.mouseClicked(e, dbl);
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT || leaveAt >= 0) return super.mouseClicked(e, dbl);
         double mx = e.x(), my = e.y();
         if (mx >= enterBtn[0] && my >= enterBtn[1] && mx < enterBtn[0] + enterBtn[2] && my < enterBtn[1] + enterBtn[3]) {
             enter();

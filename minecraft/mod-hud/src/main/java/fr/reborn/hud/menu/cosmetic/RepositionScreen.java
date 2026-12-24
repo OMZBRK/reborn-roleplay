@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.resources.Identifier;
 import fr.reborn.hud.ui.DaKit;
 import fr.reborn.hud.ui.LotBlit;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.List;
 
@@ -641,7 +641,7 @@ public class RepositionScreen extends Screen {
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent e, boolean dbl) {
         layout();
         int mx = (int) e.x(), my = (int) e.y();
-        if (e.button() != 0) return super.mouseClicked(e, dbl);
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(e, dbl);
 
         // Listes déroulantes ouvertes : priorité absolue.
         if (anchorOpen) { handleAnchorList(mx, my); return true; }
@@ -793,7 +793,7 @@ public class RepositionScreen extends Screen {
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
-        if (e.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (e.key() == InputConstants.KEY_ESCAPE) {
             if (anchorOpen || presetOpen) { anchorOpen = false; presetOpen = false; return true; }
             if (nameBox.isFocused()) { nameBox.setFocused(false); return true; }
             onClose();
@@ -823,16 +823,16 @@ public class RepositionScreen extends Screen {
     // ─────────────────── Utils ───────────────────
     private static boolean shiftDown() {
         com.mojang.blaze3d.platform.Window w = Minecraft.getInstance().getWindow();
-        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, GLFW.GLFW_KEY_LEFT_SHIFT)
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, GLFW.GLFW_KEY_RIGHT_SHIFT);
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
     }
 
     private static boolean ctrlOrAltDown() {
         com.mojang.blaze3d.platform.Window w = Minecraft.getInstance().getWindow();
-        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, GLFW.GLFW_KEY_LEFT_CONTROL)
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, GLFW.GLFW_KEY_RIGHT_CONTROL)
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, GLFW.GLFW_KEY_LEFT_ALT)
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, GLFW.GLFW_KEY_RIGHT_ALT);
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RCONTROL)
+            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LALT)
+            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RALT);
     }
 
     private static String trim(Font f, String s, int maxW) {

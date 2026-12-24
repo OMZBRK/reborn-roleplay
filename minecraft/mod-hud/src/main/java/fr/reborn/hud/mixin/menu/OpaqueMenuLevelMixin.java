@@ -7,9 +7,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /**
- * Menus opaques (voir {@link EcranOpaque}) : le monde caché derrière n'est ni extrait ni rendu. Le drapeau
- * « renderLevel » de {@code renderFrame} n'est modifié que pour {@code GameRenderer.extract} et
- * {@code GameRenderer.render} (la mise à jour du niveau, le son et les ticks continuent).
+ * Menus opaques (voir {@link EcranOpaque}) : le monde caché derrière n'est ni extrait ni rendu. Le drapeau de
+ * {@code renderFrame} n'est modifié que pour {@code GameRenderer.extract} ; depuis 26.3, {@code GameRenderer.render} lit la
+ * décision dans l'état extrait ({@code shouldRenderLevel}). La mise à jour du niveau, le son et les ticks continuent.
  */
 @Mixin(Minecraft.class)
 public abstract class OpaqueMenuLevelMixin {
@@ -24,12 +24,6 @@ public abstract class OpaqueMenuLevelMixin {
             target = "Lnet/minecraft/client/renderer/GameRenderer;extract(Lnet/minecraft/client/DeltaTracker;Z)V"))
     private boolean reborn$opaqueExtract(boolean renderLevel) {
         EcranOpaque.debutImage((Minecraft) (Object) this);
-        return EcranOpaque.monde(renderLevel);
-    }
-
-    @ModifyArg(method = "renderFrame", index = 1, at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V"))
-    private boolean reborn$opaqueRender(boolean renderLevel) {
         return EcranOpaque.monde(renderLevel);
     }
 }

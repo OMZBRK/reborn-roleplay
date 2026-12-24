@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 import com.mojang.blaze3d.platform.InputConstants;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Keybinds Reborn OST. Une seule entrée pour l'instant : ouvrir le menu, touche <b>N</b> depuis le 15/10 (M est la carte
@@ -38,8 +37,8 @@ public final class OstKeybinds {
     public static void registerClient() {
         openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.reborn-ost.open_menu",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_N,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_N,
             rebornCategory()
         ));
 

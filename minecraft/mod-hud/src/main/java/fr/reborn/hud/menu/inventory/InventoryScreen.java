@@ -14,7 +14,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -1125,8 +1125,8 @@ public class InventoryScreen extends Screen {
         pressY = e.y();
         // Fouille (15/10) : on prend, on ne pose rien.
         if (fouille != null) {
-            if (e.button() == 0 && inClose(mx, my)) { onClose(); return true; }
-            if (e.button() == 0) {
+            if (e.button() == InputConstants.MOUSE_BUTTON_LEFT && inClose(mx, my)) { onClose(); return true; }
+            if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                 for (int i = 0; i < 2; i++) if (inTab(i, mx, my)) { tab = i == 0 ? TAB_EQUIP : TAB_COSM; return true; }
                 int t = tierAt(mx, my);
                 if (t >= 0) { filter = t; return true; }
@@ -1137,8 +1137,8 @@ public class InventoryScreen extends Screen {
         }
         // Lecture seule (KO, porté, étourdi, scène de mort) : on regarde, on ferme ; rien ne bouge.
         if (lectureSeule()) {
-            if (e.button() == 0 && inClose(mx, my)) { onClose(); return true; }
-            if (e.button() == 0) {
+            if (e.button() == InputConstants.MOUSE_BUTTON_LEFT && inClose(mx, my)) { onClose(); return true; }
+            if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                 for (int i = 0; i < 2; i++) if (inTab(i, mx, my)) { tab = i == 0 ? TAB_EQUIP : TAB_COSM; return true; }
                 int t = tierAt(mx, my);
                 if (t >= 0) { filter = t; return true; }
@@ -1149,7 +1149,7 @@ public class InventoryScreen extends Screen {
             return true;
         }
 
-        if (selRef != null && e.button() == 0) {
+        if (selRef != null && e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             for (Btn b : panelButtons) {
                 if (DaKit.dans(mx, my, b.x, b.y, b.w, 16)) {
                     RebornSounds.playReborn("sacoche.place", 1.0f, 0.5f);
@@ -1160,7 +1160,7 @@ public class InventoryScreen extends Screen {
             closePanel();
         }
 
-        if (e.button() == 0) {
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (DaKit.dans(mx, my, trayX + 12, trayY + 6, 124, 14)) {
                 search.mouseClicked(e, dbl);
                 setFocused(search);
@@ -1218,7 +1218,7 @@ public class InventoryScreen extends Screen {
             return true;
         }
 
-        if (e.button() == 1) {
+        if (e.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             String ref = slotAt(mx, my);
             if (ref != null && carriedStack == null) {
                 ItemStack st = stackAt(ref);
@@ -1264,7 +1264,7 @@ public class InventoryScreen extends Screen {
     /** Glisser : relâcher sur une case = poser ; hors de la fenêtre = lâcher au sol (maquette 01, aide n° 5). */
     @Override
     public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent e) {
-        boolean glisse = dragging && carriedStack != null && e.button() == 0;
+        boolean glisse = dragging && carriedStack != null && e.button() == InputConstants.MOUSE_BUTTON_LEFT;
         pressPick = false;
         dragging = false;
         if (glisse) {
@@ -1328,7 +1328,7 @@ public class InventoryScreen extends Screen {
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
         int k = e.key();
-        if (k == GLFW.GLFW_KEY_ESCAPE) {
+        if (k == InputConstants.KEY_ESCAPE) {
             if (search.isFocused()) { search.setFocused(false); return true; }
             if (selRef != null) { closePanel(); return true; }
             if (carriedStack != null) { clearCarried(); RebornSounds.playReborn("sacoche.place", 1.1f, 0.4f); return true; }

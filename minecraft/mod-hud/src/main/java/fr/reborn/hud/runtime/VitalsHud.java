@@ -583,7 +583,7 @@ public final class VitalsHud {
             if (res.isEmpty()) return false;
             NativeImage im;
             try (InputStream in = res.get().open()) {
-                im = NativeImage.read(NativeImage.Format.RGBA, in);
+                im = NativeImage.read(in);
             }
             for (int yy = 0; yy < im.getHeight(); yy++) {
                 for (int xx = 0; xx < im.getWidth(); xx++) {

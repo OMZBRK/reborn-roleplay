@@ -11,7 +11,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.EditBox;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -282,7 +282,7 @@ public class ScreenshotEditorScreen extends Screen {
         if (in(mx, my, x + 12, ay + 60, 126, 16)) { onClose(); return true; }
 
         // Dessin.
-        if (button == 0 && tex != null && inImage(mx, my)) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && tex != null && inImage(mx, my)) {
             if (tool == TOOL_ERASER) { eraseAt(mx, my); return true; }
             int type = tool == TOOL_LINE ? TOOL_LINE : (tool == TOOL_RECT ? TOOL_RECT : TOOL_PENCIL);
             current = new Stroke(color, thickness, type, new ArrayList<>());
@@ -324,10 +324,10 @@ public class ScreenshotEditorScreen extends Screen {
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        int keyCode = event.key(), scanCode = event.scancode(), modifiers = event.modifiers();
-        boolean ctrl = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
-        if (ctrl && keyCode == GLFW.GLFW_KEY_Z) { undo(); return true; }
-        if (ctrl && keyCode == GLFW.GLFW_KEY_Y) { redo(); return true; }
+        int keyCode = event.key(), scanCode = event.keycode(), modifiers = event.modifiers();
+        boolean ctrl = (modifiers & InputConstants.MOD_CONTROL) != 0;
+        if (ctrl && keyCode == InputConstants.KEY_Z) { undo(); return true; }
+        if (ctrl && keyCode == InputConstants.KEY_Y) { redo(); return true; }
         return super.keyPressed(event);
     }
 

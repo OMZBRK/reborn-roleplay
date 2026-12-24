@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.character.scene;
 
+import fr.reborn.hud.keybind.SaisieLibre;
 import fr.reborn.hud.menu.RebornFont;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.menu.character.CharacterData;
@@ -22,7 +23,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +38,7 @@ import java.util.Locale;
  * classique (verrouillage par la candidature whitelist, clan « Autre » personnalisé) et même message serveur :
  * {@code create\n<nom>\n<clan>\n<village>\n<sexe>\n<age>\n<size>\n<apparence…>}.
  */
-public final class SceneJourneyScreen extends Screen {
+public final class SceneJourneyScreen extends Screen implements SaisieLibre {
 
     private static final int GOLD = 0xFFD9A95E, CREAM = 0xFFF5E9D0, SUB = 0xFFC2B59A, MUTED = 0xFF7A6E5C,
             LACQUER = 0xFFA0182B, LOCKED = 0x50F5E9D0;
@@ -336,13 +337,13 @@ public final class SceneJourneyScreen extends Screen {
         if (leaveAt >= 0) return true;
         if (intro < 2) { if (System.currentTimeMillis() - introAt > 700) beginScene(); return true; }
         boolean typing = step == S_NOM || (step == S_CLAN && isCustomClan());
-        if (k == GLFW.GLFW_KEY_ESCAPE) { back(); return true; }
-        if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) {
+        if (k == InputConstants.KEY_ESCAPE) { back(); return true; }
+        if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
             if (step == S_RECAP) { if (cursor == 0) submit(); else setStep(0); }
             else next();
             return true;
         }
-        if (k == GLFW.GLFW_KEY_BACKSPACE) {
+        if (k == InputConstants.KEY_BACKSPACE) {
             if (step == S_NOM && !name.isEmpty()) { name = name.substring(0, name.length() - 1); SceneSounds.key(); return true; }
             if (step == S_CLAN && isCustomClan() && !customClan.isEmpty()) {
                 customClan = customClan.substring(0, customClan.length() - 1);
@@ -351,8 +352,8 @@ public final class SceneJourneyScreen extends Screen {
             if (!typing) back();
             return true;
         }
-        boolean up = k == GLFW.GLFW_KEY_UP, down = k == GLFW.GLFW_KEY_DOWN;
-        boolean left = k == GLFW.GLFW_KEY_LEFT, right = k == GLFW.GLFW_KEY_RIGHT;
+        boolean up = k == InputConstants.KEY_UP, down = k == InputConstants.KEY_DOWN;
+        boolean left = k == InputConstants.KEY_LEFT, right = k == InputConstants.KEY_RIGHT;
         switch (step) {
             case S_VILLAGE -> { if (up) setVillage(stepFree(village, -1, true)); if (down) setVillage(stepFree(village, 1, true)); }
             case S_CLAN -> { if (up) setClan(stepFree(clanIdx, -1, false)); if (down) setClan(stepFree(clanIdx, 1, false)); }
@@ -406,7 +407,7 @@ public final class SceneJourneyScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
-        if (e.button() != 0) return super.mouseClicked(e, dbl);
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(e, dbl);
         if (intro < 2) { if (System.currentTimeMillis() - introAt > 700) beginScene(); return true; }
         if (leaveAt >= 0) return true;
         int mx = (int) e.x(), my = (int) e.y();

@@ -13,7 +13,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -44,10 +44,10 @@ public final class MudraClient {
     /** Les douze signes, dans l'ordre du zodiaque = ordre de la barre = ordinal de l'enum {@code Mudra} du serveur. */
     public static final String[] NOMS = {"Rat", "Buffle", "Tigre", "Lièvre", "Dragon", "Serpent", "Cheval", "Bélier", "Singe",
         "Coq", "Chien", "Sanglier"};
-    /** Rangée des chiffres, par position (AZERTY compris : GLFW nomme les touches par leur place). */
-    public static final int[] TOUCHES = {GLFW.GLFW_KEY_1, GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_3, GLFW.GLFW_KEY_4, GLFW.GLFW_KEY_5,
-        GLFW.GLFW_KEY_6, GLFW.GLFW_KEY_7, GLFW.GLFW_KEY_8, GLFW.GLFW_KEY_9, GLFW.GLFW_KEY_0, GLFW.GLFW_KEY_MINUS,
-        GLFW.GLFW_KEY_EQUAL};
+    /** Rangée des chiffres, par position (AZERTY compris : SDL nomme les touches par leur place). */
+    public static final int[] TOUCHES = {InputConstants.KEY_1, InputConstants.KEY_2, InputConstants.KEY_3, InputConstants.KEY_4, InputConstants.KEY_5,
+        InputConstants.KEY_6, InputConstants.KEY_7, InputConstants.KEY_8, InputConstants.KEY_9, InputConstants.KEY_0, InputConstants.KEY_MINUS,
+        InputConstants.KEY_EQUALS};
     public static final int N = 12;
 
     /**
@@ -135,8 +135,8 @@ public final class MudraClient {
     }
 
     /** Rang (0 à 11) d'une touche de la rangée des chiffres, ou −1. */
-    public static int indexTouche(int glfw) {
-        for (int i = 0; i < N; i++) if (TOUCHES[i] == glfw) return i;
+    public static int indexTouche(int touche) {
+        for (int i = 0; i < N; i++) if (TOUCHES[i] == touche) return i;
         return -1;
     }
 

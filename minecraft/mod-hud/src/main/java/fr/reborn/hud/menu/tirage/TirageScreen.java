@@ -19,7 +19,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -264,7 +263,7 @@ public class TirageScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         boolean espace = false;
         try {
-            espace = InputConstants.isKeyDown(mc.getWindow(), GLFW.GLFW_KEY_SPACE);
+            espace = InputConstants.isKeyDown(InputConstants.KEY_SPACE);
         } catch (RuntimeException ignored) { }
         return espace || sourisTenue;
     }
@@ -662,29 +661,29 @@ public class TirageScreen extends Screen {
     public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
         int k = e.key();
         if (phase == Phase.CONFIRM) {
-            if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) { confirmAccept(); return true; }
-            if (k == GLFW.GLFW_KEY_ESCAPE) { annuler(); return true; }
+            if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) { confirmAccept(); return true; }
+            if (k == InputConstants.KEY_ESCAPE) { annuler(); return true; }
             return true;
         }
         if (phase == Phase.ENTREE || phase == Phase.CANAL) {
             // rien n'est encore envoyé au serveur : renoncer ne consomme pas la feuille
-            if (k == GLFW.GLFW_KEY_ESCAPE) { annuler(); return true; }
+            if (k == InputConstants.KEY_ESCAPE) { annuler(); return true; }
             return true;
         }
         if (phase == Phase.RESULT) {
-            if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER || k == GLFW.GLFW_KEY_ESCAPE) {
+            if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER || k == InputConstants.KEY_ESCAPE) {
                 RebornSounds.confirm();
                 onClose();
                 return true;
             }
-            if (k == GLFW.GLFW_KEY_F && !serverDriven) { RebornSounds.uiClick(); nature = null; startTest(); return true; }
+            if (k == InputConstants.KEY_F && !serverDriven) { RebornSounds.uiClick(); nature = null; startTest(); return true; }
         }
         return true;   // la réaction ne s'interrompt pas
     }
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent e, boolean dbl) {
-        if (e.button() == 0) {
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             double mx = e.x(), my = e.y();
             if (phase == Phase.CONFIRM) {
                 if (DaKit.dans(mx, my, confirmerX(), boutonY(), BW, BH)) { confirmAccept(); return true; }
@@ -705,7 +704,7 @@ public class TirageScreen extends Screen {
 
     @Override
     public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent e) {
-        if (e.button() == 0) sourisTenue = false;
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) sourisTenue = false;
         return true;
     }
 

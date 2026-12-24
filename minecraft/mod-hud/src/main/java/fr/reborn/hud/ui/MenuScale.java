@@ -25,6 +25,10 @@ public final class MenuScale {
      */
     public static final int MIN_W = 600, MIN_H = 330, TARGET_H = 540, TARGET_H_PETITE = 720;
 
+    private static final String COMBAT = "fr.reborn.combat.client.Ecran";
+    /** Roue des styles : sept cartes, puis nom, description et aide jusqu'à 143 px sous le centre. */
+    private static final int ROUE_W = 300, ROUE_H = 290;
+
     private MenuScale() {}
 
     /** Hauteur logique visée par les menus Reborn selon « Taille des menus Reborn ». */
@@ -56,6 +60,10 @@ public final class MenuScale {
      * même taille à l'écran en échelle 2, 3 ou 4 (1080p → 3, 1440p → 4, 720p → 2).
      */
     public static int fit(Window w, int scale, Screen s) {
+        if (s != null && s.getClass().getName().startsWith(COMBAT)) {
+            boolean roue = s.getClass().getName().endsWith("EcranStyle");
+            return reduite(w, scale, roue ? ROUE_W : MIN_W, roue ? ROUE_H : MIN_H);
+        }
         if (!isReborn(s)) return scale;
         int minW = MIN_W, minH = MIN_H;
         if (s instanceof Plancher p) {
@@ -63,6 +71,17 @@ public final class MenuScale {
             minH = Math.max(minH, p.plancherH());
         }
         return echelle(w, minW, minH);
+    }
+
+    /**
+     * Écrans de Reborn Combat (roue des styles, arbre, techniques) : l'échelle du joueur, baissée seulement s'ils
+     * débordent. En échelle automatique, 1280×720 ne laisse que 427×240 : la description du style et les derniers onglets
+     * de l'arbre sortaient de l'écran.
+     */
+    static int reduite(Window w, int scale, int minW, int minH) {
+        int k = Math.max(1, scale);
+        while (k > 1 && (w.getWidth() / k < minW || w.getHeight() / k < minH)) k--;
+        return k;
     }
 
     /**

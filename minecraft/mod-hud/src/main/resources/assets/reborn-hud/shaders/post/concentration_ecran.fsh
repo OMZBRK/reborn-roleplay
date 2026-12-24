@@ -1,4 +1,5 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
 // Concentration (mod reborn-hud, lot 4 du Game Plan n° 17) — effet d'écran du mode, une seule passe plein écran.
 // Décisions du 08/11 : « les coins et cet effet plus sombre », avec « ce petit effet de noir et blanc » et l'« effet pâle »,
@@ -13,14 +14,14 @@
 uniform sampler2D InSampler;
 uniform sampler2D ParamsSampler;
 
-in vec2 texCoord;
+layout(location = 0) in vec2 texCoord;
 
 layout(std140) uniform SamplerInfo {
     vec2 OutSize;
     vec2 InSize;
 };
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 // centre, milieu des bords, coins
 const vec3 PROFIL = vec3(0.12, 0.35, 0.60);

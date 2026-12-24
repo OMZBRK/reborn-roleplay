@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SceneVoidSkyMixin {
 
     @Inject(method = "renderSkyDisc", at = @At("HEAD"), cancellable = true)
-    private void reborn$noDisc(int color, CallbackInfo ci) { if (SceneCamera.active()) ci.cancel(); }
+    private void reborn$noDisc(CallbackInfo ci) { if (SceneCamera.active()) ci.cancel(); }
 
     @Inject(method = "renderDarkDisc", at = @At("HEAD"), cancellable = true)
     private void reborn$noDarkDisc(CallbackInfo ci) { if (SceneCamera.active()) ci.cancel(); }

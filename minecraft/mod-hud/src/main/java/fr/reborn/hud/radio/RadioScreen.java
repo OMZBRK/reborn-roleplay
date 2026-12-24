@@ -13,7 +13,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.List;
 
@@ -229,7 +229,7 @@ public class RadioScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != 0) return super.mouseClicked(event, doubleClick);
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
         RadioClient.Escouade e = RadioClient.escouade();
         if (e == null) return super.mouseClicked(event, doubleClick);
         double mx = event.x(), my = event.y();
@@ -319,8 +319,8 @@ public class RadioScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         int k = event.key();
         if (renommer != null) {
-            if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) { validerNom(); return true; }
-            if (k == GLFW.GLFW_KEY_ESCAPE) { this.removeWidget(renommer); renommer = null; return true; }
+            if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) { validerNom(); return true; }
+            if (k == InputConstants.KEY_ESCAPE) { this.removeWidget(renommer); renommer = null; return true; }
             return super.keyPressed(event);
         }
         if (HudKeybinds.RADIO_PARLER != null && HudKeybinds.RADIO_PARLER.matches(event)) {

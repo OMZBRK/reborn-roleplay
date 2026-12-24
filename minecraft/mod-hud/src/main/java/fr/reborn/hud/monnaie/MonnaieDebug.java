@@ -1,5 +1,6 @@
 package fr.reborn.hud.monnaie;
 
+import fr.reborn.hud.keybind.Entrees;
 import fr.reborn.hud.interaction.InteractionMenus;
 import fr.reborn.hud.interaction.InteractionMode;
 import fr.reborn.hud.notif.NotifHud;
@@ -9,7 +10,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -273,8 +273,8 @@ public final class MonnaieDebug {
 
     private static void curseur(Minecraft mc, float guiX, float guiY) {
         double k = mc.getWindow().getGuiScale();
-        GLFW.glfwSetCursorPos(mc.getWindow().handle(), guiX * k, guiY * k);
-        try {   // fenêtre sans le focus : la position GLFW n'arrive pas, on la pose dans le MouseHandler
+        Entrees.poserCurseur(guiX * k, guiY * k);
+        try {   // fenêtre sans le focus : la position SDL n'arrive pas, on la pose dans le MouseHandler
             var fx = mc.mouseHandler.getClass().getDeclaredField("xpos");
             var fy = mc.mouseHandler.getClass().getDeclaredField("ypos");
             fx.setAccessible(true);

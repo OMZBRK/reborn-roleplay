@@ -852,7 +852,7 @@ public final class MurClient {
         if (p.isInWater() || p.isInLava()) return "dans l'eau";
         if (p.onClimbable()) return "sur une échelle ou une liane";
         if (ChakraJump.INSTANCE.phase() != ChakraJump.Phase.REPOS) return "saut chargé en cours (" + ChakraJump.INSTANCE.phase() + ")";
-        if (CombatInput.INSTANCE.isBlocking()) return "en garde";
+        if (fr.reborn.hud.armes.ArmesRegles.enGarde()) return "en garde";
         var ko = fr.reborn.hud.ko.KoClient.state();
         if (ko != null && (ko.phase() == 1 || ko.phase() == 2)) return "à terre (KO)";
         if (EtatClient.enJeu() && EtatClient.refuse("mob")) return "état qui refuse la mobilité (" + EtatClient.raison("mob") + ")";

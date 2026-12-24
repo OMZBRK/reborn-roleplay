@@ -19,7 +19,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -581,8 +581,8 @@ public class HudEditScreen extends Screen {
 
         // Panneau : clic droit = suppr preset, clic gauche = hit targets.
         if (inPanel) {
-            if (button == 1) { sidePanel.handleRightClick(mouseX, mouseY); return true; }
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT) { sidePanel.handleRightClick(mouseX, mouseY); return true; }
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 if (super.mouseClicked(event, doubleClick)) return true; // EditBox focus
                 // Élément sélectionné situé SOUS le panneau (ex. scoreboard) →
                 // priorité au drag de sa box (sinon impossible à saisir).
@@ -593,7 +593,7 @@ public class HudEditScreen extends Screen {
             return super.mouseClicked(event, doubleClick);
         }
 
-        if (button != 0) return super.mouseClicked(event, doubleClick);
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
         if (super.mouseClicked(event, doubleClick)) return true;
 
         // Canvas : défocus les champs de saisie au clic hors panneau.
@@ -646,7 +646,7 @@ public class HudEditScreen extends Screen {
     @Override
     public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
         double mouseX = event.x(), mouseY = event.y();
-        if (event.button() != 0 || draggedElement == null) return super.mouseDragged(event, dx, dy);
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || draggedElement == null) return super.mouseDragged(event, dx, dy);
         HudElementState state = config.stateOf(draggedElement);
 
         if (draggingResize) {
@@ -697,7 +697,7 @@ public class HudEditScreen extends Screen {
 
     @Override
     public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-        if (event.button() == 0 && draggedElement != null) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && draggedElement != null) {
             config.save();
             if (snapshotBeforeAction != null) { history.push(snapshotBeforeAction); snapshotBeforeAction = null; }
             draggedElement = null;
@@ -730,11 +730,11 @@ public class HudEditScreen extends Screen {
 
         // Champ preset focus : Entrée = enregistrer, sinon laisse la saisie.
         if (presetNameField != null && presetNameField.isFocused()) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
                 savePresetFromField();
                 return true;
             }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) { presetNameField.setFocused(false); return true; }
+            if (keyCode == InputConstants.KEY_ESCAPE) { presetNameField.setFocused(false); return true; }
             return super.keyPressed(event);
         }
 
@@ -742,8 +742,8 @@ public class HudEditScreen extends Screen {
         // flèches nudgeraient l'élément au lieu de déplacer le curseur de texte).
         EditBox numeric = focusedNumericField();
         if (numeric != null) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
-                    || keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER
+                    || keyCode == InputConstants.KEY_ESCAPE) {
                 numeric.setFocused(false);
                 syncInspectorFields();
                 return true;
@@ -752,24 +752,24 @@ public class HudEditScreen extends Screen {
         }
 
         if (rebornHasCtrlDown()) {
-            if (keyCode == GLFW.GLFW_KEY_Z || keyCode == GLFW.GLFW_KEY_W) {
+            if (keyCode == InputConstants.KEY_Z || keyCode == InputConstants.KEY_W) {
                 HudConfigSnapshot prev = history.undo(HudConfigSnapshot.capture(config));
                 if (prev != null) { prev.applyTo(config); showToast("Annulé (" + history.undoDepth() + " restants)"); }
                 else showToast("Rien à annuler");
                 return true;
             }
-            if (keyCode == GLFW.GLFW_KEY_Y) {
+            if (keyCode == InputConstants.KEY_Y) {
                 HudConfigSnapshot next = history.redo(HudConfigSnapshot.capture(config));
                 if (next != null) { next.applyTo(config); showToast("Refait"); }
                 else showToast("Rien à refaire");
                 return true;
             }
-            if (keyCode == GLFW.GLFW_KEY_E) { exportConfigToClipboard(); return true; }
-            if (keyCode == GLFW.GLFW_KEY_I) { importConfigFromClipboard(); return true; }
-            if (keyCode == GLFW.GLFW_KEY_M) { openChatSettings(); return true; }
+            if (keyCode == InputConstants.KEY_E) { exportConfigToClipboard(); return true; }
+            if (keyCode == InputConstants.KEY_I) { importConfigFromClipboard(); return true; }
+            if (keyCode == InputConstants.KEY_M) { openChatSettings(); return true; }
         }
 
-        if (keyCode == GLFW.GLFW_KEY_F1) {
+        if (keyCode == InputConstants.KEY_F1) {
             Minecraft.getInstance().setScreenAndShow(new HudHelpScreen(this));
             return true;
         }
@@ -779,10 +779,10 @@ public class HudEditScreen extends Screen {
             int step = rebornHasShiftDown() ? 10 : 1;
             int dx = 0, dy = 0;
             switch (keyCode) {
-                case GLFW.GLFW_KEY_LEFT  -> dx = -step;
-                case GLFW.GLFW_KEY_RIGHT -> dx =  step;
-                case GLFW.GLFW_KEY_UP    -> dy = -step;
-                case GLFW.GLFW_KEY_DOWN  -> dy =  step;
+                case InputConstants.KEY_LEFT  -> dx = -step;
+                case InputConstants.KEY_RIGHT -> dx =  step;
+                case InputConstants.KEY_UP    -> dy = -step;
+                case InputConstants.KEY_DOWN  -> dy =  step;
             }
             if (dx != 0 || dy != 0) {
                 history.push(HudConfigSnapshot.capture(config));
@@ -814,14 +814,14 @@ public class HudEditScreen extends Screen {
 
     private static boolean rebornHasShiftDown() {
         com.mojang.blaze3d.platform.Window w = Minecraft.getInstance().getWindow();
-        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, GLFW.GLFW_KEY_LEFT_SHIFT)
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, GLFW.GLFW_KEY_RIGHT_SHIFT);
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
     }
 
     private static boolean rebornHasCtrlDown() {
         com.mojang.blaze3d.platform.Window w = Minecraft.getInstance().getWindow();
-        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, GLFW.GLFW_KEY_LEFT_CONTROL)
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, GLFW.GLFW_KEY_RIGHT_CONTROL);
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
     }
 
     // ─────────── Actions ───────────

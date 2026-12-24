@@ -23,7 +23,7 @@ import java.util.List;
 public final class KoMasqueHud {
 
     private static final String[] REBORN = {"vitals", "combat", "combat-endurance", "cooldowns", "concentration",
-        "allure", "saut", "notifs", "ramasser", "interaction", "duel", "ost", "rappels"};
+        "allure", "saut", "notifs", "ramasser", "interaction", "duel", "ost", "rappels", "armes"};
 
     private KoMasqueHud() {}
 
@@ -50,7 +50,8 @@ public final class KoMasqueHud {
         for (Identifier id : ids) {
             try {
                 HudElementRegistry.replaceElement(id, orig -> (g, dt) -> {
-                    if (!masque()) orig.extractRenderState(g, dt);
+                    // même liste sous l'arbre et les techniques de Reborn Combat, qui se dessinent au même endroit
+                    if (!masque() && !fr.reborn.hud.armes.ArmesRegles.ecranPlein()) orig.extractRenderState(g, dt);
                 });
             } catch (RuntimeException ignored) {
                 // élément absent (désactivé, ou pas encore enregistré) : on laisse

@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -665,7 +665,7 @@ public class FactionScreen extends Screen {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent e, boolean dbl) {
         double x = e.x(), y = e.y();
-        if (e.button() == 0) {
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             boolean dm = dansMenu(x, y);
             for (int i = hits.size() - 1; i >= 0; i--) {
                 Hit h = hits.get(i);
@@ -695,14 +695,14 @@ public class FactionScreen extends Screen {
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
         int k = e.key();
-        if (k == GLFW.GLFW_KEY_ESCAPE) {
+        if (k == InputConstants.KEY_ESCAPE) {
             if (menu != null) { menu = null; return true; }
             if (saisie()) { EditBox b = (EditBox) getFocused(); b.setFocused(false); setFocused(null); return true; }
             if (sous != null) { retour(); return true; }
             onClose();
             return true;
         }
-        if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) {
+        if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
             if (pages.entree()) return true;
         }
         if (!saisie() && HudKeybinds.FACTION != null && HudKeybinds.FACTION.matches(e)) { onClose(); return true; }

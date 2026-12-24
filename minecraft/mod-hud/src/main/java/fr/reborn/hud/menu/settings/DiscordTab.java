@@ -1,9 +1,9 @@
 package fr.reborn.hud.menu.settings;
 
+import com.mojang.blaze3d.Blaze3D;
 import fr.reborn.hud.menu.Colors;
 import fr.reborn.hud.menu.RebornBranding;
 import fr.reborn.hud.menu.esc.EscData;
-import net.minecraft.util.Util;
 
 import java.net.URI;
 
@@ -32,7 +32,7 @@ public class DiscordTab extends SectionedTab {
 
         action("Rejoindre le Discord", "S'ouvre dans le navigateur.", "Rejoindre", () -> {
             try {
-                Util.getPlatform().openUri(URI.create(RebornBranding.discordUrl()));
+                Blaze3D.openUri(URI.create(RebornBranding.discordUrl()));
             } catch (Exception ignored) {
                 // Ouverture navigateur best-effort ; on n'échoue pas l'UI.
             }

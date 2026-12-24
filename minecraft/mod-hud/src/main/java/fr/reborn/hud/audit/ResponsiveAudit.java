@@ -177,7 +177,7 @@ public final class ResponsiveAudit {
 
         // ── Menus du mod ──
         screen("menu_echap", () -> new PauseScreen(true));
-        screen("menu_options", () -> new net.minecraft.client.gui.screens.options.OptionsScreen(null, Minecraft.getInstance().options, true));
+        screen("menu_options", () -> new net.minecraft.client.gui.screens.options.OptionsScreen(null, Minecraft.getInstance().options));
         screen("menu_config", () -> new fr.reborn.hud.menu.screens.ConfigShellScreen(null));
         screen("menu_hud_edit", () -> new fr.reborn.hud.ui.HudEditScreen(null));
         screen("menu_hud_aide", () -> new fr.reborn.hud.ui.HudHelpScreen(null));

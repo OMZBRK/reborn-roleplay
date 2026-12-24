@@ -9,7 +9,6 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import su.plo.voice.api.client.PlasmoVoiceClient;
@@ -76,10 +75,10 @@ final class PlasmoTouches implements TouchesPlasmo.Pont {
         this.client = client;
         this.liens = new Lien[]{
             new Lien("Couper le micro", () -> HudKeybinds.MICRO, () -> raccourci(MUET),
-                Set.of(Hotkey.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_M))),
+                Set.of(Hotkey.Type.KEYSYM.getOrCreate(InputConstants.KEY_M))),
             new Lien("Couper le son", () -> HudKeybinds.SON, () -> raccourci(CASQUE), Set.of()),
             new Lien("Appuyer pour parler", () -> HudKeybinds.PARLER, () -> raccourci(PTT),
-                Set.of(Hotkey.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_LEFT_ALT))),
+                Set.of(Hotkey.Type.KEYSYM.getOrCreate(InputConstants.KEY_LALT))),
             new Lien("Parler à la radio", () -> HudKeybinds.RADIO_PARLER, this::radio, null),
         };
     }
@@ -198,8 +197,7 @@ final class PlasmoTouches implements TouchesPlasmo.Pont {
         if (k == null || k.equals(InputConstants.UNKNOWN) || k.getValue() < 0) return null;
         Hotkey.Type t = switch (k.getType()) {
             case MOUSE -> Hotkey.Type.MOUSE;
-            case SCANCODE -> Hotkey.Type.SCANCODE;
-            default -> Hotkey.Type.KEYSYM;
+            case KEYBOARD -> Hotkey.Type.KEYSYM;   // même code des deux côtés depuis 26.3 (scancode SDL)
         };
         return t.getOrCreate(k.getValue());
     }
@@ -216,8 +214,7 @@ final class PlasmoTouches implements TouchesPlasmo.Pont {
         if (choisie == null) return InputConstants.UNKNOWN;
         InputConstants.Type t = switch (choisie.getType()) {
             case MOUSE -> InputConstants.Type.MOUSE;
-            case SCANCODE -> InputConstants.Type.SCANCODE;
-            default -> InputConstants.Type.KEYSYM;
+            default -> InputConstants.Type.KEYBOARD;
         };
         return t.getOrCreate(choisie.getCode());
     }
@@ -225,9 +222,9 @@ final class PlasmoTouches implements TouchesPlasmo.Pont {
     private static boolean modificateur(Hotkey.Key k) {
         if (k.getType() != Hotkey.Type.KEYSYM) return false;
         int c = k.getCode();
-        return c == GLFW.GLFW_KEY_LEFT_SHIFT || c == GLFW.GLFW_KEY_RIGHT_SHIFT || c == GLFW.GLFW_KEY_LEFT_CONTROL
-            || c == GLFW.GLFW_KEY_RIGHT_CONTROL || c == GLFW.GLFW_KEY_LEFT_ALT || c == GLFW.GLFW_KEY_RIGHT_ALT
-            || c == GLFW.GLFW_KEY_LEFT_SUPER || c == GLFW.GLFW_KEY_RIGHT_SUPER;
+        return c == InputConstants.KEY_LSHIFT || c == InputConstants.KEY_RSHIFT || c == InputConstants.KEY_LCONTROL
+            || c == InputConstants.KEY_RCONTROL || c == InputConstants.KEY_LALT || c == InputConstants.KEY_RALT
+            || c == InputConstants.KEY_LGUI || c == InputConstants.KEY_RGUI;
     }
 
     /* ------------------------------------------------------------------ un lien */

@@ -59,7 +59,7 @@ public final class MarcheEauClient {
                 (payload, context) -> context.client().execute(() -> recevoir(payload.data())));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
         ClientTickEvents.END_CLIENT_TICK.register(MarcheEauClient::tick);
-        LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN.register(EauRendu::apresEauTranslucide);
+        LevelRenderEvents.BEFORE_RENDER_PASS.register(EauRendu::avantPasse);
         EauDebug.init();
     }
 

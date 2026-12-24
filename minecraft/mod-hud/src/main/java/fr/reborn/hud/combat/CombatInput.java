@@ -39,12 +39,15 @@ public final class CombatInput {
             setBlocking(false);
             CooldownState.INSTANCE.setActive(CooldownState.Ability.COMBAT, false);
             CooldownState.INSTANCE.setActive(CooldownState.Ability.COURSE_CHAKRA, false);
-            if (player != null) wasSwinging = player.swinging;
+            if (player != null) wasSwinging = player.isSwinging();
             return;
         }
 
         boolean mainEmpty = player.getMainHandItem().isEmpty();
         long now = System.currentTimeMillis();
+
+        // Reborn Combat présent (23/12) : notre garde et notre M1 ne vivent plus qu'au mur (armes/ArmesRegles).
+        boolean nosCoups = fr.reborn.hud.armes.ArmesRegles.m1Reborn();
 
         // GARDE / PARADE TIMÉE = TOUCHE DÉDIÉE maintenue (indépendante du slot → on
         // peut tenir armes/kunai). Presser pile à l'impact = parade (deflect),
@@ -54,7 +57,7 @@ public final class CombatInput {
                 && fr.reborn.hud.keybind.HudKeybinds.PARRY.isDown();
         // État du serveur (reborn:etat) : GARDER refusé (étourdi, douleur, à terre, porté…) — pas de garde locale
         // qui figerait le joueur alors que le serveur ne garde pas.
-        setBlocking(parryHeld && !fr.reborn.hud.etat.EtatClient.refuse("gar"));
+        setBlocking(parryHeld && nosCoups && !fr.reborn.hud.etat.EtatClient.refuse("gar"));
 
         // Onglets HUD (CD icons). « En combat » = ACTIVITÉ de combat (coup porté ou
         // reçu récemment), PAS un toggle. Course de chakra tant que la Naruto Run tourne.
@@ -66,8 +69,8 @@ public final class CombatInput {
         // COMBO M1 : détecté sur le SWING (front montant) → joue même sans toucher.
         // Taïjutsu à mains nues (une arme en main aura ses propres anims plus tard).
         // Le serveur gère les dégâts sur la mêlée vanilla ; ici on ne fait QUE l'anim.
-        boolean sw = player.swinging;
-        if (sw && !wasSwinging && mainEmpty && !blocking
+        boolean sw = player.isSwinging();
+        if (sw && !wasSwinging && mainEmpty && !blocking && nosCoups
                 && CombatAnimations.INSTANCE.isAvailable()) {
             comboIndex = (now - lastSwingMs > COMBO_WINDOW_MS) ? 0 : (comboIndex + 1) % 4;
             lastSwingMs = now;
@@ -105,6 +108,8 @@ public final class CombatInput {
     public void dash(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null || mc.gui.screen() != null) return;
+        // Style pris : la même touche esquive (Reborn Combat), notre dash se tait.
+        if (!fr.reborn.hud.armes.ArmesRegles.mobiliteReborn()) return;
         // Pas de dash sous garde/parade : le joueur est immobilisé.
         if (blocking) return;
         // Ni au mur (lot 5, essai C0) : la marche sur les murs possède le corps.

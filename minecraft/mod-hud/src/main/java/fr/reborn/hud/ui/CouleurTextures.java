@@ -2,7 +2,7 @@ package fr.reborn.hud.ui;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import fr.reborn.hud.concentration.HaloPlaque;
 import fr.reborn.hud.skin.SkinSpec;
 import net.minecraft.client.Minecraft;

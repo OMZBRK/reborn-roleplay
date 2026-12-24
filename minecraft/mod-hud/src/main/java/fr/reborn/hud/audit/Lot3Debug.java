@@ -13,7 +13,6 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -100,7 +99,7 @@ public final class Lot3Debug {
             if (mc.gui.screen() instanceof ConfigShellScreen c) {
                 double[] p = c.centreOptionsMinecraft();
                 c.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(p[0], p[1],
-                    new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+                    new net.minecraft.client.input.MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
             }
         }, "clic Options de Minecraft");
         pas(10, mc -> {
@@ -111,7 +110,7 @@ public final class Lot3Debug {
         }, "vérif + capture");
         pas(4, mc -> {
             var s = mc.gui.screen();
-            if (s != null) s.keyPressed(new net.minecraft.client.input.KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0));
+            if (s != null) s.keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
         }, "Échap (Terminé)");
         pas(10, mc -> {
             var s = mc.gui.screen();
@@ -132,7 +131,7 @@ public final class Lot3Debug {
             shot(mc, "lot3_r0197_05_video_minecraft");
         }, "vérif + capture");
         pas(2, mc -> mc.setScreenAndShow(null), "fermer");
-        pas(2, mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(null, mc.options, true)),
+        pas(2, mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(null, mc.options)),
             "écran d'options ouvert ailleurs");
         pas(4, mc -> {
             var s = mc.gui.screen();
@@ -143,7 +142,7 @@ public final class Lot3Debug {
         // conflit : Concentration sur la touche de Contextuel (F)
         pas(2, mc -> {
             concentrationAvant = KeyMappingHelper.getBoundKeyOf(HudKeybinds.CONCENTRATION);
-            HudKeybinds.CONCENTRATION.setKey(InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_F));
+            HudKeybinds.CONCENTRATION.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_F));
             KeyMapping.resetMapping();
             TouchesConflits.invalider();
             mc.setScreenAndShow(new ConfigShellScreen(null, Onglet.COMMANDES, 2));

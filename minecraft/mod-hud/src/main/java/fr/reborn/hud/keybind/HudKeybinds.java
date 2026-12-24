@@ -5,7 +5,6 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
 import com.mojang.blaze3d.platform.InputConstants;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -142,12 +141,18 @@ public final class HudKeybinds {
      */
     public static final List<KeyMapping> REBORN_KEYS = new ArrayList<>();
 
+    /**
+     * Aucune touche par défaut : le code de {@link InputConstants#UNKNOWN}. En 26.3, -1 ferait une vraie touche « -1 »,
+     * lue hors du tableau de SDL à chaque prise de la souris (plantage).
+     */
+    private static final int AUCUNE = InputConstants.UNKNOWN.getValue();
+
     private HudKeybinds() {}
 
-    /** Crée + enregistre un bind Reborn (catégorie « Reborn ») et le référence ; {@code -1} = aucune touche par défaut. */
-    private static KeyMapping bind(String translationKey, int glfwKey) {
+    /** Crée + enregistre un bind Reborn (catégorie « Reborn ») et le référence ; {@link #AUCUNE} = aucune touche par défaut. */
+    private static KeyMapping bind(String translationKey, int touche) {
         KeyMapping km = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            translationKey, InputConstants.Type.KEYSYM, glfwKey, RebornKeyCategory.REBORN));
+            translationKey, InputConstants.Type.KEYBOARD, touche, RebornKeyCategory.REBORN));
         REBORN_KEYS.add(km);
         return km;
     }
@@ -173,9 +178,9 @@ public final class HudKeybinds {
         return km.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
     }
 
-    /** Nom affiché d'une touche fixe ({@code GLFW_KEY_…}) sur le clavier du joueur. */
-    public static String nom(int glfwKey) {
-        return InputConstants.Type.KEYSYM.getOrCreate(glfwKey).getDisplayName().getString().toUpperCase(java.util.Locale.ROOT);
+    /** Nom affiché d'une touche fixe ({@code InputConstants.KEY_…}) sur le clavier du joueur. */
+    public static String nom(int touche) {
+        return InputConstants.Type.KEYBOARD.getOrCreate(touche).getDisplayName().getString().toUpperCase(java.util.Locale.ROOT);
     }
 
     /** Copie d'une liste d'aides où l'entrée {@code lettre} est remplacée par le nom réel de la touche {@code km}. */
@@ -309,45 +314,46 @@ public final class HudKeybinds {
         REBORN_KEYS.clear();
 
         // Ordre = ordre d'affichage dans Réglages → Contrôles (carte des touches du 15/10).
-        STATS = bind("key.reborn-hud.stats", GLFW.GLFW_KEY_K);
-        MAP = bind("key.reborn-hud.map", GLFW.GLFW_KEY_M);
+        STATS = bind("key.reborn-hud.stats", InputConstants.KEY_K);
+        MAP = bind("key.reborn-hud.map", InputConstants.KEY_M);
         // Volet Faction (16/10) : J, libre dans Minecraft et le modpack ; même lettre en AZERTY et QWERTZ.
-        FACTION = bind("key.reborn-hud.faction", GLFW.GLFW_KEY_J);
-        INTERACTION = bind("key.reborn-hud.open_interaction", GLFW.GLFW_KEY_R);
+        FACTION = bind("key.reborn-hud.faction", InputConstants.KEY_J);
+        INTERACTION = bind("key.reborn-hud.open_interaction", InputConstants.KEY_R);
         // Ramasser (F, partagée avec « main gauche » : prise seulement quand un objet au sol est visé) et dégainer (Z).
-        PICKUP = bind("key.reborn-hud.ramasser", GLFW.GLFW_KEY_F);
-        DEGAINER = bind("key.reborn-hud.degainer", GLFW.GLFW_KEY_Z);
-        RADIO_PARLER = bind("key.reborn-hud.radio_parler", GLFW.GLFW_KEY_B);
+        PICKUP = bind("key.reborn-hud.ramasser", InputConstants.KEY_F);
+        DEGAINER = bind("key.reborn-hud.degainer", InputConstants.KEY_Z);
+        RADIO_PARLER = bind("key.reborn-hud.radio_parler", InputConstants.KEY_B);
         // Portée de la voix (31/10) : H, libre dans Minecraft, Plasmo Voice et le modpack (cf. VOIX_PORTEE).
-        VOIX_PORTEE = bind("key.reborn-hud.voix_portee", GLFW.GLFW_KEY_H);
+        VOIX_PORTEE = bind("key.reborn-hud.voix_portee", InputConstants.KEY_H);
         // Entrée / Retour arrière, libres en jeu (le tchat a ses propres touches quand il est ouvert).
-        DUEL_ACCEPT = bind("key.reborn-hud.duel_accept", GLFW.GLFW_KEY_ENTER);
-        DUEL_REFUSE = bind("key.reborn-hud.duel_refuse", GLFW.GLFW_KEY_BACKSPACE);
-        ANIMATIONS = bind("key.reborn-hud.walk_menu", GLFW.GLFW_KEY_PERIOD);
+        DUEL_ACCEPT = bind("key.reborn-hud.duel_accept", InputConstants.KEY_RETURN);
+        DUEL_REFUSE = bind("key.reborn-hud.duel_refuse", InputConstants.KEY_BACKSPACE);
+        ANIMATIONS = bind("key.reborn-hud.walk_menu", InputConstants.KEY_PERIOD);
         // Regard libre (free-look) : MAINTENIR ALT gauche → la caméra orbite autour du perso sans le réorienter.
-        FREELOOK = bind("key.reborn-hud.cam_freelook", GLFW.GLFW_KEY_LEFT_ALT);
+        FREELOOK = bind("key.reborn-hud.cam_freelook", InputConstants.KEY_LALT);
         // F1 : remplace le « masquer l'ATH » vanilla (cf KeyboardCinemaMixin qui annule le F1 de Minecraft tant que
         // ce bind vaut F1).
-        CINEMA = bind("key.reborn-hud.toggle_cinema", GLFW.GLFW_KEY_F1);
-        PHOTO = bind("key.reborn-hud.toggle_photo", GLFW.GLFW_KEY_P);
+        CINEMA = bind("key.reborn-hud.toggle_cinema", InputConstants.KEY_F1);
+        PHOTO = bind("key.reborn-hud.toggle_photo", InputConstants.KEY_P);
         // Dash de combat 8-dir (formules Keriox : rapide + lift). G depuis le 15/10 (V = réglages de Plasmo Voice).
-        DASH = bind("key.reborn-hud.dash", GLFW.GLFW_KEY_G);
+        DASH = bind("key.reborn-hud.dash", InputConstants.KEY_G);
         // Garde / parade (touche dédiée MAINTENUE). Lue par CombatInput.tick.
-        PARRY = bind("key.reborn-hud.parry", GLFW.GLFW_KEY_C);
+        PARRY = bind("key.reborn-hud.parry", InputConstants.KEY_C);
         // Course de chakra (X, 15/10 au soir, demande du user : seule touche depuis le 16/10, triple appui retiré). Même
         // position en AZERTY et QWERTZ. Conflit voulu avec « charger la barre » du créatif (X + chiffre), comme C.
-        COURSE_CHAKRA = bind("key.reborn-hud.course_chakra", GLFW.GLFW_KEY_X);
+        COURSE_CHAKRA = bind("key.reborn-hud.course_chakra", InputConstants.KEY_X);
         // Lot 3 (05/11) : Concentration sur la gravée Y (lot 4 pour l'effet), puis la voix fusionnée avec Plasmo Voice.
-        CONCENTRATION = bind("key.reborn-hud.concentration", GLFW.GLFW_KEY_Y);
-        MICRO = bind("key.reborn-hud.couper_micro", GLFW.GLFW_KEY_I);
-        SON = bind("key.reborn-hud.couper_son", -1);
-        PARLER = bind("key.reborn-hud.parler", -1);
+        CONCENTRATION = bind("key.reborn-hud.concentration", InputConstants.KEY_Y);
+        MICRO = bind("key.reborn-hud.couper_micro", InputConstants.KEY_I);
+        SON = bind("key.reborn-hud.couper_son", AUCUNE);
+        PARLER = bind("key.reborn-hud.parler", AUCUNE);
         // Lot 5 (09/11) : Byakugan sur O (« Amis » de 26.2, déliée par la migration 4), en bascule.
-        BYAKUGAN = bind("key.reborn-hud.byakugan", GLFW.GLFW_KEY_O);
+        BYAKUGAN = bind("key.reborn-hud.byakugan", InputConstants.KEY_O);
         // Mudras (14/11) : barre des douze signes sur U, en bascule ; sans effet tant que le serveur ne l'a pas activée.
-        MUDRAS = bind("key.reborn-hud.mudras", GLFW.GLFW_KEY_U);
+        MUDRAS = bind("key.reborn-hud.mudras", InputConstants.KEY_U);
 
         TouchesMigration.init();
+        TouchesArmes.init();   // après : les touches de Reborn Combat suivent la carte déjà migrée
         TouchesPlasmo.init();
         TouchesDebug.init();
 
@@ -363,7 +369,8 @@ public final class HudKeybinds {
             // serveur build, mode photo : F5 reste celle de Minecraft.
             if (vueReborn(client)) {
                 while (client.options.keyTogglePerspective.consumeClick()) {
-                    if (client.gui.screen() == null) fr.reborn.hud.camera.RebornCamera.INSTANCE.toggleFirstPerson(client);
+                    // en combat d'armes, la vue reste à l'épaule jusqu'à ce que le style soit rangé
+                    if (client.gui.screen() == null && !fr.reborn.hud.armes.ArmesRegles.tientLaVue()) fr.reborn.hud.camera.RebornCamera.INSTANCE.toggleFirstPerson(client);
                 }
             }
             // On ne détourne la touche E vers la sacoche QUE si : (1) ShinobiCore est

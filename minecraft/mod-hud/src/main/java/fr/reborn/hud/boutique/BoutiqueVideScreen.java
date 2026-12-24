@@ -1,5 +1,6 @@
 package fr.reborn.hud.boutique;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.menu.settings.ReglagesArt;
 import fr.reborn.hud.monnaie.Pinceau;
@@ -69,7 +70,7 @@ public final class BoutiqueVideScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean dbl) {
         float cx = this.width / 2f, cy = this.height / 2f - 14;
-        if (event.button() == 0 && DaKit.dans(event.x(), event.y(), Math.round(cx - 40), Math.round(cy + 46), 80, 14)) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && DaKit.dans(event.x(), event.y(), Math.round(cx - 40), Math.round(cy + 46), 80, 14)) {
             RebornSounds.uiClick();
             onClose();
             return true;

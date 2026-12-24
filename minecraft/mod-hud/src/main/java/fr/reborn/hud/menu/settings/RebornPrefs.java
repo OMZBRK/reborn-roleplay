@@ -111,6 +111,8 @@ public final class RebornPrefs {
     // ────────────────── Touches ──────
     /** Carte des touches déjà migrée ({@code keybind/TouchesMigration.VERSION}) : 0 = jamais (anciens défauts). */
     public int touchesVersion = 0;
+    /** Touches de Reborn Combat accordées à la carte ({@code keybind/TouchesArmes}) : 0 = jamais. */
+    public int touchesArmes = 0;
     /** Raccourci « couper le micro » de Plasmo Voice (M, conflit avec la carte) déjà migré. */
     public boolean touchesPv = false;
     /** Raccourcis de Plasmo Voice fusionnés avec les touches Reborn (lot 3, {@code voice/PlasmoTouches}) : 0 = jamais. */
@@ -243,6 +245,7 @@ public final class RebornPrefs {
         this.radioToutEscouade = other.radioToutEscouade;
         this.ostMasquerApres10s = other.ostMasquerApres10s;
         this.touchesVersion = other.touchesVersion;
+        this.touchesArmes = other.touchesArmes;
         this.touchesPv = other.touchesPv;
         this.touchesPvVersion = other.touchesPvVersion;
         this.fpsVersion = other.fpsVersion;

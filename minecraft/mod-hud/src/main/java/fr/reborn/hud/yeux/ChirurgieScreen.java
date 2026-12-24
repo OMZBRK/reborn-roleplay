@@ -10,7 +10,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.Random;
 
@@ -229,7 +229,7 @@ public final class ChirurgieScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
-        if (e.button() != 0) return true;
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT) return true;
         mouseX = e.x(); mouseY = e.y();
         Layout L = layout();
         if (phase >= 3) {
@@ -296,7 +296,7 @@ public final class ChirurgieScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
-        if (e.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (e.key() == InputConstants.KEY_ESCAPE) {
             if (phase < 3) {           // abandon = échec
                 lastPhase = phase;
                 failed = true;

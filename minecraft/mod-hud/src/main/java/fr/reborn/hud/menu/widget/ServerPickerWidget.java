@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.widget;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.menu.Colors;
 import fr.reborn.hud.menu.RebornBranding;
 import fr.reborn.hud.menu.RebornBranding.ServerTarget;
@@ -114,7 +115,7 @@ public class ServerPickerWidget extends AbstractWidget {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x(), mouseY = event.y(); int button = event.button();
-        if (button != 0 || !this.active || !this.visible) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || !this.active || !this.visible) return false;
         // On ne réagit qu'aux clics DANS le popup (le reste de la zone de survol
         // — dont JOUER — reste géré par l'entrée JOUER elle-même).
         int x = getX(), w = getWidth(), y = getY();

@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.screens;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.menu.settings.AccountTab;
 import fr.reborn.hud.menu.settings.AudioTab;
@@ -298,8 +299,7 @@ public class ConfigShellScreen extends Screen implements fr.reborn.hud.ui.EcranO
     public void ouvrirOptionsMinecraft() {
         Minecraft mc = Minecraft.getInstance();
         RebornPrefs.INSTANCE.save();
-        RedirectionOptions.ouvrirVanilla(new net.minecraft.client.gui.screens.options.OptionsScreen(this, mc.options,
-            mc.level != null));
+        RedirectionOptions.ouvrirVanilla(new net.minecraft.client.gui.screens.options.OptionsScreen(this, mc.options));
     }
 
     private boolean overPied(double mx, double my) {
@@ -549,7 +549,7 @@ public class ConfigShellScreen extends Screen implements fr.reborn.hud.ui.EcranO
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x(), mouseY = event.y();
         int button = event.button();
-        if (button == 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             if (overPied(mouseX, mouseY)) {
                 RebornSounds.uiClick();
                 onClose();
@@ -601,13 +601,13 @@ public class ConfigShellScreen extends Screen implements fr.reborn.hud.ui.EcranO
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (event.button() == 0 && draggingScrollbar) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && draggingScrollbar) {
             draggingScrollbar = false;
             return true;
         }
         boolean r = super.mouseReleased(event);
         // relâché qui n'a pas atteint le curseur (page refaite pendant le glissé) : on écrit quand même
-        if (event.button() == 0 && SliderWidget.glisse()) SliderWidget.finGlisse();
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && SliderWidget.glisse()) SliderWidget.finGlisse();
         return r;
     }
 

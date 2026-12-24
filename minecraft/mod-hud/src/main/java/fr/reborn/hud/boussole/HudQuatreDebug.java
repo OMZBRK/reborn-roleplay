@@ -23,7 +23,7 @@ import java.util.Locale;
  * monde solo de dev) : boussole activée avec le marqueur personnel et des lieux proches, zone d'effets (cinq effets et
  * leurs minuteurs, nom à l'apparition puis compact), faim à 15 % (Affamé) et à 0 % (FAIM : caméra qui tangue, film
  * MP4 de 6 s si {@code REBORN_HUD4_MP4=<fichier.mp4>} — ffmpeg filme la fenêtre « {@code REBORN_HUD4_TITRE} »,
- * « 26.2* Reborn » par défaut), éditeur de HUD montrant les deux nouveaux éléments → {@code run/screenshots/hud4_*.png},
+ * « 26.3* Reborn » par défaut), éditeur de HUD montrant les deux nouveaux éléments → {@code run/screenshots/hud4_*.png},
  * puis ferme le jeu. Les réglages des éléments, l'échelle d'interface, le mode de jeu, l'heure et la météo sont rendus à
  * la fin. Point de vue : {@code REBORN_HUD4_POS="x y z lacet tangage"} (jamais de coordonnées dans le dépôt).
  */
@@ -184,7 +184,7 @@ public final class HudQuatreDebug {
     private static void filmer(Minecraft mc) {
         String out = System.getenv("REBORN_HUD4_MP4");
         if (out == null || out.isBlank()) return;
-        String titre = System.getenv().getOrDefault("REBORN_HUD4_TITRE", "26.2* Reborn");
+        String titre = System.getenv().getOrDefault("REBORN_HUD4_TITRE", "26.3* Reborn");
         try {
             film = new ProcessBuilder("ffmpeg", "-y", "-loglevel", "error", "-f", "gdigrab", "-framerate", "30", "-t", "6",
                 "-i", "title=" + titre, "-vf", "scale=1280:-2", "-c:v", "libx264", "-pix_fmt", "yuv420p", out)

@@ -11,7 +11,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /**
  * Petit écran de partage : légende optionnelle + confirmation. Empile la
@@ -126,11 +126,11 @@ public class ScreenshotShareScreen extends Screen {
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        int keyCode = event.key(), scanCode = event.scancode(), modifiers = event.modifiers();
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+        int keyCode = event.key(), scanCode = event.keycode(), modifiers = event.modifiers();
+        if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
             if (doneAtMs == 0) { confirmShare(); return true; }
         }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
+        if (keyCode == InputConstants.KEY_ESCAPE) { onClose(); return true; }
         return super.keyPressed(event);
     }
 

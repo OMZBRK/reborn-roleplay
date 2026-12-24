@@ -72,13 +72,13 @@ public final class PhotoMode {
     /** Pose / retire le filtre plein écran du mode photo (n'écrase pas le Byakugan). */
     private void syncFilter(Minecraft mc) {
         if (mc.gameRenderer == null) return;
-        var cur = mc.gameRenderer.currentPostEffect();
+        var cur = mc.gameRenderer.spectatedEntityPostEffect();
         var want = active ? wantedFilter() : null;
         if (want != null && !fr.reborn.hud.byakugan.ByakuganClient.active()) {
             if (!want.equals(cur)) ((fr.reborn.hud.mixin.GameRendererByakuganAccessor) mc.gameRenderer).reborn$setPostEffect(want);
             appliedFilter = want;
         } else if (appliedFilter != null) {
-            if (appliedFilter.equals(cur)) mc.gameRenderer.clearPostEffect();
+            if (appliedFilter.equals(cur)) mc.gameRenderer.clearSpectatedEntityPostEffect();
             appliedFilter = null;
         }
     }
@@ -243,7 +243,7 @@ public final class PhotoMode {
             // 26.1 : plus de getBoundKeyTranslationKey()/fromTranslationKey() ; on
             // récupère la touche actuellement liée via saveString() → getKey(String).
             InputConstants.Key key = InputConstants.getKey(kb.saveString());
-            return InputConstants.isKeyDown(win, key.getValue());
+            return InputConstants.isKeyDown(key.getValue());
         } catch (RuntimeException e) {
             return false;
         }

@@ -1,5 +1,6 @@
 package fr.reborn.hud.parchemin;
 
+import fr.reborn.hud.keybind.SaisieLibre;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.ui.DaKit;
 import fr.reborn.hud.ui.LotBlit;
@@ -29,7 +30,7 @@ import java.util.Random;
  * et la simulation de 10 000 tirages (réserve comprise) montrent tout de suite l'effet des réglages.
  * Habillage : planche laquée, plaques-boutons, réglettes d'or ({@code tools/gen_bibliotheque_textures.py}).
  */
-public final class BibliothequeStaffScreen extends Screen {
+public final class BibliothequeStaffScreen extends Screen implements SaisieLibre {
 
     private static final double[] STEPS = {0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 3, 5, 8, 12, 18, 25, 35, 50, 75, 100};
     private static final String[] FILTERS = {"Tous", "Taïjutsu", "Kenjutsu", "Ninjutsu", "Katon", "Suiton", "Doton", "Fūton", "Raiton"};
@@ -815,7 +816,7 @@ public final class BibliothequeStaffScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
-        if (page == PAGE_SECRETS && e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE && !query.isEmpty()) {
+        if (page == PAGE_SECRETS && e.key() == com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE && !query.isEmpty()) {
             setQuery(query.substring(0, query.length() - 1));
             return true;
         }

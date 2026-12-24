@@ -6,7 +6,7 @@ import com.google.gson.JsonObject;
 import fr.reborn.hud.menu.RebornSounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -575,8 +575,8 @@ final class GardeFiche {
     boolean raccourci(int key) {
         JsonObject p = profil();
         if (p == null) return false;
-        char c = (char) key;
-        if (key < GLFW.GLFW_KEY_A || key > GLFW.GLFW_KEY_Z) return false;
+        if (key < InputConstants.KEY_A || key > InputConstants.KEY_Z) return false;
+        char c = (char) ('A' + key - InputConstants.KEY_A);
         for (GardeActions.Action a : GardeActions.TOUTES) {
             if (a.touche() == c) {
                 GardeActions.lancer(s, a, p);

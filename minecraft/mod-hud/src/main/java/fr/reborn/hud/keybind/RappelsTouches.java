@@ -3,6 +3,8 @@ package fr.reborn.hud.keybind;
 import fr.reborn.hud.RebornHudClient;
 import fr.reborn.hud.animation.MovementAnimations;
 import fr.reborn.hud.animation.NarutoRun;
+import fr.reborn.hud.armes.ArmesLien;
+import fr.reborn.hud.armes.ArmesRegles;
 import fr.reborn.hud.combat.CombatInput;
 import fr.reborn.hud.combat.CombatState;
 import fr.reborn.hud.douane.DouaneClient;
@@ -23,6 +25,7 @@ import fr.reborn.hud.radio.RadioClient;
 import fr.reborn.hud.runtime.VitalsHud;
 import fr.reborn.hud.staff.StaffClient;
 import fr.reborn.hud.ui.DaKit;
+import fr.reborn.hud.ui.Fenetre;
 import fr.reborn.hud.ui.HudEditScreen;
 import fr.reborn.hud.ui.LotBlit;
 import fr.reborn.hud.ui.TexteCache;
@@ -58,7 +61,10 @@ import java.util.function.BooleanSupplier;
  *       chez Ketto) : Arrêter l'animation, Arrêter la course, Descendre, Se lever, Poste de garde, Parler à la radio.</li>
  *   <li><b>Touche H</b> : « Voix : chuchotée » (puce à la couleur de la portée) 2,5 s juste au-dessus de Concentration,
  *       puis rien ({@link #voix}) ; « Portée de la voix » n'est plus permanente. Réglage {@code rappelsPortee}.</li>
- *   <li>Plafond : 6 lignes en concentration, 4 en combat, 3 sinon ; 2 quand des notifications sont visibles (réglage
+ *   <li>Style de Reborn Combat pris (23/12) : Garde, Esquive, Coup lourd, Ranger le style, et Recharger le chakra sous
+ *       40 % ; ils remplacent Parer, Dash et Dégainer. Sans style, « Prendre un style » remplace Parer, qui ne vit plus
+ *       qu'au mur.</li>
+ *   <li>Plafond : 6 lignes en concentration, 4 en combat (6 style pris), 3 sinon ; 2 quand des notifications sont visibles (réglage
  *       {@code rappelsAvecNotifs} : faux = la liste se masque tant qu'une notification est affichée). Au-delà du
  *       plafond, on garde dans l'ordre Concentration, « Voix : … » (l'appui sur H a toujours sa réponse), les actions
  *       en cours, puis les autres lignes de bas en haut : ce sont les lignes du haut qui tombent.</li>
@@ -102,7 +108,7 @@ public final class RappelsTouches {
     private static final int CASE = 22, MARGE_GLYPHE = 10, ECART_LIBELLE = 14, CAP = 12, CAP_TOUCHE = 10;
     private static final int PUCE = 4, ECART_PUCE = 6;
     /** Plafonds de lignes : concentration, combat, temps normal, avec des notifications. */
-    private static final int MAX_CONCENTRATION = 6, MAX_COMBAT = 4, MAX = 3, MAX_AVEC_NOTIFS = 2;
+    private static final int MAX_CONCENTRATION = 6, MAX_COMBAT = 4, MAX_ARMES = 6, MAX = 3, MAX_AVEC_NOTIFS = 2;
 
     /* ---------------------------------------------------------------- temps */
     private static final long VOIX_MS = 2500;
@@ -133,6 +139,13 @@ public final class RappelsTouches {
         DEGAINER("Dégainer"),
         DASH("Dash"),
         PARER("Parer"),
+        // combat avec Reborn Combat (23/12), de bas en haut : prendre un style, puis ses gestes
+        STYLE("Prendre un style"),
+        RANGER("Ranger le style"),
+        RECHARGER("Recharger le chakra"),
+        LOURD("Coup lourd"),
+        ESQUIVER("Esquive"),
+        GARDER("Garde"),
         // concentration, de bas en haut
         VUE("Vue"),
         PHOTO("Mode photo"),
@@ -151,6 +164,7 @@ public final class RappelsTouches {
     private static final Rappel[] ORDRE = {
         Rappel.MUR, Rappel.BONDIR, Rappel.ANIMATION, Rappel.COURSE, Rappel.DESCENDRE, Rappel.SE_LEVER, Rappel.GARDE, Rappel.RADIO, Rappel.BYAKUGAN,
         Rappel.CONCENTRATION, Rappel.PORTEE,
+        Rappel.STYLE, Rappel.RANGER, Rappel.RECHARGER, Rappel.LOURD, Rappel.ESQUIVER, Rappel.GARDER,
         Rappel.DEGAINER, Rappel.DASH, Rappel.PARER,
         Rappel.VUE, Rappel.PHOTO, Rappel.MENU_ANIMATIONS, Rappel.SACOCHE,
     };
@@ -274,7 +288,7 @@ public final class RappelsTouches {
             conc = false;
         }
         if (conc) return Mode.CONCENTRATION;
-        if (CombatInput.INSTANCE.isBlocking() || DuelClient.inDuel() || CombatState.INSTANCE.inCombat(now)) {
+        if (ArmesLien.actif() || CombatInput.INSTANCE.isBlocking() || DuelClient.inDuel() || CombatState.INSTANCE.inCombat(now)) {
             return Mode.COMBAT;
         }
         return Mode.NORMAL;
@@ -295,7 +309,8 @@ public final class RappelsTouches {
             // au mur, la touche de course lâche la paroi (le rappel MUR la montre quand Espace bondit) : pas de doublon
             case COURSE -> NarutoRun.INSTANCE.isActive() && !fr.reborn.hud.mur.MurClient.corpsPris;
             case DESCENDRE -> CorpsClient.consenti() && !KoMasqueHud.masque();
-            case SE_LEVER -> MeditationClient.jeMedite();
+            // la recharge tenue (X, Reborn Combat) se quitte en lâchant sa touche, pas avec Maj
+            case SE_LEVER -> MeditationClient.jeMedite() && !(ArmesLien.actif() && TouchesArmes.tenue(TouchesArmes.RECHARGE));
             case GARDE -> StaffClient.modeActif();
             case RADIO -> RadioClient.serveur() && RadioClient.escouade() != null && RadioClient.etat().refus() == null;
             case BYAKUGAN -> fr.reborn.hud.byakugan.ByakuganClient.actif();
@@ -303,9 +318,19 @@ public final class RappelsTouches {
             case CONCENTRATION -> (concentrationBranchee || m == Mode.CONCENTRATION || debugMode != null)
                 && !fr.reborn.hud.parchemin.ConcentrationHud.actif();
             case PORTEE -> porteeUtile() && (now < voixJusqua && voixTexte != null || m == Mode.CONCENTRATION);
-            case DEGAINER, DASH, PARER -> m == Mode.COMBAT;
+            case DEGAINER, DASH -> m == Mode.COMBAT && !ArmesLien.actif();
+            case PARER -> m == Mode.COMBAT && !ArmesLien.actif() && ArmesRegles.m1Reborn();
+            case STYLE -> m == Mode.COMBAT && ArmesLien.present() && !ArmesLien.actif() && !fr.reborn.hud.mur.MurClient.corpsPris;
+            case RANGER, LOURD, ESQUIVER, GARDER -> m == Mode.COMBAT && ArmesLien.actif() && !ArmesRegles.vueBloquee();
+            case RECHARGER -> m == Mode.COMBAT && ArmesLien.actif() && !ArmesRegles.vueBloquee() && chakraBas();
             case VUE, PHOTO, MENU_ANIMATIONS, SACOCHE -> m == Mode.CONCENTRATION;
         };
+    }
+
+    /** Sous 40 % de chakra : la recharge vaut un rappel. */
+    private static boolean chakraBas() {
+        float c = fr.reborn.hud.runtime.VitalsMode.chakraPart();
+        return c >= 0f && c < 0.4f;
     }
 
     /** Touche d'un rappel (celle que le joueur a liée) ; null ou non liée = la ligne se masque. */
@@ -326,6 +351,11 @@ public final class RappelsTouches {
             case DEGAINER -> HudKeybinds.DEGAINER;
             case DASH -> HudKeybinds.DASH;
             case PARER -> HudKeybinds.PARRY;
+            case STYLE, RANGER -> TouchesArmes.de(TouchesArmes.COMBAT);
+            case RECHARGER -> TouchesArmes.de(TouchesArmes.RECHARGE);
+            case LOURD -> TouchesArmes.de(TouchesArmes.LOURD);
+            case ESQUIVER -> TouchesArmes.de(TouchesArmes.ESQUIVE);
+            case GARDER -> TouchesArmes.de(TouchesArmes.GARDE);
             case VUE -> mc.options.keyTogglePerspective;
             case PHOTO -> HudKeybinds.PHOTO;
             case SACOCHE -> mc.options.keyInventory;
@@ -426,7 +456,7 @@ public final class RappelsTouches {
         placer(st, W, H, gs, k0);
         int max = switch (mode) {
             case CONCENTRATION -> MAX_CONCENTRATION;
-            case COMBAT -> MAX_COMBAT;
+            case COMBAT -> ArmesLien.actif() ? MAX_ARMES : MAX_COMBAT;
             case NORMAL -> MAX;
         };
         boolean voix = voixTexte != null && now < voixJusqua;
@@ -586,10 +616,10 @@ public final class RappelsTouches {
 
     /** Boîte de l'élément à l'échelle 1, en GUI (éditeur de HUD) : six lignes au bas de l'écran. */
     public static HudElementBounds boite(int largeurGui, int hauteurGui) {
-        var win = Minecraft.getInstance().getWindow();
-        int gs = Math.max(1, win.getGuiScale());
-        double k0 = BasDroite.k0();
-        int droite = win.getWidth() - arr(BOITE_DROITE * k0), bas = win.getHeight() - arr(BOITE_BAS * k0);
+        Fenetre win = Fenetre.lire(largeurGui, hauteurGui);
+        int gs = win.gs();
+        double k0 = win.k0();
+        int droite = win.largeur() - arr(BOITE_DROITE * k0), bas = win.hauteur() - arr(BOITE_BAS * k0);
         int x = Math.floorDiv(droite - arr(BOITE_L * k0), gs), y = Math.floorDiv(bas - arr(BOITE_H * k0), gs);
         return new HudElementBounds(x, y, Math.ceilDiv(droite, gs) - x, Math.ceilDiv(bas, gs) - y);
     }

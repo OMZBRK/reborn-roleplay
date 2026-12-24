@@ -3,6 +3,7 @@ package fr.reborn.hud.staff;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import fr.reborn.hud.keybind.Entrees;
 import fr.reborn.hud.anchor.ProjectionMonde;
 import fr.reborn.hud.concentration.Plaques;
 import fr.reborn.hud.menu.RebornSounds;
@@ -14,7 +15,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -1121,8 +1122,8 @@ final class GardePlaques {
     static boolean majEnfoncee(Minecraft mc) {
         if (debugMaj) return true;
         long w = mc.getWindow().handle();
-        return GLFW.glfwGetKey(w, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
-            || GLFW.glfwGetKey(w, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
+        return Entrees.touche(InputConstants.KEY_LSHIFT)
+            || Entrees.touche(InputConstants.KEY_RSHIFT);
     }
 
     /** Numéro d'un coin de la boîte choisie, au-dessus de son bloc. */
@@ -1230,17 +1231,15 @@ final class GardePlaques {
 
     private void cacherCurseur(Minecraft mc) {
         rotation = true;
-        long w = mc.getWindow().handle();
-        GLFW.glfwGetCursorPos(w, curX, curY);
-        GLFW.glfwSetInputMode(w, GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_HIDDEN);
+        Entrees.curseur(curX, curY);
+        Entrees.montrerCurseur(false);
     }
 
     private void montrerCurseur() {
         if (!rotation) return;
         rotation = false;
-        long w = Minecraft.getInstance().getWindow().handle();
-        GLFW.glfwSetInputMode(w, GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
-        GLFW.glfwSetCursorPos(w, curX[0], curY[0]);
+        Entrees.montrerCurseur(true);
+        Entrees.poserCurseur(curX[0], curY[0]);
     }
 
     /** Échap : sélecteur → éditeur ; éditeur ou fiche → liste. Faux : la liste rend la main aux outils. */
@@ -1262,7 +1261,7 @@ final class GardePlaques {
 
     boolean touche(int k, boolean maj, boolean ctrl) {
         if (!saisie()) return false;
-        if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) {
+        if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
             if (ctrl) poser();
             else editeur.inserer("\n");
             return true;

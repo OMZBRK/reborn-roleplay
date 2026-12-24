@@ -21,7 +21,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -162,10 +162,10 @@ public final class PersoSelectionScreen extends Screen implements MenuScale.Plan
     @Override
     public boolean keyPressed(KeyEvent e) {
         switch (e.key()) {
-            case GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_Q -> setFocus(Math.floorMod(focus - 1, roles.size()));
-            case GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_D -> setFocus(Math.floorMod(focus + 1, roles.size()));
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_SPACE -> enter();
-            case GLFW.GLFW_KEY_ESCAPE -> { }
+            case InputConstants.KEY_LEFT, InputConstants.KEY_A, InputConstants.KEY_Q -> setFocus(Math.floorMod(focus - 1, roles.size()));
+            case InputConstants.KEY_RIGHT, InputConstants.KEY_D -> setFocus(Math.floorMod(focus + 1, roles.size()));
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER, InputConstants.KEY_SPACE -> enter();
+            case InputConstants.KEY_ESCAPE -> { }
             default -> { return super.keyPressed(e); }
         }
         return true;
@@ -179,7 +179,7 @@ public final class PersoSelectionScreen extends Screen implements MenuScale.Plan
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
-        if (e.button() != 0 || leaveAt >= 0) return super.mouseClicked(e, dbl);
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT || leaveAt >= 0) return super.mouseClicked(e, dbl);
         for (int[] r : hits) {
             if (!dans(e.x(), e.y(), r[0], r[1], r[2], r[3])) continue;
             int a = r[4];

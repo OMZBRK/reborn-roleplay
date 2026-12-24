@@ -747,6 +747,8 @@ public final class RebornHudClient implements ClientModInitializer {
         fr.reborn.hud.sol.AuraSol.init();
         // Halo de méditation (18/10) : disque de lumière au sol + lueurs qui montent, vu de tous (reborn:meditation).
         fr.reborn.hud.meditation.MeditationClient.init();
+        // Reborn Combat (styles d'armes, mod à part) : qui commande, une seule jauge, un seul coup par clic. Inerte sans lui.
+        fr.reborn.hud.armes.ArmesRegles.init();
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
             net.minecraft.resources.Identifier.fromNamespaceAndPath("reborn-hud", "ramasser"),
             (ctx, tickCounter) -> fr.reborn.hud.sol.RamasserClient.render(ctx));
@@ -798,6 +800,7 @@ public final class RebornHudClient implements ClientModInitializer {
         // membre du staff n'a pas fait /murtest on pour lui-même ; banc REBORN_MUR_SPIKE=1.
         fr.reborn.hud.mur.MurClient.init();
         fr.reborn.hud.audit.MurSpike.init();
+        fr.reborn.hud.audit.ArmesDebug.init();       // banc du combat d armes (REBORN_ARMES_DEBUG=<fichier>, dev)
         fr.reborn.hud.audit.SteleCordeDebug.init();  // banc des maquettes v2 stèle et corde (REBORN_STELE_CORDE=1, dev)
         fr.reborn.hud.corde.CordeClient.init();      // corde de ligotage dessinée par le mod (prototype client, liste vide en prod)
         // Narration du staff (lot 2, étape 2d, canal reborn:narration, ShinobiCore Narrations) : type S2C enregistré (le

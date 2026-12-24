@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.tablist;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.ui.DaKit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -367,7 +368,7 @@ public class TablistScreen extends Screen {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y(); int button = event.button();
-        if (button == 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             if (selected != null) { selected = null; return true; }
             Geom g = geom();
             int[] xs = tabXs(this.font, g), ws = tabWs(this.font);
@@ -389,9 +390,9 @@ public class TablistScreen extends Screen {
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        int keyCode = event.key(), scanCode = event.scancode(), modifiers = event.modifiers();
+        int keyCode = event.key(), scanCode = event.keycode(), modifiers = event.modifiers();
         boolean typing = search != null && search.isFocused();
-        if (!typing && (keyCode == 258 /* TAB */
+        if (!typing && (keyCode == InputConstants.KEY_TAB
             || (this.minecraft != null && this.minecraft.options.keyPlayerList.matches(event)))) {
             onClose();
             return true;

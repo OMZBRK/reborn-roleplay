@@ -456,14 +456,14 @@ final class NametagsDebug {
         pas(10, NametagsDebug::oublier);
         // ── 29 : petit écran (1366×768, échelle 2) : pile complète
         pas(20, () -> {
-            mc.getWindow().setWindowed(1366, 768);
+            fr.reborn.hud.audit.FenetreBanc.taille(mc, 1366, 768);
             viser(a, POITRINE);
             parle(a, true);
             me(a, LONG);
             me(a, COURT);
         });
         pas(3, () -> photo(mc, "29_petit_1366"));
-        pas(14, () -> mc.getWindow().setWindowed(largeurAvant, hauteurAvant));
+        pas(14, () -> fr.reborn.hud.audit.FenetreBanc.taille(mc, largeurAvant, hauteurAvant));
         // ── 30 : échelle GUI 3
         pas(14, () -> { mc.options.guiScale().set(3); mc.resizeGui(); });
         pas(3, () -> photo(mc, "30_echelle3"));
@@ -526,7 +526,7 @@ final class NametagsDebug {
         mc.player.connection.sendCommand("execute as @e[tag=nametag_test] run tp @s ~ -300 ~");
         RebornPrefs.INSTANCE.nametagStyle = styleAvant;
         if (largeurAvant > 0 && (mc.getWindow().getScreenWidth() != largeurAvant || mc.getWindow().getScreenHeight() != hauteurAvant)) {
-            mc.getWindow().setWindowed(largeurAvant, hauteurAvant);
+            fr.reborn.hud.audit.FenetreBanc.taille(mc, largeurAvant, hauteurAvant);
         }
         if (echelleAvant >= 0) {
             mc.options.guiScale().set(echelleAvant);

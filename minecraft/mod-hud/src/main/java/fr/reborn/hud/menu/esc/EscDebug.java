@@ -8,7 +8,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -295,7 +295,7 @@ public final class EscDebug {
 
     private static void echapTouche(Minecraft mc) {
         Screen s = mc.gui.screen();
-        if (s != null) s.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0));
+        if (s != null) s.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
     }
 
     /**
@@ -331,8 +331,8 @@ public final class EscDebug {
     private static void clicGui(Minecraft mc, double gx, double gy) {
         Screen s = mc.gui.screen();
         if (s == null) { System.out.println("[EscDebug] (pas d'écran pour cliquer)"); return; }
-        s.mouseClicked(new MouseButtonEvent(gx, gy, new MouseButtonInfo(0, 0)), false);
-        s.mouseReleased(new MouseButtonEvent(gx, gy, new MouseButtonInfo(0, 0)));
+        s.mouseClicked(new MouseButtonEvent(gx, gy, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
+        s.mouseReleased(new MouseButtonEvent(gx, gy, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)));
     }
 
     private static void tick(Minecraft mc) {

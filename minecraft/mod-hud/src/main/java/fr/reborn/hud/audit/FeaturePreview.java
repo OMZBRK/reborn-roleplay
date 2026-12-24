@@ -54,7 +54,6 @@ import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -306,7 +305,7 @@ public final class FeaturePreview {
         lier(HudKeybinds.VOIX_PORTEE, porteeAvant);
         lier(HudKeybinds.ANIMATIONS, animationsAvant);
         if (largeurAvant > 0 && (mc.getWindow().getScreenWidth() != largeurAvant || mc.getWindow().getScreenHeight() != hauteurAvant))
-            mc.getWindow().setWindowed(largeurAvant, hauteurAvant);
+            FenetreBanc.taille(mc, largeurAvant, hauteurAvant);
         if (echelleAvant >= 0) {
             mc.options.guiScale().set(echelleAvant);
             mc.resizeGui();
@@ -354,17 +353,17 @@ public final class FeaturePreview {
             + "grande porte au coucher du soleil, en tenue."); });
         pas(16, () -> shot(mc, "ost_23_bande_1080p"));
         // ------------------------------------------------------------------------------------------- 1366×768 : bande + mode staff (b2)
-        pas(2, () -> { arret(); mc.getWindow().setWindowed(1366, 768); });
+        pas(2, () -> { arret(); FenetreBanc.taille(mc, 1366, 768); });
         pas(16, () -> { modeStaff(); jouer("triste/ombres", TITRE_LONG); });
         pas(16, () -> shot(mc, "ost_24_1366_bande_staff_titre_long"));
         // ------------------------------------------------------------------------------------------- 1280×720 : bande pleine largeur
-        pas(2, () -> { staff(false); arret(); mc.getWindow().setWindowed(1280, 720); });
+        pas(2, () -> { staff(false); arret(); FenetreBanc.taille(mc, 1280, 720); });
         pas(12, () -> annonce("Les patrouilles de l'Est rentrent ce soir. Rassemblement devant la grande porte au coucher du "
             + "soleil, en tenue, armes rangées : le conseil parlera aux familles, puis l'escouade partira avant l'aube."));
         pas(6, () -> jouer("triste/ombres", TITRE_LONG));
         pas(16, () -> shot(mc, "ost_25_1280_sous_la_bande"));
         // ------------------------------------------------------------------------------------------- option « Masquer après 10 s »
-        pas(2, () -> { arret(); finAnnonce(); mc.getWindow().setWindowed(largeurAvant, hauteurAvant); });
+        pas(2, () -> { arret(); finAnnonce(); FenetreBanc.taille(mc, largeurAvant, hauteurAvant); });
         pas(16, () -> RebornPrefs.INSTANCE.ostMasquerApres10s = true);
         pas(2, () -> jouer("combat/duel", "Combat"));
         pas(100, () -> shot(mc, "ost_26_option_a_5s"));
@@ -492,13 +491,13 @@ public final class FeaturePreview {
             base();
             NomTouche.DEBUG_NOMS.put("key.keyboard.comma", ";");   // la touche gravée « ; . » d'un clavier AZERTY
             NomTouche.invalider();
-            lier(HudKeybinds.ANIMATIONS, InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_COMMA));
+            lier(HudKeybinds.ANIMATIONS, InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_COMMA));
             RappelsTouches.DEBUG.add(Rappel.ANIMATION);
         });
         pas(2, () -> { lier(HudKeybinds.ANIMATIONS, animationsAvant); NomTouche.DEBUG_NOMS.clear(); NomTouche.invalider(); });
         cas(mc, 12, "basdroite_16_clic_m", () -> {
             base();
-            lier(HudKeybinds.VOIX_PORTEE, InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_MIDDLE));
+            lier(HudKeybinds.VOIX_PORTEE, InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_MIDDLE));
         });
         pas(2, () -> lier(HudKeybinds.VOIX_PORTEE, porteeAvant));
         cas(mc, 12, "basdroite_17_cumul_4", () -> {
@@ -568,9 +567,9 @@ public final class FeaturePreview {
         pas(16, () -> shot(mc, "basdroite_22_a_terre"));
         pas(2, () -> { KoClient.clear(); viderBasDroite(); });
         // ------------------------------------------------------------------------------------------- 1366×768, échelle 4
-        pas(4, () -> mc.getWindow().setWindowed(1366, 768));
+        pas(4, () -> FenetreBanc.taille(mc, 1366, 768));
         complet(mc, "basdroite_23_1366");
-        pas(4, () -> { viderBasDroite(); mc.getWindow().setWindowed(largeurAvant, hauteurAvant); });
+        pas(4, () -> { viderBasDroite(); FenetreBanc.taille(mc, largeurAvant, hauteurAvant); });
         pas(12, () -> { mc.options.guiScale().set(4); mc.resizeGui(); });
         complet(mc, "basdroite_24_echelle4");
         pas(4, () -> { viderBasDroite(); mc.options.guiScale().set(2); mc.resizeGui(); });
@@ -820,19 +819,19 @@ public final class FeaturePreview {
             aller(mc, oX, oY, oZ, 20f, -6f);
             mc.options.guiScale().set(3);
             mc.resizeGui();
-            mc.getWindow().setWindowed(1366, 768);
+            FenetreBanc.taille(mc, 1366, 768);
         });
         pas(16, () -> { });
         scene(mc, "centre_05_1366_e3", RECIT_TEXTE);
-        pas(4, () -> mc.getWindow().setWindowed(1920, 1080));
+        pas(4, () -> FenetreBanc.taille(mc, 1920, 1080));
         pas(16, () -> { });
         scene(mc, "centre_05_1080_e3", RECIT_TEXTE);
-        pas(4, () -> mc.getWindow().setWindowed(2560, 1440));
+        pas(4, () -> FenetreBanc.taille(mc, 2560, 1440));
         pas(16, () -> journalCentreTexte("fenêtre demandée 2560×1440, obtenue " + mc.getWindow().getWidth() + "×"
             + mc.getWindow().getHeight() + " (échelle " + mc.getWindow().getGuiScale() + ")"));
         scene(mc, "centre_05_1440_e3", RECIT_TEXTE);
         pas(4, () -> {
-            mc.getWindow().setWindowed(largeurAvant, hauteurAvant);
+            FenetreBanc.taille(mc, largeurAvant, hauteurAvant);
             mc.options.guiScale().set(2);
             mc.resizeGui();
         });
@@ -1721,7 +1720,7 @@ public final class FeaturePreview {
             Recit.vider();
             cmd(mc, "time set 6000");
             aller(mc, oX, oY, oZ, 20f, -6f);
-            mc.getWindow().setWindowed(1366, 768);
+            FenetreBanc.taille(mc, 1366, 768);
         });
         pas(16, () -> { });
         sceneNarration(mc, "narration_13_1366", "nt1", NARR_GONG);
@@ -1729,14 +1728,14 @@ public final class FeaturePreview {
         pas(4, () -> {
             mc.options.guiScale().set(3);
             mc.resizeGui();
-            mc.getWindow().setWindowed(2560, 1440);
+            FenetreBanc.taille(mc, 2560, 1440);
         });
         pas(16, () -> journalNarrationTexte("fenêtre demandée 2560×1440, obtenue " + mc.getWindow().getWidth() + "×"
             + mc.getWindow().getHeight() + " (échelle " + mc.getWindow().getGuiScale() + ")"));
         sceneNarration(mc, "narration_13_1440_e3", "nt2", NARR_GONG);
         pas(2, () -> verifierAllure("nt2", Gabarit.NARRATION));
         pas(4, () -> {
-            mc.getWindow().setWindowed(largeurAvant, hauteurAvant);
+            FenetreBanc.taille(mc, largeurAvant, hauteurAvant);
             mc.options.guiScale().set(2);
             mc.resizeGui();
         });
@@ -1754,19 +1753,19 @@ public final class FeaturePreview {
         pas(4, () -> {
             Recit.vider();
             aller(mc, oX, oY, oZ, 20f, -6f);
-            mc.getWindow().setWindowed(1366, 768);
+            FenetreBanc.taille(mc, 1366, 768);
         });
         pas(16, () -> { });
         sceneNarration(mc, "narration_14_v1_1366", "w4", NARR_GONG);
         pas(2, () -> verifierAllure("w4", Gabarit.NARRATION_V1));
-        pas(4, () -> mc.getWindow().setWindowed(2560, 1440));
+        pas(4, () -> FenetreBanc.taille(mc, 2560, 1440));
         pas(16, () -> { });
         sceneNarration(mc, "narration_14_v1_1440", "w5", NARR_GONG);
         pas(2, () -> verifierAllure("w5", Gabarit.NARRATION_V1));
         pas(4, () -> {
             NarrationClient.debugGabarit = null;
             Recit.vider();
-            mc.getWindow().setWindowed(largeurAvant, hauteurAvant);
+            FenetreBanc.taille(mc, largeurAvant, hauteurAvant);
         });
         pas(16, () -> aller(mc, sX + 0.5, sY, sZ + 0.5, 20f, 4f));
         pas(12, () -> { });
@@ -2134,7 +2133,7 @@ public final class FeaturePreview {
         for (int[] f : new int[][]{{1920, 1080}, {1366, 768}}) {
             String tag = f[0] + "x" + f[1];
             pas(2, () -> {
-                if (mc.getWindow().getScreenWidth() != f[0] || mc.getWindow().getScreenHeight() != f[1]) mc.getWindow().setWindowed(f[0], f[1]);
+                if (mc.getWindow().getScreenWidth() != f[0] || mc.getWindow().getScreenHeight() != f[1]) FenetreBanc.taille(mc, f[0], f[1]);
             });
             pas(16, () -> { });
             for (String cas : GARDE_CAS) sceneGarde(mc, cas, "garde_narration_" + tag + "_" + cas);

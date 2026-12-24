@@ -6,7 +6,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLScancode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,7 +40,7 @@ import java.util.function.IntFunction;
  * <p><b>Version 2 — disposition du clavier</b> (15/10) : les défauts de Minecraft sont des <i>positions</i> de touche
  * (noms US) ; en AZERTY la touche « M » de la carte s'affichait « , », « . » s'affichait « : ». Pour chaque touche Reborn
  * (et le menu OST) restée sur son défaut, {@link #cible} cherche la touche qui <b>affiche</b> la même lettre sur le
- * clavier du joueur ({@code glfwGetKeyName}) et l'y place si elle est libre. AZERTY : Carte → « m » (US « ; »),
+ * clavier du joueur ({@link Entrees#nom}) et l'y place si elle est libre. AZERTY : Carte → « m » (US « ; »),
  * Animations → la touche gravée « ; . » (US « , », affichée « ; », « . » n'existant qu'avec Maj), Dégainer reste sur la
  * même position (affichée « W ») car « z » est Avancer (ZQSD). QWERTZ : Dégainer → « z » (US « Y »). QWERTY : rien. Les
  * touches non imprimables (Ctrl, Maj, Alt, F1…, Entrée) ne dépendent pas de la disposition.
@@ -102,7 +102,9 @@ public final class TouchesMigration {
     public static final Set<String> CACHEES = Set.of(
         "key.advancements", "key.friends", "key.toggleSpectatorShaderEffects", "key.spectatorHotbar",
         "key.spectatorOutlines", "key.saveToolbarActivator", "key.loadToolbarActivator", "key.smoothCamera",
-        "key.quickActions", "key.socialInteractions");
+        "key.quickActions", "key.socialInteractions",
+        // Reborn Combat (TouchesArmes) : vue et viseur sont ceux de Reborn, la coupe libre n'est pas ouverte
+        "key.reborn-combat.vue", "key.reborn-combat.epaule", "key.reborn-combat.gesture");
 
     private TouchesMigration() {}
 
@@ -112,7 +114,7 @@ public final class TouchesMigration {
 
     /** Banc ({@code audit/Lot4v5Debug}) : rejoue la migration telle qu'au démarrage (drapeau {@link RebornPrefs#touchesVersion} lu). */
     public static void debugMigrer(Minecraft mc) {
-        migrer(mc, k -> GLFW.glfwGetKeyName(k, 0));
+        migrer(mc, Entrees::nom);
     }
 
     /** Banc : migration rejouée sur un clavier simulé ({@code nom} : ce qu'affiche chaque touche, BÉPO, Dvorak…). */
@@ -135,15 +137,15 @@ public final class TouchesMigration {
 
     /** Conflits vanilla d'abord (libèrent G et P), puis les déplacements. */
     private static final Regle[] REGLES = {
-        new Regle("key.quickActions", GLFW.GLFW_KEY_G, -1),
-        new Regle("key.socialInteractions", GLFW.GLFW_KEY_P, -1),
-        new Regle("key.emotecraft.fastchoose", GLFW.GLFW_KEY_B, -1),
-        new Regle("key.reborn-ost.open_menu", GLFW.GLFW_KEY_M, GLFW.GLFW_KEY_N),
-        new Regle("key.reborn-hud.dash", GLFW.GLFW_KEY_V, GLFW.GLFW_KEY_G),
+        new Regle("key.quickActions", InputConstants.KEY_G, -1),
+        new Regle("key.socialInteractions", InputConstants.KEY_P, -1),
+        new Regle("key.emotecraft.fastchoose", InputConstants.KEY_B, -1),
+        new Regle("key.reborn-ost.open_menu", InputConstants.KEY_M, InputConstants.KEY_N),
+        new Regle("key.reborn-hud.dash", InputConstants.KEY_V, InputConstants.KEY_G),
     };
 
     static void migrer(Minecraft mc) {
-        migrer(mc, k -> GLFW.glfwGetKeyName(k, 0));
+        migrer(mc, Entrees::nom);
     }
 
     private static void migrer(Minecraft mc, IntFunction<String> nom) {
@@ -283,7 +285,7 @@ public final class TouchesMigration {
      * N'enregistre rien : l'appelant fait {@code KeyMapping.resetMapping()} et {@code options.save()}.
      */
     public static int retirerInteraction() {
-        return retirerInteraction(k -> GLFW.glfwGetKeyName(k, 0));
+        return retirerInteraction(Entrees::nom);
     }
 
     private static int retirerInteraction(IntFunction<String> nom) {
@@ -320,9 +322,9 @@ public final class TouchesMigration {
             KeyMapping km = KeyMapping.get(r.nom());
             if (km == null) continue;                                  // mod absent : rien à faire
             InputConstants.Key k = KeyMappingHelper.getBoundKeyOf(km);
-            if (k.getType() != InputConstants.Type.KEYSYM || k.getValue() != r.ancien()) continue;   // personnalisée
+            if (k.getType() != InputConstants.Type.KEYBOARD || k.getValue() != r.ancien()) continue;   // personnalisée
             InputConstants.Key cible = r.nouveau() < 0 ? InputConstants.UNKNOWN
-                : InputConstants.Type.KEYSYM.getOrCreate(r.nouveau());
+                : InputConstants.Type.KEYBOARD.getOrCreate(r.nouveau());
             if (r.nouveau() >= 0 && occupee(cible, km)) {
                 LOG.info("touche {} : {} déjà prise ailleurs, laissée sur {}", r.nom(), cible.getName(), k.getName());
                 continue;
@@ -341,7 +343,7 @@ public final class TouchesMigration {
      * quel : ce sont des positions (ZQSD en AZERTY). Enregistre {@code options.txt}.
      */
     public static void reinitialiser(List<KeyMapping> cles) {
-        reinitialiser(cles, k -> GLFW.glfwGetKeyName(k, 0));
+        reinitialiser(cles, Entrees::nom);
     }
 
     private static void reinitialiser(List<KeyMapping> cles, IntFunction<String> nom) {
@@ -359,9 +361,15 @@ public final class TouchesMigration {
         // sur la touche qui affiche « r » (BÉPO, Dvorak, Colemak) ; sinon (Concentration sans touche) elle y passe.
         if (cles.contains(HudKeybinds.INTERACTION)) retirerInteraction(nom);
         if (!reborn.isEmpty()) clavier(nom, reborn);
+        TouchesArmes.reinitialisees(mc, cles);
         KeyMapping.resetMapping();
         mc.options.save();
         TouchesConflits.invalider();
+    }
+
+    /** Règle du clavier appliquée à d'autres touches (Reborn Combat, {@link TouchesArmes}). */
+    static int clavier(List<KeyMapping> cles) {
+        return cles.isEmpty() ? 0 : clavier(Entrees::nom, cles);
     }
 
     /** Version 2 : les touches Reborn restées sur leur défaut passent sur la touche qui affiche la même lettre. */
@@ -377,14 +385,14 @@ public final class TouchesMigration {
      */
     private static int clavier(IntFunction<String> nom, List<KeyMapping> cles) {
         LOG.info("clavier : Q affiche « {} », « ; » affiche « {} », Y affiche « {} »",
-            nom.apply(GLFW.GLFW_KEY_Q), nom.apply(GLFW.GLFW_KEY_SEMICOLON), nom.apply(GLFW.GLFW_KEY_Y));
+            nom.apply(InputConstants.KEY_Q), nom.apply(InputConstants.KEY_SEMICOLON), nom.apply(InputConstants.KEY_Y));
         Minecraft mc = Minecraft.getInstance();
         Map<KeyMapping, Liaison> vues = new IdentityHashMap<>();
         List<Liaison> toutes = new ArrayList<>();
         for (KeyMapping km : mc.options.keyMappings) {
             if (KeyMapping.Category.DEBUG.equals(km.getCategory())) continue;
             InputConstants.Key def = km.getDefaultKey();
-            boolean mobile = cles.contains(km) && km.isDefault() && def.getType() == InputConstants.Type.KEYSYM;
+            boolean mobile = cles.contains(km) && km.isDefault() && def.getType() == InputConstants.Type.KEYBOARD;
             Liaison l = new Liaison(km.getName(), code(KeyMappingHelper.getBoundKeyOf(km)), mobile ? def.getValue() : -1, mobile);
             toutes.add(l);
             vues.put(km, l);
@@ -395,7 +403,7 @@ public final class TouchesMigration {
             if (km == null || !vues.containsKey(km)) continue;
             Integer c = plan.get(km.getName());
             if (c == null) continue;
-            InputConstants.Key t = InputConstants.Type.KEYSYM.getOrCreate(c);
+            InputConstants.Key t = InputConstants.Type.KEYBOARD.getOrCreate(c);
             InputConstants.Key avant = KeyMappingHelper.getBoundKeyOf(km);
             km.setKey(t);
             changees++;
@@ -405,18 +413,17 @@ public final class TouchesMigration {
     }
 
     /**
-     * Une liaison vue par {@link #planifier} : nom, touche actuelle ({@link #code}), défaut (code GLFW, nom US) et
+     * Une liaison vue par {@link #planifier} : nom, touche actuelle ({@link #code}), défaut (scancode, nom US) et
      * {@code mobile} (touche à migrer : dans la liste et encore sur son défaut).
      */
     public record Liaison(String nom, int actuelle, int defaut, boolean mobile) { }
 
-    /** Code d'une touche pour {@link Liaison} : valeur GLFW au clavier, souris et scancode à part, -1 = aucune. */
+    /** Code d'une touche pour {@link Liaison} : scancode SDL au clavier, souris à part, -1 = aucune. */
     public static int code(InputConstants.Key k) {
         if (k == null || k.equals(InputConstants.UNKNOWN)) return -1;
         return switch (k.getType()) {
-            case KEYSYM -> k.getValue();
+            case KEYBOARD -> k.getValue();
             case MOUSE -> -1000 - k.getValue();
-            case SCANCODE -> -100000 - k.getValue();
         };
     }
 
@@ -425,7 +432,7 @@ public final class TouchesMigration {
      * la touche qui affiche la lettre de son défaut ({@link #cible}), si elle est libre. Une cible tenue par une liaison
      * qui part dans la même passe compte comme libre (QWERTZ neuf : Dégainer US Z → US Y et Concentration US Y → US Z
      * s'échangent) ; deux liaisons qui visent la même touche, ou une cible tenue par une liaison qui reste, et la liaison
-     * reste sur place — retiré du plan jusqu'à ce qu'il soit stable. Renvoie nom → code GLFW de la nouvelle touche.
+     * reste sur place — retiré du plan jusqu'à ce qu'il soit stable. Renvoie nom → scancode de la nouvelle touche.
      */
     public static Map<String, Integer> planifier(List<Liaison> toutes, IntFunction<String> nom) {
         Map<String, Integer> plan = new LinkedHashMap<>();
@@ -455,23 +462,29 @@ public final class TouchesMigration {
         return plan;
     }
 
-    /** Touches imprimables de GLFW (noms US) : espace, ponctuation, chiffres, lettres, « world 1/2 ». */
+    /** Touches imprimables (noms US) : lettres, chiffres, ponctuation, et la touche ISO « < > » à gauche de W. */
     private static final int[] IMPRIMABLES;
     static {
         List<Integer> l = new ArrayList<>();
-        for (int k : new int[]{32, 39, 59, 61, 91, 92, 93, 96, 161, 162}) l.add(k);
-        for (int k = 44; k <= 57; k++) l.add(k);
-        for (int k = 65; k <= 90; k++) l.add(k);
+        for (int k : new int[]{InputConstants.KEY_SPACE, InputConstants.KEY_APOSTROPHE, InputConstants.KEY_SEMICOLON,
+            InputConstants.KEY_EQUALS, InputConstants.KEY_LBRACKET, InputConstants.KEY_BACKSLASH, InputConstants.KEY_RBRACKET,
+            InputConstants.KEY_GRAVE, SDLScancode.SDL_SCANCODE_NONUSHASH, SDLScancode.SDL_SCANCODE_NONUSBACKSLASH,
+            InputConstants.KEY_COMMA, InputConstants.KEY_MINUS, InputConstants.KEY_PERIOD, InputConstants.KEY_SLASH,
+            InputConstants.KEY_0}) l.add(k);
+        for (int k = InputConstants.KEY_1; k <= InputConstants.KEY_9; k++) l.add(k);   // KEY_0 vient après KEY_9
+        for (int k = InputConstants.KEY_A; k <= InputConstants.KEY_Z; k++) l.add(k);
         IMPRIMABLES = l.stream().mapToInt(Integer::intValue).toArray();
     }
 
     /** Ce qu'affiche une touche imprimable sur un clavier QWERTY US (la lettre « voulue » d'un défaut). */
     static String nomUs(int k) {
-        if (k >= 65 && k <= 90) return String.valueOf((char) ('a' + k - 65));
-        if (k >= 48 && k <= 57) return String.valueOf((char) k);
+        if (k >= InputConstants.KEY_A && k <= InputConstants.KEY_Z) return String.valueOf((char) ('a' + k - InputConstants.KEY_A));
+        if (k >= InputConstants.KEY_1 && k <= InputConstants.KEY_9) return String.valueOf((char) ('1' + k - InputConstants.KEY_1));
         return switch (k) {
-            case 39 -> "'"; case 44 -> ","; case 45 -> "-"; case 46 -> "."; case 47 -> "/"; case 59 -> ";";
-            case 61 -> "="; case 91 -> "["; case 92 -> "\\"; case 93 -> "]"; case 96 -> "`";
+            case InputConstants.KEY_0 -> "0"; case InputConstants.KEY_APOSTROPHE -> "'"; case InputConstants.KEY_COMMA -> ",";
+            case InputConstants.KEY_MINUS -> "-"; case InputConstants.KEY_PERIOD -> "."; case InputConstants.KEY_SLASH -> "/";
+            case InputConstants.KEY_SEMICOLON -> ";"; case InputConstants.KEY_EQUALS -> "="; case InputConstants.KEY_LBRACKET -> "[";
+            case InputConstants.KEY_BACKSLASH -> "\\"; case InputConstants.KEY_RBRACKET -> "]"; case InputConstants.KEY_GRAVE -> "`";
             default -> null;
         };
     }
@@ -486,7 +499,7 @@ public final class TouchesMigration {
         if (voulu.equalsIgnoreCase(nom.apply(defaut))) return null;      // affiche déjà la bonne lettre
         for (int k : IMPRIMABLES) if (voulu.equalsIgnoreCase(nom.apply(k))) return k;
         // AZERTY : « . » n'existe qu'avec Maj, sur la touche gravée « ; . » (US « , ») → on prend celle-là
-        if (".".equals(voulu) && "a".equalsIgnoreCase(nom.apply(GLFW.GLFW_KEY_Q))) {
+        if (".".equals(voulu) && "a".equalsIgnoreCase(nom.apply(InputConstants.KEY_Q))) {
             for (int k : IMPRIMABLES) if (";".equals(nom.apply(k))) return k;
         }
         return null;

@@ -8,7 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -145,7 +145,7 @@ public final class LettreScreen extends Screen {
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
-        if (e.key() == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
+        if (e.key() == InputConstants.KEY_ESCAPE) { onClose(); return true; }
         return super.keyPressed(e);
     }
 }

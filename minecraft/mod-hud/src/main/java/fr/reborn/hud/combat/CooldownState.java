@@ -36,7 +36,10 @@ public final class CooldownState {
         // tools/gen_natures_textures.py ; course de chakra animée, 4 images à 100 ms). garde.png est livrée pour la
         // parade (pas encore déclarée ici) ; l'esquive attend.
         COMBAT("En combat", 0xFFFF6B5C, "!!", false, 1, 0L),
-        COURSE_CHAKRA("Course de chakra", 0xFF62D0FF, "->", false, 4, 100L);
+        COURSE_CHAKRA("Course de chakra", 0xFF62D0FF, "->", false, 4, 100L),
+        // Reborn Combat (23/12) : recharges lues dans l'état du moteur (armes/ArmesRegles), jamais déclenchées ici.
+        COUP_LOURD("Coup lourd", 0xFFF2D08A, "*", false, 1, 0L),
+        BLACK_FLASH("Black Flash", 0xFFE0414F, "/", false, 1, 0L);
 
         public final String label;
         public final int color;
@@ -75,6 +78,18 @@ public final class CooldownState {
         CD c = map.computeIfAbsent(a, k -> new CD());
         c.start = System.currentTimeMillis();
         c.duration = durationMs;
+    }
+
+    /** Cale une recharge tenue par quelqu'un d'autre (temps restant et durée en ms, tels que reçus). */
+    public void regler(Ability a, long resteMs, long dureeMs) {
+        CD c = map.get(a);
+        if (resteMs <= 0L) {
+            if (c != null) c.duration = 0L;
+            return;
+        }
+        if (c == null) map.put(a, c = new CD());
+        c.duration = Math.max(dureeMs, resteMs);
+        c.start = System.currentTimeMillis() - (c.duration - resteMs);
     }
 
     /** Fraction de cooldown RESTANTE [0..1] (0 = prêt, 1 = vient d'être lancé). */

@@ -424,6 +424,9 @@ public final class Recit {
     /** Un texte est à l'écran, en fondu, en attente ou lu. */
     public static boolean actif() { return courante != null || lecture != null || !FILE.isEmpty(); }
 
+    /** Une narration tenue ({@link #TENIR}) est à l'écran : l'event se joue dessous, elle ne suspend pas le combat. */
+    public static boolean tenueALEcran() { return courante != null && courante.duree < 0; }
+
     /** Narrations en attente. */
     public static int enAttente() { return FILE.size(); }
 

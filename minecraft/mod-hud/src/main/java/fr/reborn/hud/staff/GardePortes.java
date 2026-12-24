@@ -3,6 +3,7 @@ package fr.reborn.hud.staff;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import fr.reborn.hud.keybind.Entrees;
 import fr.reborn.hud.anchor.ProjectionMonde;
 import fr.reborn.hud.menu.RebornSounds;
 import fr.reborn.hud.mudra.MudraClient;
@@ -16,7 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -1494,17 +1495,15 @@ final class GardePortes {
 
     private void cacherCurseur(Minecraft mc) {
         rotation = true;
-        long w = mc.getWindow().handle();
-        GLFW.glfwGetCursorPos(w, curX, curY);
-        GLFW.glfwSetInputMode(w, GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_HIDDEN);
+        Entrees.curseur(curX, curY);
+        Entrees.montrerCurseur(false);
     }
 
     private void montrerCurseur() {
         if (!rotation) return;
         rotation = false;
-        long w = Minecraft.getInstance().getWindow().handle();
-        GLFW.glfwSetInputMode(w, GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
-        GLFW.glfwSetCursorPos(w, curX[0], curY[0]);
+        Entrees.montrerCurseur(true);
+        Entrees.poserCurseur(curX[0], curY[0]);
     }
 
     void relacher() { montrerCurseur(); }
@@ -1520,7 +1519,7 @@ final class GardePortes {
      */
     boolean touche(int k, boolean ctrl) {
         if (!actif() || s.formulaire.actif()) return false;
-        boolean entree = k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER;
+        boolean entree = k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER;
         if (sel.actif) {
             if (entree) validerSelecteur();
             return entree;
@@ -1536,7 +1535,7 @@ final class GardePortes {
             }
             return false;
         }
-        if (k == GLFW.GLFW_KEY_BACKSPACE && !champ && ("nouvelle".equals(vue) || "suite".equals(vue)) && !suite.isEmpty()) {
+        if (k == InputConstants.KEY_BACKSPACE && !champ && ("nouvelle".equals(vue) || "suite".equals(vue)) && !suite.isEmpty()) {
             effacerDernier();
             RebornSounds.uiClick();
             return true;

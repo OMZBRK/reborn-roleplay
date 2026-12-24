@@ -1,12 +1,13 @@
 package fr.reborn.hud.eau;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import fr.reborn.hud.rendu.DessinsDirects;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -24,7 +25,7 @@ import java.nio.ByteBuffer;
  * contour irrégulier — la surface semble se plier, comme une réfraction.
  *
  * <h2>Technique (15/10, v8)</h2>
- * Dessiné <b>après l'eau translucide</b> ({@code LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN}) avec le pipeline
+ * Dessiné <b>après l'eau translucide</b> ({@link DessinsDirects}) avec le pipeline
  * translucide des blocs du jeu ({@code RenderTypes.translucentMovingBlock} : sprite d'eau animé de l'atlas, lumière du
  * bloc, brouillard — les mêmes que l'eau), teinte de l'eau du biome. Le patch est une grille de cellules de 1/16 de
  * bloc alignées sur les texels de l'eau (chaque cellule reste dans un bloc : UV continus). À chaque sommet, un champ
@@ -61,7 +62,7 @@ final class EauRendu {
 
     private EauRendu() {}
 
-    static void apresEauTranslucide(LevelRenderContext ctx) {
+    static void avantPasse(LevelTerrainRenderContext ctx) {
         if (enPanne || Ondes.vide()) return;
         long t0 = MarcheEauClient.debug ? System.nanoTime() : 0L;
         try {
@@ -198,7 +199,7 @@ final class EauRendu {
                 .setNormal(0f, 1f, 0f);
     }
 
-    /** Envoie le maillage dans un tampon GPU réutilisé (rotation sur 3 images) et le dessine tout de suite. */
+    /** Envoie le maillage dans un tampon GPU réutilisé (rotation sur 3 images) ; dessiné dans la passe du monde. */
     private static void tirer(RenderType rt, MeshData m) {
         GpuDevice dev = RenderSystem.getDevice();
         ByteBuffer data = m.vertexBuffer();
@@ -212,8 +213,7 @@ final class EauRendu {
             TAMPONS[image] = tampon = dev.createBuffer(() -> "reborn eau plis", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, cap);
         }
         dev.createCommandEncoder().writeToBuffer(tampon.slice(0, taille), data);
-        var seq = RenderSystem.getSequentialBuffer(rt.primitiveTopology());
         int n = m.drawState().indexCount();
-        rt.prepare().drawFromBuffer(tampon, seq.getBuffer(n), seq.type(), 0, 0, n);
+        DessinsDirects.ajouter(rt, tampon, n);
     }
 }

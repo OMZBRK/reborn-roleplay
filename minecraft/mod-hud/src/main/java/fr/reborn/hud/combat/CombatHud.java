@@ -94,6 +94,12 @@ public final class CombatHud {
             }
         }
 
+        // ── Style de combat pris : l'ensō montre la garde du moteur d'armes, qui ne dépense pas d'endurance ──
+        if (fr.reborn.hud.armes.ArmesLien.actif()) {
+            fr.reborn.hud.armes.ArmesHud.garde(ctx, cx, cy, now);
+            return;
+        }
+
         // ── Endurance (ensō) + combo, seulement en combat ou en garde ──
         boolean guard = debugGuard || CombatInput.INSTANCE.isBlocking();
         float rA = Math.max(st.combatModeAlpha(now), guard ? 1f : 0f);
@@ -118,8 +124,7 @@ public final class CombatHud {
         if (pf > 0.01f) {
             if (st.parryRole() == 0) {
                 // Deflect réussi : anneau ivoire qui s'étend en s'estompant.
-                int r = ENSO_RADIUS + 3 + Math.round((1f - pf) * 12f);
-                ringBand(ctx, cx, cy, r, 2, 0f, 360f, applyAlpha(0xFFF5E9D0, pf));
+                onde(ctx, cx, cy, ENSO_RADIUS + 3, 1f - pf, 0xFFF5E9D0);
             } else {
                 // Fait parer (ouverture subie) : voile laque léger plein écran.
                 ctx.fill(0, 0, gw, gh, applyAlpha(0x407A1322, pf * 0.8f));
@@ -130,6 +135,11 @@ public final class CombatHud {
         // + registre "combat-endurance" dans RebornHudClient) → plus rendue ici au centre.
     }
 
+    /** Anneau de parade réussie : s'étend et s'estompe pendant que {@code t} va de 0 à 1. */
+    public static void onde(GuiGraphicsExtractor ctx, int cx, int cy, int rayon, float t, int col) {
+        ringBand(ctx, cx, cy, rayon + Math.round(t * 12f), 2, 0f, 360f, applyAlpha(col, 1f - t));
+    }
+
     private static final int BAR_W = 90, BAR_H = 5;
 
     /**
@@ -138,6 +148,7 @@ public final class CombatHud {
      * coin haut-gauche ; {@code scale} depuis l'état HUD.
      */
     public static void renderEnduranceBar(GuiGraphicsExtractor ctx, int x, int y, float scale) {
+        if (fr.reborn.hud.armes.ArmesLien.actif()) return;   // le moteur d'armes n'use pas l'endurance
         CombatState st = CombatState.INSTANCE;
         boolean blocking = CombatInput.INSTANCE.isBlocking();
         float barA = Math.max(st.combatModeAlpha(System.currentTimeMillis()), blocking ? 1f : 0f);

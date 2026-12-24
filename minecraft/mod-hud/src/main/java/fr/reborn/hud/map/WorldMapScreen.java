@@ -14,7 +14,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
+import org.lwjgl.sdl.SDLScancode;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -491,7 +492,7 @@ public class WorldMapScreen extends Screen implements fr.reborn.hud.ui.EcranOpaq
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent e, boolean dbl) {
         if (travelAt >= 0) return true;
-        if (e.button() != 0) return super.mouseClicked(e, dbl);
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(e, dbl);
         double mx = e.x(), my = e.y();
         if (goW > 0 && mx >= goX && mx < goX + goW && my >= goY && my < goY + goH) {
             travel(selected);
@@ -572,25 +573,25 @@ public class WorldMapScreen extends Screen implements fr.reborn.hud.ui.EcranOpaq
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
         int k = e.key();
-        if (k == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
+        if (k == InputConstants.KEY_ESCAPE) { onClose(); return true; }
         if (fr.reborn.hud.keybind.HudKeybinds.MAP != null && fr.reborn.hud.keybind.HudKeybinds.MAP.matches(e)) {
             onClose();
             return true;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (k == GLFW.GLFW_KEY_SPACE && def != null && snap.here() && mc.player != null) {
+        if (k == InputConstants.KEY_SPACE && def != null && snap.here() && mc.player != null) {
             velX = velY = 0;
             centerOn(def.toPixelX(mc.player.getX()), def.toPixelZ(mc.player.getZ()));
             clampPan();
             RebornSounds.playReborn("map.drag", 1.2f, 0.3f);
             return true;
         }
-        if (k == GLFW.GLFW_KEY_HOME && def != null) {
+        if (k == InputConstants.KEY_HOME && def != null) {
             zoomTo(fitZoom, this.width / 2f, this.height / 2f);
             return true;
         }
-        if (k == GLFW.GLFW_KEY_EQUAL || k == GLFW.GLFW_KEY_KP_ADD) { mouseScrolled(this.width / 2.0, this.height / 2.0, 0, 1); return true; }
-        if (k == GLFW.GLFW_KEY_MINUS || k == GLFW.GLFW_KEY_KP_SUBTRACT) { mouseScrolled(this.width / 2.0, this.height / 2.0, 0, -1); return true; }
+        if (k == InputConstants.KEY_EQUALS || k == InputConstants.KEY_ADD) { mouseScrolled(this.width / 2.0, this.height / 2.0, 0, 1); return true; }
+        if (k == InputConstants.KEY_MINUS || k == SDLScancode.SDL_SCANCODE_KP_MINUS) { mouseScrolled(this.width / 2.0, this.height / 2.0, 0, -1); return true; }
         if (setArrow(k, true)) return true;
         return super.keyPressed(e);
     }
@@ -603,10 +604,10 @@ public class WorldMapScreen extends Screen implements fr.reborn.hud.ui.EcranOpaq
 
     private boolean setArrow(int k, boolean down) {
         switch (k) {
-            case GLFW.GLFW_KEY_LEFT -> keyLeft = down;
-            case GLFW.GLFW_KEY_RIGHT -> keyRight = down;
-            case GLFW.GLFW_KEY_UP -> keyUp = down;
-            case GLFW.GLFW_KEY_DOWN -> keyDown = down;
+            case InputConstants.KEY_LEFT -> keyLeft = down;
+            case InputConstants.KEY_RIGHT -> keyRight = down;
+            case InputConstants.KEY_UP -> keyUp = down;
+            case InputConstants.KEY_DOWN -> keyDown = down;
             default -> { return false; }
         }
         return true;

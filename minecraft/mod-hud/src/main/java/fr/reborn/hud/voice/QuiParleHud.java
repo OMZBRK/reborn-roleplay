@@ -11,6 +11,7 @@ import fr.reborn.hud.nametag.Nametags;
 import fr.reborn.hud.notif.BasDroite;
 import fr.reborn.hud.runtime.VitalsHud;
 import fr.reborn.hud.ui.DaKit;
+import fr.reborn.hud.ui.Fenetre;
 import fr.reborn.hud.ui.TexteCache;
 import fr.reborn.hud.ui.TexteRaster;
 import fr.reborn.hud.ui.TexteRaster.Masque;
@@ -449,10 +450,10 @@ public final class QuiParleHud {
 
     /** Boîte de l'élément à l'échelle 1, en GUI (éditeur de HUD) : trois lignes au-dessus des notifications. */
     public static HudElementBounds boite(int largeurGui, int hauteurGui) {
-        var win = Minecraft.getInstance().getWindow();
-        int gs = Math.max(1, win.getGuiScale());
-        double k0 = BasDroite.k0();
-        int droite = win.getWidth() - arr(BOITE_DROITE * k0), bas = win.getHeight() - arr(BOITE_BAS * k0);
+        Fenetre win = Fenetre.lire(largeurGui, hauteurGui);
+        int gs = win.gs();
+        double k0 = win.k0();
+        int droite = win.largeur() - arr(BOITE_DROITE * k0), bas = win.hauteur() - arr(BOITE_BAS * k0);
         int x = Math.floorDiv(droite - arr(BOITE_L * k0), gs), y = Math.floorDiv(bas - arr(BOITE_H * k0), gs);
         return new HudElementBounds(x, y, Math.ceilDiv(droite, gs) - x, Math.ceilDiv(bas, gs) - y);
     }

@@ -131,7 +131,7 @@ public final class Lot4bDebug {
         serieOutil("1080");
 
         // ───────── 1366 × 768
-        pas(2, mc -> { mc.getWindow().setWindowed(1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
+        pas(2, mc -> { FenetreBanc.taille(mc, 1366, 768); mc.resizeGui(); }, "fenêtre 1366 × 768");
         pas(20, mc -> { }, "fenêtre posée");
         serieLecture("1366", "jour", false);
         serieOutil("1366");

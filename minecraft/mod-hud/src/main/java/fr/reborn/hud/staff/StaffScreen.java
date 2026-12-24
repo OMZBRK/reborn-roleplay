@@ -1,5 +1,6 @@
 package fr.reborn.hud.staff;
 
+import fr.reborn.hud.keybind.SaisieLibre;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -9,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,7 +37,7 @@ import static fr.reborn.hud.staff.GardeArt.*;
  * Toutes les données viennent du serveur ({@link StaffClient}) ; chaque bouton envoie une demande que le serveur
  * revérifie. Protocole : {@code docs/technique/PLUGINS_REFERENCE.md} §4 bis.
  */
-public class StaffScreen extends Screen {
+public class StaffScreen extends Screen implements SaisieLibre {
 
     /** Largeur du volet (GUI) et marge à l'écran. */
     static final int PW = 202, MARGE = 8, H_TETE = 48, H_PIED = 19;
@@ -1257,9 +1258,9 @@ public class StaffScreen extends Screen {
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent e, boolean dbl) {
         double x = e.x(), y = e.y();
         if (outilsVue.narrationVue.pleinEcran) { outilsVue.narrationVue.pleinEcran = false; return true; }
-        if (e.button() == 0) outilsVue.narrationVue.clic(x, y, e.hasShiftDown());
-        if (e.button() == 0) outilsVue.plaquesVue.clic(x, y, e.hasShiftDown());
-        if (e.button() == 0 || e.button() == 1) {
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) outilsVue.narrationVue.clic(x, y, e.hasShiftDown());
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) outilsVue.plaquesVue.clic(x, y, e.hasShiftDown());
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT || e.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             boolean dansMenu = false;
             if (menu != null) {
                 int mh = 5;
@@ -1270,7 +1271,7 @@ public class StaffScreen extends Screen {
                 Hit h = hits.get(i);
                 if (!h.in(x, y)) continue;
                 if (menu != null && !dansMenu) { menu = null; return true; }
-                if (e.button() == 1) {
+                if (e.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
                     if (h.droit() != null) { h.droit().run(); return true; }
                     continue;
                 }
@@ -1288,9 +1289,9 @@ public class StaffScreen extends Screen {
             if (menu != null) { menu = null; return true; }
         }
         // sélecteur de l'outil Plaques : un clic dans le monde choisit le bloc ou l'entité survolé
-        if (e.button() == 0 && outilsVue.plaquesVue.clicMonde(x, y, e.hasShiftDown())) return true;
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT && outilsVue.plaquesVue.clicMonde(x, y, e.hasShiftDown())) return true;
         // sélecteur de l'outil Portes : un clic dans le monde pose un coin de la dalle
-        if (e.button() == 0 && outilsVue.portesVue.clicMonde(x, y, e.hasShiftDown())) return true;
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT && outilsVue.portesVue.clicMonde(x, y, e.hasShiftDown())) return true;
         boolean r = super.mouseClicked(e, dbl);
         return r || x >= px0();
     }
@@ -1308,7 +1309,7 @@ public class StaffScreen extends Screen {
         if (outilsVue.narrationVue.pleinEcran) { outilsVue.narrationVue.pleinEcran = false; return true; }
         boolean saisie = getFocused() instanceof EditBox b && b.isFocused() && b.isVisible() || outilsVue.narrationVue.saisie()
                 || outilsVue.plaquesVue.saisie();
-        if (k == GLFW.GLFW_KEY_ESCAPE) {
+        if (k == InputConstants.KEY_ESCAPE) {
             if (menu != null) { menu = null; return true; }
             if (formulaire.actif()) { formulaire.fermer(); return true; }
             if ("players".equals(tab) && profileUuid == null && !searchBox.getValue().isEmpty()) { searchBox.setValue(""); return true; }
@@ -1322,13 +1323,13 @@ public class StaffScreen extends Screen {
             onClose();
             return true;
         }
-        if (k == GLFW.GLFW_KEY_F7 && !saisie) { onClose(); return true; }
+        if (k == InputConstants.KEY_F7 && !saisie) { onClose(); return true; }
         if (outilsVue.narrationVue.touche(k, e.hasShiftDown(), e.hasControlDown())) return true;
         if (outilsVue.plaquesVue.touche(k, e.hasShiftDown(), e.hasControlDown())) return true;
         if (outilsVue.portesVue.touche(k, e.hasControlDown())) return true;
         if (!saisie && outilsVue.plaquesVue.deplacement(e, true)) return true;
         if (!saisie && outilsVue.portesVue.deplacement(e, true)) return true;
-        if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) {
+        if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
             if (formulaire.actif() && formulaire.entree()) return true;
             if (!formulaire.actif() && !saisie && outilsVue.plaquesVue.entree(e.hasControlDown())) return true;
             if ("douane".equals(tab) && !formulaire.actif() && douaneVue.entree(e.hasControlDown())) return true;
@@ -1338,11 +1339,11 @@ public class StaffScreen extends Screen {
             if (fiche.entree()) return true;
         }
         if ("players".equals(tab) && profileUuid == null && recherche.active()) {
-            if (k == GLFW.GLFW_KEY_DOWN) { recherche.deplacer(1); return true; }
-            if (k == GLFW.GLFW_KEY_UP) { recherche.deplacer(-1); return true; }
+            if (k == InputConstants.KEY_DOWN) { recherche.deplacer(1); return true; }
+            if (k == InputConstants.KEY_UP) { recherche.deplacer(-1); return true; }
         }
         if (!saisie && "players".equals(tab) && profileUuid != null && !formulaire.actif() && menu == null) {
-            if (k == GLFW.GLFW_KEY_TAB) { fiche.ouvrirPlus(); return true; }
+            if (k == InputConstants.KEY_TAB) { fiche.ouvrirPlus(); return true; }
             if (fiche.raccourci(k)) return true;
         }
         return super.keyPressed(e);
@@ -1365,8 +1366,8 @@ public class StaffScreen extends Screen {
     public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent e, double dx, double dy) {
         if (outilsVue.narrationVue.glisser(e.x(), e.y())) return true;
         if (outilsVue.plaquesVue.glisser(e.x(), e.y())) return true;
-        if (e.button() == 1 && outilsVue.plaquesVue.tourner(dx, dy)) return true;
-        if (e.button() == 1 && outilsVue.portesVue.tourner(dx, dy)) return true;
+        if (e.button() == InputConstants.MOUSE_BUTTON_RIGHT && outilsVue.plaquesVue.tourner(dx, dy)) return true;
+        if (e.button() == InputConstants.MOUSE_BUTTON_RIGHT && outilsVue.portesVue.tourner(dx, dy)) return true;
         return super.mouseDragged(e, dx, dy);
     }
 

@@ -103,7 +103,7 @@ public final class AccountTab {
         if (mc == null || mc.options == null) return;
         p.action("Réglages avancés de Minecraft",
             "Options de Minecraft et des autres mods (Sodium…), pour le staff et le build.", "Ouvrir",
-            () -> RedirectionOptions.ouvrirVanilla(new OptionsScreen(ecran, mc.options, mc.level != null)));
+            () -> RedirectionOptions.ouvrirVanilla(new OptionsScreen(ecran, mc.options)));
         p.action("Toutes les touches de Minecraft", "L'écran Commandes d'origine.", "Ouvrir",
             () -> RedirectionOptions.ouvrirVanilla(new KeyBindsScreen(ecran, mc.options)));
         p.valeur("Packs de ressources", "Gérés par le launcher Reborn.", "Automatiques");

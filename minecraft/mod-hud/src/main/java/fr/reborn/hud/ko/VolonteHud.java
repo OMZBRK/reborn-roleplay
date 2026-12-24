@@ -3,6 +3,7 @@ package fr.reborn.hud.ko;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import fr.reborn.hud.keybind.Entrees;
 import fr.reborn.hud.menu.Colors;
 import fr.reborn.hud.menu.RebornFont;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -12,7 +13,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /**
  * KO-5 — QTE « Volonté », côté client. À terre, la touche Saut demande au serveur de tenter la relève. Le serveur
@@ -91,11 +92,10 @@ public final class VolonteHud {
 
     /** Touche (0 Espace, 1 clic gauche, 2 clic droit) enfoncée à l'instant. */
     private static boolean down(Minecraft mc, int k) {
-        long win = mc.getWindow().handle();
         return switch (k) {
-            case 0 -> GLFW.glfwGetKey(win, GLFW.GLFW_KEY_SPACE) == GLFW.GLFW_PRESS;
-            case 1 -> GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-            default -> GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+            case 0 -> Entrees.touche(InputConstants.KEY_SPACE);
+            case 1 -> Entrees.bouton(InputConstants.MOUSE_BUTTON_LEFT);
+            default -> Entrees.bouton(InputConstants.MOUSE_BUTTON_RIGHT);
         };
     }
 

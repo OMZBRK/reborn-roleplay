@@ -5,7 +5,7 @@ import fr.reborn.hud.keybind.HudKeybinds;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -33,13 +33,13 @@ public abstract class KeyboardCinemaMixin {
     // 26.1 : KeyboardHandler#keyPress(long window, int action, KeyEvent event).
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void reborn$cinemaReplacesF1(long window, int action, KeyEvent event, CallbackInfo ci) {
-        if (event.key() != GLFW.GLFW_KEY_F1) return;
+        if (event.key() != InputConstants.KEY_F1) return;
         if (HudKeybinds.CINEMA == null || !HudKeybinds.CINEMA.matches(event)) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.gui.screen() != null) return;   // écran ouvert → F1 vanilla
 
-        if (action == GLFW.GLFW_PRESS) {
+        if (action == InputConstants.PRESS) {
             CinemaBars.INSTANCE.toggle();
         }
         // On cancelle PRESS / REPEAT / RELEASE : vanilla ne voit jamais la touche,

@@ -4,7 +4,7 @@ import fr.reborn.hud.interaction.InteractionMode;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -28,8 +28,8 @@ public abstract class KeyboardInteractionMixin {
             return;
         }
         if (InteractionMode.INSTANCE.isCapturing()
-                && event.key() == GLFW.GLFW_KEY_ESCAPE
-                && action == GLFW.GLFW_PRESS) {
+                && event.key() == InputConstants.KEY_ESCAPE
+                && action == InputConstants.PRESS) {
             // Concentration : sortie propre (effet, contour, rappels) ; sinon le menu seul se ferme
             if (fr.reborn.hud.concentration.ModeConcentration.actif()) {
                 fr.reborn.hud.concentration.ModeConcentration.sortir(fr.reborn.hud.concentration.ModeConcentration.Raison.ECHAP);

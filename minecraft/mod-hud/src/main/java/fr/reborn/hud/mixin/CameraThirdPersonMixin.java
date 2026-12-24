@@ -161,6 +161,10 @@ public abstract class CameraThirdPersonMixin {
             .add(haut.scale(hauteur));
 
         setRotation(cy, cp);
+        // Combat d'armes : la petite secousse d'une parade ou d'une garde brisée, reprise ici puisque cette caméra commande.
+        float[] choc = fr.reborn.hud.armes.ArmesLien.secousse();
+        if (choc != null) target = target.add(right.scale(choc[1])).add(haut.scale(choc[0]));
+
         setPosition(reborn$clip(focusedEntity, eye, target));
     }
 

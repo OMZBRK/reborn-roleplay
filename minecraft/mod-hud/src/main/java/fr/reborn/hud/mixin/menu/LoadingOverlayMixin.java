@@ -1,7 +1,7 @@
 package fr.reborn.hud.mixin.menu;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import fr.reborn.hud.menu.connect.BootLoadingRenderer;
 import fr.reborn.hud.menu.connect.ChargementScene;
 import net.minecraft.client.Minecraft;
@@ -52,7 +52,7 @@ public abstract class LoadingOverlayMixin {
     }
 
     @WrapWithCondition(method = "extractRenderState", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V"))
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V"))
     private boolean reborn$sansLogoMojang(GuiGraphicsExtractor ctx, RenderPipeline p, Identifier id, int x, int y,
                                           float u, float v, int w, int h, int rw, int rh, int tw, int th, int col) {
         return !Boolean.TRUE.equals(this.reborn$scene);

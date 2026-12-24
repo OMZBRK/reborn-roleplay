@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.settings;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.ui.DaKit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -45,14 +46,14 @@ public final class ChoixCyclique extends AbstractWidget {
 
     @Override
     protected boolean isValidClickButton(MouseButtonInfo info) {
-        return info.button() == 0 || info.button() == 1;
+        return info.button() == InputConstants.MOUSE_BUTTON_LEFT || info.button() == InputConstants.MOUSE_BUTTON_RIGHT;
     }
 
     @Override
     public void onClick(MouseButtonEvent event, boolean doubleClick) {
         if (libelles.length < 2) return;
         int n = libelles.length;
-        index = event.button() == 1 ? (index + n - 1) % n : (index + 1) % n;
+        index = event.button() == InputConstants.MOUSE_BUTTON_RIGHT ? (index + n - 1) % n : (index + 1) % n;
         if (onChange != null) onChange.accept(index);
     }
 

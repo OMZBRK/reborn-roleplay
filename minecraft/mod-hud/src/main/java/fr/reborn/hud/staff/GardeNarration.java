@@ -10,7 +10,7 @@ import fr.reborn.hud.recit.RecitHud;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.List;
 
@@ -600,7 +600,7 @@ final class GardeNarration {
 
     boolean touche(int k, boolean maj, boolean ctrl) {
         if (!saisie()) return false;
-        if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) {
+        if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
             if (ctrl) envoyer();
             else editeur.inserer("\n");
             return true;

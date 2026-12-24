@@ -461,7 +461,7 @@ public final class ChatPanel {
     private static void send() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() != null) {
-            mc.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0));
+            mc.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0));
         }
     }
 
@@ -488,8 +488,7 @@ public final class ChatPanel {
         mouseY = my;
         if (!dragging) return;
         Minecraft mc = Minecraft.getInstance();
-        boolean down = org.lwjgl.glfw.GLFW.glfwGetMouseButton(mc.getWindow().handle(),
-                org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+        boolean down = fr.reborn.hud.keybind.Entrees.bouton(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
         int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
         HudElementBounds b = bounds(sw, sh);
         int nx = clamp(dragSx + (int) Math.round(mx - dragMx), -b.x(), sw - b.right());
@@ -628,13 +627,13 @@ public final class ChatPanel {
     public static boolean searchKey(int key, boolean ctrl) {
         if (!searchFocused()) return false;
         switch (key) {
-            case org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE -> {
+            case com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE -> {
                 if (!query.isEmpty()) query = ctrl ? "" : query.substring(0, query.length() - 1);
             }
-            case org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE -> { searchOpen = false; searchFocused = false; query = ""; }
-            case org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER,
-                 org.lwjgl.glfw.GLFW.GLFW_KEY_TAB -> searchFocused = false;
-            case org.lwjgl.glfw.GLFW.GLFW_KEY_V -> {
+            case com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE -> { searchOpen = false; searchFocused = false; query = ""; }
+            case com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER,
+                 com.mojang.blaze3d.platform.InputConstants.KEY_TAB -> searchFocused = false;
+            case com.mojang.blaze3d.platform.InputConstants.KEY_V -> {
                 if (ctrl) searchType(Minecraft.getInstance().keyboardHandler.getClipboard().replace('\n', ' '));
             }
             default -> { }

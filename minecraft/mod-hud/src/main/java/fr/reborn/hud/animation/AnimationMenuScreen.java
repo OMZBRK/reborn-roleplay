@@ -1,5 +1,6 @@
 package fr.reborn.hud.animation;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.ui.DaKit;
 import fr.reborn.hud.ui.LotBlit;
 import net.minecraft.client.Minecraft;
@@ -214,7 +215,7 @@ public class AnimationMenuScreen extends Screen {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x(), mouseY = event.y(); int button = event.button();
-        if (button == 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             // Onglets.
             int tabW = (PANEL_W - 2 * 14 + 2) / 2;
             int ty = tabsY();

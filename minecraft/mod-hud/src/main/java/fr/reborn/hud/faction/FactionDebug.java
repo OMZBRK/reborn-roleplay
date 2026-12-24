@@ -86,7 +86,7 @@ public final class FactionDebug {
             FactionClient.effacer();
             FactionClient.effacerToasts();
             mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
-            if (mc.getWindow().getScreenWidth() != s.fw() || mc.getWindow().getScreenHeight() != s.fh()) mc.getWindow().setWindowed(s.fw(), s.fh());
+            if (mc.getWindow().getScreenWidth() != s.fw() || mc.getWindow().getScreenHeight() != s.fh()) fr.reborn.hud.audit.FenetreBanc.taille(mc, s.fw(), s.fh());
             mc.options.guiScale().set(s.echelle());
             mc.resizeGui();
         }

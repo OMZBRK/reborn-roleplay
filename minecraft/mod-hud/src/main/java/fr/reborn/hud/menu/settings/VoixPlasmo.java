@@ -190,7 +190,7 @@ public final class VoixPlasmo {
         }
 
         private static java.util.Optional<su.plo.voice.client.config.capture.ConfigClientActivation> proximite() {
-            return cfg().getActivations().getActivation(su.plo.voice.proto.data.audio.capture.VoiceActivation.PROXIMITY_ID);
+            return cfg().getActivations().getActivation(su.plo.voice.proto.data.audio.capture.VoiceActivation.PROXIMITY_NAME);
         }
 
         static int activation() {

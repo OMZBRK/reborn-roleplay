@@ -6,7 +6,7 @@ import fr.reborn.hud.keybind.HudKeybinds;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 
 /**
- * Bancs du lot 4 : l'état physique des touches, simulé. Seule la lecture GLFW de {@link ModeConcentration} est remplacée
+ * Bancs du lot 4 : l'état physique des touches, simulé. Seule la lecture SDL de {@link ModeConcentration} est remplacée
  * ({@link ModeConcentration.Clavier}) : la liaison, le maintien, les refus et les sorties suivent le vrai chemin. Sert aussi
  * parce que la fenêtre de dev est souvent à l'arrière-plan (focus vrai ici).
  */
@@ -38,12 +38,12 @@ public final class ClavierBanc implements ModeConcentration.Clavier {
         else I.touche(k.getValue(), oui);
     }
 
-    public void touche(int glfw, boolean oui) {
-        if (glfw >= 0 && glfw < touches.length) touches[glfw] = oui;
+    public void touche(int touche, boolean oui) {
+        if (touche >= 0 && touche < touches.length) touches[touche] = oui;
     }
 
-    public void bouton(int glfw, boolean oui) {
-        if (glfw >= 0 && glfw < boutons.length) boutons[glfw] = oui;
+    public void bouton(int touche, boolean oui) {
+        if (touche >= 0 && touche < boutons.length) boutons[touche] = oui;
     }
 
     public void focus(boolean oui) { focus = oui; }
@@ -54,9 +54,9 @@ public final class ClavierBanc implements ModeConcentration.Clavier {
         java.util.Arrays.fill(boutons, oui);
     }
 
-    @Override public boolean touche(int glfw) { return glfw >= 0 && glfw < touches.length && touches[glfw]; }
+    @Override public boolean touche(int touche) { return touche >= 0 && touche < touches.length && touches[touche]; }
 
-    @Override public boolean bouton(int glfw) { return glfw >= 0 && glfw < boutons.length && boutons[glfw]; }
+    @Override public boolean bouton(int touche) { return touche >= 0 && touche < boutons.length && boutons[touche]; }
 
     @Override public boolean fenetreActive() { return focus; }
 }

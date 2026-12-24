@@ -17,7 +17,7 @@ public abstract class WeatherEffectRendererMeteoMixin {
     private static final Identifier REBORN$PLUIE = Identifier.fromNamespaceAndPath("reborn-hud", "textures/environment/pluie.png");
     private static final Identifier REBORN$VANILLE = Identifier.withDefaultNamespace("textures/environment/rain.png");
 
-    @Redirect(method = "render",
+    @Redirect(method = "prepare",
             at = @At(value = "FIELD", opcode = org.objectweb.asm.Opcodes.GETSTATIC,
                     target = "Lnet/minecraft/client/renderer/WeatherEffectRenderer;RAIN_LOCATION:Lnet/minecraft/resources/Identifier;"))
     private Identifier reborn$texturePluie() {

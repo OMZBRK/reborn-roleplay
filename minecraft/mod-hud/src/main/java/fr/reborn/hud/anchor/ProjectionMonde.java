@@ -4,11 +4,9 @@ import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.reborn.hud.mixin.GameRendererTeteAccessor;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffects;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -96,7 +94,7 @@ public final class ProjectionMonde {
         acc.reborn$bobHurt(cs, BOB);
         if (gs.optionsRenderState.bobView) acc.reborn$bobView(cs, BOB);
         CLIP.set(cs.projectionMatrix).mul(BOB.last().pose());
-        spirale(mc, gs, acc);
+        spirale(gs);
         CLIP.mul(cs.viewRotationMatrix);
         cs.viewRotationMatrix.positiveY(HAUT);   // monde → vue : son +Y d'avant la rotation = le haut de la caméra
         camX = cs.pos.x;
@@ -105,18 +103,16 @@ public final class ProjectionMonde {
         return true;
     }
 
-    /** Déformation nausée / portail, copie de {@code renderLevel} (même tick partiel, mêmes constantes). */
-    private static void spirale(Minecraft mc, GameRenderState gs, GameRendererTeteAccessor acc) {
-        LocalPlayer j = mc.player;
-        if (j == null) return;
-        float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+    /** Déformation nausée / portail, copie de {@code renderLevel} (même état extrait, mêmes constantes). */
+    private static void spirale(GameRenderState gs) {
+        var j = gs.levelRenderState.playerRenderState;
+        if (!j.hasPlayer) return;
         float ecran = gs.optionsRenderState.screenEffectScale;
-        float f = Math.max(Mth.lerp(pt, j.oPortalEffectIntensity, j.portalEffectIntensity),
-            j.getEffectBlendFactor(MobEffects.NAUSEA, pt)) * ecran * ecran;
+        float f = Math.max(j.portalEffectIntensity, j.nauseaEffectIntensity) * ecran * ecran;
         if (f <= 0f) return;
         float g = 5f / (f * f + 5f) - f * 0.04f;
         g *= g;
-        float a = (acc.reborn$spiraleTemps() + pt * acc.reborn$spiraleVitesse()) * Mth.DEG_TO_RAD;
+        float a = j.spinningEffectAngle * Mth.DEG_TO_RAD;
         CLIP.rotate(a, AXE_SPIRALE).scale(1f / g, 1f, 1f).rotate(-a, AXE_SPIRALE);
     }
 }
