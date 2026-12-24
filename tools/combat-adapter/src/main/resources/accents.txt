@@ -1,0 +1,22 @@
+# Mots corrigés, écrits avec leurs accents. La forme sans accent est cherchée partout dans les textes affichés.
+# Un mot qui a deux lectures (ou / où, arrête / arrêté) se traite dans phrases.txt.
+accélère ajoutée aperçu apparaît appuyée après arrêt arrêtés arrêter
+brûle bélier bête bêtes bœuf brièvement brisée
+caméra céleste centrée cède chaîne chaînes chargée cœur collée compétences concernée côté coûte crachées créature crochète croisée croisées croisés
+débloquée débloquées débloquer décalage décalés décharge déchire déchiquète déconnecté décrit défilement déferle dégainage dégâts degrés déjà délai délais déluge démarrage déplacer dernière derrière désactivé désactivée détail détecté dôme données durée
+écart écartent échap éclair éclairs éclatant éclate éclats écoute écran écrase écrire élargit élevé émet énergie enchaînée énorme enregistré entièrement entrée envolée envoyé épaisseur épaule éruption état étau éteignent éteint étincelle étourdi événements éventail éventration éviter évite exécution
+fléau flèches forêt frôles
+géant géante géantes génération grâce gravité
+intégrées
+lacère lâchant légère levée liées luminosité
+latéral libère
+mâchoire maîtrise médaille mémoire même météore météores
+négatif
+œil opacité
+percée phénix prérequis prêt prêtes problème projeté
+ramène rangées récent rechargée reçu réglage réglages réinitialisation réinitialisé réinitialiser refusé refusée réponse réserve révérence retirée retirées ruée
+siège sphère stèles suprême
+téléchargé téléchargement tempête tête traînée très
+utilisée
+vérification
+zéro

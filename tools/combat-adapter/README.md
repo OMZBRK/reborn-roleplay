@@ -1,0 +1,90 @@
+# combat-adapter
+
+Prend les deux jars du système de combat (mod client et plugin Paper) tels que leur développeur les livre, et sort
+deux jars aux noms Reborn, corrigés et reliés à ShinobiCore. Les jars d'origine ne sont pas modifiés. Ni eux, ni ceux
+de sortie, ni du code décompilé ne vont dans ce dépôt, qui est public : travailler dans un dossier hors du projet.
+
+> `reborn-combat-<v>.jar` contient des animations, sons et modèles d'Epic Fight et de Nightfall. Il ne se publie qu'avec
+> l'accord de leurs auteurs. `reborn-combat-<v>-sans-tiers.jar` n'en contient plus : c'est la solution de repli
+> (`INTEGRATION_COMBAT.md` §7).
+
+## Lancer
+
+```pwsh
+$env:JAVA_HOME = "<JDK 25>"
+mvn -f minecraft/shinobi/pom.xml -q package -pl CombatPont -am     # ShinobiCore et le pont
+mvn -f tools/combat-adapter/pom.xml -q package                     # l'outil
+
+& "$env:JAVA_HOME\bin\java" -jar tools/combat-adapter/target/combat-adapter.jar `
+  --sortie <dossier> --sans-tiers `
+  --client <mod.jar>    --monde-client "<client Minecraft 26.3 fusionné>.jar" `
+  --plugin <plugin.jar> --pont minecraft/shinobi/CombatPont/target/CombatPont-1.0.0-SNAPSHOT.jar `
+  --monde-plugin "<purpur-api>.jar;minecraft/shinobi/ShinobiCore/target/ShinobiCore-1.0.0-SNAPSHOT.jar"
+```
+
+`--sans-tiers` ajoute un second jar client, `reborn-combat-<v>-sans-tiers.jar` : seulement les styles de `styles.txt` et les
+sorts. Il lui faut le jar du développeur, pas un jar déjà adapté. Côté serveur, le réglage `contenu-tiers` du plugin (`config.yml`,
+`false` par défaut) refuse ce que ce jar n'a pas ; le mettre à `true` pour essayer le jar complet.
+
+`--client` et `--plugin` marchent aussi séparément. `--monde-*` sert à vérifier que chaque classe, champ et méthode
+appelés existent : facultatif, mais à donner avant de poser un jar sur un serveur.
+
+## Ouvrir ou fermer un style
+
+Une seule ligne, dans `src/main/resources/styles.txt` :
+
+```
+sans-tiers = poings jambes shikotsumyaku
+```
+
+Elle vaut pour le jar sans tiers et pour le plugin quand `contenu-tiers` est à `false`. Retirer un nom, reconstruire l'outil,
+le relancer sur les deux jars : le style est fermé et ses fichiers quittent le jar sans tiers.
+
+**Le développeur ajoute un style** : la roue, les touches et l'arbre suivent son nombre de styles (`Styles.NB`), rien à
+changer. Mais un style absent de `Style.java` est signalé (`!!`) et reste fermé dans le jar sans tiers, comme tout fichier
+d'animation ou de son inconnu. Pour l'ouvrir : vérifier d'où viennent ses fichiers, l'ajouter dans `Style.java` et dans
+`Tiers.java` (CombatPont), puis dans la ligne ci-dessus.
+
+**Réserver un style à un clan** n'est pas l'affaire de l'outil : c'est `styles-reserves` dans le `config.yml` du plugin.
+
+## Lire le résultat
+
+| Marque | Sens |
+|---|---|
+| `ok` | fait, ou « déjà corrigé par le développeur » après contrôle (repris dans `META-INF/reborn-combat-adaptateur.txt` du jar) |
+| `!!` | code changé, style ou fichier inconnu. À lire, n'empêche pas la sortie |
+| `XX` | le jar serait cassé ou à moitié relié : rien n'est écrit, code de sortie 1 |
+
+Un jar déjà passé par l'outil est seulement revérifié. Un jar qui porte déjà les noms Reborn garde ses noms ; s'il
+appelle lui-même `CombatService`, le branchement est sauté.
+
+## Étapes
+
+Une classe par étape (`Etape`), dans l'ordre de `Adapter.main` :
+
+| Étape | Rôle | Données |
+|---|---|---|
+| `Renommage` | paquet, classes, espaces, canal, clés enregistrées | `Noms.java` |
+| `TextesFr` | accents, tournures, commande, touches citées, pas de kanji | `accents.txt`, `phrases.txt` |
+| `DescripteursClient` | `fabric.mod.json`, langues | `Touches.java` |
+| `CorrectifsClient` | défauts du mod | |
+| `RoueDesStyles` | roue, touches et onglets de l'arbre : seulement les styles livrés et permis par le serveur | `Disponibles.java` |
+| `CorrectifsPlugin` | défauts du plugin | |
+| `TissagePont` | remplace les accès du moteur par `fr.reborn.combat.MoteurReborn` | module `minecraft/shinobi/CombatPont` |
+| `RefusTiers` | fait passer styles, coups, sons, commandes et PNJ par `ContenuTiers` | `Tiers.java` (CombatPont) |
+| `DescripteursPlugin` | `plugin.yml`, `config.yml` | `reglages.txt` |
+| `SansTiers` (option) | retire archives, téléchargement et styles fermés ; réécrit les animations du mod sans squelette | `styles.txt`, `Style.java`, `ClipsDeSecours.java` |
+| `ControleTiers` (option) | verrou : empreintes, mots interdits, archives, classes et animations absentes | |
+| `Verifications`, `Liens` | anciens noms, ressources, références | |
+
+Ajouter une étape : une classe qui implémente `Etape`, une ligne dans `Adapter.main` avant les vérifications.
+
+**Animations** : le mod en lit deux formes. Format direct (`os_*`) : des angles par os du joueur, gardé tel quel. Squelette Epic
+Fight (`auth/…`, `poing/…`, `jambes/…`) : l'outil les réécrit, car le squelette vient d'un mod tiers. Il reconnaît la forme en
+lisant le fichier, pas à son nom.
+
+Quand une vraie animation remplace une provisoire : ajouter le fichier, retirer sa ligne de `ClipsDeSecours.NOMS`.
+
+Livraisons passées sans alerte le 23/12/2026 : 1.29.0 / 2.42.0 et 1.32.0 / 2.45.0.
+
+Contexte, défauts corrigés et marche à suivre avec le développeur : `docs/technique/INTEGRATION_COMBAT.md`.

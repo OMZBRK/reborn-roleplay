@@ -1,0 +1,66 @@
+# Réglages du plugin de combat pour Reborn : clé | valeur | explication écrite au-dessus dans config.yml.
+# Valeur « = » : celle du plugin fourni. « retirer » : la clé disparaît. « titre » : commentaire d'une section.
+# L'ordre des lignes est l'ordre du fichier produit.
+contenu-tiers | false | Styles et coups dont les animations viennent d'Epic Fight ou de Nightfall (katana, griffes, tantō, chaînes, trois techniques des Poings), et tout style dont l'origine n'est pas encore vérifiée. false = refusés, et leurs sons remplacés : à laisser avec le mod « sans-tiers ». true = tous les styles, avec le mod complet.
+degats-base | 5.5 | Dégâts d'un coup de force 1, avant la stat Taïjutsu ou Kenjutsu. 5.5 donne le même nombre de coups par KO que les anciens M1 (11 en donnait deux fois moins).
+styles-reserves | titre | Styles de lignée : seulement pour les personnages de ces clans, sinon refusés et absents de la roue. Liste vide ([]) = ouvert à tous. Le staff (reborncombat.admin) passe outre.
+styles-reserves.shikotsumyaku | ["Kaguya"] | Les os du clan Kaguya.
+armure-ignoree | = | Part de l'armure ignorée (0.8 = 80 %).
+garde | titre | Garde (touche C ou clic droit). Elle ne coûte pas d'endurance Reborn, seulement sa propre barre.
+garde.toujours | = | Garder et parer reste possible étourdi, en plein coup ou de dos.
+garde.cout-par-coup | = | Barre perdue par coup bloqué (x1,6 pour un coup lourd) ; à 0 la garde casse.
+garde.regen-par-seconde | = | Barre rendue par seconde, après 1,5 s sans bloquer.
+garde.casse-etourdi | = | Étourdissement en ticks quand la garde casse.
+garde.cooldown-secondes | = | Attente entre deux gardes ; la tenir est illimité. En jeu : /combat cooldown garde <secondes>.
+parade-fenetre | = | Fenêtre de parade en ticks après l'appui sur la garde.
+cooldown-r | = | Coups lourds (R) : attente en ticks entre deux coups lourds. Ils traversent la garde, pas la parade.
+cooldown-r-sprint | = | Coup lourd en courant.
+cooldown-r-y | = | Coup lourd seul.
+cooldown-r-xy | = | Après un coup simple.
+cooldown-r-xxy | = | Après deux coups simples.
+cooldown-r-xxxy | = | Après trois coups simples.
+cooldown-black-flash | = | Black Flash (R à l'instant de l'impact) : attente en ticks.
+fenetre-black-flash | = | Ticks après l'impact pendant lesquels R le déclenche.
+energie | titre | Chakra : la réserve est celle du personnage (ShinobiCore), coûts en points comme les techniques Reborn.
+energie.cout-par-grade | titre | Coût des techniques de nature par rang. Pour une seule : ajouter son nom sous « cout ».
+energie.cout-par-grade.genin | 2000 | Comme une technique Reborn de rang C.
+energie.cout-par-grade.chunin | 5000 | Rang B.
+energie.cout-par-grade.jonin | 12000 | Rang A.
+energie.cout | titre | Techniques du style Poings, même proportion qu'à l'origine.
+energie.cout.div_poing | 4000 | Poing divergent.
+energie.cout.div_flux | 5000 | Flux divergent.
+energie.cout.div_rafale | 6000 | Rafale divergente.
+energie.cout.div_ultime | 10000 | Divergence absolue.
+energie.charge-par-seconde | retirer | la recharge est la méditation de Reborn (touche X tenue)
+energie.passive-par-seconde | retirer | la récupération passive est celle de Reborn (stat Contrôle)
+jutsu | titre | Techniques interrompues.
+jutsu.cooldown-interrompu-secondes | = | Un coup reçu pendant les signes annule la technique ; attente avant de la relancer. En jeu : /combat cooldown jutsu-interrompu <secondes>.
+divergent | titre | Poings divergents : une seconde frappe suit le poing.
+divergent.delai | = | Ticks entre le poing et la seconde frappe.
+divergent.degats | = | Part des dégâts du poing (Flux et Rafale).
+divergent.flux-duree | = | Durée du Flux en ticks.
+divergent.poing-degats | = | Part des dégâts du poing (Poing divergent).
+arbre | titre | Arbre de compétences, rangé par personnage. La maîtrise contre un joueur se gagne à sa mise à terre.
+arbre.points-depart | = | Points d'un nouveau personnage.
+arbre.xp-par-point | = | Maîtrise pour gagner un point.
+arbre.xp-kill-joueur | = | Maîtrise par joueur mis à terre.
+arbre.xp-kill-mob | = | Maîtrise par monstre tué.
+arbre.reset-libre | false | Remise à zéro réservée au staff, comme les stats Reborn (true = libre).
+arbre.tout-debloque | = | true = tout débloqué pour tous (essais).
+double-saut | titre | Double saut du mod. Refusé pendant un saut chargé et accroché à un mur.
+double-saut.cooldown-secondes | = | Attente entre deux doubles sauts. En jeu : /combat cooldown double-saut <secondes>.
+jauge-par-stack | 15.0 | Jauge du katana : dégâts à infliger pour une charge (moitié de l'origine, comme les dégâts).
+stacks-max | = | Charges au plus.
+blade-ticks-par-stack | = | Durée du mode coupe libre par charge, en ticks.
+zandatsu-coupes | = | Coupe finale : nombre de coupes qui l'ouvre…
+zandatsu-vie | = | …ou part de vie de la cible sous laquelle elle s'ouvre.
+fourreau-bonus-max | = | Bonus du sabre au fourreau, en % (10 % par seconde).
+passifs | = | Sans effet dans cette version du plugin : la chute reste réglée par ShinobiCore.
+pnj | titre | PNJ d'entraînement (/combat pnj). Ses coups ignorent les stats.
+pnj.vie | = | Points de vie : ceux d'un personnage neuf.
+pnj.degats | = | Multiplicateur de degats-base pour ses coups.
+pnj.resistance | = | Part des dégâts reçus annulée.
+pnj.parade | = | Chance de parer.
+pnj.esquive | = | Chance d'esquiver.
+pnj.feinte | = | Chance de feinter.
+keep-inventory | retirer | l'inventaire à la mort suit les règles de Reborn

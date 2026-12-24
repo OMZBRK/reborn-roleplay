@@ -1,0 +1,170 @@
+[
+  {
+    "prefix": "DistantHorizons-",
+    "file": "DistantHorizons-3.4.1-26.3-fabric-neoforge.jar",
+    "url": "https://cdn.modrinth.com/data/uCdwusMi/versions/IhoXrCRh/DistantHorizons-3.4.1-26.3-fabric-neoforge.jar",
+    "size": 29704393,
+    "sha256": "d53d355248431f5cf41233bb3b4cd955d3dd114d0f5ee39d5f9d16d50d2d225f",
+    "required": false
+  },
+  {
+    "prefix": "NoChatReports-",
+    "file": "NoChatReports-FABRIC-MC26.3-v2.21.3.jar",
+    "url": "https://cdn.modrinth.com/data/qQyHxfxd/versions/e3GIS0Ep/NoChatReports-FABRIC-MC26.3-v2.21.3.jar",
+    "size": 226791,
+    "sha256": "0f80630feb40d644b8fdef67be2fa56f3cf12ea53c0da356b5d931c8f2fe0355",
+    "required": false
+  },
+  {
+    "prefix": "PlayerAnimationLibMerged-",
+    "file": "PlayerAnimationLibMerged-1.3.1+mc.26.x.jar",
+    "url": "https://cdn.modrinth.com/data/ha1mEyJS/versions/akwsPdPB/PlayerAnimationLibMerged-1.3.1%2Bmc.26.x.jar",
+    "size": 1496932,
+    "sha256": "22cdff52da8655583c4e1b01cc645c7a5945b54c45f2d60c91b490ce509c9c0d",
+    "required": true
+  },
+  {
+    "prefix": "emotecraft-",
+    "file": "emotecraft-for-MC26.1-26.4-3.6.0-b.build.182.jar",
+    "url": "https://cdn.modrinth.com/data/pZ2wrerK/versions/T9OIqPwN/emotecraft-for-MC26.1-26.4-3.6.0-b.build.182.jar",
+    "size": 2351127,
+    "sha256": "32903265d8f91d5c21cf1b53a2a4c6472fbc869f142f70a579f386019e055773",
+    "required": true
+  },
+  {
+    "prefix": "entity_model_features-",
+    "file": "entity_model_features-3.3.17-26.3-fabric.jar",
+    "url": "https://cdn.modrinth.com/data/4I1XuqiY/versions/UUP6jAsn/entity_model_features-3.3.17-26.3-fabric.jar",
+    "size": 689581,
+    "sha256": "d4e78270aedaf20fe8756f43533f6c768f08de4b41b9be8d5855a75a3c191bbd",
+    "required": false
+  },
+  {
+    "prefix": "entity_texture_features-",
+    "file": "entity_texture_features-7.2.11-26.3-fabric.jar",
+    "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/Zr5HBjAL/entity_texture_features-7.2.11-26.3-fabric.jar",
+    "size": 830537,
+    "sha256": "ed840e36d6135f2d62dfbe19c3c68bd02287aef6805d19ed370bfd7636e54233",
+    "required": true
+  },
+  {
+    "prefix": "entityculling-fabric-",
+    "file": "entityculling-fabric-1.12.3-mc26.3.jar",
+    "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/GhNW7PQ9/entityculling-fabric-1.12.3-mc26.3.jar",
+    "size": 1525400,
+    "sha256": "dc282418f8204027b2b5e9ff803b392e45e8739c864c2928260708c731c5808f",
+    "required": true
+  },
+  {
+    "prefix": "fabric-api-",
+    "file": "fabric-api-0.170.0+26.3.jar",
+    "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/uim1dISX/fabric-api-0.170.0%2B26.3.jar",
+    "size": 1838256,
+    "sha256": "b09d2387498d66f1abaf68a88ad7d26e9f59d2a3eb75e6f7c4cd25b4972ce63b",
+    "required": true
+  },
+  {
+    "prefix": "fabric-language-kotlin-",
+    "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
+    "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
+    "size": 8344584,
+    "sha256": "d26682a52384a51f63d5e052e62d18629c4465edaa39a6d2d094046a3add277b",
+    "required": true
+  },
+  {
+    "prefix": "firstperson-fabric-",
+    "file": "firstperson-fabric-2.8.0-mc26.3.jar",
+    "url": "https://cdn.modrinth.com/data/H5XMjpHi/versions/habJ03jb/firstperson-fabric-2.8.0-mc26.3.jar",
+    "size": 1526690,
+    "sha256": "fd642b2ed6c1da7a410327920a18b56d7cb23a437331a2d736d35c52175aa123",
+    "required": false
+  },
+  {
+    "prefix": "iris-fabric-",
+    "file": "iris-fabric-1.12.3+mc26.3.jar",
+    "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/fvZhQOqk/iris-fabric-1.12.3%2Bmc26.3.jar",
+    "size": 3233440,
+    "sha256": "b05f37e8820296bdfcedd79951bc2ed47703289a9c6752d41ec2b533423b15b9",
+    "required": false
+  },
+  {
+    "prefix": "lithium-fabric-",
+    "file": "lithium-fabric-0.26.6+mc26.3.jar",
+    "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/W9og9eYF/lithium-fabric-0.26.6%2Bmc26.3.jar",
+    "size": 924614,
+    "sha256": "1105ac94bed633f32e5d79de00139dd2425dca322ba6da74550aceaa889695af",
+    "required": true
+  },
+  {
+    "prefix": "plasmovoice-fabric-",
+    "file": "plasmovoice-fabric-26.3-2.2.1.jar",
+    "url": "https://cdn.modrinth.com/data/1bZhdhsH/versions/NOltUk6J/plasmovoice-fabric-26.3-2.2.1.jar",
+    "size": 14397894,
+    "sha256": "ec82aad13cb46831a6d989769d61680ec7f22147590a67802f38dd337f790488",
+    "required": true
+  },
+  {
+    "prefix": "sodium-extra-fabric-",
+    "file": "sodium-extra-fabric-0.9.7+mc26.3.jar",
+    "url": "https://cdn.modrinth.com/data/PtjYWJkn/versions/x7dhlTg5/sodium-extra-fabric-0.9.7%2Bmc26.3.jar",
+    "size": 483057,
+    "sha256": "c36a08cc9a5b1cab3c0063236e422491c4948ecfd70694eebc504a456dc49488",
+    "required": true
+  },
+  {
+    "prefix": "sodium-fabric-",
+    "file": "sodium-fabric-0.9.4+mc26.3.jar",
+    "url": "https://cdn.modrinth.com/data/AANobbMI/versions/WpLMZKBh/sodium-fabric-0.9.4%2Bmc26.3.jar",
+    "size": 1918734,
+    "sha256": "eaabe835d00c45d27fecdaeb41f4a1d8b2152882619f8732b0f4a8c79667462f",
+    "required": true
+  },
+  {
+    "prefix": "yet_another_config_lib_v3-",
+    "file": "yet_another_config_lib_v3-3.9.12+26.3-fabric.jar",
+    "url": "https://cdn.modrinth.com/data/1eAoo2KR/versions/GAdyZJj9/yet_another_config_lib_v3-3.9.12%2B26.3-fabric.jar",
+    "size": 1127152,
+    "sha256": "58f92e6ba2aa8953ef173678f77fb75905f45c60896a9c71b22463baacdd7454",
+    "required": true
+  },
+  {
+    "prefix": "zoomify-",
+    "file": "zoomify-2.17.2+mc26.3-universal.jar",
+    "url": "https://cdn.modrinth.com/data/w7ThoJFB/versions/TmQ26dl5/zoomify-2.17.2%2Bmc26.3-universal.jar",
+    "size": 580221,
+    "sha256": "7e1fa1490c4d14cf7ad28ddbb903b20a0626dade11a16302b9e897b76f080436",
+    "required": false
+  },
+  {
+    "prefix": "skinlayers3d-fabric-",
+    "file": "skinlayers3d-fabric-1.12.0-mc26.3.jar",
+    "url": "https://cdn.modrinth.com/data/zV5r3pPn/versions/Dt9uLOmM/skinlayers3d-fabric-1.12.0-mc26.3.jar",
+    "size": 1892876,
+    "sha256": "7084beb1ee200ff3d1f276a92889983e94c05abda7ce58a44d19644d0c7ace8f",
+    "required": false
+  },
+  {
+    "prefix": "BendableCuboidsMerged-",
+    "file": "BendableCuboidsMerged-2.2.0+mc.26.x.jar",
+    "url": "https://cdn.modrinth.com/data/OI3FlFon/versions/GtmiJt0O/BendableCuboidsMerged-2.2.0%2Bmc.26.x.jar",
+    "size": 61390,
+    "sha256": "e462b0ce711169c20da570e2d5ade5e789933c6649e7e60dcbda21632d2052a8",
+    "required": true
+  },
+  {
+    "prefix": "Axiom",
+    "file": "Axiom-6.2.1-for-MC26.3.jar",
+    "url": "https://cdn.modrinth.com/data/N6n5dqoA/versions/B3UTri0l/Axiom-6.2.1-for-MC26.3.jar",
+    "size": 46092397,
+    "sha256": "28bc8cc3c2636ea1bc3043e4ed83526b6dd82c793a0694f3a715b55f12cd722b",
+    "required": false
+  },
+  {
+    "prefix": "ferritecore-",
+    "file": "ferritecore-9.0.0-fabric.jar",
+    "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar",
+    "size": 72677,
+    "sha256": "213966c72ed967acc7392beb28a866fba301ff56b9976c2e7801c2db7de6bf22",
+    "required": false
+  }
+]
