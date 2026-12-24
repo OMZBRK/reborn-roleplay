@@ -117,6 +117,8 @@ public final class Verrous {
     }
 
     public static boolean etourdi(UUID id) {
+        EtatServiceImpl e = svc();   // tous les étourdis : la mêlée de Reborn, le moteur de combat, l'onde au sol…
+        if (e != null && id != null) return e.calculer(id).controle() == com.reborn.shinobicore.api.etat.Controle.ETOURDI;
         StunService s = Bukkit.getServicesManager().load(StunService.class);
         return s != null && s.isStunned(id);
     }

@@ -10,6 +10,12 @@ public final class Suivi {
     public float chakraMax = 1f;
     /** Dernière technique de chakra partie : ses projectiles touchent après la fin du mouvement. */
     public String derniereTechnique;
+    /** Touche de recharge, et le personnage et le monde où la recharge en cours a commencé : ailleurs, elle s'arrête. */
+    public final Touche recharge = new Touche();
+    public final Place place = new Place();
+    public UUID rechargePerso, rechargeMonde;
+    /** Garde, style et geste annoncés à ShinobiCore. */
+    public boolean garde, style, geste;
     /** Style rangé en s'accrochant à un mur, rendu en le quittant ; 0 = aucun. */
     public int styleAuMur;
     /** Personnage pour lequel l'arbre, la couleur et les coûts ont été envoyés au mod. */

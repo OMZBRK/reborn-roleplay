@@ -150,6 +150,14 @@ public final class JutsuHotbarManager {
         }
     }
 
+    /** Un style vient d'être pris : le choix de sort se ferme et rend la barre d'objets. */
+    public void fermerEnStyle() {
+        for (UUID id : open.keySet().toArray(new UUID[0])) {
+            Player p = plugin.getServer().getPlayer(id);
+            if (p != null && com.reborn.shinobicore.api.CombatService.styleDe(p)) close(p, false);
+        }
+    }
+
     /** Drop the session WITHOUT touching the inventory — used by the
      *  death scrub, which rewrites the drop list instead. */
     public Session removeSessionRaw(Player p) {

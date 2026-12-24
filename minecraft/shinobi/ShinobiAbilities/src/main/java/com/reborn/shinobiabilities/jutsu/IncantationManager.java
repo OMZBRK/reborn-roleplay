@@ -6,6 +6,7 @@ import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
+import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -37,6 +38,10 @@ public final class IncantationManager {
 
     private record Cast(BukkitTask task, BossBar bar, String abilityId) {}
 
+    /** Métadonnée lue par ShinobiCore : l'heure (ms) avant laquelle ce lanceur ne recharge pas son chakra. */
+    private static final String META_LANCER = "reborn_lancer";
+    private static final long APRES_LANCER_MS = 600L;
+
     private final JavaPlugin plugin;
     private final Map<UUID, Cast> active = new HashMap<>();
 
@@ -46,6 +51,14 @@ public final class IncantationManager {
 
     public boolean isCasting(Player p) {
         return p != null && active.containsKey(p.getUniqueId());
+    }
+
+    /**
+     * Pas de recharge du chakra pendant {@code ms}, puis un court instant : sinon le coût d'une technique revient aussitôt.
+     * L'heure passée, la marque ne vaut plus rien ; il n'y a donc rien à retirer si l'incantation est coupée.
+     */
+    void sansRecharge(Player p, long ms) {
+        p.setMetadata(META_LANCER, new FixedMetadataValue(plugin, System.currentTimeMillis() + ms + APRES_LANCER_MS));
     }
 
     /**
@@ -82,6 +95,7 @@ public final class IncantationManager {
                 return;
             }
             int i = step[0];
+            sansRecharge(p, stepTicks * 50L);
 
             float pitch = steps == 1 ? 1.2f : 1.0f + 0.4f * i / (float) (steps - 1);
             p.playSound(p.getLocation(), type.incantationSound(), 0.7f, pitch);

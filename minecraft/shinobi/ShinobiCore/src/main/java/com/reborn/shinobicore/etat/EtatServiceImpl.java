@@ -378,6 +378,8 @@ public final class EtatServiceImpl implements EtatService {
             actives.put("mod.invisible", null);
             mods.add(new Modificateur("invisible", "Invisible", 1, 0, "staff", true));
         }
+        // Garde d'un style : le moteur de combat décide de ses gestes, elle n'est donc pas controle.GARDE (immobile).
+        if (p != null && plugin.combat() != null && plugin.combat().enGarde(p)) actives.put("mod.garde_style", null);
         if (plugin.porter() != null && plugin.porter().isCarrying(id)) {
             actives.put("mod.porteur", null);
             mods.add(new Modificateur("porteur", "Porte quelqu'un", 1, 0, "portage", true));

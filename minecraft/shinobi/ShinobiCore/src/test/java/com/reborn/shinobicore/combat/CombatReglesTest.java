@@ -3,6 +3,7 @@ package com.reborn.shinobicore.combat;
 import com.reborn.shinobicore.api.CombatService.Action;
 import com.reborn.shinobicore.api.CombatService.Issue;
 import com.reborn.shinobicore.api.etat.Capacite;
+import com.reborn.shinobicore.chakra.ChakraPool;
 import com.reborn.shinobicore.character.ChakraAffinity;
 import com.reborn.shinobicore.ko.injury.DamageOrigin;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,31 @@ class CombatReglesTest {
         assertFalse(CombatRegles.peutPayer(2000, 2000), "une réserve à zéro serait un KO d'épuisement");
         assertFalse(CombatRegles.peutPayer(10, 2000));
         assertTrue(CombatRegles.peutPayer(0, 0));
+    }
+
+    @Test
+    void laRechargeRendUnePartDeLaReserveParSeconde() {
+        assertEquals(304, CombatRegles.recharge(16000, 1000, 0, 0.38, 0.05, 1), 1e-9);
+        assertEquals(380, CombatRegles.recharge(16000, 1000, 0, 0.38, 0.05, 1.25), 1e-9, "thé vert");
+        assertEquals(100, CombatRegles.recharge(16000, 15900, 0, 0.38, 0.05, 1), 1e-9, "jamais plus que le plein");
+        assertEquals(0, CombatRegles.recharge(16000, 16000, 0, 0.38, 0.05, 1), 1e-9);
+        assertEquals(0, CombatRegles.recharge(16000, 0, 0, -1, 0.05, 1), 1e-9, "un réglage négatif ne vide rien");
+        assertEquals(0, CombatRegles.recharge(0, 0, 0, 0.38, 0.05, 1), 1e-9);
+    }
+
+    /** La dette se rembourse d'abord, puis la réserve se remplit, sans dépasser. */
+    @Test
+    void laRechargeRembourseLaDette() {
+        ChakraPool reserve = new ChakraPool(16000);
+        reserve.overdraw(16500);
+        int ticks = 0;
+        while (reserve.inDeficit() || reserve.current() < reserve.max()) {
+            reserve.regen(CombatRegles.recharge(reserve.max(), reserve.current(), reserve.debt(), 0.38, 0.05, 1));
+            assertTrue(!reserve.inDeficit() || reserve.current() == 0, "rien dans la réserve avant la fin de la dette");
+            assertTrue(++ticks < 100, "la recharge n'aboutit pas");
+        }
+        assertEquals(55, ticks, "16 500 points à 304 par tick");
+        assertEquals(16000, reserve.current(), 1e-9);
     }
 
     @Test

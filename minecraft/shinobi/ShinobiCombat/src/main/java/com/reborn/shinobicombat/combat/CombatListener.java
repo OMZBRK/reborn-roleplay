@@ -2,7 +2,9 @@ package com.reborn.shinobicombat.combat;
 
 import com.reborn.shinobicombat.net.CombatChannel;
 import com.reborn.shinobicore.api.CharacterService;
+import com.reborn.shinobicore.api.CombatService;
 import com.reborn.shinobicore.api.KoService;
+import com.reborn.shinobicore.combat.CombatServiceImpl;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
@@ -336,62 +338,86 @@ public final class CombatListener implements Listener, PluginMessageListener {
                 && blocking.contains(pvGuard.getUniqueId());
 
         // ---- PARADE TIMÉE (Sekiro) : garde démarrée dans la fenêtre → deflect ----
-        if (guarded) {
-            Long bs = blockStartMs.get(((Player) victim).getUniqueId());
-            if (bs != null && System.currentTimeMillis() - bs <= PARRY_WINDOW_MS) {
-                handleParry(attacker, (Player) victim, e);
-                CombatChannel.sendStamina(plugin, attacker, stamina.get(attacker.getUniqueId()), stamina.max(attacker.getUniqueId()));
-                return;
-            }
-        }
-
-        // ---- Finition (« pyramid ») : gros recul + petit stun + gros slow + particules ----
-        if (finisher) {
-            applyKnockback(attacker, victim, FINISHER_KB_H, FINISHER_KB_Y);
-            // étourdi (immobile total, 1 s) — sauf si la victime garde : la garde l'encaisse (réduction + endurance)
-            if (!guarded) applyHitstun(victim, FINISHER_HITSTUN_TICKS);
-            // Gros slow qui prend le relais APRÈS le stun (SLOWNESS ne s'empile pas :
-            // on programme le slow doux pour la fin du stun).
-            final LivingEntity fv = victim;
-            plugin.getServer().getScheduler().runTaskLater(plugin,
-                    () -> applyPotionSlow(fv, FINISHER_SLOW_TICKS, FINISHER_SLOW_AMP),
-                    FINISHER_HITSTUN_TICKS);
-            spawnImpactParticles(victim, true);
+        if (guarded && parade((Player) victim)) {
+            handleParry(attacker, (Player) victim, e);
+            CombatChannel.sendStamina(plugin, attacker, stamina.get(attacker.getUniqueId()), stamina.max(attacker.getUniqueId()));
+            return;
         }
 
         // ---- Garde (fenêtre de parade dépassée) : atténuation + drain, éventuel guard break ----
         double dealt = maybeBlock(victim, damage, e);
 
-        // ---- Coup NON gardé et non-finition : petit recul + slow léger à chaque coup ----
-        if (!guarded && !finisher) {
-            applyKnockback(attacker, victim, HIT_KB_H, HIT_KB_Y);
+        // Anim de coup (1/2/3/4) aux clients proches, attaquant inclus.
+        CombatChannel.sendAnim(plugin, nearbyPlayers(attacker),
+                attacker.getEntityId(), (byte) (index + 1));
+        // Stamina de l'attaquant.
+        CombatChannel.sendStamina(plugin, attacker, stamina.get(attacker.getUniqueId()), stamina.max(attacker.getUniqueId()));
+
+        coup = new CoupM1(e, attacker, victim, guarded, finisher, dealt, estKo(victim));
+    }
+
+    /** Un M1 au mur dont le sort n'est pas encore connu : la victime peut encore l'esquiver ou le parer avec son style. */
+    private record CoupM1(EntityDamageByEntityEvent e, Player attacker, LivingEntity victim, boolean guarded,
+                          boolean finisher, double dealt, boolean dejaKo) { }
+
+    private CoupM1 coup;
+
+    private boolean estKo(LivingEntity e) {
+        return ko != null && e instanceof Player p && ko.isKo(p.getUniqueId());
+    }
+
+    /**
+     * Ce que subit la victime (recul, étourdi, lenteur, bruit, chiffre) n'arrive que si le coup a porté : tous les
+     * autres ont décidé (parade ou esquive d'un style, duel). Le coup qui met KO est annulé, lui aussi a porté.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onMeleePorte(EntityDamageByEntityEvent e) {
+        CoupM1 c = coup;
+        if (c == null || c.e() != e) return;
+        coup = null;
+        LivingEntity victim = c.victim();
+        boolean tombe = !c.dejaKo() && estKo(victim);
+        if (e.isCancelled() && !tombe) return;
+
+        if (c.finisher()) {
+            // ---- Finition (« pyramid ») : gros recul + petit stun + gros slow + particules ----
+            applyKnockback(c.attacker(), victim, FINISHER_KB_H, FINISHER_KB_Y);
+            // étourdi (immobile total, 1 s) — sauf si la victime garde : la garde l'encaisse (réduction + endurance)
+            if (!c.guarded() && !tombe) applyHitstun(victim, FINISHER_HITSTUN_TICKS);
+            // Gros slow qui prend le relais APRÈS le stun (SLOWNESS ne s'empile pas :
+            // on programme le slow doux pour la fin du stun).
+            plugin.getServer().getScheduler().runTaskLater(plugin,
+                    () -> applyPotionSlow(victim, FINISHER_SLOW_TICKS, FINISHER_SLOW_AMP),
+                    FINISHER_HITSTUN_TICKS);
+            spawnImpactParticles(victim, true);
+        } else if (!c.guarded()) {
+            // ---- Coup NON gardé et non-finition : petit recul + slow léger à chaque coup ----
+            applyKnockback(c.attacker(), victim, HIT_KB_H, HIT_KB_Y);
             applyPotionSlow(victim, HIT_SLOW_TICKS, HIT_SLOW_AMP);
         }
 
         // Son d'impact — joué à la position de la victime pour les joueurs proches.
-        playHitSound(victim, guarded, finisher);
-
-        // Anim de coup (1/2/3/4) aux clients proches, attaquant inclus.
-        CombatChannel.sendAnim(plugin, nearbyPlayers(attacker),
-                attacker.getEntityId(), (byte) (index + 1));
+        playHitSound(victim, c.guarded(), c.finisher());
 
         // Damage indicator : attaquant + victime (si joueur) — reflète les dégâts réels.
-        CombatChannel.sendHit(plugin, attacker, victim.getEntityId(), dealt);
-        if (victim instanceof Player pv) {
-            CombatChannel.sendHit(plugin, pv, victim.getEntityId(), dealt);
-        }
-        // Stamina de l'attaquant.
-        CombatChannel.sendStamina(plugin, attacker, stamina.get(attacker.getUniqueId()), stamina.max(attacker.getUniqueId()));
+        CombatChannel.sendHit(plugin, c.attacker(), victim.getEntityId(), c.dealt());
+        if (victim instanceof Player pv) CombatChannel.sendHit(plugin, pv, victim.getEntityId(), c.dealt());
+    }
+
+    /** La garde de ce joueur vient-elle d'être levée (fenêtre {@link #PARRY_WINDOW_MS}) ? */
+    private boolean parade(Player victim) {
+        Long bs = blockStartMs.get(victim.getUniqueId());
+        return bs != null && System.currentTimeMillis() - bs <= PARRY_WINDOW_MS;
     }
 
     /**
      * Parade timée réussie : la victime a pressé la garde dans la fenêtre
-     * {@link #PARRY_WINDOW_MS}. Aucun dégât encaissé, l'attaquant est repoussé +
+     * {@link #PARRY_WINDOW_MS}. Coup annulé (ni dégât, ni recul du jeu), l'attaquant est repoussé +
      * stun (ouverture critique), son combo est brisé, et la victime récupère un peu
      * de stamina. Flash + son côté clients.
      */
     private void handleParry(Player attacker, Player victim, EntityDamageByEntityEvent e) {
-        e.setDamage(0.0);
+        e.setCancelled(true);
 
         // Repousse l'attaquant (à l'opposé de la victime) + stun.
         applyKnockback(victim, attacker, PARRY_ATTACKER_KB, 0.15);
@@ -464,6 +490,15 @@ public final class CombatListener implements Listener, PluginMessageListener {
                 && (attribution == null || attribution.isGenuineMelee(e))) {
             Material held = atk.getInventory().getItemInMainHand().getType();
             if (held.isAir() || isKenjutsuWeapon(held)) return; // déjà pris par onMelee → maybeBlock
+        }
+
+        // Coup d'un style de combat : la parade timée vaut aussi contre lui (une technique, elle, ne se pare pas).
+        if (e.getDamager() instanceof Player atk && parade(victim)) {
+            CombatService.Coup style = CombatServiceImpl.coupEnCours(atk);
+            if (style != null && style.technique() == null) {
+                handleParry(atk, victim, e);
+                return;
+            }
         }
 
         // Tout autre coup subi en garde (kenjutsu MS, katon, objet en main…) : la

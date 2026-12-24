@@ -120,6 +120,7 @@ public final class ShinobiCore extends JavaPlugin {
     private com.reborn.shinobicore.panel.PanelBridge panelBridge;
     private com.reborn.shinobicore.stats.StatsServiceImpl statsService;
     private com.reborn.shinobicore.stats.CastAttributionImpl castAttribution;
+    private com.reborn.shinobicore.combat.CombatServiceImpl combat;
     private com.reborn.shinobicore.stats.StatsChannel statsChannel;
     private com.reborn.shinobicore.fiche.ServiceLogStore serviceLogStore;
     private com.reborn.shinobicore.fiche.ServiceRecords serviceRecords;
@@ -834,7 +835,7 @@ public final class ShinobiCore extends JavaPlugin {
         services.register(com.reborn.shinobicore.api.CastAttribution.class,
                 castAttribution, this, org.bukkit.plugin.ServicePriority.Normal);
         // Porte unique d'un moteur de combat (RebornCombat) : droit d'agir, chakra, stats, KO.
-        var combat = new com.reborn.shinobicore.combat.CombatServiceImpl(this);
+        combat = new com.reborn.shinobicore.combat.CombatServiceImpl(this);
         getServer().getPluginManager().registerEvents(combat, this);
         services.register(com.reborn.shinobicore.api.CombatService.class,
                 combat, this, org.bukkit.plugin.ServicePriority.Normal);
@@ -1514,6 +1515,9 @@ public final class ShinobiCore extends JavaPlugin {
     /** Fenêtres d'attribution des dégâts (porte des dégâts, §6). */
     @com.reborn.shinobicore.api.Internal
     public com.reborn.shinobicore.stats.CastAttributionImpl castAttributionImpl() { return castAttribution; }
+
+    /** Porte du moteur de combat (null avant la fin du démarrage). */
+    public com.reborn.shinobicore.api.CombatService combat() { return combat; }
 
     /** Registre des modificateurs (ETATS_JOUEUR §4.4), ou null. */
     public com.reborn.shinobicore.modificateur.ModificateurRegistry modificateurs() {

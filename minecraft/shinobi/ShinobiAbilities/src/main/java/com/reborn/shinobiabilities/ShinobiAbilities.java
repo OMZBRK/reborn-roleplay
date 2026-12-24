@@ -270,6 +270,7 @@ public final class ShinobiAbilities extends JavaPlugin {
                                 || (core.mobility().zipline() != null
                                     && core.mobility().zipline().isTraveling(p.getUniqueId())))),
                 p -> minigame.isActive(p) || mobility.training().isRunning(p)), this);
+        Bukkit.getScheduler().runTaskTimer(this, hotbar::fermerEnStyle, 4L, 4L);
         pm.registerEvents(new MobilityListener(this, core, mobility, mobilityPaths,
                 p -> hotbar.isOpen(p),
                 p -> minigame.isActive(p)), this);

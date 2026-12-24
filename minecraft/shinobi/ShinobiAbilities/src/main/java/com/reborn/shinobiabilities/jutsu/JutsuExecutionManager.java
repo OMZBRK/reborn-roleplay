@@ -75,6 +75,7 @@ public final class JutsuExecutionManager {
 
     /** Arm swing (left click). Routes picker-fire or quick-cast. */
     public void onLeftClick(Player p) {
+        if (com.reborn.shinobicore.api.CombatService.styleDe(p)) return;   // ce clic est un coup du style
         if (hotbar.isOpen(p)) {
             int idx = hotbar.selectedBindingIndex(p);
             if (idx < 0) return;
@@ -334,6 +335,7 @@ public final class JutsuExecutionManager {
                     NamedTextColor.AQUA);
             return;
         }
+        incantation.sansRecharge(p, 0L);
         cooldowns.set(p.getUniqueId(), a.id(), effectiveCooldown(c, a));
         // Open the attribution window BEFORE the effect runs: MagicSpells,
         // MythicMobs (and ModelEngine through it) and internal effects all

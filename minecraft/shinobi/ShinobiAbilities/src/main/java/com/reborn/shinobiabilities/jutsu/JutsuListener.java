@@ -3,9 +3,12 @@ package com.reborn.shinobiabilities.jutsu;
 import com.reborn.shinobicore.technique.JutsuItemType;
 import com.reborn.shinobiabilities.CoreServices;
 import com.reborn.shinobicore.character.ShinobiCharacter;
+import com.reborn.shinobicore.api.CombatService;
 import com.reborn.shinobicore.api.event.CharacterSwitchEvent;
 import com.reborn.shinobicore.event.KoEnterEvent;
 import com.reborn.shinobicore.util.Players;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Sound;
 import org.bukkit.entity.EnderSignal;
 import org.bukkit.entity.Player;
@@ -102,6 +105,12 @@ public final class JutsuListener implements Listener {
         if (fKeyDeferred.test(p) || castBlocked.test(p)) return;
 
         event.setCancelled(true);
+
+        // Un style de combat est pris : ses touches passent avant le choix d'un sort.
+        if (CombatService.styleDe(p)) {
+            p.sendActionBar(Component.text("Range ton style pour choisir un sort.", NamedTextColor.GRAY));
+            return;
+        }
 
         ShinobiCharacter c = Players.activeOrWarn(core.characters(), p);
         if (c == null) return;

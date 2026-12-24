@@ -2,6 +2,7 @@ package com.reborn.shinobiabilities.mobility;
 
 import com.reborn.shinobiabilities.util.Keys;
 import com.reborn.shinobiabilities.CoreServices;
+import com.reborn.shinobicore.api.CombatService;
 import com.reborn.shinobicore.character.ShinobiCharacter;
 import com.reborn.shinobicore.util.Players;
 import com.reborn.shinobicore.util.Tps;
@@ -14,6 +15,7 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlotGroup;
+import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -39,6 +41,9 @@ public final class NarutoRun {
     private static final String KEY_NAME = "naruto_run_speed";
     /** Modificateur d'auto-step (monter une marche sans sauter) pendant la course. */
     private static final String KEY_STEP = "naruto_run_step";
+
+    /** Métadonnée posée pendant la course : pas de recharge du chakra en courant (lue par ShinobiCore). */
+    public static final String META_COURSE = "reborn_course";
 
     private final JavaPlugin plugin;
     private final CoreServices core;
@@ -96,9 +101,13 @@ public final class NarutoRun {
     }
 
     /** Verrou de ré-activation après une interruption (coup reçu) — empêche de
-     *  relancer la course instantanément. Config : {@code interrupt-lockout-ms}. */
-    private long interruptLockoutMs() {
-        return plugin.getConfig().getLong("mobility.naruto-run.interrupt-lockout-ms", 30_000L);
+     *  relancer la course instantanément. Bien plus court avec un style de combat
+     *  pris : on se bat, on ne fuit pas. Config : {@code interrupt-lockout-ms} et
+     *  {@code interrupt-lockout-style-ms}. */
+    private long interruptLockoutMs(Player p) {
+        return CombatService.styleDe(p)
+                ? plugin.getConfig().getLong("mobility.naruto-run.interrupt-lockout-style-ms", 5_000L)
+                : plugin.getConfig().getLong("mobility.naruto-run.interrupt-lockout-ms", 30_000L);
     }
 
     /** Bonus d'auto-step appliqué pendant la course : le shinobi gravit marches,
@@ -168,8 +177,8 @@ public final class NarutoRun {
         if (!enabled()) { syncToClient(p, false); return false; }
 
         // Verrou post-interruption : après un coup reçu, la course est bloquée
-        // pendant interrupt-lockout-ms pour éviter une relance instantanée.
-        long lockout = interruptLockoutMs();
+        // un moment pour éviter une relance instantanée.
+        long lockout = interruptLockoutMs(p);
         long sinceInterrupt = System.currentTimeMillis()
                 - lastInterruptMs.getOrDefault(p.getUniqueId(), 0L);
         if (sinceInterrupt < lockout) {
@@ -221,6 +230,7 @@ public final class NarutoRun {
 
         UUID id = p.getUniqueId();
         active.add(id);
+        p.setMetadata(META_COURSE, new FixedMetadataValue(plugin, true));
         double base = speedMultiplier();
         currentMult.put(id, base);
         rampAccumMs.put(id, 0L);
@@ -246,6 +256,7 @@ public final class NarutoRun {
         if (p == null) return;
         UUID id = p.getUniqueId();
         boolean was = active.remove(id);
+        if (was) p.removeMetadata(META_COURSE, plugin);
         currentMult.remove(id);
         rampAccumMs.remove(id);
         stoppedMs.remove(id);
@@ -260,7 +271,7 @@ public final class NarutoRun {
 
     /**
      * Interruption par un coup reçu : stoppe la course (avec feedback) et arme le
-     * verrou de relance ({@code mobility.naruto-run.interrupt-lockout-ms}). Le
+     * verrou de relance ({@link #interruptLockoutMs}). Le
      * {@link #stop} qui suit pousse l'état au client, donc le mod sort du mode
      * course tout seul — c'est ce qui rend « le retrait du mode à chaque coup »
      * visible côté joueur et pas seulement côté serveur.

@@ -15,7 +15,8 @@
 mode: dev
 
 chakra:
-  # Chakra does NOT regenerate passively. Use /meditation to regenerate.
+  # Chakra does NOT regenerate passively. Two ways back: the recharge key
+  # (fast, combat.recharge-par-seconde) and /meditation (slow, at rest).
   auto-regen: false
   # Live chakra value shown in the vanilla XP bar as a percentage of max.
   display-as-xp: true
@@ -139,8 +140,9 @@ combat:
   technique-lettre-chakra: A
   # Dégâts des techniques du moteur × ce facteur : les coups ont été ramenés à l'échelle des M1, pas les techniques.
   technique-facteur: 2.0
-  # Tenir la touche de recharge ouvre la méditation, la relâcher la ferme.
-  recharge-tenue: true
+  # Recharge du chakra, touche maintenue : part de la réserve rendue par seconde (0.38 = pleine en 2,6 s).
+  # Avec ou sans style ; immobile, un coup reçu la coupe. La nourriture qui aide la méditation l'accélère aussi.
+  recharge-par-seconde: 0.38
   # true = un joueur en créatif peut frapper et lancer (essais seulement).
   creatif: false
 

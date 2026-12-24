@@ -83,6 +83,9 @@ mobility:
     # Taking a hit ALWAYS cancels the run; this is how long before it can be
     # re-armed (the action bar shows the remaining seconds). 0 = no lockout.
     interrupt-lockout-ms: 30000
+    # The same lockout while a combat style is drawn: shorter, so the run stays
+    # usable in a fight.
+    interrupt-lockout-style-ms: 5000
     chakra-cost-per-second: 3.0
     min-chakra-to-start: 5.0
     # Sneak-TAP toggles the run: press+release faster than this.

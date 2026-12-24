@@ -168,7 +168,11 @@ public final class FloorShockwave {
                 if (e instanceof Player vp && etats.etat(vp).ko()) continue;
             } else if (com.reborn.shinobicore.etat.Verrous.horsCible(e)
                     || com.reborn.shinobicore.etat.Verrous.ko(e.getUniqueId())) continue;
+            // Esquivée, parée ou refusée : ni poussée, ni étourdi, ni cécité.
+            double avant = le.getHealth() + le.getAbsorptionAmount();
+            le.setNoDamageTicks(0);
             le.damage(damage, p);
+            if (le.getHealth() + le.getAbsorptionAmount() >= avant) continue;
             Vector away = le.getLocation().toVector().subtract(p.getLocation().toVector());
             away.setY(0);
             if (away.lengthSquared() < 0.01) away = new Vector(0.4, 0, 0.4);

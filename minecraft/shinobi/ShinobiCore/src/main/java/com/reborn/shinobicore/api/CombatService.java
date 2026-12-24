@@ -14,7 +14,8 @@ import java.util.function.DoubleConsumer;
  *
  * <ol>
  *   <li>avant une action : {@link #refus} (droit d'agir), {@link #refusNature} (affinité) ;</li>
- *   <li>pour une technique : {@link #chakra}, {@link #cout}, {@link #payer} — une seule réserve, celle du personnage ;</li>
+ *   <li>pour une technique : {@link #chakra}, {@link #cout}, {@link #payer} — une seule réserve, celle du personnage,
+ *       que la touche de recharge remplit par {@link #regenerer} ;</li>
  *   <li>pour un coup : {@link #porter}, <b>seul chemin</b> des dégâts : stats, attribution, défenses, duel, KO.</li>
  * </ol>
  *
@@ -79,9 +80,11 @@ public interface CombatService {
     /* ------------------------------------------------------------------ droit d'agir */
 
     /**
-     * Pourquoi ce joueur ne peut pas agir : null = il peut ; chaîne vide = refus sans message (accroché à un mur) ;
-     * sinon une phrase courte prête à afficher (« Tu es à terre. »). Couvre KO, mort, douleur, ATA, porté, ligoté,
-     * menotté, étourdi, cinématique, douane, création, sélection, mode staff, construction, créatif, spectateur…
+     * Pourquoi ce joueur ne peut pas agir : null = il peut ; chaîne vide = refus sans message (accroché à un mur, ou
+     * recharge pendant la course de chakra ou une technique) ; sinon une phrase courte prête à afficher (« Tu es à
+     * terre. »). Couvre KO, mort, douleur, ATA, porté, ligoté, menotté, étourdi, cinématique, douane, création, sélection,
+     * mode staff, construction, créatif, spectateur… La recharge est aussi refusée pendant une action tenue : soin, prise
+     * à la gorge, portage, fouille, sceau, méditation.
      */
     String refus(Player p, Action action);
 
@@ -113,10 +116,14 @@ public interface CombatService {
     boolean payer(Player p, double base);
 
     /**
-     * La touche de recharge est tenue ({@code true}) ou relâchée ({@code false}) : ouvre ou ferme la recharge de Reborn
-     * (la méditation). Un moteur de combat n'ajoute <b>jamais</b> de chakra lui-même.
+     * Rend le chakra de {@code secondes} de recharge maintenue : le moteur dit combien de temps, Reborn décide de la
+     * quantité ({@code combat.recharge-par-seconde}, nourriture comprise), rembourse d'abord une dette d'épuisement et
+     * s'arrête à la réserve pleine. Un moteur de combat n'ajoute <b>jamais</b> de chakra lui-même. À appeler à chaque
+     * tick : le droit de recharger ({@link Action#RECHARGE}) est revérifié à chaque fois.
+     *
+     * @return les points rendus, dette remboursée comprise ; 0 si c'est refusé ou si la réserve est déjà pleine
      */
-    boolean recharger(Player p, boolean tenue);
+    double regenerer(Player p, double secondes);
 
     /* ------------------------------------------------------------------ dégâts */
 
@@ -147,6 +154,30 @@ public interface CombatService {
 
     /** L'étourdi du moteur est levé avant l'heure. Ne touche pas un étourdi posé par un autre système. */
     void finEtourdi(Player p);
+
+    /** Le moteur de combat lève ou baisse la garde de ce joueur : les autres systèmes ne voient que ce qu'il annonce ici. */
+    void garde(Player p, boolean levee);
+
+    /** En garde dans le moteur de combat (la garde du mur est celle de ShinobiCombat). */
+    boolean enGarde(Player p);
+
+    /**
+     * Le moteur de combat dit où en est ce joueur : un style pris ou non, un geste (coup, technique, esquive) en cours ou
+     * non. Les autres systèmes laissent alors leurs touches et leurs sauts au style.
+     */
+    void geste(Player p, boolean enStyle, boolean enGeste);
+
+    /** Un style de combat est pris. */
+    boolean enStyle(Player p);
+
+    /** {@link #enStyle}, ou faux si aucun moteur de combat ne tourne. */
+    static boolean styleDe(Player p) {
+        CombatService s = get();
+        return s != null && s.enStyle(p);
+    }
+
+    /** Un coup, une technique ou une esquive du style est en cours. */
+    boolean enGeste(Player p);
 
     /* ------------------------------------------------------------------ personnage */
 

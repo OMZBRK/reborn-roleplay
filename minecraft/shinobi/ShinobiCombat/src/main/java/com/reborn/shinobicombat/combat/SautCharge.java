@@ -4,6 +4,7 @@ import com.reborn.shinobicombat.net.CombatChannel;
 import com.reborn.shinobicombat.saut.SautChargeLoi;
 import com.reborn.shinobicombat.saut.SautChargeLoi.Regles;
 import com.reborn.shinobicore.api.CharacterService;
+import com.reborn.shinobicore.api.CombatService;
 import com.reborn.shinobicore.api.KoService;
 import com.reborn.shinobicore.api.ResourcePool;
 import com.reborn.shinobicore.api.ResourceService;
@@ -348,8 +349,12 @@ public final class SautCharge implements Listener {
         UUID id = p.getUniqueId();
         if (characters.getActive(id) == null) return CombatChannel.SAUT_R_PERSO;
         if (ko != null && ko.isKo(id)) return CombatChannel.SAUT_R_KO;
-        if (combat.isGuarding(id)) return CombatChannel.SAUT_R_GARDE;
+        CombatService armes = CombatService.get();   // la garde d'un style ; la nôtre ne sert plus qu'au mur
+        if (combat.isGuarding(id) || armes != null && armes.enGarde(p)) return CombatChannel.SAUT_R_GARDE;
         if (combat.isStunned(id) || combat.sautRefuse(id)) return CombatChannel.SAUT_R_ETAT;
+        // On ne part pas au milieu d'un coup ou d'une esquive. À la relâche seulement : au début, un geste qui finit
+        // chez le joueur ne l'est pas encore ici.
+        if (!auDebut && armes != null && armes.enGeste(p)) return CombatChannel.SAUT_R_ETAT;
         if (combat.surchargeSaut(id)) return CombatChannel.SAUT_R_SURCHARGE;
         if (surEau(p)) return CombatChannel.SAUT_R_EAU;
         if (bonds.containsKey(id)) return CombatChannel.SAUT_R_SOL;

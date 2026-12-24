@@ -1,5 +1,8 @@
 package fr.reborn.combat;
 
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
@@ -13,6 +16,13 @@ final class Combat {
     void setStyle(Player p, int style, boolean son) { }
     void lowerGuard(LivingEntity e, PState s) { }
     void closeBlade(Player p, PState s, boolean fin) { }
+    void anim(LivingEntity e, String clip, float vitesse, float libreA, float lacet, boolean deplacement) { }
+    /* Privés dans le moteur, ouverts par l'adaptateur (TissagePont.recharge). */
+    NamespacedKey kChargeSpeed, kChargeJump;
+    static void addMod(LivingEntity e, Attribute a, NamespacedKey cle, double montant) { }
+    static void vfxEnergie(String modele, Location l, float lacet, float tangage, float roulis, float taille, LivingEntity e) { }
+    void stopCharge(LivingEntity e, PState s, boolean couperAnim) { }
+    void sendState(Player p, PState s, boolean style) { }
     /** Le corps d'origine de {@code damage}, renommé par l'adaptateur. */
     boolean degatsMoteur(LivingEntity p, LivingEntity t, float montant) { return false; }
 }

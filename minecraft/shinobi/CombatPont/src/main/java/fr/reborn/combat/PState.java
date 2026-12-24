@@ -11,7 +11,8 @@ final class PState {
     int moveTick;
     String bufferedInput, pendingY;
     boolean yHeld, guarding, guardHeld, blade, charging;
-    long dodgeUntil;
+    long dodgeUntil, chargePause;
+    int chargeTicks;
     float energie;
     boolean busy() { return false; }
 }

@@ -2,6 +2,7 @@ package com.reborn.shinobiabilities.mobility;
 
 import com.destroystokyo.paper.event.player.PlayerJumpEvent;
 import com.reborn.shinobiabilities.CoreServices;
+import com.reborn.shinobicore.api.CombatService;
 import com.reborn.shinobicore.util.Tps;
 import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
@@ -270,10 +271,10 @@ public final class MobilityPathTwoModule implements Listener {
         if (onGround) {
             djUsed.remove(id);
             if (p.getAllowFlight()) p.setAllowFlight(false);
-        } else if (!run && !djUsed.contains(id) && !p.getAllowFlight()) {
+        } else if (run || CombatService.styleDe(p)) {   // en style, Espace en l'air est le double saut du style
+            if (p.getAllowFlight()) p.setAllowFlight(false);
+        } else if (!djUsed.contains(id) && !p.getAllowFlight()) {
             p.setAllowFlight(true);
-        } else if (run && p.getAllowFlight()) {
-            p.setAllowFlight(false);
         }
 
         // --- air / ground state (one coherent resolution per tick) ---
@@ -593,7 +594,7 @@ public final class MobilityPathTwoModule implements Listener {
         p.setFlying(false);
         UUID id = p.getUniqueId();
         if (enBond(p)) { p.setAllowFlight(false); return; }    // saut chargé en vol : pas de bond par-dessus
-        if (running(p)) { p.setAllowFlight(false); return; }   // run ON → single-space leap, not this
+        if (running(p) || CombatService.styleDe(p)) { p.setAllowFlight(false); return; }   // run ON → single-space leap, not this
         if (djUsed.contains(id)) { p.setAllowFlight(false); return; }
         djUsed.add(id);
         // Stronger than the running leap (no speed/jump attributes backing it) and

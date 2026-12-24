@@ -240,6 +240,10 @@ lignes:
     vitesse: 0
     saut: 0
 
+  mod.garde_style:               # garde d'un style de combat (RebornCombat) : pas, coups et techniques restent les siens
+    raison: "En garde."
+    refuse: [RAMASSER, PORTER, EXECUTER]
+
   mod.porteur:                   # porte quelqu'un sur les épaules
     raison: "Tu portes quelqu'un."
     refuse: [SPRINTER, MOBILITE, PORTER, EXECUTER, CHANGER_PERSO, TELEPORTE_PAR_COMMANDE, DUEL]

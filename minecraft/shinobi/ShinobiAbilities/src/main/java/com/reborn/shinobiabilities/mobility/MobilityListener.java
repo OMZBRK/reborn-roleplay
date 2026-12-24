@@ -2,6 +2,7 @@ package com.reborn.shinobiabilities.mobility;
 
 import com.reborn.shinobiabilities.CoreServices;
 import com.reborn.shinobicore.character.ShinobiCharacter;
+import com.reborn.shinobicore.api.CombatService;
 import com.reborn.shinobicore.api.event.CharacterSwitchEvent;
 import com.reborn.shinobicore.event.KoEnterEvent;
 import com.reborn.shinobicore.util.Players;
@@ -190,6 +191,8 @@ public final class MobilityListener implements Listener {
                 && !coreSessionActive(p)
                 && !mobility.climb().isClinging(p)
                 && !mobility.shockwave().isSlamming(p)
+                // En style, Espace en l'air est son double saut : le nôtre partait en plus, sur le même appui.
+                && !CombatService.styleDe(p)
                 // Rasengan - only arm when a jump could actually fire, so a stray
                 // space in mid-air stays vanilla (no brake) instead of toggling.
                 && (mobility.doubleJump().couldFire(p, c)
@@ -272,7 +275,7 @@ public final class MobilityListener implements Listener {
 
         // A grapple swing / zipline ride owns the velocity — swallow the
         // toggle without touching motion (no DJ, no zeroing).
-        if (coreSessionActive(p)) {
+        if (coreSessionActive(p) || CombatService.styleDe(p)) {
             p.setAllowFlight(false);
             return;
         }
@@ -350,13 +353,14 @@ public final class MobilityListener implements Listener {
 
     /** Un coup reçu d'une entité / d'un joueur interrompt la Course de chakra
      *  (et arme un court verrou de relance). MONITOR + ignoreCancelled : on
-     *  n'agit que sur un dégât réellement appliqué, sans le modifier. */
+     *  n'agit que sur un dégât réellement appliqué, sans le modifier. Retomber
+     *  d'un saut n'est pas un coup : la course continue. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamageInterruptRun(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player p)) return;
+        if (event.getCause() == EntityDamageEvent.DamageCause.FALL) return;
         if (mobility.narutoRun().isActive(p)) {
-            // Tout dégât réellement appliqué coupe la course + arme le verrou 30 s
-            // (la chute annulée pour les joueurs sol n'arrive pas ici : ignoreCancelled).
+            // Tout autre dégât réellement appliqué coupe la course + arme le verrou (30 s, 5 s en style).
             mobility.narutoRun().interrupt(p);
         }
     }
@@ -419,6 +423,12 @@ public final class MobilityListener implements Listener {
         if (mobility.trails().tryStartRide(p)) {
             event.setCancelled(true);
         }
+    }
+
+    /** Un style pris, les mains ne s'échangent pas : l'arme affichée n'est pas un objet. Après la chaîne de F. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onSwapEnStyle(PlayerSwapHandItemsEvent event) {
+        if (CombatService.styleDe(event.getPlayer())) event.setCancelled(true);
     }
 
     /* ------------------------------------------------------------ lifecycle */

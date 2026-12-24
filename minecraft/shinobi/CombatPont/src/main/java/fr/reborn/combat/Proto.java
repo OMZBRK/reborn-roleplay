@@ -10,4 +10,5 @@ public final class Proto {
     static void broadcast(Location l, byte[] message) { }
     static byte[] couleur(int entite, int couleur) { return null; }
     static byte[] stop(int entite) { return null; }
+    static byte[] aura(int entite, int ticks, int niveau, int couleur) { return null; }
 }

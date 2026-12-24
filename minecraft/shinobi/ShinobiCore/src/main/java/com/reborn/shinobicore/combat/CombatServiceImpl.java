@@ -9,6 +9,7 @@ import com.reborn.shinobicore.api.etat.Couche;
 import com.reborn.shinobicore.api.etat.Resultat;
 import com.reborn.shinobicore.api.etat.Source;
 import com.reborn.shinobicore.api.etat.Verdict;
+import com.reborn.shinobicore.chakra.ChakraPool;
 import com.reborn.shinobicore.character.ChakraAffinity;
 import com.reborn.shinobicore.character.ShinobiCharacter;
 import com.reborn.shinobicore.ko.injury.DamageOrigin;
@@ -23,6 +24,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.metadata.MetadataValue;
 
 import java.util.HashSet;
 import java.util.Map;
@@ -44,12 +46,18 @@ public final class CombatServiceImpl implements CombatService, Listener {
     private static final Source MOTEUR = Source.systeme("combat");
     /** Marqueurs posés par ShinobiAbilities (marche sur les murs, puis bond de mur à mur). */
     private static final String MUR = "reborn_mur", MUR_BOND = "reborn_mur_bond";
+    /** Posé par ShinobiAbilities pendant la course de chakra. */
+    private static final String COURSE = "reborn_course";
+    /** Posés par ShinobiAbilities : sceau de contention tenu ; heure (ms) avant laquelle une technique interdit la recharge. */
+    private static final String SCEAU = "reborn_sceau", LANCER = "reborn_lancer";
 
     private static Coup enCours;
 
     private final ShinobiCore plugin;
-    /** Méditation ouverte par la touche de recharge : relâcher la ferme (pas celle ouverte par la commande). */
-    private final Set<UUID> rechargeTenue = new HashSet<>();
+    /** Joueurs dont le moteur de combat tient la garde levée. */
+    private final Set<UUID> gardes = new HashSet<>();
+    /** Joueurs qui ont pris un style, et parmi eux ceux dont un geste est en cours. */
+    private final Set<UUID> styles = new HashSet<>(), gestes = new HashSet<>();
 
     public CombatServiceImpl(ShinobiCore plugin) { this.plugin = plugin; }
 
@@ -79,7 +87,12 @@ public final class CombatServiceImpl implements CombatService, Listener {
         if (gm == GameMode.SPECTATOR) return "Pas en mode spectateur.";
         if (gm == GameMode.CREATIVE && !plugin.getConfig().getBoolean("combat.creatif", false)) return "Pas en mode créatif.";
         if (plugin.ligoter() != null && plugin.ligoter().mode(p.getUniqueId()) != null) return "Tu es ligoté.";
-        if (action != Action.RECHARGE && auMur(p)) return "";
+        if (auMur(p)) return "";
+        if (action == Action.RECHARGE) {
+            if (p.hasMetadata(COURSE) || lance(p)) return "";
+            String tenue = actionTenue(p);
+            if (tenue != null) return tenue;
+        }
         var etats = plugin.etats();
         if (etats == null) return plugin.ko() != null && plugin.ko().isKo(p.getUniqueId()) ? "Tu es à terre." : null;
         Verdict v = etats.verifier(p.getUniqueId(), CombatRegles.capacite(action), null);
@@ -91,6 +104,26 @@ public final class CombatServiceImpl implements CombatService, Listener {
             return etats.verifier(p.getUniqueId(), Capacite.DEGAINER, null).refus();
         }
         return v.raison() == null ? "" : v.raison();
+    }
+
+    /**
+     * Ce que ce joueur tient déjà, ou null. Recharger en même temps rendrait gratuit ce qui se paie en chakra. Vérifié ici
+     * et pas dans etats.yml : un serveur déjà installé garde ses anciennes lignes.
+     */
+    private String actionTenue(Player p) {
+        UUID id = p.getUniqueId();
+        if (plugin.meditation() != null && plugin.meditation().isMeditating(id)) return "Tu médites déjà.";
+        if (plugin.palm() != null && plugin.palm().isHealing(id)) return "Tu soignes quelqu'un.";
+        if (plugin.corps() != null && plugin.corps().isHolding(id)) return "Tu tiens quelqu'un.";
+        if (plugin.porter() != null && plugin.porter().isCarrying(id)) return "Tu portes quelqu'un.";
+        if (plugin.monnaie() != null && plugin.monnaie().fouille().enCours(id)) return "Tu fouilles quelqu'un.";
+        return p.hasMetadata(SCEAU) ? "Tu maintiens un sceau." : null;
+    }
+
+    /** Une technique de Reborn s'incante ou vient de partir : son coût ne doit pas revenir aussitôt. */
+    private static boolean lance(Player p) {
+        for (MetadataValue m : p.getMetadata(LANCER)) if (System.currentTimeMillis() < m.asLong()) return true;
+        return false;
     }
 
     @Override
@@ -146,19 +179,15 @@ public final class CombatServiceImpl implements CombatService, Listener {
     }
 
     @Override
-    public boolean recharger(Player p, boolean tenue) {
-        var med = plugin.meditation();
-        if (p == null || med == null) return false;
-        UUID id = p.getUniqueId();
-        if (tenue) {
-            if (med.isMeditating(id)) return true;
-            if (!plugin.getConfig().getBoolean("combat.recharge-tenue", true) || refus(p, Action.RECHARGE) != null) return false;
-            if (!med.start(p)) return false;
-            rechargeTenue.add(id);
-            return true;
-        }
-        if (rechargeTenue.remove(id) && med.isMeditating(id)) med.stop(p, null);
-        return false;
+    public double regenerer(Player p, double secondes) {
+        if (refus(p, Action.RECHARGE) != null) return 0;
+        ChakraPool reserve = perso(p).chakra();
+        // Même effet de nourriture que la méditation (thé vert).
+        double facteur = plugin.modificateurs() == null ? 1 : plugin.modificateurs().multiplicateur(p.getUniqueId(), "meditation");
+        double rendu = CombatRegles.recharge(reserve.max(), reserve.current(), reserve.debt(),
+                plugin.getConfig().getDouble("combat.recharge-par-seconde", 0.38), secondes, facteur);
+        reserve.regen(rendu);
+        return rendu;
     }
 
     /* ------------------------------------------------------------------ dégâts */
@@ -228,6 +257,31 @@ public final class CombatServiceImpl implements CombatService, Listener {
         if (etourdiParLeMoteur(p)) plugin.etats().transition(p, Couche.CONTROLE, "-ETOURDI", MOTEUR, null);
     }
 
+    /* ------------------------------------------------------------------ garde, style et geste */
+
+    @Override
+    public void garde(Player p, boolean levee) { noter(gardes, p, levee); }
+
+    @Override
+    public boolean enGarde(Player p) { return p != null && gardes.contains(p.getUniqueId()); }
+
+    @Override
+    public void geste(Player p, boolean enStyle, boolean enGeste) {
+        noter(styles, p, enStyle);
+        noter(gestes, p, enGeste);
+    }
+
+    @Override
+    public boolean enStyle(Player p) { return p != null && styles.contains(p.getUniqueId()); }
+
+    @Override
+    public boolean enGeste(Player p) { return p != null && gestes.contains(p.getUniqueId()); }
+
+    private static void noter(Set<UUID> qui, Player p, boolean oui) {
+        if (oui) qui.add(p.getUniqueId());
+        else qui.remove(p.getUniqueId());
+    }
+
     /* ------------------------------------------------------------------ personnage */
 
     @Override
@@ -243,5 +297,8 @@ public final class CombatServiceImpl implements CombatService, Listener {
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onQuit(PlayerQuitEvent ev) { rechargeTenue.remove(ev.getPlayer().getUniqueId()); }
+    public void onQuit(PlayerQuitEvent ev) {
+        garde(ev.getPlayer(), false);
+        geste(ev.getPlayer(), false, false);
+    }
 }

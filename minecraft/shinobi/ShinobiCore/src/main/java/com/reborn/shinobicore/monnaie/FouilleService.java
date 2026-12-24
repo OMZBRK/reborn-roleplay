@@ -90,6 +90,9 @@ public final class FouilleService implements Listener {
 
     private InventoryManager inv() { return plugin.rpInventory(); }
 
+    /** Ce joueur fouille quelqu'un : pendant l'attente, puis sacoche ouverte. */
+    public boolean enCours(UUID voleur) { return fouilles.containsKey(voleur); }
+
     /* ================================================================ début */
 
     /** {@code /corps fouiller <joueur>} : la cible est un joueur à terre, inconscient ou en scène de mort. */

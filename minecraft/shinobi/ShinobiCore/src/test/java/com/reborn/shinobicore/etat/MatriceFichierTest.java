@@ -56,6 +56,13 @@ class MatriceFichierTest {
     }
 
     @Test
+    void laGardeDUnStyleLaisseLeMoteurAgir() {
+        Capacites c = matrice.calculer(Vital.VALIDE, "mod.garde_style");
+        for (Action a : Action.values()) assertTrue(c.peut(CombatRegles.capacite(a)), a.name());
+        for (Capacite cap : new Capacite[] {Capacite.RAMASSER, Capacite.PORTER, Capacite.EXECUTER}) assertFalse(c.peut(cap), cap.name());
+    }
+
+    @Test
     void unePersonneHorsDeCombatNeFaitRien() {
         interdit(Vital.A_TERRE, "vital.A_TERRE", Action.values());
         interdit(Vital.INCONSCIENT, "vital.INCONSCIENT", Action.values());

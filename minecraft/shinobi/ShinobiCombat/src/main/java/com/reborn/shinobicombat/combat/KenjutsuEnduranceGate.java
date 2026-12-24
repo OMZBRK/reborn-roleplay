@@ -90,7 +90,9 @@ public final class KenjutsuEnduranceGate implements Listener {
 
             // EN PARADE ON NE LANCE PAS DE JUTSU : tant que le lanceur garde (touche C),
             // on annule TOUT sort. La parade = uniquement bloquer, pas attaquer.
-            if (combat.isGuarding(p.getUniqueId())) {
+            // La garde d'un style de combat compte comme la nôtre.
+            com.reborn.shinobicore.api.CombatService armes = com.reborn.shinobicore.api.CombatService.get();
+            if (combat.isGuarding(p.getUniqueId()) || armes != null && armes.enGarde(p)) {
                 mSetCancelled.invoke(event, true);
                 return;
             }

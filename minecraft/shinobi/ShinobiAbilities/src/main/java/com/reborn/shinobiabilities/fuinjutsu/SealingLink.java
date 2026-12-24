@@ -23,6 +23,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
@@ -49,6 +50,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class SealingLink implements Listener {
 
     private static final String COOLDOWN_ID = "fuinjutsu_seal";
+    /** Métadonnée posée tant que le lien tient : pas de recharge du chakra (lue par ShinobiCore). */
+    private static final String META_SCEAU = "reborn_sceau";
 
     private record Session(UUID casterId, UUID targetId, BukkitTask task) {}
 
@@ -202,6 +205,7 @@ public final class SealingLink implements Listener {
 
         byCaster.put(caster.getUniqueId(),
                 new Session(caster.getUniqueId(), target.getUniqueId(), task));
+        caster.setMetadata(META_SCEAU, new FixedMetadataValue(plugin, true));
     }
 
     /* ------------------------------------------------------------- visuals */
@@ -228,6 +232,7 @@ public final class SealingLink implements Listener {
         Session s = byCaster.remove(caster.getUniqueId());
         if (s == null) return;
         s.task().cancel();
+        caster.removeMetadata(META_SCEAU, plugin);
         if (reason != null && caster.isOnline()) {
             caster.sendMessage(Component.text(reason, NamedTextColor.RED));
             caster.playSound(caster.getLocation(),
@@ -238,6 +243,7 @@ public final class SealingLink implements Listener {
     private void end(Player caster, boolean success, Player target) {
         Session s = byCaster.remove(caster.getUniqueId());
         if (s != null) s.task().cancel();
+        caster.removeMetadata(META_SCEAU, plugin);
         if (success && caster.isOnline()) {
             caster.sendMessage(Component.text(
                     "Le sceau se referme — le démon est contenu.",

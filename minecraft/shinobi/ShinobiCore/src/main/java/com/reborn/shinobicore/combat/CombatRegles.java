@@ -45,6 +45,16 @@ public final class CombatRegles {
         return cout <= 0 || courant - cout >= RESTE_MINIMAL;
     }
 
+    /**
+     * Points rendus par {@code secondes} de recharge maintenue : une part de la réserve par seconde, multipliée par la
+     * nourriture. Une dette d'épuisement compte dans ce qui manque (elle est remboursée d'abord) ; jamais plus que le plein.
+     */
+    public static double recharge(double max, double courant, double dette, double parSeconde, double secondes, double facteur) {
+        double manque = Math.max(0, max - courant) + Math.max(0, dette);
+        double rendu = max * parSeconde * secondes * facteur;
+        return rendu > 0 ? Math.min(manque, rendu) : 0;
+    }
+
     /** Un corps à terre ne perd connaissance sous un nouveau coup qu'après la grâce (le combo en cours ne l'achève pas). */
     public static boolean achevable(long tombeDepuis, long maintenant, long graceMs) {
         return maintenant - tombeDepuis >= Math.max(0L, graceMs);

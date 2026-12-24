@@ -1,5 +1,6 @@
 package fr.reborn.combat;
 
+import com.reborn.shinobicore.api.CastAttribution;
 import com.reborn.shinobicore.api.CombatService;
 import com.reborn.shinobicore.api.CombatService.Action;
 import com.reborn.shinobicore.api.CombatService.Coup;
@@ -13,6 +14,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataHolder;
 import org.bukkit.util.Vector;
@@ -42,10 +45,11 @@ import java.util.UUID;
 final class MoteurReborn {
 
     /** Posé par ShinobiAbilities pendant un saut chargé : le double saut du moteur dévierait l'arrivée. */
-    private static final String SAUT_CHARGE = "reborn_bond";
+    static final String SAUT_CHARGE = "reborn_bond";
     private static final int VERIF_COUTS = 40;
 
     private static CombatService service;
+    private static Recharge recharge;
     /** Mis KO depuis le dernier tick : le coup qui couche projette encore, ensuite plus rien ne pousse le corps. */
     private static final Set<UUID> TOMBES = new HashSet<>();
 
@@ -54,18 +58,38 @@ final class MoteurReborn {
     /* ------------------------------------------------------------------ cycle de vie */
 
     /** Fin de {@code onEnable}. */
-    static void demarrer(RebornCombat plugin) {
-        service = CombatService.get();
+    static void demarrer(RebornCombat plugin, Combat combat) {
+        service = complet(CombatService.class) ? CombatService.get() : null;
         if (service == null) {
             plugin.getLogger().severe("ShinobiCore ne fournit pas CombatService (version trop ancienne ?) : combat fermé.");
         } else {
+            recharge = new Recharge(combat, service);
+            plugin.getServer().getPluginManager().registerEvents(recharge, plugin);
             plugin.getLogger().info("Relié à ShinobiCore : chakra, stats, KO et droit d'agir de Reborn.");
         }
     }
 
-    /** {@code onDisable} : une recharge tenue ne survit pas au plugin. */
+    /**
+     * Les méthodes ajoutées le 24/12 sont-elles là ? Un ShinobiCore plus ancien enregistre le service sans elles : chaque
+     * tick finirait en {@code NoSuchMethodError}.
+     */
+    static boolean complet(Class<?> api) {
+        try {
+            api.getMethod("regenerer", Player.class, double.class);
+            api.getMethod("garde", Player.class, boolean.class);
+            api.getMethod("geste", Player.class, boolean.class, boolean.class);
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
+    }
+
+    /** Tête de {@code onDisable} : plus de garde ni de style annoncés. Les recharges en cours, c'est le moteur qui les arrête juste après. */
     static void arreter() {
-        if (service != null) for (Player p : Bukkit.getOnlinePlayers()) service.recharger(p, false);
+        if (service != null) for (Player p : Bukkit.getOnlinePlayers()) {
+            service.garde(p, false);
+            service.geste(p, false, false);
+        }
         service = null;
     }
 
@@ -95,8 +119,8 @@ final class MoteurReborn {
             case Regles.GARDE -> valeur == 0 || style != 0 && permis(p, v, Action.GARDE);
             case Regles.TECHNIQUE -> style != 0 && technique(p, s, v, data);
             case Regles.RECHARGE -> {
-                service.recharger(p, valeur != 0);
-                yield false;   // la réserve et la recharge sont celles de Reborn
+                if (v.recharge.recue(valeur != 0)) permis(p, v, Action.RECHARGE);   // un refus se dit une fois, à l'appui
+                yield false;   // la suite est dans Recharge, avec ou sans style
             }
             case Regles.ARBRE, Regles.COULEUR -> service.personnage(p) != null;
             default -> true;   // relâchements, double appui, fourreau
@@ -142,39 +166,51 @@ final class MoteurReborn {
         return false;
     }
 
-    /** Tête de {@code tick} : range l'arme et coupe le geste de ceux qui n'ont plus le droit de combattre. */
+    /** Tête de {@code tick} : le droit de combattre, puis ce que Reborn doit savoir du style, puis la recharge. */
     static void avant(Combat c) {
         TOMBES.clear();
         if (service == null) return;
         for (Player p : Bukkit.getOnlinePlayers()) {
             PState s = c.peek(p);
             if (s != null && s.mod) synchroniser(c, p, suivi(s));
-            int style = Weapon.style(p);
-            if (style == 0) {
-                if (s != null && s.reborn != null && s.reborn.styleAuMur != 0 && !service.auMur(p)) {
-                    int rendu = s.reborn.styleAuMur;
-                    s.reborn.styleAuMur = 0;
-                    if (service.peut(p, Action.STYLE)) c.setStyle(p, rendu, false);
-                }
-                continue;
+            verifier(c, p, s);
+            s = c.peek(p);
+            if (s == null) continue;
+            Suivi v = suivi(s);
+            if (v.garde != s.guarding) service.garde(p, v.garde = s.guarding);
+            boolean pris = Weapon.style(p) != 0, geste = pris && (s.busy() || c.now() < s.dodgeUntil);
+            if (v.style != pris || v.geste != geste) service.geste(p, v.style = pris, v.geste = geste);
+            recharge.tick(p, s, v);
+        }
+    }
+
+    /** Range l'arme et coupe le geste de celui qui n'a plus le droit de combattre. */
+    private static void verifier(Combat c, Player p, PState s) {
+        int style = Weapon.style(p);
+        if (style == 0) {
+            if (s != null && s.reborn != null && s.reborn.styleAuMur != 0 && !service.auMur(p)) {
+                int rendu = s.reborn.styleAuMur;
+                s.reborn.styleAuMur = 0;
+                if (service.peut(p, Action.STYLE)) c.setStyle(p, rendu, false);
             }
-            s = c.state(p);
-            boolean mur = service.auMur(p);
-            String reserve = StylesReserves.refus(p, style);   // clan changé, ou droit de staff retiré
-            if (mur || reserve != null || !service.peut(p, Action.STYLE)) {
-                couper(c, p, s);
-                c.setStyle(p, 0, false);
-                if (reserve != null) avis(p, suivi(s), reserve);
-                else if (mur) suivi(s).styleAuMur = style;
-                continue;
-            }
-            if (s.move != null && !service.peut(p, Regles.technique(s.move.id) ? Action.TECHNIQUE : Regles.coup(style))) {
-                couper(c, p, s);
-            }
-            if (s.guarding && !service.peut(p, Action.GARDE)) {
-                s.guardHeld = false;
-                c.lowerGuard(p, s);
-            }
+            return;
+        }
+        s = c.state(p);
+        boolean mur = service.auMur(p);
+        String reserve = StylesReserves.refus(p, style);   // clan changé, ou droit de staff retiré
+        if (mur || reserve != null || !service.peut(p, Action.STYLE)) {
+            couper(c, p, s);
+            c.setStyle(p, 0, false);
+            if (reserve != null) avis(p, suivi(s), reserve);
+            else if (mur) suivi(s).styleAuMur = style;
+            return;
+        }
+        if (s.move != null && !service.peut(p, Regles.technique(s.move.id) ? Action.TECHNIQUE : Regles.coup(style))) {
+            couper(c, p, s);
+        }
+        if (s.guarding && !service.peut(p, Action.GARDE)) {
+            s.guardHeld = false;
+            c.lowerGuard(p, s);
         }
     }
 
@@ -239,7 +275,6 @@ final class MoteurReborn {
 
     /** Un point de moins que la réserve : la vider mettrait le lanceur KO d'épuisement, le service le refuse. */
     private static void chakra(Player p, PState s) {
-        s.charging = false;
         if (service == null) {
             s.energie = 0f;
             return;
@@ -322,6 +357,17 @@ final class MoteurReborn {
             RebornCombat.get().arbre.gagnerMaitrise(a, RebornCombat.get().arbreXpKillJoueur);
         }
         return issue.porte();
+    }
+
+    /**
+     * Entrée de {@code onDamage}. Le moteur annule le clic de Minecraft d'un joueur en style (ses propres coups le
+     * remplacent) ou étourdi. Une technique de Reborn arrive avec la même cause que ce clic : elle passe, elle a été
+     * vérifiée au lancer.
+     */
+    static boolean passe(boolean coupDuMoteur, EntityDamageEvent ev) {
+        if (coupDuMoteur || !(ev instanceof EntityDamageByEntityEvent e) || !(e.getDamager() instanceof Player)) return coupDuMoteur;
+        CastAttribution a = Bukkit.getServicesManager().load(CastAttribution.class);
+        return a != null && !a.isGenuineMelee(e);
     }
 
     /** Autour de chaque {@code getNearbyLivingEntities} : ni staff, ni douane, ni personne hors jeu parmi les cibles. */
