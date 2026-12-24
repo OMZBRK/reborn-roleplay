@@ -198,6 +198,9 @@ impl LogAnalyzer {
             || line.contains("Pixel format not accelerated")
             || line.contains("could not create GLFW window")
             || line.contains("GLFW error 65542")
+            // 26.3 : la fenêtre passe par SDL3, avec le choix OpenGL / Vulkan.
+            || line.contains("No supported graphics backend was found")
+            || line.contains("Unable to initialize SDL")
         {
             return Some(Diagnostic {
                 code: "GPU_DRIVER_ISSUE",
@@ -355,6 +358,13 @@ mod tests {
         let d = LogAnalyzer::new().ingest(line).unwrap();
         assert_eq!(d.code, "AUDIO_UNAVAILABLE");
         assert_eq!(d.severity, Severity::Warning);
+    }
+
+    #[test]
+    fn detects_sdl_window_failure_as_gpu_issue() {
+        let line = "[Render thread/ERROR]: No supported graphics backend was found.";
+        let d = LogAnalyzer::new().ingest(line).unwrap();
+        assert_eq!(d.code, "GPU_DRIVER_ISSUE");
     }
 
     #[test]

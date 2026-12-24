@@ -8,7 +8,7 @@
 //! pointe vers un manifeste décrivant chaque fichier (chemin, sha1, url,
 //! taille, exécutable). On vérifie tout, on pose dans `runtime/<component>/`.
 //!
-//! Après une vérification complète, le témoin `.reborn-verify/runtime-<component>.json`
+//! Après une vérification complète, le témoin `.reborn-verify/runtime-<component>-r<n>.json`
 //! garde la liste (chemin, taille) des fichiers : les lancements suivants se
 //! contentent de `stat` et ne touchent plus au réseau.
 
@@ -39,6 +39,14 @@ pub const RUNTIME_COMPONENT: &str = "java-runtime-epsilon";
 /// Version majeure de Java fournie par [`RUNTIME_COMPONENT`]. Une version MC
 /// qui exige plus est refusée avec un message clair (cf `mojang::check_java`).
 pub const RUNTIME_MAJOR: u32 = 25;
+
+/// Révision du JRE exigée par ce launcher. Le chemin rapide ne regarde jamais
+/// si Mojang a publié un Java plus récent : sans changement de nom du témoin,
+/// un joueur garde pour toujours le JRE de sa première installation (25.0.1
+/// pour les anciens). L'augmenter force UNE comparaison au catalogue, qui ne
+/// retélécharge que les fichiers différents. 2 : Java 25.0.5.1, qui corrige
+/// CVE-2026-114938 (cf `jvm::BASE64_MITIGATION_FLAGS`).
+const RUNTIME_REVISION: u32 = 2;
 
 const MAX_CONCURRENT_FILE_DOWNLOADS: usize = 6;
 
@@ -159,7 +167,7 @@ pub async fn ensure_runtime(
 ) -> Result<PathBuf, RuntimeError> {
     let runtime_root = game_dir.join("runtime").join(RUNTIME_COMPONENT);
     let java_path = runtime_executable(&runtime_root);
-    let stamp_name = format!("runtime-{RUNTIME_COMPONENT}");
+    let stamp_name = format!("runtime-{RUNTIME_COMPONENT}-r{RUNTIME_REVISION}");
 
     // Chemin rapide : JRE vérifié intégralement lors d'un lancement précédent,
     // tous ses fichiers toujours là à la bonne taille → zéro réseau, zéro hash.

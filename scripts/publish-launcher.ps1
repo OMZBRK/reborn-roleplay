@@ -39,12 +39,18 @@ param(
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
+# Copie de travail (git worktree) : .env, secrets/ et l'uploader compile vivent dans le dossier principal.
+$Principal = $RepoRoot
+if (-not (Test-Path (Join-Path $RepoRoot "secrets"))) {
+    $commun = & git -C $RepoRoot rev-parse --path-format=absolute --git-common-dir
+    if ($commun) { $Principal = Split-Path -Parent $commun }
+}
 Push-Location $RepoRoot
 try {
     # ---------------------------------------------------------------
     # 0. Charge .env pour recuperer les valeurs a baker
     # ---------------------------------------------------------------
-    $envFile = Join-Path $RepoRoot ".env"
+    $envFile = Join-Path $Principal ".env"
     if (-not (Test-Path $envFile)) {
         throw ".env introuvable a $envFile -- impossible de baker les env vars."
     }
@@ -71,11 +77,32 @@ try {
         }
     }
 
-    $pubkeyFile = Join-Path $RepoRoot "secrets\manifest_ed25519_public.hex"
+    $pubkeyFile = Join-Path $Principal "secrets\manifest_ed25519_public.hex"
     if (-not (Test-Path $pubkeyFile)) {
         throw "secrets/manifest_ed25519_public.hex introuvable."
     }
     $manifestPubkeyHex = (Get-Content $pubkeyFile -Raw).Trim()
+
+    $uploader = Join-Path $Principal "packages\manifest-uploader\target\release\manifest-uploader.exe"
+    if (-not (Test-Path $uploader)) {
+        throw "manifest-uploader pas compile -- run cargo build --release dans packages/manifest-uploader."
+    }
+
+    # Le launcher compare CETTE version (Cargo.toml) au minimum du manifest :
+    # un fichier oublie donnerait un launcher qui se croit toujours perime.
+    $launcherDir = Join-Path $RepoRoot "apps\launcher"
+    $versions = [ordered]@{
+        "package.json" = (Get-Content (Join-Path $launcherDir "package.json") -Raw | ConvertFrom-Json).version
+        "tauri.conf.json" = (Get-Content (Join-Path $launcherDir "src-tauri\tauri.conf.json") -Raw | ConvertFrom-Json).version
+        "Cargo.toml" = [regex]::Match((Get-Content (Join-Path $launcherDir "src-tauri\Cargo.toml") -Raw), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
+    }
+    foreach ($f in $versions.Keys) {
+        if ($versions[$f] -ne $Version) { throw "$f est en $($versions[$f]), attendu $Version : aligne les 3 fichiers avant de publier." }
+    }
+
+    if (-not (Test-Path (Join-Path $launcherDir "node_modules"))) {
+        throw "Dependances absentes dans $launcherDir : lance 'pnpm install' a la racine de $RepoRoot d'abord."
+    }
 
     # ---------------------------------------------------------------
     # 1. Build NSIS avec env vars _BUILD bakees
@@ -133,7 +160,7 @@ try {
         throw "EXE introuvable a $exePath -- le build a-t-il bien produit la bonne version ?"
     }
 
-    $keyPath = Join-Path $RepoRoot "secrets\tauri-updater.key"
+    $keyPath = Join-Path $Principal "secrets\tauri-updater.key"
     if (-not (Test-Path $keyPath)) {
         throw "Cle privee Tauri introuvable : $keyPath"
     }
@@ -152,7 +179,7 @@ try {
     try {
         Push-Location (Join-Path $RepoRoot "apps\launcher")
         try {
-            $signArgs = @("signer", "sign", "-f", "../../secrets/tauri-updater.key")
+            $signArgs = @("signer", "sign", "-f", $keyPath)
             if ($signPwd) { $signArgs += @("-p", $signPwd) }
             $signArgs += $exePath
             & pnpm exec tauri @signArgs
@@ -196,11 +223,6 @@ try {
     # 4. POST /v1/admin/releases via manifest-uploader
     # ---------------------------------------------------------------
     $url = "https://github.com/OMZBRK/reborn-roleplay/releases/download/$tag/RebornLauncher_${Version}_x64-setup.exe"
-    $uploader = Join-Path $RepoRoot "packages\manifest-uploader\target\release\manifest-uploader.exe"
-    if (-not (Test-Path $uploader)) {
-        throw "manifest-uploader pas compile -- run cargo build --release dans packages/manifest-uploader."
-    }
-
     Write-Host "==> POST $ApiUrl/admin/releases" -ForegroundColor Cyan
     & $uploader release `
         --version $Version `
@@ -208,9 +230,10 @@ try {
         --channel $Channel `
         --url $url `
         --signature $sigContent `
-        --notes $Notes
+        --notes $notesText
     if ($LASTEXITCODE -ne 0) {
-        throw "manifest-uploader release failed."
+        # La release GitHub existe deja : relancer tout le script echouerait sur le tag.
+        throw "manifest-uploader release failed. L'exe est en ligne : une fois la cause corrigee, relancer seulement :`n  & '$uploader' release --version $Version --target $Target --channel $Channel --url '$url' --signature (Get-Content '$sigPath' -Raw).Trim() --notes '$($notesText -replace "'", "''")'"
     }
 
     Write-Host ""

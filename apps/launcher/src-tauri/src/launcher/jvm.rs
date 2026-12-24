@@ -97,6 +97,32 @@ pub fn build_command(cfg: &LaunchConfig) -> Vec<String> {
     build_args(cfg, hardware::total_ram_mb())
 }
 
+/// Arguments Java de la fiche officielle Mojang de 26.3, à relire à chaque
+/// montée de version (`arguments.jvm` du version.json).
+///
+/// `StackShadowPages=32` n'est pas un réglage de confort : sans lui, le client
+/// meurt une fois sur deux environ pendant le chargement des ressources
+/// (0xC0000005, sans rapport de plantage ni hs_err ; 3 lancements sur 5 sans,
+/// 0 sur 5 avec, le 23/12). Sans doute la pile native que demande la
+/// compilation des shaders. `--sun-misc-unsafe-memory-access` a été retiré.
+const MOJANG_JVM_FLAGS: [&str; 4] = [
+    "-XX:StackShadowPages=32",
+    "--enable-native-access=ALL-UNNAMED",
+    "--add-exports",
+    "java.base/jdk.internal.misc=ALL-UNNAMED",
+];
+
+/// Faille « Java4Shell » (CVE-2026-114938, avis OpenJDK du 17/11/2026) :
+/// débordement mémoire dans le décodeur Base64 natif de la JVM, que des
+/// données venues d'un serveur ou d'un autre joueur peuvent atteindre. Java
+/// 25.0.5.1 la corrige ; ces deux options (celles du profil officiel de Fabric)
+/// ferment la porte aussi sur un JRE plus ancien déjà installé. Le
+/// déverrouillage doit précéder. Sans effet mesurable sur un client.
+const BASE64_MITIGATION_FLAGS: [&str; 2] = [
+    "-XX:+UnlockDiagnosticVMOptions",
+    "-XX:-UseBASE64Intrinsics",
+];
+
 /// Cœur pur de [`build_command`] : la RAM totale du système est un paramètre.
 fn build_args(cfg: &LaunchConfig, total_ram_mb: Option<u64>) -> Vec<String> {
     let xmx_mb = hardware::clamp_ram_mb(cfg.ram_mb, total_ram_mb);
@@ -117,12 +143,14 @@ fn build_args(cfg: &LaunchConfig, total_ram_mb: Option<u64>) -> Vec<String> {
     args.push("-Dstdout.encoding=UTF-8".into());
     args.push("-Dstderr.encoding=UTF-8".into());
 
-    // macOS : GLFW ne peut tourner que sur le thread principal du process.
-    // Sans ce flag, glfwInit() lève "GLFW may only be used on the main thread
-    // and that thread must be the first thread in the process" et le client
-    // crashe à l'init du rendu (RenderSystem::initBackendSystem), après avoir
-    // pourtant chargé auth, manifest et mods. Aucun effet sur Windows/Linux,
-    // où le flag n'existe pas et ferait échouer le démarrage de la JVM.
+    args.extend(MOJANG_JVM_FLAGS.iter().map(|f| f.to_string()));
+    args.extend(BASE64_MITIGATION_FLAGS.iter().map(|f| f.to_string()));
+
+    // macOS : la fenêtre (SDL3 depuis 26.3, GLFW avant) ne peut tourner que sur
+    // le thread principal du process. Sans ce flag, le client crashe à l'init
+    // du rendu, après avoir pourtant chargé auth, manifest et mods. Toujours
+    // dans la fiche officielle de 26.3. Aucun effet sur Windows/Linux, où le
+    // flag n'existe pas et ferait échouer le démarrage de la JVM.
     if cfg!(target_os = "macos") {
         args.push("-XstartOnFirstThread".into());
     }
@@ -310,6 +338,28 @@ mod tests {
             &argv,
             "-Dreborn.playTokenPath=C:/game/.reborn-play-token"
         ));
+    }
+
+    #[test]
+    fn mojang_flags_present_before_classpath() {
+        let argv = argv(&sample_cfg());
+        let cp_idx = argv.iter().position(|a| a == "-cp").unwrap();
+        let shadow = argv
+            .iter()
+            .position(|a| a == "-XX:StackShadowPages=32")
+            .expect("sans ce flag, 26.3 plante une fois sur deux au chargement");
+        assert!(shadow < cp_idx);
+        let exports = argv.iter().position(|a| a == "--add-exports").unwrap();
+        assert_eq!(argv[exports + 1], "java.base/jdk.internal.misc=ALL-UNNAMED");
+        assert!(exports < cp_idx);
+    }
+
+    #[test]
+    fn base64_intrinsic_disabled_after_unlock() {
+        let argv = argv(&sample_cfg());
+        let pos = |flag: &str| argv.iter().position(|a| a == flag).unwrap();
+        assert!(pos("-XX:+UnlockDiagnosticVMOptions") < pos("-XX:-UseBASE64Intrinsics"));
+        assert!(pos("-XX:-UseBASE64Intrinsics") < pos("-cp"));
     }
 
     #[test]

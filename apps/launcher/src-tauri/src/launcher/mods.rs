@@ -200,12 +200,13 @@ fn constraint_accepts(constraint: &str, target: &str) -> bool {
             .split_whitespace()
             .all(|part| constraint_accepts(part, target));
     }
-    // Wildcard suffix : 1.21.x / 1.21.*
+    // Wildcard suffix : 1.21.x / 1.21.*. « 26.3.x » accepte aussi « 26.3 » tout court
+    // (Fabric le lit comme 26.3.0) : sinon un mod valide serait purgé.
     if let Some(prefix) = constraint
         .strip_suffix(".x")
         .or_else(|| constraint.strip_suffix(".*"))
     {
-        return target.starts_with(&format!("{prefix}."));
+        return target == prefix || target.starts_with(&format!("{prefix}."));
     }
     if let Some(rest) = constraint.strip_prefix(">=") {
         return cmp_versions(&parse_version(rest.trim()), &target_parts).is_le();
@@ -346,6 +347,23 @@ mod tests {
         assert!(constraint_accepts("[1.21,1.22)", "1.21.4"));
         assert!(!constraint_accepts("[1.21,1.21.1]", "1.21.2"));
         assert!(constraint_accepts("[26.1,26.2)", "26.1.2"));
+    }
+
+    #[test]
+    fn passage_en_26_3_purge_les_mods_26_2() {
+        // Contraintes réelles : les trois mods Reborn, puis les bibliothèques.
+        for c in [">=26.3 <26.4", ">=26.3", ">26.2", "~26.3", "26.3", "26.3.x"] {
+            assert!(constraint_accepts(c, "26.3"), "{c} doit être gardé en 26.3");
+        }
+        for c in [">=26.2 <26.3", "~26.2", "26.2", "[26.2,26.3)", "26.2.x"] {
+            assert!(
+                !constraint_accepts(c, "26.3"),
+                "{c} doit être purgé en 26.3"
+            );
+        }
+        // Un correctif 26.3.1 garde les mods Reborn ; un retour en 26.2 les purge.
+        assert!(constraint_accepts(">=26.3 <26.4", "26.3.1"));
+        assert!(!constraint_accepts(">=26.3 <26.4", "26.2"));
     }
 
     #[test]

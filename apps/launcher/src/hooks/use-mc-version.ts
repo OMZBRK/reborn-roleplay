@@ -5,7 +5,7 @@ import { getGameInfo } from "../lib/launcher";
 // lue une seule fois par session via launcher_game_info. Remplace les
 // libelles codes en dur (le footer affichait encore « 1.21.1 »).
 // Fallback = defaut de game.rs tant que l'IPC n'a pas repondu.
-const FALLBACK = "26.2";
+const FALLBACK = "26.3";
 let cached: Promise<string> | null = null;
 
 export function useMcVersion(): string {

@@ -107,6 +107,10 @@ pub enum LauncherError {
     ManifestExpired { message: String },
     #[error("{message}")]
     ManifestRollback { message: String },
+    /// Pack de mods publié pour une autre version de Minecraft que celle que
+    /// lance ce launcher (cf [`verifier_version_jeu`]).
+    #[error("Le pack de mods en ligne est encore prévu pour Minecraft {pack}, et ce launcher lance Minecraft {jeu} : une mise à jour du serveur est en cours. Réessaie dans quelques minutes.")]
+    VersionMismatch { pack: String, jeu: String },
     #[error("{message}")]
     Io { message: String },
     /// Message complet construit par [`download_failure`] selon la cause.
@@ -124,6 +128,7 @@ impl LauncherError {
             Self::Signature { .. } => "signature",
             Self::ManifestExpired { .. } => "manifest_expired",
             Self::ManifestRollback { .. } => "manifest_rollback",
+            Self::VersionMismatch { .. } => "version_mismatch",
             Self::Io { .. } => "io",
             Self::Download { .. } => "download",
             Self::GameRunning { .. } => "game_running",
@@ -242,6 +247,26 @@ pub(crate) async fn fetch_verified_manifest(
     Ok(manifest)
 }
 
+/// Refuse un pack prévu pour une autre version de Minecraft : entre la
+/// publication du launcher et celle du modpack (montée de version, retour en
+/// arrière), « Jouer » lancerait sinon le nouveau jeu avec les anciens mods,
+/// effacés puis retéléchargés à chaque essai. En dev, simple avertissement :
+/// `REBORN_MC_VERSION` et le manifeste local ne sont pas toujours alignés.
+fn verifier_version_jeu(pack: &str, jeu: &str) -> Result<(), LauncherError> {
+    if pack == jeu {
+        return Ok(());
+    }
+    let erreur = LauncherError::VersionMismatch {
+        pack: pack.to_string(),
+        jeu: jeu.to_string(),
+    };
+    if cfg!(all(debug_assertions, not(test))) {
+        tracing::warn!("{erreur}");
+        return Ok(());
+    }
+    Err(erreur)
+}
+
 /// Purge les .jar de mods/ absents du manifeste courant. Non bloquant : on
 /// log seulement, le launch peut continuer même si la purge a échoué.
 async fn purge_orphans<R: Runtime>(
@@ -288,6 +313,9 @@ pub async fn launcher_check_update<R: Runtime>(
 ) -> Result<UpdatePreview, LauncherError> {
     let manifest = fetch_verified_manifest(&state).await?;
     let outdated = launcher_is_outdated(LAUNCHER_VERSION, &manifest.min_launcher_version);
+    if !outdated {
+        verifier_version_jeu(&manifest.minecraft_version, &game::minecraft_version())?;
+    }
 
     let dir = data_dir()?;
     let mod_prefs = load_mod_prefs().await?;
@@ -337,6 +365,7 @@ pub async fn launcher_apply_update<R: Runtime>(
             required: manifest.min_launcher_version,
         });
     }
+    verifier_version_jeu(&manifest.minecraft_version, &game::minecraft_version())?;
 
     let dir = data_dir()?;
     let mod_prefs = load_mod_prefs().await?;
@@ -690,6 +719,16 @@ mod tests {
         assert!(launcher_is_outdated("1.0.0", "1.0.1"));
         assert!(!launcher_is_outdated("1.0.0", "1.0.0"));
         assert!(!launcher_is_outdated("2.0.0", "1.99.99"));
+    }
+
+    #[test]
+    fn pack_for_another_minecraft_version_is_refused() {
+        assert!(verifier_version_jeu("26.3", "26.3").is_ok());
+        let err = verifier_version_jeu("26.2", "26.3").unwrap_err();
+        let v = serde_json::to_value(&err).unwrap();
+        assert_eq!(v["kind"], "version_mismatch");
+        let message = v["message"].as_str().unwrap();
+        assert!(message.contains("26.2") && message.contains("26.3"));
     }
 
     #[test]
