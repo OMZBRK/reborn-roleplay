@@ -61,9 +61,10 @@ import java.util.function.BooleanSupplier;
  *       chez Ketto) : Arrêter l'animation, Arrêter la course, Descendre, Se lever, Poste de garde, Parler à la radio.</li>
  *   <li><b>Touche H</b> : « Voix : chuchotée » (puce à la couleur de la portée) 2,5 s juste au-dessus de Concentration,
  *       puis rien ({@link #voix}) ; « Portée de la voix » n'est plus permanente. Réglage {@code rappelsPortee}.</li>
- *   <li>Style de Reborn Combat pris (23/12) : Garde, Esquive, Coup lourd, Ranger le style, et Recharger le chakra sous
- *       40 % ; ils remplacent Parer, Dash et Dégainer. Sans style, « Prendre un style » remplace Parer, qui ne vit plus
- *       qu'au mur.</li>
+ *   <li>Style de Reborn Combat pris (23/12) : Garde, Esquive, Coup lourd, Ranger le style ; ils remplacent Parer, Dash et
+ *       Dégainer. Sans style, « Prendre un style » remplace Parer, qui ne vit plus qu'au mur. Avec le mod, Parer et Dash se
+ *       lisent « Garde » et « Esquive » : une action, un nom. Garde sans touche : sa ligne montre le clic droit.</li>
+ *   <li>Recharger le chakra (24/12) : sous 40 %, style pris ou non, hors concentration.</li>
  *   <li>Plafond : 6 lignes en concentration, 4 en combat (6 style pris), 3 sinon ; 2 quand des notifications sont visibles (réglage
  *       {@code rappelsAvecNotifs} : faux = la liste se masque tant qu'une notification est affichée). Au-delà du
  *       plafond, on garde dans l'ordre Concentration, « Voix : … » (l'appui sur H a toujours sa réponse), les actions
@@ -157,7 +158,14 @@ public final class RappelsTouches {
         Rappel(String libelle) { this.libelle = libelle; }
 
         /** Au mur, permis avec les gestes (22/12) : Espace bref saute, Espace tenue bondit. */
-        String texte() { return this == BONDIR && fr.reborn.hud.mur.MurClient.gestes() ? "Sauter, tenir : bondir" : libelle; }
+        String texte() {
+            return switch (this) {
+                case BONDIR -> fr.reborn.hud.mur.MurClient.gestes() ? "Sauter, tenir : bondir" : libelle;
+                case DASH -> TouchesArmes.cachee(HudKeybinds.DASH) ? ESQUIVER.libelle : libelle;
+                case PARER -> TouchesArmes.cachee(HudKeybinds.PARRY) ? GARDER.libelle : libelle;
+                default -> libelle;
+            };
+        }
     }
 
     /** Ordre d'affichage, du bas vers le haut. */
@@ -288,7 +296,8 @@ public final class RappelsTouches {
             conc = false;
         }
         if (conc) return Mode.CONCENTRATION;
-        if (ArmesLien.actif() || CombatInput.INSTANCE.isBlocking() || DuelClient.inDuel() || CombatState.INSTANCE.inCombat(now)) {
+        if (ArmesLien.actif() || CombatInput.INSTANCE.isBlocking() || DuelClient.inDuel() || CombatState.INSTANCE.inCombat(now)
+            || CombatState.INSTANCE.attaque(now)) {
             return Mode.COMBAT;
         }
         return Mode.NORMAL;
@@ -309,8 +318,7 @@ public final class RappelsTouches {
             // au mur, la touche de course lâche la paroi (le rappel MUR la montre quand Espace bondit) : pas de doublon
             case COURSE -> NarutoRun.INSTANCE.isActive() && !fr.reborn.hud.mur.MurClient.corpsPris;
             case DESCENDRE -> CorpsClient.consenti() && !KoMasqueHud.masque();
-            // la recharge tenue (X, Reborn Combat) se quitte en lâchant sa touche, pas avec Maj
-            case SE_LEVER -> MeditationClient.jeMedite() && !(ArmesLien.actif() && TouchesArmes.tenue(TouchesArmes.RECHARGE));
+            case SE_LEVER -> MeditationClient.jeMedite();
             case GARDE -> StaffClient.modeActif();
             case RADIO -> RadioClient.serveur() && RadioClient.escouade() != null && RadioClient.etat().refus() == null;
             case BYAKUGAN -> fr.reborn.hud.byakugan.ByakuganClient.actif();
@@ -322,8 +330,10 @@ public final class RappelsTouches {
             case PARER -> m == Mode.COMBAT && !ArmesLien.actif() && ArmesRegles.m1Reborn();
             case STYLE -> m == Mode.COMBAT && ArmesLien.present() && !ArmesLien.actif() && !fr.reborn.hud.mur.MurClient.corpsPris;
             case RANGER, LOURD, ESQUIVER, GARDER -> m == Mode.COMBAT && ArmesLien.actif() && !ArmesRegles.vueBloquee();
-            case RECHARGER -> m == Mode.COMBAT && ArmesLien.actif() && !ArmesRegles.vueBloquee() && chakraBas();
-            case VUE, PHOTO, MENU_ANIMATIONS, SACOCHE -> m == Mode.CONCENTRATION;
+            case RECHARGER -> m != Mode.CONCENTRATION && ArmesLien.present() && !fr.reborn.hud.mur.MurClient.corpsPris
+                && !MeditationClient.jeMedite() && !ArmesRegles.vueBloquee() && chakraBas();
+            case VUE -> m == Mode.CONCENTRATION && !ArmesRegles.tientLaVue();   // style pris, elle ne fait rien
+            case PHOTO, MENU_ANIMATIONS, SACOCHE -> m == Mode.CONCENTRATION;
         };
     }
 
@@ -350,12 +360,15 @@ public final class RappelsTouches {
             case PORTEE -> HudKeybinds.VOIX_PORTEE;
             case DEGAINER -> HudKeybinds.DEGAINER;
             case DASH -> HudKeybinds.DASH;
-            case PARER -> HudKeybinds.PARRY;
+            case PARER -> CombatInput.clicDroitPare() ? mc.options.keyUse : HudKeybinds.PARRY;
             case STYLE, RANGER -> TouchesArmes.de(TouchesArmes.COMBAT);
             case RECHARGER -> TouchesArmes.de(TouchesArmes.RECHARGE);
             case LOURD -> TouchesArmes.de(TouchesArmes.LOURD);
             case ESQUIVER -> TouchesArmes.de(TouchesArmes.ESQUIVE);
-            case GARDER -> TouchesArmes.de(TouchesArmes.GARDE);
+            case GARDER -> {
+                KeyMapping garde = TouchesArmes.de(TouchesArmes.GARDE);
+                yield garde != null && garde.isUnbound() ? mc.options.keyUse : garde;   // le clic droit garde toujours
+            }
             case VUE -> mc.options.keyTogglePerspective;
             case PHOTO -> HudKeybinds.PHOTO;
             case SACOCHE -> mc.options.keyInventory;

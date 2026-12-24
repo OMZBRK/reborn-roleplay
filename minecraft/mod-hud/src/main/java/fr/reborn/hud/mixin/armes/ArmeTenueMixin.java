@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** L'arme du style n'est pas dans la main pendant une émote, la méditation, au mur ou porté : l'objet tenu revient. */
+/** L'arme du style n'est pas dans la main pendant une émote, la course de chakra, la méditation, au mur ou porté : l'objet tenu revient. */
 @Pseudo
 @Mixin(targets = "fr.reborn.combat.client.Styles", remap = false)
 public abstract class ArmeTenueMixin {

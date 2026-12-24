@@ -5,6 +5,7 @@ import fr.reborn.hud.animation.NarutoRun;
 import fr.reborn.hud.camera.RebornCamera;
 import fr.reborn.hud.combat.ChakraJump;
 import fr.reborn.hud.combat.CooldownState;
+import fr.reborn.hud.combat.MobilityInput;
 import fr.reborn.hud.concentration.ModeConcentration;
 import fr.reborn.hud.crosshair.CrosshairManager;
 import fr.reborn.hud.douane.DouaneClient;
@@ -26,6 +27,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -37,11 +40,14 @@ import net.minecraft.world.phys.EntityHitResult;
  * ({@link ArmesLien#present()}).
  *
  * <ul>
- *   <li><b>Style pris</b> ({@link ArmesLien#actif()}) : ses coups, sa garde (C), son esquive (G), sa recharge (X) et son
- *       double saut commandent ; dash, garde, course de chakra, double saut et M1 de Reborn se taisent.</li>
+ *   <li><b>Style pris</b> ({@link ArmesLien#actif()}) : ses coups, sa garde (C), son esquive (G) et son double saut
+ *       commandent ; dash, garde, double saut et M1 de Reborn se taisent.</li>
+ *   <li><b>Style ou pas</b> (24/12) : X court ({@link #courseReborn()}), V recharge ({@link RechargeChakra}), Maj + Espace
+ *       charge un saut. Un coup, la garde, une technique, la recharge ou la charge d'un saut arrêtent la course au moment
+ *       où ils partent ({@link #avantEnvoi}) ; l'esquive et le double saut non.</li>
  *   <li><b>Gestes suspendus</b> ({@link #gestesBloques()}) : au mur, pendant un saut chargé, en concentration, barre des
  *       mudras ouverte, narration à l'écran, mode photo, à terre, douane. Le mod relâche alors sa garde et ses charges.</li>
- *   <li><b>Corps pris ailleurs</b> ({@link #corpsPris(LivingEntity)}) : émote, méditation, mur, monture : la pose et l'arme
+ *   <li><b>Corps pris ailleurs</b> ({@link #corpsPris(LivingEntity)}) : émote, course, méditation, mur, monture : la pose et l'arme
  *       du style s'effacent, l'autre animation se voit. Un coup qui part reprend le corps. Les os et les chaînes, dessinés
  *       à part du joueur, suivent la même règle ({@link #osVisibles(int)}).</li>
  *   <li><b>Sans style</b>, notre M1 ne vit plus qu'au mur ({@link #m1Reborn()}) : ailleurs, un clic sur un joueur rappelle
@@ -60,7 +66,6 @@ public final class ArmesRegles {
     private static RebornCamera.Mode modeAvant;
     private static Entity ciblePrec;
     private static int hurtPrec;
-    private static int assisDepuis;
 
     private ArmesRegles() {}
 
@@ -79,9 +84,17 @@ public final class ArmesRegles {
         return !ArmesLien.present() || MurClient.corpsPris || MurClient.enBond;
     }
 
-    /** Gestes de mobilité de Reborn (dash, double saut, course de chakra) : muets tant qu'un style est pris. */
+    /** Dash et double saut de Reborn : muets tant qu'un style est pris, qui a les siens sur les mêmes gestes. */
     public static boolean mobiliteReborn() {
         return !ArmesLien.actif();
+    }
+
+    /**
+     * Course de chakra : avec ou sans style, mais elle ne se lance ni en garde ni pendant un saut chargé du mode combat. Au mur,
+     * la même touche lâche la paroi : toujours permise.
+     */
+    public static boolean courseReborn() {
+        return !ArmesLien.actif() || MurClient.corpsPris || !enGarde() && ChakraJump.INSTANCE.phase() == ChakraJump.Phase.REPOS;
     }
 
     /** En garde, celle du style ou celle du mur. */
@@ -117,8 +130,8 @@ public final class ArmesRegles {
     }
 
     /**
-     * Le corps de ce joueur est animé par autre chose que son style. Un coup en cours garde la main sur une émote ; le mur
-     * et la monture passent toujours devant.
+     * Le corps de ce joueur est animé par autre chose que son style. Un coup ou une esquive en cours garde la main sur une
+     * émote et sur la course de chakra ; le mur et la monture passent toujours devant.
      */
     public static boolean corpsPris(LivingEntity e) {
         if (!(e instanceof AbstractClientPlayer p)) return false;
@@ -126,7 +139,8 @@ public final class ArmesRegles {
         if (MeditationClient.medite(p.getId())) return true;
         if (p == Minecraft.getInstance().player
             && (MurClient.enBond || ChakraJump.INSTANCE.phase() != ChakraJump.Phase.REPOS)) return true;
-        return (p.isVisuallySwimming() || MovementAnimations.isEmotePlaying(p)) && !ArmesLien.enCoup(p);
+        return (p.isVisuallySwimming() || MovementAnimations.isEmotePlaying(p) || MovementAnimations.INSTANCE.enCourse(p))
+            && !ArmesLien.enCoup(p);
     }
 
     /**
@@ -177,8 +191,11 @@ public final class ArmesRegles {
         return true;
     }
 
-    /** Clic maintenu : pas de bloc cassé ni de bras qui bat pendant le combat. */
-    public static boolean avalerMaintien() { return ArmesLien.actif(); }
+    /**
+     * Clic maintenu, clic droit, molette : style pris, la main de Minecraft ne fait plus rien (bloc cassé, objet utilisé, case
+     * changée sous l'arme qu'on voit), gestes suspendus compris.
+     */
+    public static boolean mainOccupee() { return ArmesLien.actif(); }
 
     /** « Prends d'abord un style de combat [L] », au plus toutes les 3 s. */
     public static void rappelerStyle(Minecraft mc) {
@@ -190,33 +207,101 @@ public final class ArmesRegles {
             + (touche.isEmpty() ? "." : " [" + touche + "].")), false);
     }
 
+    /* ================================================================ gestes du mod, au moment où ils partent */
+
+    /**
+     * Le mod va envoyer ce message. Un geste d'attaque ou de garde arrête d'abord la course de chakra, et part vers la
+     * visée : en courant, le corps regarde la direction de la marche. Seul l'appui compte : relâcher la garde ou le coup lourd
+     * n'arrête pas une course relancée entre-temps. Vrai si le message ne doit pas partir : la touche de recharge, que
+     * {@link RechargeChakra} envoie lui-même.
+     */
+    public static boolean avantEnvoi(int message, Object ecriture) {
+        if (message == ArmesLien.RECHARGER) return ArmesLien.complet();
+        boolean course = NarutoRun.INSTANCE.isActive(), rattrape = RebornCamera.INSTANCE.alignFactor() < 1f;
+        switch (message) {
+            case 2, 3, 6, 7, 11, 14 -> {      // coup léger, lourd pressé, lame, coupe, garde, technique
+                if ((message == 6 || message == 11) && !ArmesLien.appui(ecriture)) break;   // lame ou garde relâchée
+                NarutoRun.INSTANCE.arreter();
+                if (course || rattrape) viser(Minecraft.getInstance());
+            }
+            case 4, 9, 10 -> {                // lourd relâché, double saut et esquive suivent la course, sans l'arrêter
+                if (!course && rattrape) viser(Minecraft.getInstance());
+            }
+            default -> { }
+        }
+        return false;
+    }
+
+    /** Tourne le joueur vers la visée et le dit au serveur avant le geste, qui part de son regard. */
+    private static void viser(Minecraft mc) {
+        RebornCamera cam = RebornCamera.INSTANCE;
+        LocalPlayer p = mc.player;
+        if (p == null || !cam.isEnabled() || cam.freeLook()) return;
+        float yaw = Mth.rotLerp(1f, p.getYRot(), (float) cam.camYaw()), pitch = (float) cam.camPitch();
+        p.setYRot(yaw);
+        p.setXRot(pitch);
+        p.connection.send(new ServerboundMovePlayerPacket.Rot(yaw, pitch, p.onGround(), p.horizontalCollision));
+    }
+
+    /* ================================================================ avant la lecture des touches par le mod */
+
+    private static boolean gardeTenue, droitTenu;
+
+    /**
+     * Juste avant que le mod lise ses touches ({@code mixin/armes/GestesArmesMixin}). La garde se tient à la touche ou au
+     * clic droit : l'une déjà tenue, un appui sur l'autre la baissait et la relevait, et le serveur refusait alors trois
+     * secondes.
+     */
+    public static void avantTouches(Minecraft mc) {
+        var garde = TouchesArmes.de(TouchesArmes.GARDE);
+        var droit = mc.options.keyUse;
+        boolean g = garde != null && garde.isDown(), d = droit.isDown();
+        if (g && gardeTenue) while (droit.consumeClick()) { }
+        if (d && droitTenu && garde != null) while (garde.consumeClick()) { }
+        gardeTenue = g;
+        droitTenu = d;
+    }
+
+    /**
+     * L'appui sur Sauter ne lance pas le double saut du mod : Maj tenue (c'est un saut chargé qu'on prépare), le nôtre déjà
+     * fait dans ce vol ou encore en recharge (le style vient d'être pris), ou un saut chargé interrompu dont on n'est pas
+     * retombé. Le contrôle en l'air reste.
+     */
+    public static boolean doubleSautPris(Minecraft mc) {
+        return mc.options.keyShift.isDown() || MobilityInput.INSTANCE.doubleSautPris() || ChakraJump.INSTANCE.pasRetombe();
+    }
+
     /* ================================================================ tick */
 
     private static void tick(Minecraft mc) {
         ArmesLien.tick(mc);
         int s = ArmesLien.style();
-        // Le mod ne lit ses touches que style pris : partagées avec les nôtres (C, G, X), elles partiraient d'un coup
-        // à la prise du style suivant.
+        // Le mod ne lit ses touches que style pris : partagées avec les nôtres (C, G), elles partiraient d'un coup à la
+        // prise du style suivant.
         boolean ecran = mc.gui.screen() != null;
         if (s == 0 || ecran || gestesBloques()) TouchesArmes.vider();
         if (s != 0 && ecran) while (mc.options.keyAttack.consumeClick()) { }   // aucun coup ne part à la fermeture
+        if (s != 0) {   // l'objet en main ne se voit plus : on ne le jette pas, on n'en change pas
+            while (mc.options.keyDrop.consumeClick()) { }
+            while (mc.options.keyPickItem.consumeClick()) { }
+        }
         if (s != stylePrec) {
             if (stylePrec == 0) entrer(mc);
-            else if (s == 0) sortir();
+            else if (s == 0) sortir(mc);
             stylePrec = s;
         }
         rendreVue(mc);
+        RechargeChakra.tick(mc);
         if (s == 0) return;
-        taireMonture(mc);
         marquerCoups(mc);
         recharges();
         ArmesHud.releve(s);
     }
 
-    /** Un style vient d'être pris : émote, course de chakra et vue à la première personne s'arrêtent. */
+    /** Un style vient d'être pris : émote et vue à la première personne s'arrêtent, la course de chakra continue. */
     private static void entrer(Minecraft mc) {
-        if (NarutoRun.INSTANCE.isActive()) NarutoRun.INSTANCE.arreter();
         if (mc.player != null && MovementAnimations.isEmotePlaying(mc.player)) arreterEmote(mc);
+        lacherBoutons(mc);
         RebornCamera cam = RebornCamera.INSTANCE;
         if (modeAvant == null && RebornSession.rpFeaturesEnabled() && cam.mode() != RebornCamera.Mode.SHOULDER) {
             modeAvant = cam.mode();
@@ -224,9 +309,21 @@ public final class ArmesRegles {
         }
     }
 
-    private static void sortir() {
+    private static void sortir(Minecraft mc) {
         ciblePrec = null;
+        lacherBoutons(mc);
+        CooldownState.INSTANCE.regler(CooldownState.Ability.COUP_LOURD, 0L, 0L);   // plus tenues à jour sans style
+        CooldownState.INSTANCE.regler(CooldownState.Ability.BLACK_FLASH, 0L, 0L);
         ArmesHud.ranger();
+    }
+
+    /** Un bouton tenu au changement de style ne continue pas dans l'autre mode : ni repas, ni bloc cassé, ni garde. */
+    private static void lacherBoutons(Minecraft mc) {
+        if (mc.player != null && mc.gameMode != null && mc.player.isUsingItem()) mc.gameMode.releaseUsingItem(mc.player);
+        for (var b : new net.minecraft.client.KeyMapping[] {mc.options.keyUse, mc.options.keyAttack}) {
+            b.setDown(false);
+            while (b.consumeClick()) { }
+        }
     }
 
     /** Le style rangé, la vue d'avant revient ; au mur, la caméra de paroi finit d'abord. */
@@ -238,12 +335,6 @@ public final class ArmesRegles {
         if (cam.mode() != RebornCamera.Mode.SHOULDER) return;   // le joueur a choisi entre-temps
         cam.setMode(m);
         cam.tickView(mc);
-    }
-
-    /** Méditer en rechargeant passe par une monture invisible : « Appuyez sur Maj pour descendre » n'a pas à s'afficher. */
-    private static void taireMonture(Minecraft mc) {
-        assisDepuis = mc.player != null && mc.player.isPassenger() && MeditationClient.jeMedite() ? assisDepuis + 1 : 0;
-        if (assisDepuis > 0 && assisDepuis <= 5) mc.gui.hud.setOverlayMessage(Component.empty(), false);
     }
 
     /** Marque de coup du viseur Reborn : la cible visée vient de prendre un coup pendant l'un des nôtres. */
@@ -260,8 +351,11 @@ public final class ArmesRegles {
         long now = System.currentTimeMillis();
         poser(CooldownState.Ability.COUP_LOURD, ArmesLien.rechargeLourd());
         poser(CooldownState.Ability.BLACK_FLASH, ArmesLien.rechargeFlash());
+        // le double saut a une seule recharge, celle du geste fait en dernier : la nôtre (10 s) n'est pas effacée par la sienne
         long[] saut = ArmesLien.rechargeGeste(0);
-        if (saut != null) CooldownState.INSTANCE.regler(CooldownState.Ability.DOUBLE_JUMP, saut[0] - now, saut[1]);
+        if (saut != null && saut[0] - now > CooldownState.INSTANCE.remainingMs(CooldownState.Ability.DOUBLE_JUMP, now)) {
+            CooldownState.INSTANCE.regler(CooldownState.Ability.DOUBLE_JUMP, saut[0] - now, saut[1]);
+        }
     }
 
     private static void poser(CooldownState.Ability a, long[] r) {
@@ -274,9 +368,11 @@ public final class ArmesRegles {
 
     private static void oublier() {
         ArmesLien.oublier();
+        RechargeChakra.oublier();
         stylePrec = 0;
         ciblePrec = null;
         rappelA = 0L;
+        gardeTenue = droitTenu = false;
         ArmesHud.ranger();
         if (modeAvant != null) {
             if (RebornCamera.INSTANCE.mode() == RebornCamera.Mode.SHOULDER) RebornCamera.INSTANCE.setMode(modeAvant);

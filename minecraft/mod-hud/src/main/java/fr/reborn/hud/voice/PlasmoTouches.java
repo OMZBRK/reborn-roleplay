@@ -38,7 +38,7 @@ import java.util.function.Supplier;
  *       par le serveur (reprend la recopie de {@link RadioVoix}, désormais dans les deux sens).</li>
  * </ul>
  * <b>Nos touches font foi</b> : chaque tick, une touche Reborn changée est recopiée chez Plasmo ({@code setKeys}) ; un
- * raccourci changé dans le menu de Plasmo (V › Raccourcis) revient dans la nôtre ({@code addKeysChangeListener}, et la
+ * raccourci changé dans le menu de Plasmo (Raccourcis) revient dans la nôtre ({@code addKeysChangeListener}, et la
  * relecture du tick en filet : Plasmo remplace l'objet du raccourci quand on le réinitialise). Nos touches n'ont aucun
  * code d'action : c'est Plasmo qui agit, une seule fois.
  *

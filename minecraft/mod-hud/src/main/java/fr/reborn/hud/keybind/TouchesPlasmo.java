@@ -14,14 +14,14 @@ import java.util.function.BiConsumer;
  * <p>Fusion du lot 3 (05/11) : une seule liaison par action. Nos {@link KeyMapping} « Couper le micro »
  * ({@link HudKeybinds#MICRO}), « Couper le son » ({@link HudKeybinds#SON}), « Appuyer pour parler »
  * ({@link HudKeybinds#PARLER}) et « Parler à la radio » ({@link HudKeybinds#RADIO_PARLER}) sont recopiées dans les
- * raccourcis de Plasmo, et un changement fait dans le menu de Plasmo (V › Raccourcis) revient dans les nôtres.
+ * raccourcis de Plasmo, et un changement fait dans le menu de Plasmo (Raccourcis) revient dans les nôtres.
  * « Réglages de la voix » est la touche Minecraft de Plasmo ({@code key.plasmovoice.settings}) : rien à recopier.
  */
 public final class TouchesPlasmo {
 
     /** Identifiant Fabric de Plasmo Voice. */
     public static final String MOD_ID = "plasmovoice";
-    /** Touche Minecraft du menu de Plasmo Voice (V). */
+    /** Touche Minecraft du menu de Plasmo Voice : V, ou F10 avec Reborn Combat ({@link TouchesArmes}, V y recharge le chakra). */
     public static final String REGLAGES = "key.plasmovoice.settings";
 
     private static Boolean present;
@@ -70,7 +70,7 @@ public final class TouchesPlasmo {
             || km == HudKeybinds.RADIO_PARLER);
     }
 
-    /** Touche Minecraft « Réglages de la voix » (V) de Plasmo, ou null sans Plasmo. */
+    /** Touche Minecraft « Réglages de la voix » de Plasmo, ou null sans Plasmo. */
     public static KeyMapping reglages() {
         return present() ? KeyMapping.get(REGLAGES) : null;
     }

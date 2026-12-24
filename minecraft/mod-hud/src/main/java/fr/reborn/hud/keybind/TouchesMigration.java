@@ -238,7 +238,7 @@ public final class TouchesMigration {
      * Version 4 : Concentration et Couper le micro ne prennent jamais une touche déjà donnée à autre chose (règle de H) :
      * la nôtre reste alors sans touche, à lier dans les Paramètres. Les raccourcis F3 + touche ne comptent pas.
      */
-    private static int jamaisPrises(Minecraft mc, KeyMapping... cles) {
+    static int jamaisPrises(Minecraft mc, KeyMapping... cles) {
         int changees = 0;
         for (KeyMapping km : cles) {
             if (km == null || km.isUnbound()) continue;

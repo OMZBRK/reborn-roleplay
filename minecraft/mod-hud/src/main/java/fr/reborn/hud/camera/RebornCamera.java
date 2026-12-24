@@ -124,7 +124,7 @@ public final class RebornCamera {
     public double camYaw() { return camYaw; }
     public double camPitch() { return camPitch; }
 
-    /** Durée du réalignement doux après un relâchement de free-look. */
+    /** Durée du réalignement doux après un relâchement de free-look ou un arrêt de la course de chakra. */
     private static final long FREE_LOOK_ALIGN_MS = 250L;
     private long freeLookReleasedAtMs = 0L;
 
@@ -134,6 +134,9 @@ public final class RebornCamera {
         if (this.freeLook && !v) this.freeLookReleasedAtMs = System.currentTimeMillis();
         this.freeLook = v;
     }
+
+    /** Le corps regarde ailleurs que la caméra (fin de course de chakra) : il la rattrape en douceur. */
+    public void rattraper() { freeLookReleasedAtMs = System.currentTimeMillis(); }
 
     /**
      * Facteur d'alignement du perso sur la caméra, à passer à

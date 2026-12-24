@@ -130,6 +130,9 @@ public final class VitalsMode {
         fr.reborn.hud.ko.KoPayload ko = fr.reborn.hud.ko.KoClient.state();
         if (arme || fr.reborn.hud.armes.ArmesLien.actif() || fr.reborn.hud.duel.DuelClient.inDuel() || (ko != null && ko.phase() != 0)) combat(now);
 
+        // Recharge du chakra : la jauge se remplit sous les yeux, même sans style.
+        if (fr.reborn.hud.armes.RechargeChakra.tenue()) bref(now);
+
         // Coup donné, parade (canal reborn:combat).
         long c = CombatState.INSTANCE.dernierCoupMs();
         if (c != coupPrec) {
@@ -152,7 +155,10 @@ public final class VitalsMode {
         int ht = p.hurtTime;
         if (ht > hurtPrec) {
             DamageSource s = p.getLastDamageSource();
-            if (s != null && s.getEntity() != null) combat(now);
+            if (s != null && s.getEntity() != null) {
+                combat(now);
+                CombatState.INSTANCE.onAttaque(System.currentTimeMillis());
+            }
             else bref(now);
         }
         hurtPrec = ht;

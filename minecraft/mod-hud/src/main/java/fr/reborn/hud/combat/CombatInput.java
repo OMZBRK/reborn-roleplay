@@ -52,9 +52,10 @@ public final class CombatInput {
         // GARDE / PARADE TIMÉE = TOUCHE DÉDIÉE maintenue (indépendante du slot → on
         // peut tenir armes/kunai). Presser pile à l'impact = parade (deflect),
         // maintenir = garde (chip) — arbitré serveur. Le clic droit reste libre pour
-        // utiliser les objets.
+        // utiliser les objets, sauf au mur quand Parer n'a pas de touche (clicDroitPare).
         boolean parryHeld = fr.reborn.hud.keybind.HudKeybinds.PARRY != null
-                && fr.reborn.hud.keybind.HudKeybinds.PARRY.isDown();
+                && fr.reborn.hud.keybind.HudKeybinds.PARRY.isDown()
+                || clicDroitPare() && mc.options.keyUse.isDown() && !player.isUsingItem();
         // État du serveur (reborn:etat) : GARDER refusé (étourdi, douleur, à terre, porté…) — pas de garde locale
         // qui figerait le joueur alors que le serveur ne garde pas.
         setBlocking(parryHeld && nosCoups && !fr.reborn.hud.etat.EtatClient.refuse("gar"));
@@ -77,6 +78,16 @@ public final class CombatInput {
             CombatAnimations.INSTANCE.play(player, comboIndex + 1);   // animId 1..4
         }
         wasSwinging = sw;
+    }
+
+    /**
+     * Au mur, Parer sans touche : elle suit Garde, qui a cédé la sienne ({@code keybind/TouchesArmes}). Le clic droit pare,
+     * comme il garde avec un style ; la marche sur les murs ne s'en sert pas. Manger ou bander un arc passe avant.
+     */
+    public static boolean clicDroitPare() {
+        var parer = fr.reborn.hud.keybind.HudKeybinds.PARRY;
+        return fr.reborn.hud.mur.MurClient.corpsPris && parer != null && parer.isUnbound()
+            && fr.reborn.hud.keybind.TouchesArmes.cachee(parer);
     }
 
     private void setBlocking(boolean want) {
@@ -119,7 +130,10 @@ public final class CombatInput {
         long now = System.currentTimeMillis();
         if (now - lastDashMs < DASH_CD_MS) return;
 
-        double yr = Math.toRadians(p.getYRot());
+        // en course de chakra, le corps regarde la marche : les touches se lisent dans la vue
+        fr.reborn.hud.camera.RebornCamera cam = fr.reborn.hud.camera.RebornCamera.INSTANCE;
+        boolean course = fr.reborn.hud.animation.NarutoRun.INSTANCE.isActive() && cam.isEnabled();
+        double yr = Math.toRadians(course ? cam.camYaw() : p.getYRot());
         double fx = -Math.sin(yr), fz = Math.cos(yr);   // avant
         double lx = Math.cos(yr), lz = Math.sin(yr);    // gauche
         int f = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
@@ -145,7 +159,7 @@ public final class CombatInput {
     }
 
     /** Reset du cooldown client de dash (commande staff /resetcd). */
-    public void clearDashCd() { lastDashMs = 0L; }
+    public void clearDashCd() { lastDashMs = 0L; MobilityInput.INSTANCE.oublier(); }
 
     /** Horodatage du dernier dash lancé (0 = aucun) : un dash ferme la concentration. */
     public long dernierDashMs() { return lastDashMs; }
@@ -153,6 +167,7 @@ public final class CombatInput {
     /** Reset à la déconnexion (pas d'envoi). */
     public void reset() {
         blocking = false; wasSwinging = false; comboIndex = 0; lastSwingMs = 0L; lastDashMs = 0L;
+        MobilityInput.INSTANCE.oublier();
         CooldownState.INSTANCE.clear();
     }
 }

@@ -23,18 +23,28 @@ public final class MobilityInput {
 
     private boolean wasSpace = false;
     private long lastSpaceTap = 0L;
+    /** Double saut fait depuis le dernier contact avec le sol, et fin de sa recharge. */
+    private boolean fait;
+    private long pretMs;
 
     private MobilityInput() {}
 
+    /** Notre double saut a servi dans ce vol, ou recharge encore : celui du style attend aussi. */
+    public boolean doubleSautPris() { return fait || System.currentTimeMillis() < pretMs; }
+
+    /** Recharges remises à zéro par le staff. */
+    public void oublier() { pretMs = 0L; }
+
     public void tick(Minecraft mc) {
         LocalPlayer p = mc.player;
+        if (p == null || p.onGround()) fait = false;
         if (p == null || mc.level == null || mc.gui.screen() != null) { wasSpace = false; return; }
         // Style pris : Reborn Combat a son propre double saut, sur le même geste.
         if (!fr.reborn.hud.armes.ArmesRegles.mobiliteReborn()) { wasSpace = mc.options.keyJump.isDown(); lastSpaceTap = 0L; return; }
         // Pas de double saut sous garde/parade : le joueur est immobilisé.
         if (CombatInput.INSTANCE.isBlocking()) { wasSpace = mc.options.keyJump.isDown(); return; }
         // Saut chargé en vol : aucune poussée en l'air, sinon l'aperçu d'arrivée mentirait (lot 5).
-        if (ChakraJump.INSTANCE.enVol()) { wasSpace = mc.options.keyJump.isDown(); return; }
+        if (ChakraJump.INSTANCE.enVol() || ChakraJump.INSTANCE.pasRetombe()) { wasSpace = mc.options.keyJump.isDown(); return; }
         // Marche sur les murs (lot 5, essai C0) : au mur, Espace lâche la paroi, elle ne lance pas de double saut.
         if (fr.reborn.hud.mur.MurClient.corpsPris) { wasSpace = mc.options.keyJump.isDown(); return; }
         long now = System.currentTimeMillis();
@@ -47,6 +57,8 @@ public final class MobilityInput {
                 if (!p.onGround()
                         && CooldownState.INSTANCE.fraction(CooldownState.Ability.DOUBLE_JUMP, now) <= 0f) {
                     doDoubleJump(p);
+                    fait = true;
+                    pretMs = now + CooldownState.DOUBLE_JUMP_CD_MS;
                     CooldownState.INSTANCE.trigger(
                         CooldownState.Ability.DOUBLE_JUMP, CooldownState.DOUBLE_JUMP_CD_MS);
                 }

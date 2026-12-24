@@ -225,16 +225,16 @@ public class ControlsTab extends SectionedTab implements SousListe {
                 boolean armes = TouchesArmes.de(TouchesArmes.COMBAT) != null;
                 if (armes) {
                     add(l, TouchesArmes.de(TouchesArmes.COMBAT), "Mode combat", "Un appui : prendre ou ranger ton style. Maintenir : choisir le style.");
-                    add(l, TouchesArmes.de(TouchesArmes.GARDE), "Garde", "Style pris. Maintenir : garde ; au bon moment : parade. Le clic droit aussi.");
-                    add(l, TouchesArmes.de(TouchesArmes.ESQUIVE), "Esquive", "Style pris. Dans la direction de la marche.");
+                    add(l, TouchesArmes.de(TouchesArmes.GARDE), "Garde et parade", "Maintenir : garde. Au bon moment : parade. Avec un style, le clic droit aussi.");
+                    add(l, TouchesArmes.de(TouchesArmes.ESQUIVE), "Esquive", "Un bond dans la direction de la marche.");
                     add(l, TouchesArmes.de(TouchesArmes.LOURD), "Coup lourd", "Style pris. Maintenir : le charger.");
-                    add(l, TouchesArmes.de(TouchesArmes.RECHARGE), "Recharger le chakra", "Style pris. Maintenir : méditer.");
+                    add(l, TouchesArmes.de(TouchesArmes.RECHARGE), "Recharger le chakra", "Maintenir : ton chakra remonte. Tu ne peux pas bouger.");
                     add(l, TouchesArmes.de(TouchesArmes.TECHNIQUES), "Techniques", "Ranger tes techniques sur les touches 1 à 9.");
                     add(l, TouchesArmes.de(TouchesArmes.ARBRE), "Arbre de compétences", "Apprendre les techniques de ton style.");
                     add(l, TouchesArmes.de(TouchesArmes.FOURREAU), "Fourreau", "Style pris. Katana : rengainer. Griffes : rugir.");
                 }
-                add(l, HudKeybinds.PARRY, armes ? "Parer au mur" : "Parer", armes ? "Accroché à un mur ; ailleurs, c'est la Garde de ton style." : "Maintenir : garde. Au bon moment : parade.");
-                add(l, HudKeybinds.DASH, "Dash", armes ? "Un bond dans la direction de la marche, sans style." : "Un bond dans la direction de la marche.");
+                if (!TouchesArmes.cachee(HudKeybinds.PARRY)) add(l, HudKeybinds.PARRY, "Parer", "Maintenir : garde. Au bon moment : parade.");
+                if (!TouchesArmes.cachee(HudKeybinds.DASH)) add(l, HudKeybinds.DASH, "Dash", "Un bond dans la direction de la marche.");
                 add(l, HudKeybinds.DEGAINER, "Dégainer", "Sortir ou ranger l'arme de l'étui.");
                 add(l, o.keySwapOffhand, "Main secondaire", "Partagée avec Contextuel, qui ne la prend que s'il y a quelque chose à faire.");
             }

@@ -65,6 +65,7 @@
     "GameRendererByakuganDepthMixin",
     "MinecraftByakuganGlowMixin",
     "MinecraftArmesMixin",
+    "MouseArmesMixin",
     "MinecraftMurMixin",
     "EntityIdByakuganAccessor",
     "GameRendererMeteoMixin",

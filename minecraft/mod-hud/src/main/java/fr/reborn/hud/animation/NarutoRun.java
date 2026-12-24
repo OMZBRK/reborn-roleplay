@@ -29,7 +29,12 @@ public final class NarutoRun {
 
     public static final NarutoRun INSTANCE = new NarutoRun();
 
+    /** Attente du verdict qui suit un arrêt demandé ici, au plus. */
+    private static final long ARRET_MS = 1000L;
+
     private boolean active = false;
+    /** Dernier arrêt demandé ici, tant que le serveur n'a pas répondu « arrêtée » ; 0 = aucun. */
+    private long arretMs;
 
     private NarutoRun() {}
 
@@ -37,14 +42,15 @@ public final class NarutoRun {
 
     /** Bascule l'état (optimiste) et envoie la demande au serveur. */
     public void toggle() {
-        active = !active;
-        requestToServer(active);
+        if (active) arreter();
+        else demarrer();
     }
 
     /** Triple appui sur la touche de sprint : demande la course (optimiste, le serveur peut refuser). */
     public void demarrer() {
         if (active) return;
         active = true;
+        arretMs = 0L;
         requestToServer(true);
     }
 
@@ -52,21 +58,26 @@ public final class NarutoRun {
     public void arreter() {
         if (!active) return;
         active = false;
+        arretMs = System.currentTimeMillis();
         requestToServer(false);
     }
 
     /**
      * État <b>autoritaire</b> reçu du plugin (S2C {@code reborn:run}). Appelé
      * quand le serveur démarre, refuse ou coupe la course — le client s'aligne
-     * sans re-notifier le serveur (sinon boucle).
+     * sans re-notifier le serveur (sinon boucle). Un « active » qui arrive juste après un arrêt demandé ici répond au
+     * départ d'avant : ignoré, il rallumait la course et coupait la recharge.
      */
     public void setActive(boolean value) {
+        if (value && !active && arretMs != 0L && System.currentTimeMillis() - arretMs < ARRET_MS) return;
+        arretMs = 0L;
         this.active = value;
     }
 
     /** Coupe la course chakraïque sans réseau (déconnexion / changement de monde). */
     public void reset() {
         active = false;
+        arretMs = 0L;
     }
 
     private void requestToServer(boolean wanted) {

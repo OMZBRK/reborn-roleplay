@@ -22,13 +22,20 @@ public abstract class GestesArmesMixin {
     @Inject(method = "holdingMurasama", at = @At("HEAD"), cancellable = true, remap = false)
     private static void reborn$unSeulSysteme(LocalPlayer p, CallbackInfoReturnable<Boolean> cir) {
         if (!ArmesLien.complet()) return;
-        // le style compte, pas l'arme dessinée : elle s'efface pendant la méditation, que la recharge (X) tient ouverte
+        // le style compte, pas l'arme dessinée : elle s'efface pendant la course de chakra, d'où un coup peut partir
         cir.setReturnValue(ArmesLien.actif() && !ArmesRegles.gestesBloques());
     }
 
     /** Pas de roue des styles par-dessus une narration, la concentration, les mudras, à terre, en photo ou en douane. */
     @Inject(method = "combatKey", at = @At("HEAD"), cancellable = true, remap = false)
     private static void reborn$pasDeRoue(Minecraft mc, CallbackInfo ci) {
-        if (ArmesRegles.styleBloque()) ci.cancel();
+        if (!ArmesRegles.styleBloque()) return;
+        ArmesLien.oublierToucheStyle();
+        ci.cancel();
+    }
+
+    @Inject(method = "tick", at = @At("HEAD"), remap = false)
+    private static void reborn$avantTouches(Minecraft mc, CallbackInfo ci) {
+        if (ArmesLien.actif()) ArmesRegles.avantTouches(mc);
     }
 }

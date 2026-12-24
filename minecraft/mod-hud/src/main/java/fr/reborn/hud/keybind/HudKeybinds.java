@@ -32,7 +32,8 @@ public final class HudKeybinds {
 
     /** Garde / parade timée (touche dédiée, MAINTENIR = garde, taper à l'impact =
      *  parade). Lue par {@link fr.reborn.hud.combat.CombatInput#tick} via isDown() —
-     *  clic droit laissé libre pour les armes/kunai. Rebindable. */
+     *  clic droit laissé libre pour les armes/kunai. Rebindable ; avec Reborn Combat, elle et le dash suivent les touches
+     *  du mod et ne se montrent plus ({@link TouchesArmes#cachee}). */
     public static KeyMapping PARRY;
     /** Fiche shinobi (stats) — lue aussi par StatsScreen pour se refermer. */
     public static KeyMapping STATS;
@@ -176,6 +177,24 @@ public final class HudKeybinds {
     public static String nom(KeyMapping km, String def) {
         if (km == null || km.isUnbound()) return def;
         return km.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * Touches dont chaque clic est une action : en jeu, la répétition du clavier les rejouerait tant qu'on les tient
+     * ({@code mixin/KeyboardMudraMixin}). Style pris, les cases 1 à 9 lancent des techniques : elles en sont.
+     */
+    public static boolean sansRepetition(net.minecraft.client.input.KeyEvent e) {
+        for (KeyMapping km : new KeyMapping[] {MUDRAS, BYAKUGAN, COURSE_CHAKRA, DASH, PICKUP, DEGAINER}) if (touche(km, e)) return true;
+        if (TouchesArmes.compteLesAppuis(e)) return true;
+        var o = Minecraft.getInstance().options;
+        if (o == null) return false;
+        if (touche(o.keySwapOffhand, e)) return true;   // F tenue après un ramassage ou une exécution échangeait les mains
+        if (fr.reborn.hud.armes.ArmesLien.actif()) for (KeyMapping km : o.keyHotbarSlots) if (touche(km, e)) return true;
+        return false;
+    }
+
+    static boolean touche(KeyMapping km, net.minecraft.client.input.KeyEvent e) {
+        return km != null && !km.isUnbound() && km.matches(e);
     }
 
     /** Nom affiché d'une touche fixe ({@code InputConstants.KEY_…}) sur le clavier du joueur. */
@@ -335,7 +354,8 @@ public final class HudKeybinds {
         // ce bind vaut F1).
         CINEMA = bind("key.reborn-hud.toggle_cinema", InputConstants.KEY_F1);
         PHOTO = bind("key.reborn-hud.toggle_photo", InputConstants.KEY_P);
-        // Dash de combat 8-dir (formules Keriox : rapide + lift). G depuis le 15/10 (V = réglages de Plasmo Voice).
+        // Dash de combat 8-dir (formules Keriox : rapide + lift). G depuis le 15/10 (V = réglages de Plasmo Voice,
+        // puis recharge du chakra avec Reborn Combat : TouchesArmes).
         DASH = bind("key.reborn-hud.dash", InputConstants.KEY_G);
         // Garde / parade (touche dédiée MAINTENUE). Lue par CombatInput.tick.
         PARRY = bind("key.reborn-hud.parry", InputConstants.KEY_C);

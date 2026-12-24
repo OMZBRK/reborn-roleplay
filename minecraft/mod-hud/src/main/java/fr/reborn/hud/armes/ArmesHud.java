@@ -3,7 +3,6 @@ package fr.reborn.hud.armes;
 import fr.reborn.hud.combat.BrushRing;
 import fr.reborn.hud.combat.CombatHud;
 import fr.reborn.hud.element.HudElement;
-import fr.reborn.hud.meditation.MeditationClient;
 import fr.reborn.hud.runtime.HudTransform;
 import fr.reborn.hud.ui.DaKit;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -73,10 +72,6 @@ public final class ArmesHud {
         // au-dessus de la barre de techniques. Là où le combat d'armes tourne, une seule jauge.
         HudElementRegistry.replaceElement(VanillaHudElements.EXPERIENCE_LEVEL, orig -> (g, dt) -> {
             if (!ArmesLien.present() || !HudTransform.isVisible(HudElement.VITALS)) orig.extractRenderState(g, dt);
-        });
-        // Recharger (X) fait méditer, assis sur une monture invisible : ses cœurs n'ont rien à faire sur la barre.
-        HudElementRegistry.replaceElement(VanillaHudElements.MOUNT_HEALTH, orig -> (g, dt) -> {
-            if (!ArmesLien.actif() || !MeditationClient.jeMedite()) orig.extractRenderState(g, dt);
         });
     }
 
@@ -220,7 +215,7 @@ public final class ArmesHud {
             }
             if (mot != null) DaKit.inter7o(g, mc.font, mot, cx, g.guiHeight() / 2f + SOUS_VISEUR, DaKit.alpha(col, a), 1);
         }
-        ligne(g, mc.font, cx, g.guiHeight() - AU_DESSUS, now);
+        if (!fr.reborn.hud.combat.SautHud.refusVisible()) ligne(g, mc.font, cx, g.guiHeight() - AU_DESSUS, now);
     }
 
     /** Une seule ligne au-dessus de la barre : le refus d'abord, puis la technique lancée, puis le style pris ou rangé. */

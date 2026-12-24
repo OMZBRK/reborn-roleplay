@@ -54,6 +54,12 @@ public final class SautHud {
             || (j.goMs() >= 0 && now - j.goMs() < GO_MS) || (j.refusMs() >= 0 && now - j.refusMs() < REFUS_MS);
     }
 
+    /** La ligne au-dessus de la barre est prise par un refus ({@code armes/ArmesHud} écrit au même endroit). */
+    public static boolean refusVisible() {
+        ChakraJump j = ChakraJump.INSTANCE;
+        return j.phase() == ChakraJump.Phase.REPOS && j.refusMs() >= 0 && ChakraJump.horloge.getAsLong() - j.refusMs() < REFUS_MS;
+    }
+
     public static void render(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options == null || mc.gui.hud.isHidden() || mc.gui.screen() != null) return;

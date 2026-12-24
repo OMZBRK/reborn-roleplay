@@ -6,6 +6,7 @@ import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec2;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -35,6 +36,10 @@ public abstract class KeyboardInputMixin {
     @Unique
     private int reborn$aimHold = 0;
 
+    /** La course de chakra tournait au tick d'avant. */
+    @Unique
+    private boolean reborn$course;
+
     // 26.1 : KeyboardInput#tick() ne prend plus (boolean slowDown, float factor).
     @Inject(method = "tick", at = @At("TAIL"))
     private void reborn$cameraRelativeMovement(CallbackInfo ci) {
@@ -63,6 +68,10 @@ public abstract class KeyboardInputMixin {
         if (player == null || mc.options == null) return;
 
         float cyaw = (float) cam.camYaw();
+        // Fin de la course de chakra : le corps regarde encore la direction de la marche, il revient en douceur.
+        boolean course = fr.reborn.hud.animation.NarutoRun.INSTANCE.isActive();
+        if (reborn$course && !course) cam.rattraper();
+        reborn$course = course;
 
         // Marche sur les murs (lot 5, étape C1a) : le déplacement est joué par MurClient (direction lue par
         // MurEntrees). Au mur l'orbite est relative à la paroi : le regard de l'entité (envoyé au serveur, vu des
@@ -77,25 +86,30 @@ public abstract class KeyboardInputMixin {
         // s'aligne sur la caméra pour que minage / combat / placement visent le
         // viseur. « Collant » ~10 ticks après le dernier clic pour un PVP fluide
         // (on peut strafe autour de la cible en gardant l'aim).
-        if (mc.options.keyAttack.isDown() || mc.options.keyUse.isDown()) {
-            reborn$aimHold = 10;
-        }
+        // Style pris et course de chakra : un bouton encore tenu ne compte pas, le corps suit la marche.
+        boolean style = fr.reborn.hud.armes.ArmesLien.actif();
+        boolean clic = !(style && course) && (mc.options.keyAttack.isDown() || mc.options.keyUse.isDown());
+        if (clic) reborn$aimHold = 10;
         // Style de combat pris (23/12) : le corps fait toujours face à la visée. Coups, esquives et techniques partent de
-        // là côté serveur, et les touches gardent leur sens (reculer recule). ALT libère le regard comme d'habitude.
-        if (fr.reborn.hud.armes.ArmesLien.actif() && !cam.freeLook()) reborn$aimHold = Math.max(reborn$aimHold, 2);
+        // là côté serveur, et les touches gardent leur sens (reculer recule). ALT libère le regard comme d'habitude. En
+        // course de chakra, le corps suit la marche (24/12) : un coup l'arrête et se tourne de lui-même (ArmesRegles).
+        if (style && !cam.freeLook()) reborn$aimHold = course ? 0 : Math.max(reborn$aimHold, 2);
         // Saut chargé (lot 5) : pendant la charge et l'attente de la réponse, le corps suit la caméra, pour que le
         // regard connu du serveur reste dans le cône de 25° autour de la visée envoyée.
         var saut = fr.reborn.hud.combat.ChakraJump.INSTANCE.phase();
-        if (saut == fr.reborn.hud.combat.ChakraJump.Phase.CHARGE || saut == fr.reborn.hud.combat.ChakraJump.Phase.ATTENTE) {
-            reborn$aimHold = Math.max(reborn$aimHold, 2);
-        }
+        boolean chargeSaut = saut == fr.reborn.hud.combat.ChakraJump.Phase.CHARGE
+            || saut == fr.reborn.hud.combat.ChakraJump.Phase.ATTENTE;
+        if (chargeSaut) reborn$aimHold = Math.max(reborn$aimHold, 2);
         if (reborn$aimHold > 0) {
             reborn$aimHold--;
-            float cpitch = (float) cam.camPitch();
-            player.setYRot(cyaw);
-            player.setXRot(cpitch);
-            player.setYBodyRot(cyaw);
-            player.setYHeadRot(cyaw);
+            // Le verrou du style seul rattrape la caméra en douceur ; un clic ou une charge de saut vise tout de suite.
+            float align = style && !clic && !chargeSaut ? cam.alignFactor() : 1f;
+            float yaw = align < 1f ? Mth.rotLerp(align, player.getYRot(), cyaw) : cyaw;
+            player.setYRot(yaw);
+            player.setXRot((float) cam.camPitch());
+            player.setYBodyRot(yaw);
+            player.setYHeadRot(yaw);
+            if (align < 1f) reborn$marcheSelonCamera(cyaw - yaw);
             return; // déplacement reste relatif caméra (yaw = camYaw)
         }
 
@@ -136,6 +150,7 @@ public abstract class KeyboardInputMixin {
             player.setYRot(yaw);
             player.setYBodyRot(yaw);
             player.setYHeadRot(yaw);
+            reborn$marcheSelonCamera(cyaw - yaw);
             return;
         }
 
@@ -160,5 +175,21 @@ public abstract class KeyboardInputMixin {
         // pour garder le ralenti sneak/objet).
         ((ClientInputAccessor) (Object) this)
             .reborn$setMoveVector(new Vec2(0f, (float) Math.min(1.0, Math.sqrt(mf * mf + ms * ms))));
+        // Reborn Combat lit les touches pour son esquive et son double saut, dans le repère du corps : en courant, le corps
+        // regarde déjà où il va, c'est donc toujours « avant ».
+        if (style) {
+            Input t = ((ClientInput) (Object) this).keyPresses;
+            ((ClientInput) (Object) this).keyPresses = new Input(true, false, false, false, t.jump(), t.shift(), t.sprint());
+        }
+    }
+
+    /** Le corps n'a pas fini de rattraper la caméra ({@code ecart}, en degrés) : les touches gardent son repère à elle. */
+    @Unique
+    private void reborn$marcheSelonCamera(float ecart) {
+        ecart = Mth.wrapDegrees(ecart);
+        if (Math.abs(ecart) < 0.5f) return;
+        Vec2 v = ((ClientInput) (Object) this).getMoveVector();
+        float c = Mth.cos(ecart * Mth.DEG_TO_RAD), s = Mth.sin(ecart * Mth.DEG_TO_RAD);
+        ((ClientInputAccessor) (Object) this).reborn$setMoveVector(new Vec2(v.x * c - v.y * s, v.x * s + v.y * c));
     }
 }

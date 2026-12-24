@@ -96,7 +96,8 @@ public final class RamasserClient {
         KeyMapping d = HudKeybinds.DEGAINER;
         if (d != null) {
             while (d.consumeClick()) {
-                if (mc.gui.screen() == null && mc.player != null && ClientPlayNetworking.canSend(InventoryPayload.ID)) {
+                // style pris : c'est lui qui tient la main, l'arme de l'étui attend
+                if (!fr.reborn.hud.armes.ArmesLien.actif() && mc.gui.screen() == null && mc.player != null && ClientPlayNetworking.canSend(InventoryPayload.ID)) {
                     ClientPlayNetworking.send(new InventoryPayload("arme:basculer"));
                 }
             }

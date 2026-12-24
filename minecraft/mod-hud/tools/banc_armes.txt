@@ -20,6 +20,17 @@ clic key.mouse.left
 tenir key.keyboard.c 6
 attendre 15
 paquets
+# --- sans style : la recharge marche aussi (personnage au chakra entamé) ; un écran ouvert la relâche
+tenir key.keyboard.v 50
+attendre 20
+etat
+capture 01b_recharge_sans_style
+reglages
+attendre 6
+etat
+ecran
+attendre 40
+etat
 # --- Poings
 prendre 3
 style 3 60
@@ -53,13 +64,40 @@ attendre 8
 capture 08_technique
 attendre 60
 paquets
-tenir key.keyboard.x 60
+tenir key.keyboard.v 60
 attendre 40
 etat
 capture 09_recharge
 attendre 60
 etat
 paquets
+# --- course de chakra style pris (le personnage doit l'avoir apprise) : le corps court, l'esquive ne l'arrête pas, un coup si
+regard 0 5
+tenir key.keyboard.w 90
+attendre 4
+clic key.keyboard.x
+attendre 14
+etat
+capture 09b_course
+clic key.keyboard.g
+attendre 14
+etat
+paquets
+clic key.mouse.left
+attendre 2
+etat
+capture 09c_course_coup
+attendre 30
+paquets
+clic key.keyboard.x
+attendre 10
+etat
+tenir key.keyboard.v 30
+attendre 4
+etat
+capture 09d_course_recharge
+attendre 50
+etat
 # --- écrans du mod
 ecran EcranStyle false
 attendre 15
@@ -292,7 +330,7 @@ attendre 12
 capture 33b_os_jutsu
 attendre 70
 etat
-tenir key.keyboard.x 60
+tenir key.keyboard.v 60
 attendre 35
 capture 34_os_recharge
 os
@@ -309,7 +347,7 @@ attendre 30
 capture 35_jambes_jutsu
 attendre 70
 etat
-tenir key.keyboard.x 60
+tenir key.keyboard.v 60
 attendre 35
 capture 36_jambes_recharge
 attendre 60

@@ -126,8 +126,7 @@ public final class Allure {
         boolean toucheCourse = false;
         KeyMapping kc = fr.reborn.hud.keybind.HudKeybinds.COURSE_CHAKRA;
         if (kc != null) while (kc.consumeClick()) toucheCourse = true;
-        // Style pris (Reborn Combat) : la même touche recharge le chakra.
-        courseDeChakra(mc, toucheCourse && fr.reborn.hud.armes.ArmesRegles.mobiliteReborn());
+        courseDeChakra(mc, toucheCourse && fr.reborn.hud.armes.ArmesRegles.courseReborn());
 
         boolean mcSprint = p.isSprinting();
         // Sprint lancé sans la touche (double appui sur Avancer, vanilla) : on le garde jusqu'à l'arrêt.

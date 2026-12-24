@@ -77,6 +77,9 @@ public final class VitalsHud {
     // ─── Valeurs courantes ({@link #lire}) ───
     private static int hpCur, hpMax = 1, ckCur, ckMax = 1, source;
     private static float stVal;
+    /** Chakra montré par les barres et son heure ({@link #chakraVu}). */
+    private static float ckVu;
+    private static long ckVuA;
 
     // ─── Compact (Game Plan n° 18, 05/11) ───
     /** Cadre nuit (le même que le bloc), piste vide, liseré or éteint à 55 % (greffe C), vie basse (greffe A). */
@@ -148,6 +151,18 @@ public final class VitalsHud {
 
     /** Chakra en pour mille (0 à 1000). */
     static int chakraMille() { return Math.round(1000f * Mth.clamp(ckCur / (float) ckMax, 0f, 1f)); }
+
+    /**
+     * Part de chakra des barres : le serveur l'envoie cinq fois par seconde, la recharge la fait monter vite ; elle glisse
+     * d'un envoi à l'autre au lieu d'avancer par crans. Une dépense, elle, se voit tout de suite.
+     */
+    private static float chakraVu() {
+        float r = Mth.clamp(ckCur / (float) ckMax, 0f, 1f);
+        long now = System.currentTimeMillis(), dt = now - ckVuA;
+        ckVuA = now;
+        ckVu = r <= ckVu || dt > 250L ? r : ckVu + (r - ckVu) * (1f - (float) Math.exp(-dt / 120.0));
+        return ckVu;
+    }
 
     static int vieMax() { return hpMax; }
 
@@ -228,7 +243,7 @@ public final class VitalsHud {
         } else {
             filet(ctx, cFx, cVy, cS, cFh, HP_COLOR, vie, RIM, BAR_BG, cB);
         }
-        filet(ctx, cFx, cCy, cS, cFh, CK_COLOR, Mth.clamp(ckCur / (float) ckMax, 0f, 1f), RIM, BAR_BG, cB);
+        filet(ctx, cFx, cCy, cS, cFh, CK_COLOR, chakraVu(), RIM, BAR_BG, cB);
         if (VitalsMode.faimBasse()) filet(ctx, cFx, cSy, cS, cSh, ST_COLOR, stVal, RIM_ST, BAR_BG, cB);
         micro(ctx, cMx, cMy, cMs);
         if (VoiceState.selfDeafened()) {   // le casque n'apparaît que si l'on est assourdi
@@ -252,7 +267,7 @@ public final class VitalsHud {
         filet(ctx, mi(cFx, F_VIE_X * f, tb), mi(cVy, F_VIE_Y * f, tb), mi(cS, F_VIE_W * f, tb), bh, HP_COLOR,
             Mth.clamp(hpCur / (float) hpMax, 0f, 1f), rim, BAR_BG, cB);
         filet(ctx, mi(cFx, F_VIE_X * f, tb), mi(cCy, F_CK_Y * f, tb), mi(cS, F_CK_W * f, tb), bh, CK_COLOR,
-            Mth.clamp(ckCur / (float) ckMax, 0f, 1f), rim, BAR_BG, cB);
+            chakraVu(), rim, BAR_BG, cB);
         // Satiété : du 3e filet (≤ 25 %) ou de rien, vers sa barre.
         boolean faim = VitalsMode.faimBasse();
         int sw = mi(faim ? cS : 0, F_VIE_W * f, tb);
@@ -408,7 +423,7 @@ public final class VitalsHud {
 
         // Chakra : valeur RP du serveur (plus les champs XP détournés qui se
         // désynchronisaient à la reco).
-        float ckRatio = Math.max(0f, Math.min(1f, ckCur / (float) ckMax));
+        float ckRatio = chakraVu();
         int voiceW = 24;
         bar(ctx, tr, cx, y2, cw - voiceW, barH, CK_COLOR, ckRatio, cCkLabel);
         voiceIcons(ctx, MIC_X, MIC_Y);   // = (cx + cw - voiceW + 4, y2 + (barH - 10) / 2), partagé avec le micro à terre

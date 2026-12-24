@@ -125,6 +125,7 @@ public final class MovementAnimations {
         byte state;
         byte walk;
         int tick;   // tickCounter à la réception (pour la fraîcheur)
+        boolean course;   // course de chakra, sauts compris
     }
 
     private final List<Animation> walkAnims = new ArrayList<>();
@@ -518,6 +519,19 @@ public final class MovementAnimations {
         return ri != null && fresh(ri) && ri.state == C_NARUTO;
     }
 
+    /**
+     * Ce joueur (soi ou un autre) joue la course de chakra, sauts compris : son corps n'est pas à son style de combat
+     * ({@code armes/ArmesRegles#corpsPris}). À l'arrêt, course encore active, la pose du style revient.
+     */
+    public boolean enCourse(AbstractClientPlayer p) {
+        if (p != Minecraft.getInstance().player) {
+            RemoteInfo ri = remote.get(p.getUUID());
+            return ri != null && ri.course && fresh(ri);
+        }
+        Tracker t = NarutoRun.INSTANCE.isActive() ? trackers.get(p.getUUID()) : null;
+        return t != null && (t.applied == MoveState.NARUTO || t.applied == MoveState.JUMP);
+    }
+
     /** Émet l'état local sur le canal reborn:anim (inerte si le plugin est absent). */
     private void sendState(AbstractClientPlayer local, MoveState st, int walk) {
         if (!ClientPlayNetworking.canSend(AnimSyncPayload.ID)) return;
@@ -531,6 +545,7 @@ public final class MovementAnimations {
         ri.state = state;
         ri.walk = walk;
         ri.tick = tickCounter;
+        ri.course = state == C_NARUTO || ri.course && state == C_JUMP;
     }
 
     /** Reset à la déconnexion (le niveau et les avatars disparaissent de toute façon). */

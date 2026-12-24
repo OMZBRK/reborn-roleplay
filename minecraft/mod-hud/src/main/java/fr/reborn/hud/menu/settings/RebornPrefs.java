@@ -113,6 +113,8 @@ public final class RebornPrefs {
     public int touchesVersion = 0;
     /** Touches de Reborn Combat accordées à la carte ({@code keybind/TouchesArmes}) : 0 = jamais. */
     public int touchesArmes = 0;
+    /** Avis déjà montrés en jeu sur les touches de combat et de course : en double, ou sans touche ({@code keybind/TouchesConflits}). */
+    public java.util.List<String> touchesDites = new java.util.ArrayList<>();
     /** Raccourci « couper le micro » de Plasmo Voice (M, conflit avec la carte) déjà migré. */
     public boolean touchesPv = false;
     /** Raccourcis de Plasmo Voice fusionnés avec les touches Reborn (lot 3, {@code voice/PlasmoTouches}) : 0 = jamais. */
@@ -246,6 +248,7 @@ public final class RebornPrefs {
         this.ostMasquerApres10s = other.ostMasquerApres10s;
         this.touchesVersion = other.touchesVersion;
         this.touchesArmes = other.touchesArmes;
+        this.touchesDites = other.touchesDites != null ? other.touchesDites : this.touchesDites;
         this.touchesPv = other.touchesPv;
         this.touchesPvVersion = other.touchesPvVersion;
         this.fpsVersion = other.fpsVersion;

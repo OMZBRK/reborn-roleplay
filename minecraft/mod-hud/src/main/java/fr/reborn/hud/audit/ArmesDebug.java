@@ -2,8 +2,10 @@ package fr.reborn.hud.audit;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.animation.MovementAnimations;
+import fr.reborn.hud.animation.NarutoRun;
 import fr.reborn.hud.armes.ArmesLien;
 import fr.reborn.hud.armes.ArmesRegles;
+import fr.reborn.hud.armes.RechargeChakra;
 import fr.reborn.hud.camera.RebornCamera;
 import fr.reborn.hud.combat.ChakraJump;
 import fr.reborn.hud.combat.CombatInput;
@@ -69,7 +71,7 @@ import java.util.TreeMap;
  * cosmetique DOS reborn:rouleau_vert  cosmétique porté pour soi seul, comme au tailleur (pack de ressources actif) ; « cosmetique » : rien
  * os                                os et chaînes suivis par le mod, et images où il en restait sans corps, depuis la dernière fois
  * paquets                           ce que le client a envoyé depuis la dernière fois (coups, canaux)
- * etat                              qui commande, caméra, champ de vision, garde
+ * etat                              qui commande, caméra, champ de vision, garde, course de chakra, touche de recharge
  * touches                           toute la carte des touches, dans run/armes_touches.txt
  * capture nom                       run/screenshots/armes_nom.png
  * quitter
@@ -92,6 +94,7 @@ public final class ArmesDebug {
         String v = System.getenv("REBORN_ARMES_DEBUG");
         if (v == null || v.isBlank()) return;
         fichier = Path.of(v);
+        RechargeChakra.debugSansFenetre = true;
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("reborn-hud", "banc_armes"), (g, dt) -> { images++; relever(); });
         ClientTickEvents.END_CLIENT_TICK.register(ArmesDebug::tick);
         dire("scénario : " + fichier);
@@ -247,10 +250,10 @@ public final class ArmesDebug {
     private static String etat(Minecraft mc) {
         Screen e = mc.gui.screen();
         return String.format(Locale.ROOT, "etat style=%d present=%b gestesBloques=%b vueBloquee=%b corpsPris=%b m1Reborn=%b garde=%b "
-                + "gardeReborn=%b coup=%b emote=%b medite=%b mur=%b saut=%s vue=%s type=%s fov=%.1f chakra=%.2f pos=%.2f %.2f %.2f "
+                + "gardeReborn=%b coup=%b course=%b recharge=%b emote=%b medite=%b mur=%b saut=%s vue=%s type=%s fov=%.1f chakra=%.2f pos=%.2f %.2f %.2f "
                 + "corps=%.0f regard=%.0f ecran=%s", ArmesLien.style(), ArmesLien.present(), ArmesRegles.gestesBloques(), ArmesRegles.vueBloquee(),
             ArmesRegles.corpsPris(mc.player), ArmesRegles.m1Reborn(), ArmesLien.enGarde(), CombatInput.INSTANCE.isBlocking(),
-            ArmesLien.enCoup(mc.player), MovementAnimations.isEmotePlaying(mc.player), MeditationClient.jeMedite(), MurClient.corpsPris,
+            ArmesLien.enCoup(mc.player), NarutoRun.INSTANCE.isActive(), RechargeChakra.tenue(), MovementAnimations.isEmotePlaying(mc.player), MeditationClient.jeMedite(), MurClient.corpsPris,
             ChakraJump.INSTANCE.phase(), RebornCamera.INSTANCE.mode(), mc.options.getCameraType(), mc.gameRenderer.mainCamera().getFov(),
             VitalsMode.chakraPart(), mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.yBodyRot, mc.player.getYRot(),
             e == null ? "-" : e.getClass().getSimpleName());

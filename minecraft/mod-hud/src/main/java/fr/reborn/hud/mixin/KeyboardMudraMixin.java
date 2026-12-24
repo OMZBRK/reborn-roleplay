@@ -2,7 +2,6 @@ package fr.reborn.hud.mixin;
 
 import fr.reborn.hud.keybind.HudKeybinds;
 import fr.reborn.hud.mudra.MudraClient;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
@@ -23,9 +22,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * cohérent) ; une touche déjà tenue à l'ouverture de la barre garde sa relâche (sinon elle resterait « enfoncée » pour
  * le jeu). Barre fermée, écran ouvert : rien n'est touché.
  *
- * <p><b>Touches en bascule</b> (Mudras, Byakugan) : la répétition du clavier est prise. En 26.2 le jeu compte un clic de
- * liaison à chaque répétition ; tenir la touche refermait donc la barre (ou la vision) puis la redemandait trente fois par
- * seconde (relecture du 15/11). L'appui et la relâche passent toujours.
+ * <p><b>Touches qui comptent les appuis</b> ({@link HudKeybinds#sansRepetition}) : la répétition du clavier est prise.
+ * Depuis la 26.2 le jeu compte un clic de liaison à chaque répétition ; tenir la touche refermait donc la barre (ou la
+ * vision) puis la redemandait trente fois par seconde (relecture du 15/11). Avec Reborn Combat, tenir C baissait et relevait
+ * la garde, tenir X lançait et arrêtait la course (24/12). L'appui et la relâche passent toujours.
  */
 @Mixin(KeyboardHandler.class)
 public abstract class KeyboardMudraMixin {
@@ -37,7 +37,7 @@ public abstract class KeyboardMudraMixin {
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void reborn$mudras(long window, int action, KeyEvent event, CallbackInfo ci) {
         if (action == InputConstants.REPEAT && Minecraft.getInstance().gui.screen() == null
-            && (reborn$bascule(HudKeybinds.MUDRAS, event) || reborn$bascule(HudKeybinds.BYAKUGAN, event))) {
+            && HudKeybinds.sansRepetition(event)) {
             ci.cancel();
             return;
         }
@@ -55,10 +55,5 @@ public abstract class KeyboardMudraMixin {
             if (action == InputConstants.RELEASE) reborn$prises[i] = false;
             ci.cancel();
         }
-    }
-
-    @Unique
-    private static boolean reborn$bascule(KeyMapping km, KeyEvent event) {
-        return km != null && !km.isUnbound() && km.matches(event);
     }
 }

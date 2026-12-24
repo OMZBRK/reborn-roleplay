@@ -47,6 +47,7 @@ public final class CombatState {
 
     private double comboTotal = 0.0;
     private long lastHitMs = 0L;
+    private long attaqueMs = 0L;
 
     /** Durée du flash de parade à l'écran (ms). */
     public static final long PARRY_FLASH_MS = 420L;
@@ -111,7 +112,7 @@ public final class CombatState {
     public void clear() {
         indicators.clear();
         comboTotal = 0.0;
-        lastHitMs = 0L;
+        lastHitMs = attaqueMs = 0L;
         staminaCurrent = staminaMax;
         lastStaminaMs = 0L;
         lastDepenseMs = 0L;
@@ -137,6 +138,10 @@ public final class CombatState {
         long last = Math.max(lastHitMs, lastStaminaMs);
         return last != 0L && (now - last) < COMBAT_MODE_MS;
     }
+
+    /** Un personnage ou une bête vient de me toucher (rappels de touches : « Prendre un style »). */
+    public void onAttaque(long now) { attaqueMs = now; }
+    public boolean attaque(long now) { return attaqueMs != 0L && now - attaqueMs < COMBAT_MODE_MS; }
 
     /** Alpha du réticule de combat (1 puis fondu sur les 800 dernières ms). */
     public float combatModeAlpha(long now) {

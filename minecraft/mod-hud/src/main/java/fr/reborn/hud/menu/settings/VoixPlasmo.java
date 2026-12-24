@@ -128,7 +128,7 @@ public final class VoixPlasmo {
         }
     }
 
-    /** Ouvre le menu de Plasmo Voice (celui de la touche V). */
+    /** Ouvre le menu de Plasmo Voice (celui de sa touche « Réglages de la voix »). */
     public static void ouvrirMenu() {
         try {
             Pv.ouvrirMenu();

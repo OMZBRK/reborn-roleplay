@@ -1,5 +1,7 @@
 package fr.reborn.hud.armes;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -7,17 +9,24 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.LivingEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
@@ -40,6 +49,10 @@ public final class ArmesLien {
     public static final String MOD = "reborn-combat";
     private static final Identifier CANAL = Identifier.fromNamespaceAndPath("reborn", "armes");
     private static final String PAQUET = "fr.reborn.combat.client.";
+    /** Message « touche de recharge tenue ou relâchée ». */
+    static final int RECHARGER = 17;
+    /** Pose de la recharge et geste de la réserve pleine : dans le jar du mod, mais absentes de la liste qu'il charge. */
+    private static final String[] CLIPS_RECHARGE = {"chakra_charge", "chakra_plein"};
 
     private static final boolean INSTALLE = FabricLoader.getInstance().isModLoaded(MOD);
 
@@ -47,6 +60,7 @@ public final class ArmesLien {
     private static boolean cherche;
     private static boolean present;
     private static int style;
+    private static boolean clipsVus;
 
     private ArmesLien() {}
 
@@ -81,6 +95,7 @@ public final class ArmesLien {
         present = p;
         Acces a = p ? acces() : null;
         style = a == null ? 0 : a.entier(a.styleLocal);
+        if (a != null && !clipsVus) clipsRecharge();
     }
 
     static void oublier() {
@@ -225,6 +240,76 @@ public final class ArmesLien {
         }
     }
 
+    /** L'appui en cours sur la touche du style est oublié : relâchée pendant un blocage, elle changeait le style après coup. */
+    public static void oublierToucheStyle() {
+        Acces a = acces();
+        if (a != null) a.styleTenu.set(0);
+    }
+
+    /** Le mod croit Sauter déjà enfoncée ce tick : pas de double saut, le contrôle en l'air reste. */
+    public static void avalerSaut() {
+        Acces a = acces();
+        if (a != null) a.sautAvant.set(true);
+    }
+
+    /** Le message que le mod va envoyer dit-il « appuyé » (garde, lame) ? Lu dans ce qu'il écrit ; vrai s'il n'écrit rien. */
+    static boolean appui(Object ecriture) {
+        Acces a = ecriture == null ? null : acces();
+        if (a == null) return true;
+        try {
+            ByteArrayOutputStream octets = new ByteArrayOutputStream(1);
+            a.ecrire.invoke(ecriture, new DataOutputStream(octets));
+            return octets.size() == 0 || octets.toByteArray()[0] != 0;
+        } catch (Throwable t) {
+            return perdu("Net$Writer.write", t, true);
+        }
+    }
+
+    /**
+     * Dit au serveur que la touche de recharge est tenue ou relâchée. Vaut aussi sans style, où le mod ne lit pas ses
+     * touches ({@link RechargeChakra}, seul à l'envoyer).
+     */
+    static void recharger(boolean tenue) {
+        Acces a = present ? acces() : null;
+        if (a == null) return;
+        try {
+            ClientPlayNetworking.send((CustomPacketPayload) a.paquet.invoke(new byte[] {RECHARGER, (byte) (tenue ? 1 : 0)}));
+        } catch (Throwable t) {
+            perdu("MurasamaPayload", t, null);
+        }
+    }
+
+    /**
+     * Les deux animations de la recharge, lues une fois que le mod a fini de charger les siennes. Une livraison qui les
+     * charge elle-même n'est pas touchée ; un échec laisse la recharge sans geste, le reste marche.
+     */
+    @SuppressWarnings("unchecked")
+    private static void clipsRecharge() {
+        try {
+            Class<?> stock = Acces.classe("efn.EfnAssets");
+            if (!(boolean) Acces.valeur(stock, "clipsReady")) return;   // pas encore prêt : au prochain tick
+            clipsVus = true;
+            Map<String, Object> clips = (Map<String, Object>) Acces.valeur(stock, "CLIPS");
+            MethodHandle lire = Acces.methode(Acces.classe("efn.ClipDirect"), "lire", String.class, JsonObject.class);
+            Util.backgroundExecutor().execute(() -> {
+                for (String c : CLIPS_RECHARGE) {
+                    String nom = "poing/" + c;
+                    if (clips.containsKey(nom)) continue;
+                    try (InputStream in = stock.getResourceAsStream("/assets/reborn-combat/anims/poing_" + c + ".json")) {
+                        if (in == null) continue;
+                        clips.put(nom, lire.invoke(nom, JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject()));
+                        LOG.info("{} : animation {} ajoutée", MOD, nom);
+                    } catch (Throwable t) {
+                        LOG.warn("{} : animation {} illisible", MOD, nom, t);
+                    }
+                }
+            });
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            clipsVus = true;
+            LOG.warn("{} : animations de la recharge non chargées", MOD, e);
+        }
+    }
+
     /** Arbre de compétences ou techniques : écrans pleins du mod, dessinés par-dessus le jeu sans le cacher. */
     static boolean ecranPlein(Screen s) {
         Acces a = s == null ? null : acces();
@@ -273,8 +358,8 @@ public final class ArmesLien {
         private static final MethodHandles.Lookup ICI = MethodHandles.lookup();
 
         final VarHandle styleLocal, changeMs, garde, etourdi, gardeBrisee, barreGarde, ageGarde, fenetre, lourd, lourdMax,
-            flash, flashMax, etatMs, retour, retourMs, refusChakra, dernierNom, dernierMs;
-        final MethodHandle styleDe, enCoup, barreActive, barre, technique, assez, dessiner, choisir, secousse;
+            flash, flashMax, etatMs, retour, retourMs, refusChakra, dernierNom, dernierMs, styleTenu, sautAvant;
+        final MethodHandle styleDe, enCoup, barreActive, barre, technique, assez, dessiner, choisir, secousse, paquet, ecrire;
         final Map<String, long[]> recharges;
         final Map<String, Long> refusees, lancees;
         final String[] noms;
@@ -324,10 +409,20 @@ public final class ArmesLien {
             ecranArbre = classe("EcranArbre");
             ecranTechniques = classe("EcranTechniques");
             choisir = methode(client, "choisirStyle", int.class);
+            styleTenu = champ(client, "combatHeld");
+            sautAvant = champ(classe("Envol"), "sautAvant");
+            Constructor<?> p = classe("MurasamaPayload").getDeclaredConstructor(byte[].class);
+            p.setAccessible(true);
+            paquet = ICI.unreflectConstructor(p);
+            ecrire = methode(classe("Net$Writer"), "write", DataOutputStream.class);
             // noms visés par nos mixins optionnels (mixin/armes) : absents, l'injection ne se ferait pas, sans un mot
             methode(client, "holdingMurasama", LocalPlayer.class);
             methode(client, "combatKey", Minecraft.class);
+            methode(client, "tick", Minecraft.class);
+            methode(classe("Envol"), "tick", Minecraft.class);
+            methode(classe("Envol"), "entrave", LocalPlayer.class);
             methode(techniques, "tick", Minecraft.class);
+            methode(classe("Net"), "send", int.class, classe("Net$Writer"));
         }
 
         private static Class<?> classe(String nom) throws ClassNotFoundException {

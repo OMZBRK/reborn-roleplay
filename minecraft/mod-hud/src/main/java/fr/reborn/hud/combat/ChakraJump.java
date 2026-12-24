@@ -72,10 +72,16 @@ public final class ChakraJump {
     private byte drapeauxGo;
     private String refusTexte = "";
     private boolean touchesAvant;
+    /** Au sol au tick d'avant : refusé, le saut de Minecraft part dans le même tick, et le refus se lit après. */
+    private boolean solAvant;
     /** Après un refus, une nouvelle charge attend que Maj + Espace soient relâchées (pas de relance à chaque tick). */
     private boolean attendreRelache;
     private LocalPlayer joueurVol;
     private int volTicks;
+    /** {@code hurtTime} au tick d'avant : seul un nouveau coup coupe le vol, pas celui reçu avant le départ. */
+    private int hurtVol;
+    /** Parti par un saut chargé et pas encore retombé : le serveur refuse les autres sauts jusque-là. */
+    private boolean pasRetombe;
     private double attX, attY, attZ;
     private boolean attenduPose;
     private String finRaison = "";
@@ -91,6 +97,7 @@ public final class ChakraJump {
     public Phase phase() { return phase; }
     public boolean isCharging() { return phase == Phase.CHARGE; }
     public boolean enVol() { return phase == Phase.VOL; }
+    public boolean pasRetombe() { return pasRetombe; }
     public Regles regles() { return regles; }
     public boolean serveurConnu() { return serveurConnu; }
     public double charge() { return phase == Phase.CHARGE ? SautChargeLoi.charge(horloge.getAsLong() - debutMs, regles) : cRelache; }
@@ -143,13 +150,22 @@ public final class ChakraJump {
         return null;
     }
 
+    /**
+     * Un coup, une esquive ou une technique du style se finit d'abord ; les touches tenues, la charge part ensuite. La pose de
+     * recharge compte comme un coup pour le mod, mais le saut l'arrête, avec ou sans style.
+     */
+    private static boolean coupEnCours(LocalPlayer p) {
+        return fr.reborn.hud.armes.ArmesLien.actif() && fr.reborn.hud.armes.ArmesLien.enCoup(p)
+            && !fr.reborn.hud.armes.RechargeChakra.tenue();
+    }
+
     /** Vrai si le saut vanilla doit être neutralisé : charge, attente, vol, ou geste de charge qui va démarrer. */
     public boolean suppressesJump() {
         if (phase != Phase.REPOS) return true;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         return p != null && mc.options != null && mc.gui.screen() == null && touches(mc) && p.onGround()
-            && refusLocal(mc, p) == null;
+            && (coupEnCours(p) || refusLocal(mc, p) == null);
     }
 
     /* ================================================================ tick */
@@ -161,6 +177,7 @@ public final class ChakraJump {
         long now = horloge.getAsLong();
         boolean t = touches(mc);
         if (!t) attendreRelache = false;
+        if (p.onGround() && phase != Phase.VOL) pasRetombe = false;
         switch (phase) {
             case VOL -> {
                 if (p != joueurVol || now - volDebutMs > VOL_MAX_MS) finVol("délai");
@@ -182,17 +199,24 @@ public final class ChakraJump {
                 }
             }
             case REPOS -> {
-                if (t && mc.gui.screen() == null && p.onGround() && !attendreRelache) {
+                if (t && mc.gui.screen() == null && (p.onGround() || solAvant) && !attendreRelache) {
+                    // le refus se dit même pendant un coup ou la recharge : leur pose compte comme un coup, il se taisait
                     String r = refusLocal(mc, p);
-                    if (r == null) demarrer(now);
-                    else if (!touchesAvant && !r.isEmpty()) refus(r, now);
+                    if (r != null) {
+                        if (!touchesAvant && !r.isEmpty()) refus(r, now);
+                    } else if (p.onGround() && !coupEnCours(p)) {
+                        demarrer(now);
+                    }
                 }
             }
         }
         touchesAvant = t;
+        solAvant = p.onGround();
     }
 
     private void demarrer(long now) {
+        // style pris : charger un saut arrête la course de chakra, comme les autres gestes de combat (24/12)
+        if (fr.reborn.hud.armes.ArmesLien.actif()) fr.reborn.hud.animation.NarutoRun.INSTANCE.arreter();
         phase = Phase.CHARGE;
         debutMs = now;
         refusMs = -1;
@@ -318,6 +342,8 @@ public final class ChakraJump {
             attenduPose = true;
             joueurVol = p;
             volTicks = 0;
+            hurtVol = p.hurtTime;
+            pasRetombe = true;
             volDebutMs = now;
             finRaison = "";
             phase = Phase.VOL;
@@ -361,7 +387,9 @@ public final class ChakraJump {
             finVol("eau ou échelle");
             return false;
         }
-        if (volTicks > 0 && p.hurtTime > 0) { finVol("coup reçu"); return false; }
+        boolean coup = p.hurtTime > hurtVol;
+        hurtVol = p.hurtTime;
+        if (coup) { finVol("coup reçu"); return false; }
         Vec3 v = p.getDeltaMovement();
         if (attenduPose && volTicks > 0) {
             double dx = v.x - attX, dy = v.y - attY, dz = v.z - attZ;
@@ -426,7 +454,9 @@ public final class ChakraJump {
     /** Déconnexion, mort : tout tombe (aucun envoi). */
     public void reset() {
         phase = Phase.REPOS;
+        solAvant = false;
         attenduPose = false;
+        pasRetombe = false;
         joueurVol = null;
         refusMs = -1;
         goMs = -1;

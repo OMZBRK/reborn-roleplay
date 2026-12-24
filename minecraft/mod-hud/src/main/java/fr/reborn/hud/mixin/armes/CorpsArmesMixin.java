@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** La pose du style s'efface quand une émote, la méditation, un mur ou une monture animent déjà le corps. */
+/** La pose du style s'efface quand une émote, la course de chakra, la méditation, un mur ou une monture animent déjà le corps. */
 @Pseudo
 @Mixin(targets = "fr.reborn.combat.client.Anim", remap = false)
 public abstract class CorpsArmesMixin {
