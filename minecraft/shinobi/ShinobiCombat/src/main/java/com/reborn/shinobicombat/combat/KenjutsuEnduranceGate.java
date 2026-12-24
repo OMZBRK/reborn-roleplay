@@ -98,6 +98,12 @@ public final class KenjutsuEnduranceGate implements Listener {
             // Coût d'endurance spécifique au M1 kenjutsu.
             if (!SPELL.equals(mInternalName.invoke(spell))) return;
 
+            // Ce M1 est l'un de ceux que le moteur d'armes remplace (m1.mode).
+            if (!combat.m1Permis(p)) {
+                mSetCancelled.invoke(event, true);
+                return;
+            }
+
             if (stamina.tryConsume(p.getUniqueId(), COST)) {
                 CombatChannel.sendStamina(plugin, p, stamina.get(p.getUniqueId()), stamina.max(p.getUniqueId()));
                 // Le coup est rendu par MagicSpells (hors moteur mêlée) : on ouvre une

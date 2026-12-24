@@ -1,0 +1,247 @@
+package com.reborn.shinobicore.combat;
+
+import com.reborn.shinobicore.ShinobiCore;
+import com.reborn.shinobicore.api.CombatService;
+import com.reborn.shinobicore.api.StatsService.Grade;
+import com.reborn.shinobicore.api.StatsService.Stat;
+import com.reborn.shinobicore.api.etat.Capacite;
+import com.reborn.shinobicore.api.etat.Couche;
+import com.reborn.shinobicore.api.etat.Resultat;
+import com.reborn.shinobicore.api.etat.Source;
+import com.reborn.shinobicore.api.etat.Verdict;
+import com.reborn.shinobicore.character.ChakraAffinity;
+import com.reborn.shinobicore.character.ShinobiCharacter;
+import com.reborn.shinobicore.ko.injury.DamageOrigin;
+import com.reborn.shinobicore.stats.CastAttributionImpl;
+import com.reborn.shinobicore.stats.StatFormulas;
+import org.bukkit.GameMode;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
+
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.DoubleConsumer;
+
+/**
+ * Réalisation de {@link CombatService}. Rien n'est recalculé ici : droit d'agir → {@code etats.yml}, montants →
+ * {@link StatFormulas}, nature et critique → {@link CastAttributionImpl}, coup mortel → chaîne KO.
+ *
+ * <p><b>Coup en cours.</b> Les dégâts de {@link #porter} sont synchrones : pendant l'appel, {@link #coupEnCours} dit si
+ * le coup vient d'une arme ou des mains et de quelle nature il est. La porte des dégâts, la blessure de KO et l'ATA le
+ * lisent au lieu de l'objet tenu : l'arme d'un moteur de combat n'est souvent qu'un modèle affiché, main vide.
+ */
+public final class CombatServiceImpl implements CombatService, Listener {
+
+    /** Étourdi posé par le moteur de combat (reconnu à la levée et pour la garde). */
+    private static final Source MOTEUR = Source.systeme("combat");
+    /** Marqueurs posés par ShinobiAbilities (marche sur les murs, puis bond de mur à mur). */
+    private static final String MUR = "reborn_mur", MUR_BOND = "reborn_mur_bond";
+
+    private static Coup enCours;
+
+    private final ShinobiCore plugin;
+    /** Méditation ouverte par la touche de recharge : relâcher la ferme (pas celle ouverte par la commande). */
+    private final Set<UUID> rechargeTenue = new HashSet<>();
+
+    public CombatServiceImpl(ShinobiCore plugin) { this.plugin = plugin; }
+
+    /** Le coup que porte cet attaquant à cet instant précis, ou null. */
+    public static Coup coupEnCours(Entity attaquant) {
+        Coup c = enCours;
+        return c != null && attaquant != null && c.attaquant().getUniqueId().equals(attaquant.getUniqueId()) ? c : null;
+    }
+
+    /** Origine de la blessure du coup en cours de cet attaquant, ou null : à l'appelant de lire l'objet tenu. */
+    public static DamageOrigin origineEnCours(Entity attaquant) {
+        Coup c = coupEnCours(attaquant);
+        return c == null ? null : CombatRegles.origine(c.arme(), ChakraAffinity.from(c.nature()));
+    }
+
+    private ShinobiCharacter perso(Player p) {
+        return p == null || plugin.characters() == null ? null : plugin.characters().getActive(p.getUniqueId());
+    }
+
+    /* ------------------------------------------------------------------ droit d'agir */
+
+    @Override
+    public String refus(Player p, Action action) {
+        if (p == null || !p.isOnline() || p.isDead()) return "";
+        if (perso(p) == null) return "Choisis d'abord un personnage.";
+        GameMode gm = p.getGameMode();
+        if (gm == GameMode.SPECTATOR) return "Pas en mode spectateur.";
+        if (gm == GameMode.CREATIVE && !plugin.getConfig().getBoolean("combat.creatif", false)) return "Pas en mode créatif.";
+        if (plugin.ligoter() != null && plugin.ligoter().mode(p.getUniqueId()) != null) return "Tu es ligoté.";
+        if (action != Action.RECHARGE && auMur(p)) return "";
+        var etats = plugin.etats();
+        if (etats == null) return plugin.ko() != null && plugin.ko().isKo(p.getUniqueId()) ? "Tu es à terre." : null;
+        Verdict v = etats.verifier(p.getUniqueId(), CombatRegles.capacite(action), null);
+        // Le saut du moteur est un double saut : refusé comme le nôtre en douleur, en ATA, au mode staff… (KO_ET_MORT_RP.md)
+        if (v.ok() && action == Action.SAUT) v = etats.verifier(p.getUniqueId(), Capacite.MOBILITE, null);
+        if (v.ok()) return null;
+        if (CombatRegles.toleree(action, v.ligne(), etourdiParLeMoteur(p))) {
+            // La garde est permise pendant notre étourdi, mais pas à un menotté ou à un corps porté.
+            return etats.verifier(p.getUniqueId(), Capacite.DEGAINER, null).refus();
+        }
+        return v.raison() == null ? "" : v.raison();
+    }
+
+    @Override
+    public boolean peutViser(Player attaquant, Entity cible) {
+        if (!(cible instanceof LivingEntity) || cible instanceof ArmorStand || cible.isDead()) return false;
+        // En duel, un coup large ne touche que l'adversaire : frôler un passant annulerait le duel.
+        if (attaquant != null && cible instanceof Player p && plugin.duels() != null
+                && plugin.duels().inDuel(attaquant.getUniqueId())
+                && !plugin.duels().together(attaquant.getUniqueId(), p.getUniqueId())) return false;
+        var etats = plugin.etats();
+        return etats == null || etats.peutCibler(attaquant, cible, Set.of());
+    }
+
+    @Override
+    public boolean auMur(Player p) { return p.hasMetadata(MUR) || p.hasMetadata(MUR_BOND); }
+
+    @Override
+    public String refusNature(Player p, String nature) {
+        ChakraAffinity a = ChakraAffinity.from(nature);
+        if (a == ChakraAffinity.NONE || !plugin.getConfig().getBoolean("combat.nature-exige-affinite", true)) return null;
+        ShinobiCharacter c = perso(p);
+        if (c == null) return "Choisis d'abord un personnage.";
+        return c.hasChakraAffinity(a) ? null : "Ton personnage n'a pas l'affinité " + a.displayName() + ".";
+    }
+
+    /* ------------------------------------------------------------------ chakra */
+
+    @Override
+    public double chakra(Player p) {
+        ShinobiCharacter c = perso(p);
+        return c == null ? 0 : c.chakra().current();
+    }
+
+    @Override
+    public double chakraMax(Player p) {
+        ShinobiCharacter c = perso(p);
+        return c == null ? 0 : c.chakra().max();
+    }
+
+    @Override
+    public double cout(Player p, double base) {
+        ShinobiCharacter c = perso(p);
+        return CombatRegles.cout(base, c == null ? 0 : StatFormulas.costReduction(c.stats()));
+    }
+
+    @Override
+    public boolean payer(Player p, double base) {
+        ShinobiCharacter c = perso(p);
+        if (c == null) return false;
+        double cout = cout(p, base);
+        if (cout <= 0) return true;
+        return CombatRegles.peutPayer(c.chakra().current(), cout) && c.chakra().consume(cout);
+    }
+
+    @Override
+    public boolean recharger(Player p, boolean tenue) {
+        var med = plugin.meditation();
+        if (p == null || med == null) return false;
+        UUID id = p.getUniqueId();
+        if (tenue) {
+            if (med.isMeditating(id)) return true;
+            if (!plugin.getConfig().getBoolean("combat.recharge-tenue", true) || refus(p, Action.RECHARGE) != null) return false;
+            if (!med.start(p)) return false;
+            rechargeTenue.add(id);
+            return true;
+        }
+        if (rechargeTenue.remove(id) && med.isMeditating(id)) med.stop(p, null);
+        return false;
+    }
+
+    /* ------------------------------------------------------------------ dégâts */
+
+    @Override
+    public double degatsCoup(Player p, double base, boolean arme) {
+        ShinobiCharacter c = perso(p);
+        return c == null ? base : base * StatFormulas.meleeMultiplier(c.stats(), arme);
+    }
+
+    @Override
+    public double degatsTechnique(Player p, double base) {
+        ShinobiCharacter c = perso(p);
+        if (c == null) return base;
+        base *= Math.max(0, plugin.getConfig().getDouble("combat.technique-facteur", 2.0));
+        Grade g = Grade.from(plugin.getConfig().getString("combat.technique-lettre-chakra", "A"));
+        return g == null ? base : base * StatFormulas.powerMultiplier(c.stats(), Map.of(Stat.CHAKRA, g));
+    }
+
+    @Override
+    public Issue porter(Coup coup, DoubleConsumer infliger) {
+        Player a = coup.attaquant();
+        LivingEntity t = coup.cible();
+        boolean technique = coup.technique() != null;
+        // Une technique est vérifiée au lancer : sa boule de feu vole encore si son lanceur est étourdi entre-temps
+        // (la chaîne KO, elle, refuse les coups d'un lanceur tombé).
+        if (!technique && refus(a, coup.arme() ? Action.COUP_ARME : Action.COUP_MAINS) != null) return Issue.REFUSE;
+        // Une cible déjà KO passe : c'est la chaîne KO qui décide (à terre → inconscient après la grâce).
+        if (!peutViser(a, t)) return Issue.REFUSE;
+
+        double montant = technique ? degatsTechnique(a, coup.base()) : degatsCoup(a, coup.base(), coup.arme());
+        CastAttributionImpl attribution = plugin.castAttributionImpl();
+        ChakraAffinity nature = ChakraAffinity.from(coup.nature());
+        boolean dejaKo = estKo(t);
+        double avant = t.getHealth();
+        Coup precedent = enCours;
+        enCours = coup;
+        try {
+            if (attribution == null) infliger.accept(montant);
+            else attribution.pendant(a, coup.technique(), nature, () -> infliger.accept(montant));
+        } finally {
+            enCours = precedent;
+        }
+        if (!dejaKo && estKo(t)) return Issue.KO;
+        return t.isDead() || t.getHealth() < avant ? Issue.TOUCHE : Issue.SANS_EFFET;
+    }
+
+    @Override
+    public boolean estKo(Entity e) {
+        return e instanceof Player p && plugin.ko() != null && plugin.ko().isKo(p.getUniqueId());
+    }
+
+    /* ------------------------------------------------------------------ étourdi */
+
+    private boolean etourdiParLeMoteur(Player p) {
+        return plugin.etats() != null && plugin.etats().tenuPar(p.getUniqueId(), MOTEUR);
+    }
+
+    @Override
+    public void etourdir(Player p, long dureeMs) {
+        if (plugin.etats() == null || dureeMs <= 0) return;
+        plugin.etats().transition(p, Couche.CONTROLE, "ETOURDI", MOTEUR, null, dureeMs);
+    }
+
+    @Override
+    public void finEtourdi(Player p) {
+        if (etourdiParLeMoteur(p)) plugin.etats().transition(p, Couche.CONTROLE, "-ETOURDI", MOTEUR, null);
+    }
+
+    /* ------------------------------------------------------------------ personnage */
+
+    @Override
+    public UUID personnage(Player p) {
+        ShinobiCharacter c = perso(p);
+        return c == null ? null : c.id();
+    }
+
+    @Override
+    public String clan(Player p) {
+        ShinobiCharacter c = perso(p);
+        return c == null ? null : c.clan();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent ev) { rechargeTenue.remove(ev.getPlayer().getUniqueId()); }
+}

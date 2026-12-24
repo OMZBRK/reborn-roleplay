@@ -833,6 +833,11 @@ public final class ShinobiCore extends JavaPlugin {
                 statsService, this, org.bukkit.plugin.ServicePriority.Normal);
         services.register(com.reborn.shinobicore.api.CastAttribution.class,
                 castAttribution, this, org.bukkit.plugin.ServicePriority.Normal);
+        // Porte unique d'un moteur de combat (RebornCombat) : droit d'agir, chakra, stats, KO.
+        var combat = new com.reborn.shinobicore.combat.CombatServiceImpl(this);
+        getServer().getPluginManager().registerEvents(combat, this);
+        services.register(com.reborn.shinobicore.api.CombatService.class,
+                combat, this, org.bukkit.plugin.ServicePriority.Normal);
         services.register(com.reborn.shinobicore.api.TechniqueRegistry.class,
                 techniqueRegistry, this, org.bukkit.plugin.ServicePriority.Normal);
         services.register(com.reborn.shinobicore.api.ServiceRecordService.class,
@@ -1474,6 +1479,9 @@ public final class ShinobiCore extends JavaPlugin {
 
     private com.reborn.shinobicore.nourriture.NourritureModule nourriture;
     private com.reborn.shinobicore.corde.LigoterService ligoter;
+
+    /** Corde de ligotage (20/12) ; null avant l'init. */
+    public com.reborn.shinobicore.corde.LigoterService ligoter() { return ligoter; }
 
     /** Nourriture, satiété, entreprises, modificateurs (14/10) ; null en mode build ou avant l'init. */
     public com.reborn.shinobicore.nourriture.NourritureModule nourriture() { return nourriture; }

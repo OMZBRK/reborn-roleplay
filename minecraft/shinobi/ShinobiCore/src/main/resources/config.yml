@@ -131,6 +131,19 @@ stats:
 # KO / PainRP — lots KO-1 à KO-3 (docs/gameplay/KO_ET_MORT_RP.md).
 # Hors des terrains d'entraînement (/zonerp), les PV perdus restent perdus :
 # la régénération naturelle est coupée pour les personnages actifs.
+# Service de combat (CombatService) : ce que Reborn impose au moteur d'armes (plugin RebornCombat).
+combat:
+  # Une technique de nature (katon, suiton…) exige l'affinité du personnage actif.
+  nature-exige-affinite: true
+  # Lettre de la stat Chakra sur les dégâts des techniques du moteur (poids : stats.grade-weights).
+  technique-lettre-chakra: A
+  # Dégâts des techniques du moteur × ce facteur : les coups ont été ramenés à l'échelle des M1, pas les techniques.
+  technique-facteur: 2.0
+  # Tenir la touche de recharge ouvre la méditation, la relâcher la ferme.
+  recharge-tenue: true
+  # true = un joueur en créatif peut frapper et lancer (essais seulement).
+  creatif: false
+
 ko:
   pv-persistants: true
   # Défaite sur un terrain d'entraînement : on repart à cette fraction des PV
@@ -144,6 +157,9 @@ ko:
   # timer → inconscient. false = KO direct comme avant.
   a-terre: true
   a-terre-secondes: 45
+  # Grâce : pendant ce temps après la chute, un nouveau coup ne fait pas perdre connaissance (la fin d'un
+  # combo n'achève pas celui qu'elle vient de mettre à terre). 0 = comme avant, tout coup de plus achève.
+  a-terre-grace-ms: 1500
   # Inconscient (cause PV) : durée d'inconscience. À la fin, on RESTE inconscient
   # et /hopital est proposé (pas de rapatriement automatique).
   inconscient-secondes: 300
@@ -797,18 +813,20 @@ optimization:
   # GAMERULES — written to every world on startup + reload.
   # Set a value to ~ (null) to leave the gamerule untouched.
   gamerules:
-    do-daylight-cycle:    false   # fixed time of day (see fixed-time)
-    do-weather-cycle:     false   # no random rain / thunder
-    do-fire-tick:         false   # fire never spreads
-    do-insomnia:          false   # no phantoms
-    do-patrol-spawning:   false   # no illager raid patrols
-    do-trader-spawning:   false   # no wandering traders
-    do-mob-spawning:      false   # disables ALL natural mob spawns
-    random-tick-speed:    1       # default 3 — slower crop / leaf / ice ticks
-    do-mob-griefing:      true    # leave true unless you want to block creeper holes
-    keep-inventory:       true    # required by the KO / Fouiller pipeline
+    # Noms officiels de Minecraft 26.x. Les anciens (do-daylight-cycle, keep-inventory…) n'existent plus :
+    # ils ne sont pas appliqués et le journal donne le nom à écrire à la place.
+    advance_time:                       false   # fixed time of day (see fixed-time)
+    advance_weather:                    false   # no random rain / thunder
+    fire_spread_radius_around_player:   0       # fire never spreads
+    spawn_phantoms:                     false   # no phantoms
+    spawn_patrols:                      false   # no illager raid patrols
+    spawn_wandering_traders:            false   # no wandering traders
+    spawn_mobs:                         false   # disables ALL natural mob spawns
+    random_tick_speed:                  1       # default 3 — slower crop / leaf / ice ticks
+    mob_griefing:                       true    # leave true unless you want to block creeper holes
+    keep_inventory:                     true    # required by the KO / Fouiller pipeline
 
-  # World-of-day to pin every world to when do-daylight-cycle is false.
+  # World-of-day to pin every world to when advance_time is false.
   # Ticks: 0 = dawn, 6000 = noon, 12000 = dusk, 18000 = midnight.
   fixed-time: 6000
 

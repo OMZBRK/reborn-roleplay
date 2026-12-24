@@ -104,10 +104,15 @@ public final class KoListener implements Listener {
         Player attacker = attackerOf(ev);
         if (plugin.ko().isKo(p.getUniqueId())) {
             ev.setCancelled(true);
-            // À terre : un nouveau coup fait perdre connaissance (KO-2).
+            // À terre : un nouveau coup fait perdre connaissance (KO-2), passé la grâce : la fin d'un combo ou d'une
+            // technique à plusieurs impacts n'achève pas celui qu'elle vient de mettre à terre.
             if (attacker != null && plugin.ko().isDowned(p.getUniqueId())) {
-                plugin.ko().getKo(p.getUniqueId()).attackers().add(attacker.getUniqueId());
-                plugin.ko().knockOut(p.getUniqueId());
+                KoState st = plugin.ko().getKo(p.getUniqueId());
+                st.attackers().add(attacker.getUniqueId());
+                if (com.reborn.shinobicore.combat.CombatRegles.achevable(st.phaseStartMillis(), System.currentTimeMillis(),
+                        plugin.getConfig().getLong("ko.a-terre-grace-ms", 1500L))) {
+                    plugin.ko().knockOut(p.getUniqueId());
+                }
             }
             return;
         }
@@ -209,6 +214,8 @@ public final class KoListener implements Listener {
         if (ev instanceof EntityDamageByEntityEvent edbe) {
             Entity dmgr = edbe.getDamager();
             if (dmgr instanceof Player attacker) {
+                DamageOrigin duMoteur = com.reborn.shinobicore.combat.CombatServiceImpl.origineEnCours(attacker);
+                if (duMoteur != null) return duMoteur;
                 ItemStack weapon = attacker.getInventory().getItemInMainHand();
                 Material m = weapon != null ? weapon.getType() : Material.AIR;
                 if (m == Material.AIR) return DamageOrigin.TAIJUTSU;

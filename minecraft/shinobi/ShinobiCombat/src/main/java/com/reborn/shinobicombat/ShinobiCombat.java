@@ -74,6 +74,7 @@ public final class ShinobiCombat extends JavaPlugin {
         getServer().getPluginManager().registerEvents(combat, this);
         // Saut chargé décidé par le serveur (lot 5, étape A) : config.yml, mobility.saut-charge.
         saveDefaultConfig();
+        combat.m1(com.reborn.shinobicombat.combat.M1Mode.lire(getConfig().getString("m1.mode")));
         this.saut = new com.reborn.shinobicombat.combat.SautCharge(this, combat, characters, ko);
         saut.charger(getConfig().getConfigurationSection("mobility.saut-charge"));
         combat.lierSaut(saut);
@@ -134,8 +135,22 @@ public final class ShinobiCombat extends JavaPlugin {
         }, REGEN_PERIOD_TICKS, REGEN_PERIOD_TICKS);
 
         saut.demarrer();
+        annoncerM1(combat.m1());
         getLogger().info("ShinobiCombat activé — taïjutsu incrément 2 (combos M1 + M2 lourd), saut chargé : "
                 + saut.regles().chargeMs() + " ms, portée au plus " + (int) saut.regles().porteeMax() + " blocs.");
+    }
+
+    /** Dit au démarrage qui porte les coups, et prévient si plus personne ne peut se battre au sol. */
+    private void annoncerM1(com.reborn.shinobicombat.combat.M1Mode mode) {
+        getLogger().info("Coups et garde de Reborn (m1.mode) : " + mode.name().toLowerCase(java.util.Locale.ROOT) + ".");
+        // Au premier tick : tous les plugins sont alors chargés.
+        getServer().getScheduler().runTask(this, () -> {
+            if (mode == com.reborn.shinobicombat.combat.M1Mode.PARTOUT) return;
+            if (!Bukkit.getPluginManager().isPluginEnabled("RebornCombat")) {
+                getLogger().warning("RebornCombat est absent : aucun coup au corps à corps entre joueurs hors des murs. "
+                        + "Installe-le, ou mets m1.mode: partout dans config.yml.");
+            }
+        });
     }
 
     @Override

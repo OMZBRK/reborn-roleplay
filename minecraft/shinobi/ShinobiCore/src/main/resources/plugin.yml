@@ -1,7 +1,7 @@
 name: ShinobiCore
 version: ${project.version}
 main: com.reborn.shinobicore.ShinobiCore
-api-version: '1.21'
+api-version: '26.3'
 authors: [Reborn]
 description: Core plugin for a Naruto Roleplay server. Includes ShinobiMobility and ShinobiCharacter modules.
 softdepend: [PlaceholderAPI]

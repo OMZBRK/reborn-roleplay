@@ -98,15 +98,43 @@ public final class EtatServiceImpl implements EtatService {
 
     public void charger() {
         if (!fichier.exists()) plugin.saveResource("etats.yml", false);
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(fichier);
+        YamlConfiguration y = yaml();
+        try (var in = new InputStreamReader(new java.io.FileInputStream(fichier), StandardCharsets.UTF_8)) {
+            y.load(in);
+        } catch (Exception e) {
+            plugin.getLogger().severe("[etats.yml] illisible, règles du jar utilisées : " + e.getMessage());
+        }
         // Lignes ajoutées par une version plus récente : on complète depuis le jar (jamais d'écrasement).
         try (var in = plugin.getResource("etats.yml")) {
             if (in != null) {
-                YamlConfiguration def = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+                YamlConfiguration def = yaml();
+                def.load(new InputStreamReader(in, StandardCharsets.UTF_8));
                 y.setDefaults(def);
             }
         } catch (Exception ignored) { }
         erreurs.clear();
+        matrice = Matrice.lire(racine(y), erreurs);
+        sync = y.getBoolean("sync", true);
+        journal = y.getBoolean("journal", true);
+        applicateur = y.getBoolean("applicateur", true);
+        for (String e : erreurs) plugin.getLogger().warning("[etats.yml] " + e);
+        plugin.getLogger().info("[etats] matrice chargée : " + matrice.lignes().size() + " lignes"
+                + (erreurs.isEmpty() ? "" : ", " + erreurs.size() + " avertissement(s)") + ".");
+        prison.charger();
+    }
+
+    /**
+     * Lecteur de {@code etats.yml} : ses lignes ont un point dans leur nom ({@code vital.A_TERRE}), or Bukkit coupe les
+     * clés au point. Avec le séparateur d'origine, la matrice se lisait en 5 lignes vides et n'interdisait rien.
+     */
+    static YamlConfiguration yaml() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.options().pathSeparator('\u0001');
+        return y;
+    }
+
+    /** Structure attendue par {@link Matrice#lire}, lignes du jar complétées ou remplacées par celles du disque. */
+    static Map<String, Object> racine(YamlConfiguration y) {
         Map<String, Object> racine = new LinkedHashMap<>();
         racine.put("vitesse-plancher", y.getDouble("vitesse-plancher", 0.25));
         Map<String, Object> lignes = new LinkedHashMap<>();
@@ -117,14 +145,7 @@ public final class EtatServiceImpl implements EtatService {
                 ? ls.getConfigurationSection(k) : def.getConfigurationSection(k)));
         if (ls != null) for (String k : ls.getKeys(false)) if (!lignes.containsKey(k)) lignes.put(k, versMap(ls.getConfigurationSection(k)));
         racine.put("lignes", lignes);
-        matrice = Matrice.lire(racine, erreurs);
-        sync = y.getBoolean("sync", true);
-        journal = y.getBoolean("journal", true);
-        applicateur = y.getBoolean("applicateur", true);
-        for (String e : erreurs) plugin.getLogger().warning("[etats.yml] " + e);
-        plugin.getLogger().info("[etats] matrice chargée : " + matrice.lignes().size() + " lignes"
-                + (erreurs.isEmpty() ? "" : ", " + erreurs.size() + " avertissement(s)") + ".");
-        prison.charger();
+        return racine;
     }
 
     public void arreter() {
@@ -528,6 +549,12 @@ public final class EtatServiceImpl implements EtatService {
                     .detail(couche.name().toLowerCase(Locale.ROOT) + " " + avant + " → " + apres + " refusé · " + src).ecrire();
         }
         return !ev.isCancelled();
+    }
+
+    /** Vrai si cette source tient en ce moment la couche Contrôle de ce joueur. */
+    public boolean tenuPar(UUID id, Source source) {
+        Tenu t = tenus.get(id);
+        return t != null && !t.expire(System.currentTimeMillis()) && source.equals(t.source());
     }
 
     /** Valeur de contrôle tenue par le service (pour {@code /etats}), ou null. */

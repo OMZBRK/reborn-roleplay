@@ -301,7 +301,8 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
 
     private Material matchMaterial(String name, Material def) {
         if (name == null || name.isBlank()) return def;
-        Material mat = Material.matchMaterial(name.trim());
+        // Renommé par Minecraft quand les chaînes de cuivre sont arrivées ; les fichiers des serveurs gardent l'ancien nom.
+        Material mat = Material.matchMaterial(name.trim().equalsIgnoreCase("CHAIN") ? "IRON_CHAIN" : name.trim());
         if (mat == null) {
             log.warning("Icône inconnue '" + name + "' — fallback " + def + ".");
             return def;

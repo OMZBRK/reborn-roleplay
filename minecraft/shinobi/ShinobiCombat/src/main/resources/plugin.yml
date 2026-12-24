@@ -1,7 +1,7 @@
 name: ShinobiCombat
 version: ${project.version}
 main: com.reborn.shinobicombat.ShinobiCombat
-api-version: '1.21'
+api-version: '26.3'
 authors: [Reborn]
 description: Taijutsu PvP combat (M1 combos, M2 block/parry, stamina) for the Reborn Naruto roleplay server.
 softdepend: [ShinobiCore]

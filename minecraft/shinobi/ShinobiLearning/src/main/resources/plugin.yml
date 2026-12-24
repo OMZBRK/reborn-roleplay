@@ -1,7 +1,7 @@
 name: ShinobiLearning
 version: ${project.version}
 main: com.reborn.shinobilearning.ShinobiLearning
-api-version: '1.21'
+api-version: '26.3'
 authors: [Reborn]
 description: Académie, sensei et apprentissage (parchemins, codex, entraînement, examens) pour le serveur Reborn.
 softdepend: [ShinobiCore, ShinobiAbilities]

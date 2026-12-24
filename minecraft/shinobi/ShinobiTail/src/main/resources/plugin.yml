@@ -1,7 +1,7 @@
 name: ShinobiTail
 version: ${project.version}
 main: com.reborn.shinobitail.ShinobiTail
-api-version: '1.21'
+api-version: '26.3'
 authors: [Reborn]
 description: Système des Démons à Queues (Bijū / Jinchūriki) pour le serveur Reborn.
 softdepend: [ShinobiCore]

@@ -247,7 +247,8 @@ public final class AtaManager implements Listener {
                     "• Ni course, ni course de chakra, ni dash, double saut ou saut de chakra.",
                     NamedTextColor.GRAY));
             p.sendMessage(Component.text(
-                    "• Aucune technique : seulement les coups à mains nues (M1), affaiblis.",
+                    "• Ni arme, ni technique, ni esquive : seuls tes poings et tes pieds frappent, deux fois moins fort. "
+                            + "Tu peux encore te mettre en garde.",
                     NamedTextColor.GRAY));
             p.sendMessage(Component.text(
                     "• Pour te rétablir : un médic, ou du repos (méditer, t'asseoir au restaurant, à l'onsen, "
@@ -515,8 +516,9 @@ public final class AtaManager implements Listener {
 
         // ATA : seul le M1 à mains nues passe (ni arme, ni projectile, ni technique).
         if (states.containsKey(ac.id())) {
-            boolean bareHand = ev.getDamager() == attacker
-                    && attacker.getInventory().getItemInMainHand().getType().isAir();
+            var coup = com.reborn.shinobicore.combat.CombatServiceImpl.coupEnCours(attacker);
+            boolean bareHand = coup != null ? !coup.arme() && coup.technique() == null
+                    : ev.getDamager() == attacker && attacker.getInventory().getItemInMainHand().getType().isAir();
             if (!bareHand) {
                 ev.setCancelled(true);
                 attacker.sendActionBar(Component.text("Trop blessé : seulement des coups à mains nues.",

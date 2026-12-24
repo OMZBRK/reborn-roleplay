@@ -1,0 +1,167 @@
+package com.reborn.shinobicore.api;
+
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+
+import java.util.UUID;
+import java.util.function.DoubleConsumer;
+
+/**
+ * <b>La porte unique d'un moteur de combat</b> (docs/technique/INTEGRATION_COMBAT.md) : tout ce qu'un système d'armes a
+ * besoin de demander à Reborn, sans connaître le chakra, les stats, le KO ni les états du joueur.
+ *
+ * <ol>
+ *   <li>avant une action : {@link #refus} (droit d'agir), {@link #refusNature} (affinité) ;</li>
+ *   <li>pour une technique : {@link #chakra}, {@link #cout}, {@link #payer} — une seule réserve, celle du personnage ;</li>
+ *   <li>pour un coup : {@link #porter}, <b>seul chemin</b> des dégâts : stats, attribution, défenses, duel, KO.</li>
+ * </ol>
+ *
+ * <p>Les montants de chakra sont en <b>points de Reborn</b> (un personnage neuf en a 16 000 ; une technique de rang C
+ * en coûte 2 000). Tout s'appelle depuis le thread principal. Résolu par le {@code ServicesManager} : {@link #get}
+ * renvoie null si ShinobiCore est absent ou trop ancien.
+ */
+@Stable
+public interface CombatService {
+
+    /** Ce que le joueur veut faire. */
+    enum Action {
+        /** Prendre une arme ou un style de combat en main. */
+        STYLE,
+        /** Coup à mains nues (poings, jambes). */
+        COUP_MAINS,
+        /** Coup avec une arme, même si elle n'est qu'un modèle affiché. */
+        COUP_ARME,
+        GARDE, ESQUIVE, SAUT, TECHNIQUE,
+        /** Recharge maintenue du chakra. */
+        RECHARGE
+    }
+
+    /** Ce qu'a donné un coup. */
+    enum Issue {
+        /** L'attaquant n'a pas le droit de frapper, ou la cible ne peut pas être visée : rien ne s'est passé. */
+        REFUSE,
+        /** Paré, esquivé, bloqué, protégé : aucun dégât. */
+        SANS_EFFET,
+        /** La cible a perdu des points de vie. */
+        TOUCHE,
+        /** Le coup vient de mettre la cible à terre (KO Reborn, jamais une mort vanilla). */
+        KO;
+
+        /** Vrai si le coup a porté : c'est là que se jouent recul, étourdi, gel d'image et bruit d'impact. */
+        public boolean porte() { return this == TOUCHE || this == KO; }
+    }
+
+    /**
+     * Un coup à porter.
+     *
+     * @param base      dégâts avant les stats de l'attaquant
+     * @param arme      coup d'arme (Kenjutsu, blessure de lame) ou à mains nues (Taïjutsu)
+     * @param technique identifiant de la technique, ou null pour un coup simple
+     * @param nature    « katon », « suiton », « futon », « doton », « raiton », ou null
+     */
+    record Coup(Player attaquant, LivingEntity cible, double base, boolean arme, String technique, String nature) {
+
+        public static Coup mains(Player attaquant, LivingEntity cible, double base) {
+            return new Coup(attaquant, cible, base, false, null, null);
+        }
+
+        public static Coup arme(Player attaquant, LivingEntity cible, double base) {
+            return new Coup(attaquant, cible, base, true, null, null);
+        }
+
+        public static Coup technique(Player attaquant, LivingEntity cible, double base, String id, String nature) {
+            return new Coup(attaquant, cible, base, false, id, nature);
+        }
+    }
+
+    /* ------------------------------------------------------------------ droit d'agir */
+
+    /**
+     * Pourquoi ce joueur ne peut pas agir : null = il peut ; chaîne vide = refus sans message (accroché à un mur) ;
+     * sinon une phrase courte prête à afficher (« Tu es à terre. »). Couvre KO, mort, douleur, ATA, porté, ligoté,
+     * menotté, étourdi, cinématique, douane, création, sélection, mode staff, construction, créatif, spectateur…
+     */
+    String refus(Player p, Action action);
+
+    default boolean peut(Player p, Action action) { return refus(p, action) == null; }
+
+    /** La cible peut-elle recevoir un coup ou un effet (étourdi, recul) ? */
+    boolean peutViser(Player attaquant, Entity cible);
+
+    /** Cette entité est un joueur KO, à terre ou inconscient : un corps que rien ne pousse ni n'attire. */
+    boolean estKo(Entity e);
+
+    /** Accroché à un mur (mobilité Reborn) : l'arme se range, les coups Reborn du mur prennent la suite. */
+    boolean auMur(Player p);
+
+    /** Affinité manquante pour cette nature (phrase prête à afficher), ou null si permis ou sans nature. */
+    String refusNature(Player p, String nature);
+
+    /* ------------------------------------------------------------------ chakra */
+
+    /** Chakra courant du personnage actif, en points ; 0 sans personnage. */
+    double chakra(Player p);
+
+    double chakraMax(Player p);
+
+    /** Coût réel d'une technique pour ce personnage (réduction de la stat Contrôle comprise). */
+    double cout(Player p, double base);
+
+    /** Paie {@link #cout} si la réserve suffit ; sinon ne touche à rien et renvoie faux. */
+    boolean payer(Player p, double base);
+
+    /**
+     * La touche de recharge est tenue ({@code true}) ou relâchée ({@code false}) : ouvre ou ferme la recharge de Reborn
+     * (la méditation). Un moteur de combat n'ajoute <b>jamais</b> de chakra lui-même.
+     */
+    boolean recharger(Player p, boolean tenue);
+
+    /* ------------------------------------------------------------------ dégâts */
+
+    /** Dégâts d'un coup simple après les stats (Taïjutsu à mains nues, Kenjutsu armé). */
+    double degatsCoup(Player p, double base, boolean arme);
+
+    /** Dégâts d'une technique : base × {@code combat.technique-facteur}, puis la stat Chakra. */
+    double degatsTechnique(Player p, double base);
+
+    /**
+     * Porte un coup : vérifie le droit de frapper et la cible, applique les stats, ouvre l'attribution (nature, critique,
+     * journal, blessure), puis appelle {@code infliger} avec le montant final. {@code infliger} doit appeler
+     * {@code cible.damage(montant, …)} avec l'attaquant pour cause — jamais {@code setHealth}. Un coup mortel devient un
+     * KO attribué à l'attaquant.
+     */
+    Issue porter(Coup coup, DoubleConsumer infliger);
+
+    /** {@link #porter(Coup, DoubleConsumer)} avec les dégâts standard ({@code cible.damage(montant, attaquant)}). */
+    default Issue porter(Coup coup) {
+        return porter(coup, d -> {
+            coup.cible().setNoDamageTicks(0);
+            coup.cible().damage(d, coup.attaquant());
+        });
+    }
+
+    /** Annonce un étourdi du moteur de combat au service des états (plus de technique, d'objet, de projectile). */
+    void etourdir(Player p, long dureeMs);
+
+    /** L'étourdi du moteur est levé avant l'heure. Ne touche pas un étourdi posé par un autre système. */
+    void finEtourdi(Player p);
+
+    /* ------------------------------------------------------------------ personnage */
+
+    /** Identifiant du personnage actif, ou null : ranger la progression par personnage, jamais par compte. */
+    UUID personnage(Player p);
+
+    /** Clan du personnage actif tel qu'il est enregistré (« Kaguya », ou un nom de famille libre), ou null. */
+    String clan(Player p);
+
+    /** Le service, ou null (ShinobiCore absent ou trop ancien). */
+    static CombatService get() {
+        try {
+            return Bukkit.getServicesManager().load(CombatService.class);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+}

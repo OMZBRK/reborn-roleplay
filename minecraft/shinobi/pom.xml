@@ -23,5 +23,7 @@
         <module>ShinobiLearning</module>
         <module>ShinobiCombat</module>
         <module>ShinobiRadio</module>
+        <!-- Pas un plugin : classes fusionnées dans RebornCombat par tools/combat-adapter. -->
+        <module>CombatPont</module>
     </modules>
 </project>

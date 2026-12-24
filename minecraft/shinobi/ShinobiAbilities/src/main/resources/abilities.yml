@@ -817,7 +817,7 @@ abilities:
     difficulty: MEDIUM
     description: "Technique d'essai Fuinjutsu de rang E."
     jutsu:
-      icon: CHAIN
+      icon: IRON_CHAIN
       method: LEFT_CLICK
       chakra-cost: 50
       cooldown-millis: 5000
@@ -831,7 +831,7 @@ abilities:
     difficulty: MEDIUM
     description: "Technique d'essai Fuinjutsu de rang D."
     jutsu:
-      icon: CHAIN
+      icon: IRON_CHAIN
       method: LEFT_CLICK
       chakra-cost: 50
       cooldown-millis: 5000
@@ -845,7 +845,7 @@ abilities:
     difficulty: MEDIUM
     description: "Technique d'essai Fuinjutsu de rang C."
     jutsu:
-      icon: CHAIN
+      icon: IRON_CHAIN
       method: LEFT_CLICK
       chakra-cost: 50
       cooldown-millis: 5000
@@ -859,7 +859,7 @@ abilities:
     difficulty: MEDIUM
     description: "Technique d'essai Fuinjutsu de rang B."
     jutsu:
-      icon: CHAIN
+      icon: IRON_CHAIN
       method: LEFT_CLICK
       chakra-cost: 50
       cooldown-millis: 5000
@@ -873,7 +873,7 @@ abilities:
     difficulty: MEDIUM
     description: "Technique d'essai Fuinjutsu de rang A."
     jutsu:
-      icon: CHAIN
+      icon: IRON_CHAIN
       method: LEFT_CLICK
       chakra-cost: 50
       cooldown-millis: 5000
@@ -887,7 +887,7 @@ abilities:
     difficulty: MEDIUM
     description: "Technique d'essai Fuinjutsu de rang Hiden."
     jutsu:
-      icon: CHAIN
+      icon: IRON_CHAIN
       method: LEFT_CLICK
       chakra-cost: 50
       cooldown-millis: 5000

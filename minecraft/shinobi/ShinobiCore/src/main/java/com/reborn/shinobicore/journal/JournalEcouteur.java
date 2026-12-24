@@ -143,7 +143,9 @@ public final class JournalEcouteur implements Listener {
         StringBuilder det = new StringBuilder(String.format(Locale.FRANCE, "%.1f PV", d));
         det.append(" · PV restants ").append(String.format(Locale.FRANCE, "%.1f", Math.max(0, victim.getHealth() - d)));
         ItemStack arme = attacker.getInventory().getItemInMainHand();
-        if (ev.getDamager() instanceof Projectile pr) det.append(" · projectile ").append(pr.getType().name().toLowerCase(Locale.ROOT));
+        var coup = com.reborn.shinobicore.combat.CombatServiceImpl.coupEnCours(attacker);
+        if (coup != null) det.append(" · ").append(coup.technique() != null ? coup.technique() : coup.arme() ? "arme" : "mains nues");
+        else if (ev.getDamager() instanceof Projectile pr) det.append(" · projectile ").append(pr.getType().name().toLowerCase(Locale.ROOT));
         else if (!arme.getType().isAir()) det.append(" · ").append(nomObjet(arme));
         det.append(" · ").append(ev.getCause().name().toLowerCase(Locale.ROOT));
         if (plugin.duels() != null && plugin.duels().together(victim.getUniqueId(), attacker.getUniqueId())) det.append(" · duel");

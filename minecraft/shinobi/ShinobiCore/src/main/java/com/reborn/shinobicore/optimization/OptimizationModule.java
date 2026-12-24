@@ -87,6 +87,20 @@ public final class OptimizationModule implements Listener {
      *  {@link #apply()} call. */
     private final Map<String, Object> gamerules = new HashMap<>();
 
+    /** Clés écrites par nos anciennes config.yml → nom officiel (26.x). */
+    static final Map<String, String> ANCIENS_NOMS = Map.of(
+            "do-daylight-cycle", "advance_time: false",
+            "do-weather-cycle", "advance_weather: false",
+            "do-fire-tick", "fire_spread_radius_around_player: 0",
+            "do-insomnia", "spawn_phantoms: false",
+            "do-patrol-spawning", "spawn_patrols: false",
+            "do-trader-spawning", "spawn_wandering_traders: false",
+            "do-mob-spawning", "spawn_mobs: false",
+            "random-tick-speed", "random_tick_speed: 1",
+            "do-mob-griefing", "mob_griefing: true",
+            "keep-inventory", "keep_inventory: true");
+    private final java.util.Set<String> signales = new java.util.HashSet<>();
+
     public OptimizationModule(ShinobiCore plugin) {
         this.plugin = plugin;
     }
@@ -123,13 +137,33 @@ public final class OptimizationModule implements Listener {
         }
 
         for (World w : plugin.getServer().getWorlds()) {
-            applyToWorld(w);
+            appliquerSansRisque(w);
         }
         plugin.getLogger().info("[Optimization] applied: "
                 + gamerules.size() + " gamerule(s), "
                 + (blockNaturalSpawns ? "spawn-block ON, " : "spawn-block off, ")
                 + (blockWeather ? "weather-block ON, " : "weather-block off, ")
                 + "view=" + viewDistance + ", sim=" + simulationDistance);
+    }
+
+    /** Un réglage de confort ne doit jamais empêcher ShinobiCore de démarrer : tous les plugins Shinobi en dépendent. */
+    private void appliquerSansRisque(World w) {
+        try {
+            applyToWorld(w);
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("[Optimization] monde " + w.getName() + " : réglages incomplets (" + ex.getMessage() + ").");
+        }
+    }
+
+    /** Depuis 26.3, un monde sans horloge (le Nether) refuse qu'on lui fixe l'heure, et n'en a pas besoin.
+     *  @return false si le monde n'a pas d'horloge. */
+    static boolean fixerHeure(World w, long heure) {
+        try {
+            w.setTime(heure);
+            return true;
+        } catch (IllegalArgumentException sansHorloge) {
+            return false;
+        }
     }
 
     private void applyToWorld(World w) {
@@ -139,7 +173,7 @@ public final class OptimizationModule implements Listener {
         // Pin time-of-day if doDaylightCycle is locked off.
         Boolean daylight = w.getGameRuleValue(GameRule.DO_DAYLIGHT_CYCLE);
         if (daylight != null && !daylight) {
-            w.setTime(fixedTime);
+            fixerHeure(w, fixedTime);
         }
         // Clear any rain that's already falling so the no-weather
         // setting takes effect immediately (otherwise the storm runs
@@ -161,7 +195,15 @@ public final class OptimizationModule implements Listener {
     private void applyGamerule(World w, String key, Object value) {
         GameRule rule = GameRule.getByName(key);
         if (rule == null) {
-            plugin.getLogger().warning("[Optimization] unknown gamerule: " + key);
+            // Noms d'avant la 26.x : signalés, pas traduits en silence. Ces réglages n'ont jamais pris effet sur les
+            // serveurs qui les portent encore ; les appliquer d'un coup y figerait l'heure et la météo sans prévenir.
+            if (signales.add(key)) {
+                String officiel = ANCIENS_NOMS.get(key);
+                plugin.getLogger().warning(officiel == null
+                        ? "[Optimization] règle de jeu inconnue : " + key
+                        : "[Optimization] « " + key + " » n'existe plus et n'est pas appliqué : écris « " + officiel
+                        + " » dans optimization.gamerules de config.yml.");
+            }
             return;
         }
         try {
@@ -187,7 +229,7 @@ public final class OptimizationModule implements Listener {
     @EventHandler
     public void onWorldLoad(WorldLoadEvent ev) {
         if (!enabled) return;
-        applyToWorld(ev.getWorld());
+        appliquerSansRisque(ev.getWorld());
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

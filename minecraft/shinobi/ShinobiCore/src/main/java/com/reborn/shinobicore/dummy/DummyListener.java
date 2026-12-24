@@ -172,6 +172,8 @@ public final class DummyListener implements Listener {
         if (ev instanceof EntityDamageByEntityEvent edbe) {
             Entity dmgr = edbe.getDamager();
             if (dmgr instanceof Player p) {
+                DamageOrigin duMoteur = com.reborn.shinobicore.combat.CombatServiceImpl.origineEnCours(p);
+                if (duMoteur != null) return duMoteur;
                 ItemStack w = p.getInventory().getItemInMainHand();
                 Material m = w != null ? w.getType() : Material.AIR;
                 if (m == Material.AIR) return DamageOrigin.TAIJUTSU;

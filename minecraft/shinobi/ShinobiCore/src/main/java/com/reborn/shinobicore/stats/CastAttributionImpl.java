@@ -55,6 +55,9 @@ public final class CastAttributionImpl implements CastAttribution, Listener {
     /** {@code used}: the main hit already claimed it (sweeps of that tick still ride on it). */
     private record SwingToken(UUID victim, int tick, boolean used) {}
 
+    /** Rang prêté aux techniques d'un moteur de combat pour la roue des natures (rang C). */
+    private static final int TIER_COUP = 2;
+
     private final ShinobiCore plugin;
     private final Map<UUID, Window> windows = new ConcurrentHashMap<>();
     private final Map<UUID, SwingToken> swings = new ConcurrentHashMap<>();
@@ -113,6 +116,22 @@ public final class CastAttributionImpl implements CastAttribution, Listener {
         long w = windowMillis > 0 ? windowMillis : StatFormulas.levers().meleeWindowMillis();
         windows.put(caster.getUniqueId(), new Window(Kind.MELEE, null, Math.max(0.0, multiplier),
                 ChakraAffinity.NONE, 0, System.currentTimeMillis() + w));
+    }
+
+    /**
+     * Coup synchrone d'un moteur de combat, déjà mis à l'échelle : fenêtre ouverte le temps de {@code coup} seulement,
+     * puis la précédente revient (une technique Reborn encore en vol garde la sienne).
+     */
+    public void pendant(Player caster, String techniqueId, ChakraAffinity nature, Runnable coup) {
+        UUID id = caster.getUniqueId();
+        Window avant = windows.get(id);
+        if (techniqueId != null) beginTechnique(caster, techniqueId, 1.0, nature, TIER_COUP, 1000L);
+        else beginMelee(caster, 1.0, 1000L);
+        try {
+            coup.run();
+        } finally {
+            if (avant != null) windows.put(id, avant); else windows.remove(id);
+        }
     }
 
     @Override

@@ -1,7 +1,7 @@
 name: ShinobiAbilities
 version: ${project.version}
 main: com.reborn.shinobiabilities.ShinobiAbilities
-api-version: '1.21'
+api-version: '26.3'
 authors: [Reborn]
 description: Jutsu, mobility and techniques systems for the Reborn Naruto roleplay server.
 softdepend: [ShinobiCore, MagicSpells, ShinobiTail]

@@ -172,6 +172,8 @@ public class CooldownHud implements com.reborn.shinobicore.api.HudService {
             if (obj == null) continue;
 
             for (String entry : sb.getEntries()) sb.resetScores(entry);
+            // Rien à montrer : tableau retiré, sinon le titre reste seul à l'écran.
+            obj.setDisplaySlot(lines.isEmpty() ? null : DisplaySlot.SIDEBAR);
 
             int score = lines.size();
             for (int i = 0; i < lines.size(); i++) {

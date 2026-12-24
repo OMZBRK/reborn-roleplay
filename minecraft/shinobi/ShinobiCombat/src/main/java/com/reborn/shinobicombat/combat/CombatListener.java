@@ -222,6 +222,20 @@ public final class CombatListener implements Listener, PluginMessageListener {
         this.cleGardeSaut = new NamespacedKey(plugin, "garde_saut");
     }
 
+    /** Où les M1 et la garde de Reborn vivent encore ({@code m1.mode}). */
+    private M1Mode m1 = M1Mode.MUR;
+    /** Dernier « dégaine d'abord » par joueur (un message toutes les 3 s au plus). */
+    private final Map<UUID, Long> avisM1 = new ConcurrentHashMap<>();
+
+    public void m1(M1Mode mode) { this.m1 = mode; }
+
+    public M1Mode m1() { return m1; }
+
+    /** Les coups et la garde de Reborn valent-ils pour ce joueur, là où il est ? */
+    boolean m1Permis(Player p) {
+        return m1.permis(p.hasMetadata("reborn_mur") || p.hasMetadata("reborn_mur_bond"));
+    }
+
     /** Branche le saut chargé (kinds 8 à 10 de {@code reborn:combatin}). */
     public void lierSaut(SautCharge s) { this.saut = s; }
 
@@ -265,7 +279,23 @@ public final class CombatListener implements Listener, PluginMessageListener {
         // (parchemin, pilule, item Nexo…), le M1 n'entre pas en combat mêlée — le
         // clic sert à cet objet.
         Material held = attacker.getInventory().getItemInMainHand().getType();
-        if (!held.isAir() && !isKenjutsuWeapon(held)) return;
+        boolean autreObjet = !held.isAir() && !isKenjutsuWeapon(held);
+
+        // Hors mur, les coups sont ceux du moteur d'armes (RebornCombat) : ce clic vanilla ne blesse aucun joueur, quel que
+        // soit l'objet tenu. Contre un animal, un mannequin ou un décor, le coup vanilla reste ce qu'il est.
+        if (!m1Permis(attacker)) {
+            if (victim instanceof Player) {
+                e.setCancelled(true);
+                long now = System.currentTimeMillis();
+                Long dernier = avisM1.get(attacker.getUniqueId());
+                if (!autreObjet && (dernier == null || now - dernier > 3000L)) {
+                    avisM1.put(attacker.getUniqueId(), now);
+                    attacker.sendActionBar(Component.text("Prends d'abord un style de combat.", NamedTextColor.GRAY));
+                }
+            }
+            return;
+        }
+        if (autreObjet) return;
 
         // Un joueur KO ne frappe pas ; un staff en mode staff non plus (et ne se fait pas frapper).
         if (ko != null && (ko.isOutOfPlay(attacker.getUniqueId()) || ko.isOutOfPlay(victim.getUniqueId()))) {
@@ -669,6 +699,7 @@ public final class CombatListener implements Listener, PluginMessageListener {
         if (characters.getActive(id) == null) return;
         if (ko != null && ko.isKo(id)) return;
         if (isStunned(id)) return;     // étourdi : ni garde ni parade
+        if (!m1Permis(player)) return; // hors mur, la garde est celle du moteur d'armes (même touche)
         Long verrou = gardeVerrou.get(id);
         if (verrou != null && verrou > System.currentTimeMillis()) return;   // garde brisée : souffle d'abord
         var es = etats();
@@ -988,5 +1019,6 @@ public final class CombatListener implements Listener, PluginMessageListener {
         lastKerioxDashMs.remove(id);
         lastDodgeMs.remove(id);
         stunnedUntil.remove(id);
+        avisM1.remove(id);
     }
 }

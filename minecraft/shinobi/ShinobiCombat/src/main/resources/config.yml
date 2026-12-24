@@ -4,6 +4,13 @@
 # Les valeurs sont poussées au mod à la connexion : le vol joué par le mod suit ces réglages.
 # Après une retouche : redémarrage du serveur (pas de rechargement à chaud).
 
+# Coups (M1) et garde de ShinobiCombat. Le plugin RebornCombat les remplace depuis le 23/12.
+#   mur     : seulement accroché à un mur ou en bond de mur à mur (RebornCombat n'y frappe pas encore) ;
+#   partout : comme avant RebornCombat (la ligne à changer pour revenir en arrière) ;
+#   aucun   : nulle part.
+m1:
+  mode: mur
+
 mobility:
   saut-charge:
     # Durée d'une charge pleine, en millisecondes.

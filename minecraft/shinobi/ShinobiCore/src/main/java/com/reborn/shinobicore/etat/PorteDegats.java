@@ -105,8 +105,10 @@ public final class PorteDegats implements Listener {
             a = p;
             String c = ev.getCause().name();
             if (!c.equals("ENTITY_ATTACK") && !c.equals("ENTITY_SWEEP_ATTACK")) return;
-            ItemStack main = p.getInventory().getItemInMainHand();
-            cap = main.getType().isAir() ? Capacite.FRAPPER_MAINS : Capacite.FRAPPER_ARME;
+            // Moteur de combat (CombatService) : l'arme est un modèle affiché, la main est souvent vide.
+            var coup = com.reborn.shinobicore.combat.CombatServiceImpl.coupEnCours(p);
+            boolean mains = coup != null ? !coup.arme() : p.getInventory().getItemInMainHand().getType().isAir();
+            cap = mains ? Capacite.FRAPPER_MAINS : Capacite.FRAPPER_ARME;
         } else if (d instanceof Projectile pr && pr.getShooter() instanceof Player p) {
             a = p;
             cap = Capacite.FRAPPER_PROJECTILE;
@@ -144,8 +146,11 @@ public final class PorteDegats implements Listener {
                 attaquant = p.getUniqueId();
                 et.add(Etiquette.MELEE);
                 et.add(Etiquette.PHYSIQUE);
+                var coup = com.reborn.shinobicore.combat.CombatServiceImpl.coupEnCours(p);
                 ItemStack main = p.getInventory().getItemInMainHand();
-                if (!main.getType().isAir()) {
+                if (coup != null) {
+                    if (coup.arme()) et.add(Etiquette.ARME);
+                } else if (!main.getType().isAir()) {
                     et.add(Etiquette.ARME);
                     etiquettesArme(main, et);
                 }

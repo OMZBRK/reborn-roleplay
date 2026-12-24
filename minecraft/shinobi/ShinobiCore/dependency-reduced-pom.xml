@@ -87,7 +87,7 @@
     <dependency>
       <groupId>org.purpurmc.purpur</groupId>
       <artifactId>purpur-api</artifactId>
-      <version>26.2.build.2620-stable</version>
+      <version>26.3.build.2662-stable</version>
       <scope>provided</scope>
     </dependency>
     <dependency>
