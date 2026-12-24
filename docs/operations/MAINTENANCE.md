@@ -22,11 +22,11 @@ Lis-le en premier quand tu veux changer quelque chose en prod.
 | API publique | `https://api.reborn-rp.com/v1` |
 | Panel | `https://panel.reborn-rp.com` |
 | Serveur MC **prod** | `play.reborn-rp.com:27106` (`<IP_PROD>:27106`, Minestrator) |
-| Serveur MC **dev** | `<IP_DEV>:25606` (Purpur 26.2) |
+| Serveur MC **dev** | `<IP_DEV>:25606` (Purpur 26.3) |
 | Repo GitHub | `OMZBRK/reborn-roleplay` |
 | Mods release tag | `mods-v3.1.x` (dernier : `mods-v3.1.90`) |
 | Launcher release tag | `v0.3.x` (dernier : `v0.3.42`) |
-| Minecraft / Java | **26.2 / Java 25** |
+| Minecraft / Java | **26.3 / Java 25** |
 
 Tous les secrets vivent dans `/opt/reborn/.env.prod` (VPS) + `secrets/`
 (machine locale, **jamais commit**).
@@ -98,7 +98,7 @@ cd minecraft\mod-<nom>
 ./gradlew build -x test --no-daemon
 ```
 
-> **Java 25**, pas 21. Le jar produit doit cibler **26.2**. Les tests plantent sur un
+> **Java 25**, pas 21. Le jar produit doit cibler **26.3**. Les tests plantent sur un
 > chemin accentué (connu, sans impact) d'où le `-x test`.
 
 Le jar sort dans `build/libs/`. Le script `publish-mod-manifest.ps1` le

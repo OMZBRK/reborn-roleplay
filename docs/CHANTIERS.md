@@ -15,10 +15,10 @@
 
 ## 0. Où en est-on — en une minute
 
-- 🟡 **Reborn Combat et passage en 26.3 (23/12/2026)** — branche `feature/combat-26.3`, rien de publié. Le nouveau combat
+- 🟡 **Reborn Combat et passage en 26.3 (23/12/2026)** — publié le 24/12 (manifest 3.2.0). Le nouveau combat
   (styles, garde, parade, techniques) remplace nos M1 et utilise notre chakra et notre KO
   ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md), [`technique/INTEGRATION_COMBAT.md`](./technique/INTEGRATION_COMBAT.md)) ; mods, launcher et
-  plugins portés ([`technique/MIGRATION_26.3.md`](./technique/MIGRATION_26.3.md)). **Attend** : essais en jeu de l'utilisateur, la bascule des serveurs (Nexo 1.31 et ModelEngine R4.1.1 reçus et essayés). Essai en un double-clic prêt le 23/12 au soir ; il a fait trouver et corriger deux défauts : ShinobiCore ne démarrait plus avec l'heure fixe, et un joueur attaqué à mains nues ne pouvait plus sortir son arme.
+  plugins portés ([`technique/MIGRATION_26.3.md`](./technique/MIGRATION_26.3.md)). **Attend** : essais à deux joueurs ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §7), points à trancher (§8). L'essai en un double-clic du 23/12 a fait trouver et corriger deux défauts : ShinobiCore ne démarrait plus avec l'heure fixe, et un joueur attaqué à mains nues ne pouvait plus sortir son arme.
 - **Date de référence : 17 octobre 2026.** Sprint 1 prolongé (décision : le finir avant le Sprint 2).
 - **Game Plan Reborn : [`GAMEPLAN.md`](./GAMEPLAN.md), on avance point par point dans l'ordre RedLine** (§54 du Game
   Plan).

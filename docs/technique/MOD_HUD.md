@@ -1,7 +1,7 @@
 # Le mod client `reborn-hud` — toute l'interface Reborn
 
-> **Référence technique, à jour au 2026-12-23** (`reborn-hud` **0.5.0**, première version 26.3, sur la branche
-> `feature/combat-26.3` ; la version en ligne est dans [`../ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md)). Le mod `minecraft/mod-hud` porte
+> **Référence technique, à jour au 2026-12-23** (`reborn-hud` **0.5.0**, première version 26.3,
+> en ligne depuis le 24/12 ; la version en ligne est dans [`../ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md)). Le mod `minecraft/mod-hud` porte
 > **toute la couche UI** du serveur : menus, HUD en jeu, chat, écrans de jeu, effets visuels, et le banc de
 > captures. Les règles visuelles (DA) sont dans [`../design/DIRECTION_ARTISTIQUE.md`](../design/DIRECTION_ARTISTIQUE.md).
 > Plateforme et API 26.3 : [`MIGRATION_26.3.md`](./MIGRATION_26.3.md) (touches SDL, shaders, rendu). Canaux avec les plugins :
@@ -726,7 +726,7 @@ serveur, canal, rendu n'a tourné qu'au banc solo, qui remplit la liste lui-mêm
   de PlayerAnimationLib en cours. La vraie mécanique demandera un état « ligoté » autoritaire dans ShinobiCore et un canal S → C
   qui remplira la liste.
 
-## 1 nonies. Reborn Combat (23/12, branche `feature/combat-26.3`)
+## 1 nonies. Reborn Combat (23/12, en ligne depuis le 24/12)
 
 Le combat d'armes est un mod à part (`reborn-combat`), jamais une dépendance : sans lui, ou sur un serveur sans son plugin,
 `reborn-hud` se comporte exactement comme avant. Règles de jeu : [`../gameplay/COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md).

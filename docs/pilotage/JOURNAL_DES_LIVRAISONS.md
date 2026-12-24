@@ -12,6 +12,7 @@
 
 | Version | Manifest | Date | Contenu | Commit(s) |
 |---|---|---|---|---|
+| 0.5.0 | 3.2.0 | 24/12 | Minecraft 26.3 ; cohabitation avec Reborn Combat 2.45.0 | `24dee9b` |
 | 0.4.198 | 3.1.156 | 05/11 | Vitals compacts hors combat, bloc complet en combat (replié après 8 s), filet rouge sous 25 %, préférence « Vitals toujours détaillés » ; retours du lot 3 : Stream qui défile, vraie identité (plus la fiche de démo), « Serveur x.y.z », lien direct vers les options de Minecraft | `b186f8a`, `a169fac` |
 | 0.4.196 | 3.1.155 | 05/11 | Game Plan n° 17 lot 3 « Échap et touches » : Échap e5 (colonne de Ketto, cartes à la Zenkai, Boutique en vitrine, Récompenses, Stream / Dev blog / Discord), Paramètres au format de Ketto (5 onglets, sous-liste, Réinitialiser la section, Taille des menus Reborn, options Minecraft redirigées), Concentration Y, Couper le micro I, touches Plasmo fusionnées, migration 4, écran des touches avec conflits, rappels déplaçables, macrons dans ArcadePix | `b8526ed` |
 | 0.4.194 | 3.1.152 | 01/11 | Game Plan n° 17 lot 1 : nom au regard, bulle et /me sans fond ancrés sur la tête, portées de la voix sur H, outils staff voix | `2fd727a` |
@@ -56,6 +57,7 @@
 
 | Version | Manifest | Date | Contenu |
 |---|---|---|---|
+| 0.3.0 | 3.2.0 | 24/12 | Minecraft 26.3 |
 | 0.2.5 | 3.1.139 | 15/10 | Touche N par défaut (carte des touches réduite) — `b5bf568` |
 | 0.2.4 | 3.1.104 | 03/10 | Menu OST refait sur la maquette (disque laqué, cordes de shamisen) |
 | 0.2.3 | 3.1.103 | 03/10 | Couleurs DA |
@@ -64,6 +66,7 @@
 
 | Version | Date | Contenu | Commit |
 |---|---|---|---|
+| 0.4.0 | 24/12 | Minecraft 26.3, arguments Java de Mojang | `24dee9b` |
 | 0.3.46 | 14/10 | Accueil Microsoft puis Discord (obligatoire) façon Game Plan, vrai fond de Konoha | `f2a877d` |
 | 0.3.45 | 06/10 | Fenêtre de mise à jour qui revenait en boucle : « Plus tard » 24 h, « Ignorer cette version », erreur de vérification avec « Réessayer » | `7d1cddc`, `f7e7f2a` |
 | 0.3.44 | 28/09 | Boîte de téléchargement à taille fixe ; sélecteur Build / Dev revenu (variables `REBORN_SERVER_DEV_*`) | `aee8fb6` |
@@ -73,6 +76,7 @@
 
 | Date | Plugins | Contenu |
 |---|---|---|
+| 24/12 | Les sept Shinobi, Guardian, OST, RebornCombat 1.32.0, plugins tiers en 26.3 | Bascule 26.2 → 26.3 et nouveau combat |
 | 01/11 | ShinobiCore, ShinobiRadio, config Plasmo Voice | Game Plan n° 17 lot 1 : VoixService, /me par paquet dédié, portées Plasmo Voice (8 / 24 / 64, défaut 24), voix à terre, outils staff voix, icônes Plasmo masquées en parlant et en sourdine — `2fd727a` |
 | 16/10 | ShinobiCore, pack Nexo (communication) | Factions et sections, cloche d'annonces, volières et missives, journaux `FACTION` et `MISSIVE` ; objets provisoires `cloche_village`, `perchoir_voliere`, `missive_scellee` / `missive_descellee` (`/nexo reload all` après redémarrage) — `a0c79ed` |
 | 15/10 soir | ShinobiAbilities | Souffle discret de la course de chakra (clés `mobility.naruto-run.souffle-*`) — `099ac90` |

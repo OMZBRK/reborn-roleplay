@@ -1,6 +1,6 @@
 # Bascule en Minecraft 26.3 — marche à suivre
 
-> **À faire une seule fois**, serveurs fermés. Le launcher, le modpack, les plugins et les serveurs changent
+> **Faite le 24/12.** **À faire une seule fois**, serveurs fermés. Le launcher, le modpack, les plugins et les serveurs changent
 > **ensemble** : un joueur en 26.3 ne peut pas rejoindre un serveur en 26.2, ni l'inverse.
 > Détails techniques : [`../technique/MIGRATION_26.3.md`](../technique/MIGRATION_26.3.md).
 > Combat : [`../technique/INTEGRATION_COMBAT.md`](../technique/INTEGRATION_COMBAT.md).

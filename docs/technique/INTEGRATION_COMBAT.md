@@ -1,6 +1,6 @@
 # Intégrer le système de combat (Reborn Combat)
 
-> **Au 23/12/2026, branche `feature/combat-26.3`, rien de publié.** Pour le développeur du combat et pour qui prépare une
+> **En ligne depuis le 24/12** (manifest 3.2.0, plugin RebornCombat 1.32.0 sur le serveur dev). Pour le développeur du combat et pour qui prépare une
 > version. Côté jeu : [`../gameplay/COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md). Outil :
 > [`tools/combat-adapter`](../../tools/combat-adapter/README.md).
 >

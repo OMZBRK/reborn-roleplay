@@ -1,8 +1,7 @@
 # Migration 26.2 → 26.3 — mods clients et launcher
 
-> **Portage écrit sur la branche `feature/combat-26.3`, pas encore publié.** La version en production reste la 26.2
-> ([`MIGRATION_26.2.md`](./MIGRATION_26.2.md)) tant que le serveur, le manifest et le launcher n'ont pas basculé
-> **ensemble**.
+> **Version en production depuis le 24/12** : serveur dev, manifest 3.2.0 et launcher 0.4.0 ont basculé ensemble
+> (version précédente : [`MIGRATION_26.2.md`](./MIGRATION_26.2.md)).
 >
 > Remplace la recette de septembre 2026 (`feature/migrate-26.3`, `docs/MIGRATION_26.3.md`), écrite 231 commits plus
 > tôt : ses bibliothèques sont reprises, mais **son conseil sur GLFW est faux** (voir §2).

@@ -56,9 +56,9 @@ décisions.
 
 | Couche | Technologie |
 |---|---|
-| Jeu | **Minecraft 26.2** · Java 25 · Fabric Loader 0.19.3 · Fabric API 0.156.0+26.2 (client déobfusqué, sans mappings) |
+| Jeu | **Minecraft 26.3** · Java 25 · Fabric Loader 0.20.1 · Fabric API 0.169.0+26.3 (client déobfusqué, sans mappings) |
 | Client | Mod Fabric **`reborn-hud`** (toute l'interface : menus, HUD, chat, sacoche, fiche shinobi, Poste de garde…), `reborn-integrity` (attestation), `reborn-ost` (musiques) |
-| Serveur | **Purpur 26.2** + six plugins **Shinobi** (Core, Abilities, Combat, Learning, Sense, Tail) + RebornGuardian, RebornOst ; Nexo (objets et meubles 3D), MagicSpells, MythicMobs, PlasmoVoice |
+| Serveur | **Purpur 26.3** + sept plugins **Shinobi** (Core, Abilities, Combat, Learning, Radio, Sense, Tail) + RebornGuardian, RebornOst ; Nexo (objets et meubles 3D), MagicSpells, MythicMobs, PlasmoVoice |
 | Launcher | **Tauri 2** + React 19 (connexion Microsoft, liaison Discord, manifest signé Ed25519, auto-update) |
 | Web | **API NestJS 11** (Prisma, Postgres, Redis), **panel staff** Next.js, **bot Discord** (discord.js v14) relié à l'API par HMAC |
 

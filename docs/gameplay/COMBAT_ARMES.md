@@ -1,6 +1,6 @@
 # Combat d'armes et techniques
 
-> **Fiche système, à jour au 23/12/2026. Pas encore publié** (branche `feature/combat-26.3`, Minecraft 26.3). Décrit ce
+> **Fiche système, à jour au 23/12/2026. En ligne depuis le 24/12** (Minecraft 26.3, manifest 3.2.0). Décrit ce
 > qui est codé. Joué avec le vrai client 26.3 sur un serveur local, seul face à un joueur simulé ; pas encore à deux
 > vrais joueurs.
 >

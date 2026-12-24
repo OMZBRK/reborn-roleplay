@@ -1,6 +1,6 @@
-# Migration 26.1.2 → 26.2 — version courante
+# Migration 26.1.2 → 26.2 — version précédente
 
-> **C'est la version en production.** Toute recette de build antérieure est caduque.
+> **Version précédente, remplacée le 24/12 par la 26.3** ([`MIGRATION_26.3.md`](./MIGRATION_26.3.md)). Toute recette de build antérieure est caduque.
 > La migration précédente (1.21.1 → 26.1.2, le gros morceau : Java 25, fin de Yarn,
 > refonte du rendu GUI) est archivée dans [`MIGRATION_26.1.md`](../archives/MIGRATION_26.1.md) —
 > à lire pour le *pourquoi*, pas pour appliquer ses commandes.
