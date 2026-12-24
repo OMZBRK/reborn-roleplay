@@ -42,6 +42,11 @@ Contrat (ancres en texels ↔ coordonnées GUI de la fenêtre 960×540, d = H �
   ANNULER 70 (normal, survol, inactif), compteur 94, VALIDER 82 (actif, inactif, survol) ; bouton
   en (1, 1) de chaque cellule, plaque nue (libellé centré posé par le code).
 - ligne_choisie.png 228×24 : texel (3, 0) = (x0, yc − 11).
+- emplacements.png 240×84 : les cases des huit techniques. Rangées 0-39 : 6 cellules de 40, case de 36 (image de 32 en
+  +2) ; rangées 40-71 : 6 cellules de 32, case de 28 (image de 24 en +2) ; case en (1, 1) de sa cellule ; colonnes =
+  repos, survol, choisie, éteinte, perdue, cible (on glisse dessus). Rangées 72-83 : petits sceaux de rang 8×9, en
+  (1, 1) de cellules de 12 (D C B A S).
+- ligne_choix.png 228×32 : ligne choisie d'une technique à poser (30 de haut) ; texel (3, 0) = (x0, yc − 15).
 - carte_blessure.png 448×44 : 2 cellules 224×44, carte 218×38 en (1, 1).
 - meches.png 18×8 (vive, vacillante, faible) ; kumihimo.png 32×2 ; cabochon.png 42×12.
 
@@ -1039,6 +1044,7 @@ def panneaux():
     panneau_tex("panneau_lignee.png", 240, 244, "LIGNEE ET SERVICE", "bg", 4, seed_bandeau=696)
     panneau_tex("panneau_detail.png", 240, 278, None, "bg", 22, seed_bandeau=24)
     panneau_tex("panneau_techniques.png", 240, 336, "TECHNIQUES", "bd", 21, seed_bandeau=696)
+    panneau_tex("panneau_choix.png", 240, 336, None, "bd", 21, seed_bandeau=696)
     panneau_tex("panneau_corps.png", 240, 184, "CORPS", "bd", 41, seed_bandeau=24)
     panneau_tex("panneau_ressens.png", 240, 184, "CE QUE TU RESSENS", "bg", 42, seed_bandeau=696)
     panneau_tex("panneau_ressens_grand.png", 240, 272, "CE QUE TU RESSENS", "bg", 42, seed_bandeau=696)
@@ -1194,6 +1200,16 @@ def pieces():
     fa.gland3(im, 5, by + 9, 11)
     sauver("ligne_choisie.png", im, (228, 24))
 
+    im = nouveau(228, 32)
+    bh = 30
+    fa.lq(im, bx, by, bw, bh, ["2A070D", "3A0A12", "4E0D17", "63111D"], seed=4)
+    rect(im, bx, by, bw, 1, hexc(R_OR[5]))
+    rect(im, bx, by + 1, bw, 1, hexc("120608"))
+    rect(im, bx, by + bh - 1, bw, 1, hexc(R_OR[4]))
+    agemaki4(im, 5, by + 7)
+    fa.gland3(im, 5, by + 12, 13)
+    sauver("ligne_choix.png", im, (228, 32))
+
     im = nouveau(448, 44)
     for i, sv in enumerate((False, True)):
         c = nouveau(224, 44)
@@ -1224,6 +1240,81 @@ def pieces():
     im = nouveau(42, 12)
     cabochon_fond(im, 0, 0, 40, 10)
     sauver("cabochon.png", im, (42, 12))
+
+
+# ═════════════════════════════════════ emplacements de techniques ═════════════════════════════════════
+LETTRES_RANG = {
+    "D": ("###.", "#..#", "#..#", "#..#", "###."),
+    "C": (".###", "#...", "#...", "#...", ".###"),
+    "B": ("###.", "#..#", "###.", "#..#", "###."),
+    "A": (".##.", "#..#", "####", "#..#", "#..#"),
+    "S": (".###", "#...", ".##.", "...#", "###."),
+}
+
+
+def case_technique(px, x, y, t, etat):
+    """Case t×t : liseré d'1, filet sombre d'1, fond de laque sous l'image. Même gabarit pour tous les états : seuls le
+    liseré et la laque changent, l'image ne bouge pas."""
+    def cadre(haut, gauche, bas, droite):
+        rect(px, x, y, t, 1, haut); rect(px, x, y, 1, t, gauche)
+        rect(px, x, y + t - 1, t, 1, bas); rect(px, x + t - 1, y, 1, t, droite)
+
+    kit.ombre_portee(px, x, y, t, t, dx=1, dy=1 if etat == "eteinte" else 2, force=0.35 if etat == "eteinte" else 0.55, rayon=1)
+    if etat == "choisie":
+        fa.lq(px, x + 1, y + 1, t - 2, t - 2, "rouge", seed=t, intensite=1.2)
+    else:
+        fa.lq(px, x + 1, y + 1, t - 2, t - 2, "noir", seed=t,
+              intensite={"survol": 1.7, "cible": 1.7, "eteinte": 0.3, "perdue": 0.3}.get(etat, 1.0))
+    if etat == "repos":
+        cadre(hexc(R_OR[4]), hexc(R_OR[3]), hexc(R_OR[2]), hexc(R_OR[2]))
+    elif etat == "survol":
+        cadre(BISEAU_CLAIR, BISEAU_CLAIR, hexc(R_OR[5]), hexc(R_OR[5]))
+    elif etat == "eteinte":
+        c = hexc("3A2C26")
+        cadre(c, c, c, c)
+    elif etat == "perdue":
+        # liseré interrompu : ce qui était posé ici ne tient plus
+        c, vide = hexc(R_VERM[2]), hexc("1E1012")
+        cadre(c, c, c, c)
+        for k in range(3, t - 3, 4):
+            for (a, b) in ((k, 0), (k, t - 1), (0, k), (t - 1, k)):
+                rect(px, x + a, y + b, 1, 1, vide)
+                rect(px, x + (a + 1 if b in (0, t - 1) and a == k else a), y + (b + 1 if a in (0, t - 1) and b == k else b), 1, 1, vide)
+    else:
+        liseret4(px, x, y, t, t)
+        fa.ferrures3(px, x, y, t, t)
+    if etat != "choisie":                    # filet sombre entre le liseré et l'image
+        c = hexc("0A0608")
+        rect(px, x + 1, y + 1, t - 2, 1, c); rect(px, x + 1, y + 1, 1, t - 2, c)
+
+
+def petit_sceau(px, x, y, r):
+    """Rang en 8×9, posé au coin d'une image : laque du rang, lettre de 4×5."""
+    R = [tuple(int(v) for v in c[:3]) for c in kit.rampe(RANG_COL[r], 6, ombre=0.30, lumiere=0.35)]
+    rect(px, x - 1, y - 1, 10, 11, hexc("0A0608"))
+    rect(px, x, y, 8, 9, R[2])
+    rect(px, x, y, 8, 1, R[4]); rect(px, x, y, 1, 9, R[4])
+    rect(px, x, y + 8, 8, 1, R[0]); rect(px, x + 7, y, 1, 9, R[0])
+    for j, rang in enumerate(LETTRES_RANG[r]):
+        for i, ch in enumerate(rang):
+            if ch == "#":
+                rect(px, x + 2 + i, y + 2 + j, 1, 1, CREME_KJ)
+
+
+def emplacements():
+    im = nouveau(240, 84)
+    for k, e in enumerate(("repos", "survol", "choisie", "eteinte", "perdue", "cible")):
+        c = nouveau(40, 40)
+        case_technique(c, 1, 1, 36, e)
+        im.paste(c, (k * 40, 0))
+        c = nouveau(32, 32)
+        case_technique(c, 1, 1, 28, e)
+        im.paste(c, (k * 32, 40))
+    for k, r in enumerate("DCBAS"):
+        c = nouveau(12, 12)
+        petit_sceau(c, 1, 1, r)
+        im.paste(c, (k * 12, 72))
+    sauver("emplacements.png", im, (240, 84))
 
 
 # ═════════════════════════════════════ sceaux (résolution GUI) ═════════════════════════════════════
@@ -1291,6 +1382,7 @@ def main():
     lanternes()
     attributs()
     pieces()
+    emplacements()
     hanko_atlas()
     atlas_ecran()
     total = sum(e[2] for e in ECRITS)

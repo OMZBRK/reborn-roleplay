@@ -63,7 +63,7 @@ import java.util.TreeMap;
  * serveur gamemode creative         commande du joueur
  * regard 0 10                       lacet, tangage
  * presser key.keyboard.return       touche donnée à l'écran ouvert
- * souris 0.5 0.6 0                  clic dans l'écran ouvert (parts de l'écran, bouton)
+ * souris 0.5 0.6 1                  clic dans l'écran ouvert (parts de l'écran, bouton : 1 gauche, 2 milieu, 3 droit, SDL)
  * ecran EcranArbre 1                écran du mod (style facultatif) ; « ecran » seul ferme
  * reglages                          Paramètres → Commandes → Combat
  * taille 854 480                    fenêtre (l'échelle d'interface suit) ; « echelle 0 » : réglage du joueur, 0 = automatique
@@ -157,7 +157,8 @@ public final class ArmesDebug {
             case "absent" -> { return jusqua(!ArmesLien.present(), a[1], s); }
             case "style" -> { return jusqua(ArmesLien.style() == Integer.parseInt(a[1]), a[2], s); }
             case "prendre" -> ArmesLien.choisir(Integer.parseInt(a[1]));
-            case "clic" -> KeyMapping.click(InputConstants.getKey(a[1]));
+            // Entre deux ticks, comme au clavier : ici, en fin de tick, le mod du combat lirait parfois la touche avant nous.
+            case "clic" -> mc.schedule(mc.wrapRunnable(() -> KeyMapping.click(InputConstants.getKey(a[1]))));
             case "tenir" -> {
                 InputConstants.Key k = InputConstants.getKey(a[1]);
                 KeyMapping.click(k);

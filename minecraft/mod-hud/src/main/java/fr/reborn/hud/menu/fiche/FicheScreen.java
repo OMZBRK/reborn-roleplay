@@ -1,8 +1,14 @@
 package fr.reborn.hud.menu.fiche;
 
+import fr.reborn.hud.keybind.Entrees;
+import fr.reborn.hud.keybind.HudKeybinds;
+import fr.reborn.hud.keybind.TouchesArmes;
 import fr.reborn.hud.menu.stats.StatDef;
 import fr.reborn.hud.menu.stats.StatsData;
+import fr.reborn.hud.menu.stats.StatsPayload;
 import fr.reborn.hud.menu.stats.StatsSounds;
+import fr.reborn.hud.technique.TechniquesClient;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -25,7 +31,9 @@ import java.util.List;
  * exact hormis le compteur de points ; taille « échelle 2 en 1080p » assurée par MenuScale.
  *
  * <p>Clavier : K / Échap ferment, Tab / Maj+Tab changent d'onglet, ← → tournent le personnage. Attributs : clic +1,
- * clic droit −1, Maj tout, 1-6, Entrée valide. Techniques : molette, ↑ ↓.
+ * clic droit −1, Maj tout, 1-6, Entrée valide. Techniques : molette, ↑ ↓ ; emplacements ({@link EmplacementsFiche}) : 1 à 8,
+ * Entrée, Échap revient d'abord à la liste, la touche Techniques ferme aussi. Une touche tenue ne compte qu'une fois
+ * ({@link #rejouable}).
  */
 public class FicheScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque {
 
@@ -62,6 +70,29 @@ public class FicheScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque 
     public FicheScreen(int ongletInitial) {
         super(Component.literal("Fiche shinobi"));
         this.onglet = Math.max(0, Math.min(3, ongletInitial));
+    }
+
+    /**
+     * Ouvre la fiche sur cet onglet, comme la touche K : sur serveur, c'est lui qui l'ouvre en envoyant ses données ; en solo,
+     * la fiche de démonstration.
+     */
+    public static void demander(Minecraft mc, int ongletVoulu) {
+        dernierOnglet = ongletVoulu;
+        if (ClientPlayNetworking.canSend(StatsPayload.ID)) ClientPlayNetworking.send(new StatsPayload("open"));
+        else mc.setScreenAndShow(new FicheScreen());
+    }
+
+    /**
+     * L'onglet Techniques à la place d'un autre écran. Null si le serveur n'a encore rien envoyé : la fiche s'ouvre à sa
+     * réponse, au lieu de montrer un instant celle de démonstration.
+     */
+    public static Screen techniques() {
+        if (!StatsData.fromServer() && ClientPlayNetworking.canSend(StatsPayload.ID)) {
+            demander(Minecraft.getInstance(), TECHNIQUES);
+            return null;
+        }
+        if (ClientPlayNetworking.canSend(StatsPayload.ID)) ClientPlayNetworking.send(new StatsPayload("refresh"));
+        return new FicheScreen(TECHNIQUES);
     }
 
     /* ================================================================ accès pour les onglets */
@@ -374,8 +405,8 @@ public class FicheScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque 
 
     private void aides(GuiGraphicsExtractor ctx, Onglet o) {
         Font f = this.font;
-        String[][] items = fr.reborn.hud.keybind.HudKeybinds.aides(lay.compact ? AIDES_COMPACT : o.aides(), "K",
-            fr.reborn.hud.keybind.HudKeybinds.STATS);
+        String[][] items = HudKeybinds.aides(lay.compact ? AIDES_COMPACT : o.aides(), "K",
+            HudKeybinds.STATS);
         if (items != aidesItems) {
             aidesItems = items;
             int n = items.length;
@@ -519,6 +550,7 @@ public class FicheScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque 
         double mx = e.x(), my = e.y();
         boolean shift = (e.modifiers() & InputConstants.MOD_SHIFT) != 0;
         if (introEnCours()) passerIntro();
+        if (onglets[onglet].modale()) return onglets[onglet].click(this, mx, my, e.button(), shift);
         if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             for (int i = 0; i < 4; i++) {
                 if (dansOnglet(i, mx, my)) { changerOnglet(i); return true; }
@@ -551,7 +583,7 @@ public class FicheScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque 
     @Override
     public boolean mouseReleased(MouseButtonEvent e) {
         portrait.finGlisser();
-        onglets[onglet].relache(this);
+        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) onglets[onglet].relache(this, e.x(), e.y());
         return super.mouseReleased(e);
     }
 
@@ -565,13 +597,18 @@ public class FicheScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque 
     public boolean keyPressed(KeyEvent e) {
         int k = e.key();
         boolean shift = (e.modifiers() & InputConstants.MOD_SHIFT) != 0;
-        if (k == InputConstants.KEY_ESCAPE) { onClose(); return true; }
-        if (fr.reborn.hud.keybind.HudKeybinds.STATS != null && fr.reborn.hud.keybind.HudKeybinds.STATS.matches(e)) {
+        if (Entrees.repetee && !rejouable(k)) return true;
+        if (k == InputConstants.KEY_ESCAPE) {
+            if (!onglets[onglet].key(this, k, shift)) onClose();
+            return true;
+        }
+        if (HudKeybinds.touche(HudKeybinds.STATS, e)
+            || TechniquesClient.actif() && HudKeybinds.touche(TouchesArmes.de(TouchesArmes.TECHNIQUES), e)) {
             onClose();
             return true;
         }
         if (introEnCours()) passerIntro();
-        if (k == InputConstants.KEY_TAB) {
+        if (k == InputConstants.KEY_TAB && !onglets[onglet].modale()) {
             changerOnglet(Math.floorMod(onglet + (shift ? -1 : 1), 4));
             return true;
         }
@@ -579,6 +616,15 @@ public class FicheScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque 
         if (k == InputConstants.KEY_LEFT) { portrait.tourner(-15f); return true; }
         if (k == InputConstants.KEY_RIGHT) { portrait.tourner(15f); return true; }
         return super.keyPressed(e);
+    }
+
+    /**
+     * Ce qui continue tant qu'on tient la touche : tourner le personnage, parcourir une liste, répartir des points. Le reste
+     * attend un nouvel appui, sinon Entrée tenue ouvrirait la confirmation d'un jeton et la validerait aussitôt.
+     */
+    private boolean rejouable(int k) {
+        return k == InputConstants.KEY_LEFT || k == InputConstants.KEY_RIGHT || k == InputConstants.KEY_UP || k == InputConstants.KEY_DOWN
+            || onglet == ATTRIBUTS && k >= InputConstants.KEY_1 && k <= InputConstants.KEY_6;
     }
 
     /* ================================================================ banc REBORN_FICHE_DEBUG */
@@ -621,10 +667,31 @@ public class FicheScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque 
                 debugOnglet(ETAT);
                 debugSouris(lay.panD + 11 + 170, lay.panY + 66);     // survol de la carte TORSE (maquette 05)
             }
-            default -> debugOnglet(IDENTITE);
+            default -> {
+                debugOnglet(cas.startsWith("empl_") ? TECHNIQUES : IDENTITE);
+                if (!cas.startsWith("empl_")) break;
+                int[] m = debugEmplacements().debugCas(this, cas);
+                if (m != null) debugSouris(m[0], m[1]);
+            }
         }
         passerIntro();
     }
+
+    public int debugOngletActif() { return onglet; }
+
+    /** Centres d'une case et d'une ligne du choix, pour les bancs qui cliquent. */
+    public int[] debugCase(int n) { return debugEmplacements().debugCase(n); }
+
+    public int[] debugLigne(int i) { return debugEmplacements().debugLigne(this, i); }
+
+    public boolean debugConfirmation() { return debugEmplacements().modale(); }
+
+    public boolean debugChoix() { return debugEmplacements().choix(); }
+
+    /** Rien n'empêche de toucher aux emplacements, à ce que montre l'écran. */
+    public boolean debugOuvert() { return debugEmplacements().ouvert(); }
+
+    EmplacementsFiche debugEmplacements() { return ((OngletTechniques) onglets[TECHNIQUES]).emplacements(); }
 
     public void debugTechnique(String id) {
         ((OngletTechniques) onglets[TECHNIQUES]).choisir(this, id);

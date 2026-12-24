@@ -1,5 +1,6 @@
 package fr.reborn.hud.mixin;
 
+import fr.reborn.hud.keybind.Entrees;
 import fr.reborn.hud.keybind.HudKeybinds;
 import fr.reborn.hud.mudra.MudraClient;
 import net.minecraft.client.KeyboardHandler;
@@ -25,7 +26,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * <p><b>Touches qui comptent les appuis</b> ({@link HudKeybinds#sansRepetition}) : la répétition du clavier est prise.
  * Depuis la 26.2 le jeu compte un clic de liaison à chaque répétition ; tenir la touche refermait donc la barre (ou la
  * vision) puis la redemandait trente fois par seconde (relecture du 15/11). Avec Reborn Combat, tenir C baissait et relevait
- * la garde, tenir X lançait et arrêtait la course (24/12). L'appui et la relâche passent toujours.
+ * la garde, tenir X lançait et arrêtait la course (24/12). L'appui et la relâche passent toujours. Un écran reçoit les
+ * répétitions comme des appuis : {@link Entrees#repetee} lui permet de les trier.
  */
 @Mixin(KeyboardHandler.class)
 public abstract class KeyboardMudraMixin {
@@ -36,7 +38,8 @@ public abstract class KeyboardMudraMixin {
     // 26.x : KeyboardHandler#keyPress(long window, int action, KeyEvent event).
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void reborn$mudras(long window, int action, KeyEvent event, CallbackInfo ci) {
-        if (action == InputConstants.REPEAT && Minecraft.getInstance().gui.screen() == null
+        Entrees.repetee = action == InputConstants.REPEAT;
+        if (Entrees.repetee && Minecraft.getInstance().gui.screen() == null
             && HudKeybinds.sansRepetition(event)) {
             ci.cancel();
             return;

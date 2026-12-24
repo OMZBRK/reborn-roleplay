@@ -6,6 +6,7 @@ import fr.reborn.hud.keybind.TouchesConflits;
 import fr.reborn.hud.keybind.TouchesMigration;
 import fr.reborn.hud.keybind.TouchesPlasmo;
 import fr.reborn.hud.menu.widget.KeybindButton;
+import fr.reborn.hud.technique.TechniquesClient;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -229,7 +230,9 @@ public class ControlsTab extends SectionedTab implements SousListe {
                     add(l, TouchesArmes.de(TouchesArmes.ESQUIVE), "Esquive", "Un bond dans la direction de la marche.");
                     add(l, TouchesArmes.de(TouchesArmes.LOURD), "Coup lourd", "Style pris. Maintenir : le charger.");
                     add(l, TouchesArmes.de(TouchesArmes.RECHARGE), "Recharger le chakra", "Maintenir : ton chakra remonte. Tu ne peux pas bouger.");
-                    add(l, TouchesArmes.de(TouchesArmes.TECHNIQUES), "Techniques", "Ranger tes techniques sur les touches 1 à 9.");
+                    add(l, TouchesArmes.de(TouchesArmes.TECHNIQUES), "Techniques", TechniquesClient.actif()
+                        ? "Ouvrir ta fiche sur tes techniques, pour les poser sur tes touches."
+                        : "Ranger tes techniques sur les touches 1 à 9.");
                     add(l, TouchesArmes.de(TouchesArmes.ARBRE), "Arbre de compétences", "Apprendre les techniques de ton style.");
                     add(l, TouchesArmes.de(TouchesArmes.FOURREAU), "Fourreau", "Style pris. Katana : rengainer. Griffes : rugir.");
                 }

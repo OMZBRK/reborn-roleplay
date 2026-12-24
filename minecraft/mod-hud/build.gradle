@@ -77,6 +77,14 @@ dependencies {
     // du modpack en compileOnly ; fourni au runtime par le mod plasmovoice du
     // modpack. La feature voix se désactive proprement si la classe est absente.
     compileOnly  files('libs/plasmovoice-fabric-26.3-2.2.1.jar')
+
+    // Tests des règles pures (mêmes versions que plugin-guardian : déjà dans le cache hors ligne).
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+}
+
+test {
+    useJUnitPlatform()
 }
 
 processResources {

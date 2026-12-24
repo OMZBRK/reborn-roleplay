@@ -567,7 +567,8 @@ public final class BibliothequeScreen extends Screen {
         String vole = fondsShelf ? fondsStolen[cell] : null;
         boolean lire = fondsShelf && onsite && t.rank() != 'S';
         // nom (ArcadePix ×1, une ou deux lignes), description, puis les lignes de détail
-        List<Component> nom = lignesArcade(t.name(), iw - 32);
+        // sans « Katon : », écrit juste dessous : la deuxième ligne prend tout le reste et passerait sous le sceau
+        List<Component> nom = lignesArcade(fr.reborn.hud.technique.Emplacements.sansNature(t.name(), t.id()), iw - 32);
         DaKit.Paragraphe desc = DaKit.paragraphe(font, t.desc(), iw, DaKit.S8, 10, 6);
         int yNom = 16, yType = yNom + nom.size() * 10 + 5, yTrait = yType + 9, yDesc = yTrait + 9;
         int metas = 2 + (by != null && !by.isEmpty() ? 1 : 0) + (vole != null && !vole.isEmpty() ? 1 : 0);

@@ -3,6 +3,7 @@ package fr.reborn.hud.menu.fiche;
 import fr.reborn.hud.combat.CombatState;
 import fr.reborn.hud.menu.stats.StatsData;
 import fr.reborn.hud.runtime.VitalsFeed;
+import fr.reborn.hud.technique.TechniquesDemo;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -15,9 +16,12 @@ import java.util.List;
  * <ul>
  *   <li>{@code REBORN_FICHE_DEBUG=1} : injecte Ren Hyūga au format v2 complet (StatsData + FicheData), vitals de
  *   démonstration, puis capture fiche_1_identite … fiche_6_identite_jeu, fiche_7_ancien_serveur (JSON sans les clés
- *   v2), et les quatre onglets aux échelles 3 et 4 (identiques grâce à MenuScale).</li>
+ *   v2), et les quatre onglets aux échelles 3 et 4 (identiques grâce à MenuScale). Puis les emplacements de techniques
+ *   ({@link TechniquesDemo}) ; les captures « techniques » d'avant montrent l'onglet d'un serveur qui n'en a pas.</li>
  *   <li>{@code REBORN_FICHE_DEBUG=tailles} : mêmes cas dans des fenêtres 1706×960 (853×480), 1280×720 et 1366×768
  *   (683×384, compact).</li>
+ *   <li>{@code REBORN_FICHE_DEBUG=emplacements} : seulement les emplacements, dans les quatre fenêtres. Images du combat :
+ *   {@code -PcombatJar=…}.</li>
  *   <li>{@code REBORN_FICHE_DEBUG=pid} : la pastille Player ID « N° 00042 » (repos, retour « Copié », échelle 3,
  *   onglet Attributs, 1366×768 compact).</li>
  * </ul>
@@ -30,7 +34,11 @@ public final class FicheDebug {
     private record Shot(String nom, String cas, int echelle, int fw, int fh, boolean ancien) {}
 
     private static final String[] CAS = {"identite", "attributs", "attributs_repartition", "techniques", "etat", "identite_jeu"};
+    private static final String[] CAS_EMPL = {"empl_rangee", "empl_survol", "empl_vide", "empl_liste", "empl_confirmation", "empl_sans_jeton",
+        "empl_delai", "empl_combat", "empl_perdue", "empl_perdue_choix", "empl_aucune", "empl_glisser", "empl_neuf",
+        "empl_posee", "empl_noms", "empl_fermee"};
     private static final int STEP = 30;
+    private static final int[][] FENETRES = {{1706, 960}, {1280, 720}, {1366, 768}};
     private static final List<Shot> SHOTS = new ArrayList<>();
     private static int t = -1;
     private static boolean tailles;
@@ -45,12 +53,16 @@ public final class FicheDebug {
             SHOTS.add(new Shot("fiche_pid_3_s3", "identite", 3, 0, 0, false));
             SHOTS.add(new Shot("fiche_pid_4_attributs", "attributs", 2, 0, 0, false));
             SHOTS.add(new Shot("fiche_pid_5_1366x768", "identite", 2, 1366, 768, false));
+        } else if ("emplacements".equalsIgnoreCase(v.trim())) {
+            emplacements("", 0, 0);
+            for (int[] f : FENETRES) emplacements(f[0] + "x" + f[1] + "_", f[0], f[1]);
         } else if (tailles) {
-            int[][] fen = {{1706, 960}, {1280, 720}, {1366, 768}};
+            int[][] fen = FENETRES;
             for (int[] f : fen) {
                 for (int i = 0; i < CAS.length; i++) {
                     SHOTS.add(new Shot("fiche_" + f[0] + "x" + f[1] + "_" + (i + 1) + "_" + CAS[i], CAS[i], 2, f[0], f[1], false));
                 }
+                emplacements(f[0] + "x" + f[1] + "_", f[0], f[1]);
             }
         } else {
             for (int i = 0; i < CAS.length; i++) SHOTS.add(new Shot("fiche_" + (i + 1) + "_" + CAS[i], CAS[i], 2, 0, 0, false));
@@ -63,8 +75,15 @@ public final class FicheDebug {
                 SHOTS.add(new Shot("fiche_s" + s + "_3_techniques", "techniques", s, 0, 0, false));
                 SHOTS.add(new Shot("fiche_s" + s + "_4_etat", "etat", s, 0, 0, false));
             }
+            emplacements("", 0, 0);
         }
         ClientTickEvents.END_CLIENT_TICK.register(FicheDebug::tick);
+    }
+
+    private static void emplacements(String prefixe, int fw, int fh) {
+        for (int i = 0; i < CAS_EMPL.length; i++) {
+            SHOTS.add(new Shot("fiche_" + prefixe + "8" + (char) ('a' + i) + "_" + CAS_EMPL[i], CAS_EMPL[i], 2, fw, fh, false));
+        }
     }
 
     private static void injecter(boolean ancien) {
@@ -100,6 +119,8 @@ public final class FicheDebug {
             mc.options.guiScale().set(s.echelle());
             mc.resizeGui();
             injecter(s.ancien());
+            if (s.cas().startsWith("empl_")) TechniquesDemo.charger(s.cas());
+            else TechniquesDemo.eteindre();
             Repartition.clearSession();
         }
         if (k == 4) {

@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.fiche;
 
+import fr.reborn.hud.technique.Emplacements;
 import fr.reborn.hud.menu.stats.StatDef;
 import fr.reborn.hud.menu.stats.StatsData;
 import fr.reborn.hud.menu.stats.StatsMath;
@@ -20,6 +21,9 @@ import java.util.Map;
  * technique), LISTE défilante à droite (EN APPRENTISSAGE, NINJUTSU, TAIJUTSU, KENJUTSU, FONDAMENTAUX), même gabarit
  * pour chaque ligne (rang, nom, kanji de la stat principale, palier en mots). La couronne n'allume que les stats qui
  * nourrissent la technique choisie ; des fils de lumière les relient à la tête.
+ *
+ * <p>Quand le serveur impose les emplacements de techniques, {@link EmplacementsFiche} ajoute leur rangée sous le
+ * personnage et, le temps d'un choix, prend la place des deux planches.
  */
 final class OngletTechniques implements Onglet {
 
@@ -43,6 +47,7 @@ final class OngletTechniques implements Onglet {
     private final boolean[] allumees = new boolean[6];
     private int hListe, hDetail;
     private final Component point = FicheArt.inter("·");
+    private final EmplacementsFiche emplacements = new EmplacementsFiche();
 
     // ---- détail (recalculé au choix)
     private Component dTitre, dMeta, dOrigine, dMaitrise, dSeances;
@@ -66,9 +71,11 @@ final class OngletTechniques implements Onglet {
     public int persoX(FicheScreen s) { return s.lay().px; }
 
     @Override
-    public String[][] aides() { return AIDES; }
+    public String[][] aides() { return emplacements.choix() ? AIDES_CHOIX : emplacements.ouvert() ? AIDES_RANGEE : AIDES; }
 
-    private static final String[][] AIDES = {{"MOLETTE", "défiler"}, {"CLIC", "détails"}, {"K", "fermer"}};
+    private static final String[][] AIDES = {{"MOLETTE", "défiler"}, {"CLIC", "détails"}, {"K", "fermer"}},
+        AIDES_RANGEE = {{"CLIC", "choisir"}, {"GLISSER", "échanger"}, {"K", "fermer"}},
+        AIDES_CHOIX = {{"CLIC", "poser"}, {"ECHAP", "revenir"}, {"K", "fermer"}};
 
     @Override
     public FicheScene.Braises braises() { return braises; }
@@ -115,7 +122,7 @@ final class OngletTechniques implements Onglet {
             lignes.add(titre(yy, "EN APPRENTISSAGE"));
             yy += 14;
             for (FicheData.Apprentissage a : d.apprentissage()) {
-                Component nom = FicheArt.inter(FicheArt.ellipse(f, a.name(), nomMax));
+                Component nom = FicheArt.inter(FicheArt.ellipse(f, tient(f, a.name(), a.id(), nomMax), nomMax));
                 boolean or = "MAITRE".equals(a.etat()) || "PRET".equals(a.etat());
                 lignes.add(new Ligne(Type.APPR, yy, 38, "appr:" + a.id(), null, null, a, nom, null, 0,
                     statCategorie(a.cat()), a.letter(), FicheArt.inter(sousAppr(a.done(), a.total())),
@@ -137,7 +144,7 @@ final class OngletTechniques implements Onglet {
             yy += 14;
             for (StatsData.Tech t : ts) {
                 FicheData.TechPlus p = d.techs().get(t.id());
-                Component nom = FicheArt.inter(FicheArt.ellipse(f, t.name(), nomMax));
+                Component nom = FicheArt.inter(FicheArt.ellipse(f, tient(f, t.name(), t.id(), nomMax), nomMax));
                 int m = p != null && p.palier() != null ? Math.max(0, Math.min(2, p.palier())) : FicheTextes.palierMaitrise(t.mastery());
                 String mot = p != null && p.palierTxt() != null ? p.palierTxt() : FicheTextes.PALIERS_MAITRISE[m];
                 String lettre = p != null && p.letter() != null ? p.letter() : FicheTextes.lettre(t.rank());
@@ -158,7 +165,14 @@ final class OngletTechniques implements Onglet {
         detail(s);
         defileCible = Math.max(0, Math.min(maxDefile(), defileCible));
         defile = defileCible;
+        emplacements.layout(s);
     }
+
+    @Override
+    public void entrer(FicheScreen s) { emplacements.entrer(); }
+
+    @Override
+    public boolean modale() { return emplacements.modale(); }
 
     private static Ligne titre(int y, String t) {
         return new Ligne(Type.TITRE, y, 14, null, FicheArt.arcade(t), null, null, null, null, 0, null, null, null, null,
@@ -210,7 +224,9 @@ final class OngletTechniques implements Onglet {
         }
         Ligne l = lignes.get(i);
         String nom = l.tech() != null ? l.tech().name() : l.appr().name();
-        String court = nom.contains("—") ? nom.substring(nom.indexOf('—') + 1).trim() : nom;
+        // la nature est écrite juste dessous : « Katon : » mangerait la fin des noms longs
+        String court = nom.contains("—") ? nom.substring(nom.indexOf('—') + 1).trim()
+            : Emplacements.sansNature(nom, l.tech() != null ? l.tech().id() : l.appr().id());
         String titre = FicheArt.sansAccents(court);
         while (f.width(FicheArt.arcade(titre)) > 180 && titre.length() > 4) titre = titre.substring(0, titre.length() - 1);
         dTitre = FicheArt.arcade(titre);
@@ -237,10 +253,6 @@ final class OngletTechniques implements Onglet {
                 }
                 if (!dMudras.isEmpty()) dMudrasTxt = FicheArt.paragraphe(f, String.join("  ·  ", dMudras), X1 - 70, false, 12, 2);
             }
-            // suite sur deux lignes : la description en rend une (le panneau garde sa hauteur sur les petits écrans)
-            if (p != null && p.desc() != null) {
-                dDesc = FicheArt.paragraphe(f, p.desc(), X1, false, 13, dMudrasTxt.lignes().size() > 1 ? 2 : 3);
-            }
             if (t.castable()) {
                 int casts = StatsMath.casts(s.snap().levers(), s.rep().previewStats(), t);
                 dCout = FicheArt.paragraphe(f, (t.stamina() ? "Se paie en endurance : " : "Se paie en chakra : ")
@@ -250,6 +262,13 @@ final class OngletTechniques implements Onglet {
             tri.sort((a, b) -> FicheTextes.poidsGrade(b.getValue()) - FicheTextes.poidsGrade(a.getValue()));
             String nour = FicheTextes.nourrie(tri);
             if (nour != null) dNourrie = FicheArt.paragraphe(f, nour, X1 - 10, true, 10, 2);
+            if (p != null && p.desc() != null) {
+                // la description prend ce que detailPanneau lui laisse ; sur les petits écrans, deux ou trois lignes comme avant
+                int pris = 46 + 28 + (dOrigine == null ? 0 : 18) + 24 + (dMudras.isEmpty() ? 4 : 12 + dMudrasTxt.hauteur()) + 10 + 8
+                    + (dCout.lignes().isEmpty() ? 0 : Math.max(16, dCout.hauteur()) + 6) + dNourrie.hauteur() + 10;
+                dDesc = FicheArt.paragraphe(f, p.desc(), X1, false, 13,
+                    Math.max(dMudrasTxt.lignes().size() > 1 ? 2 : 3, (hDetail - pris) / 13));
+            }
             for (int k = 0; k < 6; k++) {
                 allumees[k] = t.scaling().containsKey(StatDef.values()[k]);
                 couronne[k] = lanterne(s, k, allumees[k]);
@@ -267,6 +286,11 @@ final class OngletTechniques implements Onglet {
             dCout = FicheArt.paragraphe(f, a.txt(), X1 - 12, true, 10, 2);
             for (int k = 0; k < 6; k++) couronne[k] = lanterne(s, k, false);
         }
+    }
+
+    /** Le nom entier s'il tient, sinon sans sa nature : mieux vaut « Boule de feu suprême » que « Katon : Boule de f… ». */
+    private static String tient(Font f, String nom, String id, int max) {
+        return FicheArt.ellipse(f, nom, max).equals(nom) ? nom : Emplacements.sansNature(nom, id);
     }
 
     private static FicheData.Donnees d(FicheScreen s) { return s.data(); }
@@ -325,6 +349,13 @@ final class OngletTechniques implements Onglet {
 
     @Override
     public void avant(FicheScreen s, GuiGraphicsExtractor ctx, int mx, int my) {
+        emplacements.suivre(s);
+        if (emplacements.choix()) {
+            survolLigne = -1;
+            emplacements.planches(s, ctx, mx, my);
+            emplacements.rangee(s, ctx, mx, my);
+            return;
+        }
         defile += (defileCible - defile) * 0.35f;
         if (Math.abs(defileCible - defile) < 0.3f) defile = defileCible;
         ctx.pose().pushMatrix();
@@ -335,7 +366,11 @@ final class OngletTechniques implements Onglet {
         ctx.pose().translate(0, s.dyPanneau(1));
         liste(s, ctx, mx, my - s.dyPanneau(1));
         ctx.pose().popMatrix();
+        if (emplacements.present()) emplacements.rangee(s, ctx, mx, my);
     }
+
+    @Override
+    public void infobulle(FicheScreen s, GuiGraphicsExtractor ctx, int mx, int my) { emplacements.dessus(s, ctx, mx, my); }
 
     /** Couleur de la pastille de stat (losange de la liste, du « nourrie par »). */
     private static int couleurStat(StatDef st) {
@@ -499,7 +534,9 @@ final class OngletTechniques implements Onglet {
 
     @Override
     public boolean click(FicheScreen s, double mx, double my, int button, boolean shift) {
-        if (button != InputConstants.MOUSE_BUTTON_LEFT) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return emplacements.modale();
+        if (emplacements.click(s, mx, my)) return true;
+        if (emplacements.choix()) return false;
         FicheLayout L = s.lay();
         int X1 = L.listeX + FicheArt.PW - 16;
         if (maxDefile() > 0 && mx >= X1 + 4 && mx < X1 + 13 && my >= L.panY + 36 && my < L.panY + hListe - 12) {
@@ -522,6 +559,7 @@ final class OngletTechniques implements Onglet {
 
     @Override
     public boolean glisse(FicheScreen s, double mx, double my) {
+        if (emplacements.glisser(s, mx, my)) return true;
         if (!glisseAscenseur) return false;
         FicheLayout L = s.lay();
         float t = (float) ((my - (L.panY + 36)) / Math.max(1, hListe - 48));
@@ -531,16 +569,22 @@ final class OngletTechniques implements Onglet {
     }
 
     @Override
-    public void relache(FicheScreen s) { glisseAscenseur = false; }
+    public void relache(FicheScreen s, double mx, double my) {
+        glisseAscenseur = false;
+        emplacements.relacher(s, mx, my);
+    }
 
     @Override
     public boolean scroll(FicheScreen s, double mx, double my, double dy) {
+        if (emplacements.scroll(dy)) return true;
         defileCible = Math.max(0, Math.min(maxDefile(), defileCible - (float) dy * 22f));
         return true;
     }
 
     @Override
     public boolean key(FicheScreen s, int key, boolean shift) {
+        if (emplacements.touche(s, key)) return true;
+        if (emplacements.choix()) return false;
         if (key != InputConstants.KEY_UP && key != InputConstants.KEY_DOWN) return false;
         int dir = key == InputConstants.KEY_UP ? -1 : 1;
         int i = ligneDe(choix);
@@ -553,6 +597,8 @@ final class OngletTechniques implements Onglet {
         }
         return true;
     }
+
+    EmplacementsFiche emplacements() { return emplacements; }
 
     /** Pour le banc : stats de scaling de la technique choisie. */
     Map<StatDef, String> scalingChoisi() {

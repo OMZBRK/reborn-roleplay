@@ -27,14 +27,19 @@ interface Onglet {
     /** Strate du dessus : infobulle. */
     default void infobulle(FicheScreen s, GuiGraphicsExtractor ctx, int mx, int my) {}
 
+    /** Un calque attend une réponse : il prend tous les clics et la touche Tab. */
+    default boolean modale() { return false; }
+
     /** Clic (bouton 0 gauche, 1 droit). Renvoie vrai s'il est consommé. */
     boolean click(FicheScreen s, double mx, double my, int button, boolean shift);
 
     default boolean scroll(FicheScreen s, double mx, double my, double dy) { return false; }
 
+    /** Touche ; Échap comprise, que l'onglet peut prendre pour revenir en arrière avant que la fiche se ferme. */
     default boolean key(FicheScreen s, int key, boolean shift) { return false; }
 
-    default void relache(FicheScreen s) {}
+    /** Bouton gauche relâché, là où est la souris. */
+    default void relache(FicheScreen s, double mx, double my) {}
 
     default boolean glisse(FicheScreen s, double mx, double my) { return false; }
 

@@ -26,6 +26,12 @@ public final class Entrees {
     /** Au-dessus : touches sans caractère (SDLK_SCANCODE_MASK : F1, flèches, Maj…). */
     private static final int SANS_CARACTERE = 1 << 30;
 
+    /**
+     * La touche que lit {@code Screen#keyPressed} est-elle rejouée parce qu'on la tient ? {@code KeyEvent} ne le dit pas : posé par
+     * {@code mixin/KeyboardMudraMixin} avant chaque lecture.
+     */
+    public static boolean repetee;
+
     private Entrees() {}
 
     /** La touche (scancode) est-elle physiquement enfoncée ? Faux pour « aucune touche ». */

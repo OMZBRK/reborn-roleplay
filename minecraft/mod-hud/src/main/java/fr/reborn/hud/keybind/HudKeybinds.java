@@ -184,7 +184,7 @@ public final class HudKeybinds {
      * ({@code mixin/KeyboardMudraMixin}). Style pris, les cases 1 à 9 lancent des techniques : elles en sont.
      */
     public static boolean sansRepetition(net.minecraft.client.input.KeyEvent e) {
-        for (KeyMapping km : new KeyMapping[] {MUDRAS, BYAKUGAN, COURSE_CHAKRA, DASH, PICKUP, DEGAINER}) if (touche(km, e)) return true;
+        for (KeyMapping km : new KeyMapping[] {MUDRAS, BYAKUGAN, COURSE_CHAKRA, DASH, PICKUP, DEGAINER, STATS}) if (touche(km, e)) return true;
         if (TouchesArmes.compteLesAppuis(e)) return true;
         var o = Minecraft.getInstance().options;
         if (o == null) return false;
@@ -193,7 +193,8 @@ public final class HudKeybinds {
         return false;
     }
 
-    static boolean touche(KeyMapping km, net.minecraft.client.input.KeyEvent e) {
+    /** Cette touche du clavier est-elle celle de {@code km} ? Faux si la liaison manque ou n'a pas de touche. */
+    public static boolean touche(KeyMapping km, net.minecraft.client.input.KeyEvent e) {
         return km != null && !km.isUnbound() && km.matches(e);
     }
 

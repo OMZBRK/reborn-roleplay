@@ -88,6 +88,17 @@ public final class ResponsiveAudit {
         add(name, 14, mc -> mc.setScreenAndShow(s.get()));
     }
 
+    /** La fiche dans un cas de son banc ({@code FicheScreen.debugCas}). */
+    private static void fiche(String name, String cas) {
+        add(name, 14, mc -> {
+            if (cas.startsWith("empl_")) fr.reborn.hud.technique.TechniquesDemo.charger(cas);
+            else fr.reborn.hud.technique.TechniquesDemo.eteindre();
+            var f = new fr.reborn.hud.menu.fiche.FicheScreen();
+            mc.setScreenAndShow(f);
+            f.debugCas(cas);
+        });
+    }
+
     private static void build() {
         // ── HUD en jeu ──
         add("hud_chat_ferme", 8, mc -> { ChatDebug.fillDemo(mc); mc.setScreenAndShow(null); });
@@ -195,7 +206,11 @@ public final class ResponsiveAudit {
         screen("menu_cosmetique", () -> new fr.reborn.hud.menu.cosmetic.RepositionScreen("audit_chapeau", "Chapeau",
             fr.reborn.hud.cosmetic.CosmeticTransform.Anchor.HEAD));
         screen("menu_sacoche", fr.reborn.hud.menu.inventory.InventoryScreen::new);
-        screen("menu_fiche", fr.reborn.hud.menu.fiche.FicheScreen::new);
+        screen("menu_fiche", () -> new fr.reborn.hud.menu.fiche.FicheScreen(fr.reborn.hud.menu.fiche.FicheScreen.IDENTITE));
+        fiche("menu_fiche_emplacements", "empl_rangee");
+        fiche("menu_fiche_emplacements_choix", "empl_liste");
+        fiche("menu_fiche_emplacements_confirmation", "empl_confirmation");
+        fiche("menu_fiche_techniques", "techniques");           // en dernier : sans emplacements, comme un ancien serveur
         screen("menu_tablist", fr.reborn.hud.menu.tablist.TablistScreen::new);
         screen("menu_carte", fr.reborn.hud.map.WorldMapScreen::new);
         // test de la Feuille (14/10) : signes, confirmation, concentration, réaction et résultat par nature, double nature

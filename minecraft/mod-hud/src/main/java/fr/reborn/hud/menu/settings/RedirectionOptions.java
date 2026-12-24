@@ -1,6 +1,8 @@
 package fr.reborn.hud.menu.settings;
 
+import fr.reborn.hud.menu.fiche.FicheScreen;
 import fr.reborn.hud.menu.screens.ConfigShellScreen;
+import fr.reborn.hud.technique.TechniquesClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -25,8 +27,13 @@ import java.lang.reflect.Field;
  * <p><b>Porte de secours</b> : « Compte › Avancé › Réglages avancés de Minecraft » (et Langue, Accessibilité) passent
  * par {@link #ouvrirVanilla} : la redirection est suspendue jusqu'au retour à un écran Reborn, à l'Échap, à l'écran
  * titre ou au jeu (les sous-écrans de Minecraft et de Sodium s'enchaînent normalement entre-temps).
+ *
+ * <p>Quand le serveur impose les emplacements de techniques, l'écran de barre libre de Reborn Combat (Tab depuis l'arbre)
+ * mène aussi à la fiche, seul endroit où elles se choisissent.
  */
 public final class RedirectionOptions {
+
+    private static final String ECRAN_TECHNIQUES = "fr.reborn.combat.client.EcranTechniques";
 
     private static boolean avance;
     private static Field dernierEcran;
@@ -39,8 +46,9 @@ public final class RedirectionOptions {
         Minecraft.getInstance().setScreenAndShow(s);
     }
 
-    /** L'écran à ouvrir à la place de {@code s} (le même, hors écrans d'options de Minecraft). */
+    /** L'écran à ouvrir à la place de {@code s} (le même, sauf écrans d'options de Minecraft et barre libre du combat). */
     public static Screen rediriger(Screen s) {
+        if (s != null && TechniquesClient.actif() && s.getClass().getName().equals(ECRAN_TECHNIQUES)) return FicheScreen.techniques();
         if (s == null || s instanceof PauseScreen || s instanceof TitleScreen
             || s.getClass().getName().startsWith("fr.reborn.hud.")) {
             avance = false;

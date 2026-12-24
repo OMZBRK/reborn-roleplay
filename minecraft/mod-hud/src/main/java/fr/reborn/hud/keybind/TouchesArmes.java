@@ -72,6 +72,23 @@ public final class TouchesArmes {
         return km == null || km.isUnbound() ? "" : km.getTranslatedKeyMessage().getString();
     }
 
+    /** Ce que porte la touche de la case {@code i} (0 à 8) de la barre : le chiffre, sinon son nom, trois lettres au plus. */
+    public static String chiffre(int i) {
+        KeyMapping km = Minecraft.getInstance().options.keyHotbarSlots[i];
+        // rangée des chiffres : le chiffre, pas ce qu'elle tape sans Maj (« & », « é »… en AZERTY)
+        if (km.isDefault()) return Integer.toString(i + 1);
+        if (km.isUnbound()) return "–";
+        String nom = km.getTranslatedKeyMessage().getString();
+        return nom.length() > 3 ? nom.substring(0, 3) : nom;
+    }
+
+    /** La case de la barre que lance cette touche du clavier, sinon celle que nomme son chiffre ; -1 = aucune. */
+    public static int caseDe(int code) {
+        KeyMapping[] l = Minecraft.getInstance().options.keyHotbarSlots;
+        for (int i = 0; i < l.length; i++) if (code == TouchesMigration.code(KeyMappingHelper.getBoundKeyOf(l[i]))) return i;
+        return code >= InputConstants.KEY_1 && code <= InputConstants.KEY_9 ? code - InputConstants.KEY_1 : -1;
+    }
+
     public static boolean tenue(String nom) {
         KeyMapping km = de(nom);
         return km != null && km.isDown();
@@ -80,7 +97,7 @@ public final class TouchesArmes {
     /** Ces touches du mod comptent les appuis : leur répétition est ignorée ({@link HudKeybinds#sansRepetition}). */
     static boolean compteLesAppuis(net.minecraft.client.input.KeyEvent e) {
         if (!ArmesLien.installe()) return false;
-        for (String nom : List.of(COMBAT, GARDE, ESQUIVE, RECHARGE, LOURD, FOURREAU)) if (HudKeybinds.touche(KeyMapping.get(nom), e)) return true;
+        for (String nom : List.of(COMBAT, GARDE, ESQUIVE, RECHARGE, LOURD, FOURREAU, TECHNIQUES)) if (HudKeybinds.touche(KeyMapping.get(nom), e)) return true;
         return false;
     }
 

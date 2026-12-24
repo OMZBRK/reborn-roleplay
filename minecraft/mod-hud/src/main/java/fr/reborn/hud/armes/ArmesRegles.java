@@ -14,6 +14,7 @@ import fr.reborn.hud.interaction.InteractionMode;
 import fr.reborn.hud.keybind.HudKeybinds;
 import fr.reborn.hud.keybind.TouchesArmes;
 import fr.reborn.hud.ko.KoMasqueHud;
+import fr.reborn.hud.menu.fiche.FicheScreen;
 import fr.reborn.hud.meditation.MeditationClient;
 import fr.reborn.hud.mudra.MudraClient;
 import fr.reborn.hud.mur.MurCamera;
@@ -21,8 +22,10 @@ import fr.reborn.hud.mur.MurClient;
 import fr.reborn.hud.recit.Recit;
 import fr.reborn.hud.recit.RecitHud;
 import fr.reborn.hud.runtime.RebornSession;
+import fr.reborn.hud.technique.TechniquesClient;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
@@ -279,6 +282,7 @@ public final class ArmesRegles {
         // Le mod ne lit ses touches que style pris : partagées avec les nôtres (C, G), elles partiraient d'un coup à la
         // prise du style suivant.
         boolean ecran = mc.gui.screen() != null;
+        toucheTechniques(mc, ecran);
         if (s == 0 || ecran || gestesBloques()) TouchesArmes.vider();
         if (s != 0 && ecran) while (mc.options.keyAttack.consumeClick()) { }   // aucun coup ne part à la fermeture
         if (s != 0) {   // l'objet en main ne se voit plus : on ne le jette pas, on n'en change pas
@@ -296,6 +300,18 @@ public final class ArmesRegles {
         marquerCoups(mc);
         recharges();
         ArmesHud.releve(s);
+    }
+
+    /**
+     * Emplacements imposés : la touche Techniques ouvre la fiche, avec ou sans style. Lue ici, avant le mod (il lit la sienne
+     * en fin de tick), qui ouvrirait son écran de barre libre ou dirait de prendre un style.
+     */
+    private static void toucheTechniques(Minecraft mc, boolean ecran) {
+        KeyMapping km = TechniquesClient.actif() ? TouchesArmes.de(TouchesArmes.TECHNIQUES) : null;
+        if (km == null) return;
+        boolean appui = false;
+        while (km.consumeClick()) appui = true;
+        if (appui && !ecran && mc.player != null) FicheScreen.demander(mc, FicheScreen.TECHNIQUES);
     }
 
     /** Un style vient d'être pris : émote et vue à la première personne s'arrêtent, la course de chakra continue. */

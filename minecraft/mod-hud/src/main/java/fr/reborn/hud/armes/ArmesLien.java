@@ -62,6 +62,9 @@ public final class ArmesLien {
     private static int style;
     private static boolean clipsVus;
 
+    /** Banc sans serveur : le mod installé suffit ({@code REBORN_TECHNIQUES_DEBUG}). */
+    public static boolean debugSeul;
+
     private ArmesLien() {}
 
     /* ================================================================ état, relu une fois par tick */
@@ -88,7 +91,7 @@ public final class ArmesLien {
         if (!INSTALLE) return;
         boolean p = false;
         try {
-            p = mc.player != null && mc.getConnection() != null && ClientPlayNetworking.canSend(CANAL);
+            p = mc.player != null && mc.getConnection() != null && (debugSeul || ClientPlayNetworking.canSend(CANAL));
         } catch (RuntimeException e) {
             // hors d'une connexion de jeu
         }

@@ -340,8 +340,16 @@ final class FicheArt {
     static final int BTN_REI = 0, BTN_ANN = 1, BTN_CPT = 2, BTN_VAL = 3;
     /** États : REI (0 neutre, 1 survol, 2 inactif, 3 armé) ; ANN (0 normal, 1 survol, 2 inactif) ; VAL (0 actif, 1 inactif, 2 survol). */
     static void bouton(GuiGraphicsExtractor ctx, int type, int etat, int x, int y) {
-        int[] cw = {87, 75, 99, 87};
-        blit(ctx, BOUTONS, x - 1, y - 1, etat * cw[type], type * 26, cw[type], 26, 348, 104);
+        blit(ctx, BOUTONS, x - 1, y - 1, etat * BTN_CELL[type], type * 26, BTN_CELL[type], 26, 348, 104);
+    }
+
+    private static final int[] BTN_CELL = {87, 75, 99, 87};
+
+    /** Le même, allongé à {@code w} (un tiers de plus au maximum) : quelques colonnes du milieu, sans ornement, servent deux fois. */
+    static void bouton(GuiGraphicsExtractor ctx, int type, int etat, int x, int y, int w) {
+        int cell = BTN_CELL[type], u = etat * cell, droite = cell / 3, gauche = w + 5 - droite;
+        blit(ctx, BOUTONS, x - 1, y - 1, u, type * 26, gauche, 26, 348, 104);
+        blit(ctx, BOUTONS, x - 1 + gauche, y - 1, u + cell - droite, type * 26, droite, 26, 348, 104);
     }
 
     /* ================================================================ couleurs */
