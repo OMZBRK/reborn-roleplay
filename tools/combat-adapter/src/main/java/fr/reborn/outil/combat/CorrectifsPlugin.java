@@ -16,6 +16,9 @@ import java.util.List;
 /** Défauts prouvés du plugin, corrigés sans ses sources (docs/technique/INTEGRATION_COMBAT.md). */
 final class CorrectifsPlugin implements Etape, Opcodes {
 
+    /** Blocs de chute offerts par le double saut : saut et double saut sur sol plat restent sous les 3 blocs sans dégât. */
+    private static final float HAUTEUR_DOUBLE_SAUT = 4f;
+
     @Override
     public String nom() { return "Correctifs du plugin"; }
 
@@ -38,6 +41,24 @@ final class CorrectifsPlugin implements Etape, Opcodes {
         jar.ranger(pl);
         maitrise(arbre, j);
         jar.ranger(arbre);
+        ClassNode envol = jar.classe(Noms.P + "Envol");
+        chute(envol, j);
+        if (envol != null) jar.ranger(envol);
+    }
+
+    /**
+     * Le double saut monte de 3,5 à 5,5 blocs et la chute repartait de zéro au départ : sauter sur place blessait, et la
+     * blessure coupait la course de chakra. Sa hauteur est comptée en moins ; tomber d'une falaise fait toujours mal.
+     */
+    private void chute(ClassNode c, Journal j) {
+        List<AbstractInsnNode> l = Code.chercher(Code.methode(c, "saut"), x -> Code.appel(x, null, "setFallDistance"));
+        AbstractInsnNode zero = l.size() == 1 ? Code.precedente(l.getFirst()) : null;
+        if (zero == null || zero.getOpcode() != FCONST_0) {
+            j.alerte("chute du double saut : point d'accroche absent (déjà corrigé ?)");
+            return;
+        }
+        Code.methode(c, "saut").instructions.set(zero, new LdcInsnNode(-HAUTEUR_DOUBLE_SAUT));
+        j.fait("retomber de son propre double saut ne blesse plus");
     }
 
     /** Parade, esquive et garde se décidaient à la même priorité que le KO de ShinobiCore : ordre non garanti. */

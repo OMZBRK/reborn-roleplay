@@ -21,6 +21,7 @@ final class DescripteursClient implements Etape {
         JsonObject f = GSON.fromJson(jar.texte("fabric.mod.json"), JsonObject.class);
         f.addProperty("id", Noms.ESPACE);
         f.addProperty("name", Noms.MOD);
+        f.addProperty("version", Noms.versionClient(f.get("version").getAsString()));
         f.addProperty("description", "Le système de combat de Reborn : styles d'armes, gardes, parades et techniques.");
         JsonArray auteurs = new JsonArray();
         auteurs.add(Noms.AUTEUR);

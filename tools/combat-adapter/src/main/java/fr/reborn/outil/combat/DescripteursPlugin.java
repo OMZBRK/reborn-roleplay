@@ -23,7 +23,7 @@ final class DescripteursPlugin implements Etape {
     @Override
     public void appliquer(Jar jar, Journal j) throws Exception {
         Map<String, Object> fiche = new Yaml().load(jar.texte("plugin.yml"));
-        String version = String.valueOf(fiche.get("version")), api = String.valueOf(fiche.get("api-version"));
+        String version = Noms.versionPlugin(String.valueOf(fiche.get("version"))), api = String.valueOf(fiche.get("api-version"));
         String principal = String.valueOf(fiche.get("main"));
         jar.texte("plugin.yml", """
                 name: %s

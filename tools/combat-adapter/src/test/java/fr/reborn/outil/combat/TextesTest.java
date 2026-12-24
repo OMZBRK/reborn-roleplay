@@ -15,6 +15,16 @@ class TextesTest {
         assertEquals("il y a deux coups, là où tu vises", TextesFr.corriger("il y a deux coups, la ou tu vises"));
     }
 
+    /** X est la course de chakra (24/12) : le serveur ne doit plus la donner pour la recharge. */
+    @Test
+    void laToucheDeRechargeNEstPlusX() {
+        assertEquals("pas assez de chakra (10 / 20), maintiens ta touche de recharge",
+                TextesFr.corriger("pas assez de chakra (10 / 20), maintiens X"));
+        assertEquals(25, Touches.RECHARGE.code, "V, en position physique");
+        assertEquals(Touches.values().length, java.util.Arrays.stream(Touches.values()).mapToInt(t -> t.code == 0 ? -1 - t.ordinal() : t.code)
+                .distinct().count(), "deux touches du combat au même endroit");
+    }
+
     @Test
     void lesNomsDeCodeNeBougentPas() {
         for (String s : new String[] {"katon_meteores", "energie", "poing/chaine", "energie.cout-par-grade.genin", "tete", "{\"a\":\"tete a tete\"}"}) {

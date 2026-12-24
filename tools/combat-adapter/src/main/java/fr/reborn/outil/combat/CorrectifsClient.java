@@ -5,6 +5,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.FrameNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
@@ -14,6 +15,7 @@ import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 import java.util.List;
@@ -24,6 +26,8 @@ import java.util.List;
  * ne reconnaît rien, il alerte.
  */
 final class CorrectifsClient implements Etape, Opcodes {
+
+    private static final String VIVANT = "net/minecraft/world/entity/LivingEntity";
 
     @Override
     public String nom() { return "Correctifs du mod client"; }
@@ -127,17 +131,48 @@ final class CorrectifsClient implements Etape, Opcodes {
         else j.alerte("touche de combat citée : aucune phrase reconnue (déjà corrigé ?)");
     }
 
-    /** Hors combat, la pose « libre » écrasait emotes, démarches et postures de tous les joueurs affichés. */
+    /**
+     * Hors combat, la pose « libre » écrasait emotes, démarches et postures de tous les joueurs affichés. Une seule reste :
+     * la recharge du chakra, qui se fait aussi sans style. Elle part de la garde des poings, les poses libres étant tierces.
+     */
     private void posesLibres(Jar jar, Journal j) {
-        ClassNode c = jar.classe(Noms.C + "Anim");
-        MethodNode m = Code.methode(c, "libreOk");
-        if (m == null || !m.desc.endsWith(")Z")) {
+        String anim = Noms.C + "Anim", etat = anim + "$State";
+        ClassNode c = jar.classe(anim), s = jar.classe(etat);
+        MethodNode m = Code.methode(c, "libreOk"), nom = Code.methode(c, "libreName");
+        if (m == null || !m.desc.equals("(L" + VIVANT + ";)Z")) {
             j.alerte("poses libres : point d'accroche absent (déjà corrigé ?)");
             return;
         }
-        Code.corps(m, new InsnNode(ICONST_0), new InsnNode(IRETURN));
+        FieldNode action = s == null ? null : s.fields.stream().filter(f -> f.name.equals("action")).findFirst().orElse(null);
+        boolean etats = c.fields.stream().anyMatch(f -> f.name.equals("STATES") && f.desc.equals("Ljava/util/Map;"));
+        if (action == null || !etats || nom == null || !nom.desc.endsWith(")Ljava/lang/String;")) {
+            Code.corps(m, new InsnNode(ICONST_0), new InsnNode(IRETURN));
+            j.alerte("animation de recharge sans style : point d'accroche absent, elle ne se verra qu'avec un style");
+        } else {
+            Code.corps(m, new FieldInsnNode(GETSTATIC, anim, "STATES", "Ljava/util/Map;"), Code.objet(0),
+                    new MethodInsnNode(INVOKEVIRTUAL, VIVANT, "getId", "()I", false),
+                    Code.statique("java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;"),
+                    new MethodInsnNode(INVOKEINTERFACE, "java/util/Map", "get", "(Ljava/lang/Object;)Ljava/lang/Object;", true),
+                    new TypeInsnNode(CHECKCAST, etat), Code.statique(anim, "reborn$recharge", "(L" + etat + ";)Z"), new InsnNode(IRETURN));
+            Code.corps(nom, new LdcInsnNode("poing/repos"), new InsnNode(ARETURN));
+            c.methods.add(recharge(etat, action));
+        }
         jar.ranger(c);
-        j.fait("aucune pose du mod sur un joueur hors combat");
+        j.fait("aucune pose du mod sur un joueur hors combat, sauf la recharge du chakra");
+    }
+
+    /** {@code etat != null && etat.action != null && etat.action.name.startsWith("poing/chakra_")}. */
+    private static MethodNode recharge(String etat, FieldNode action) {
+        MethodNode m = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, "reborn$recharge", "(L" + etat + ";)Z", null, null);
+        LabelNode non = new LabelNode();
+        String clip = org.objectweb.asm.Type.getType(action.desc).getInternalName();
+        m.instructions.add(Code.suite(Code.objet(0), new JumpInsnNode(IFNULL, non),
+                Code.objet(0), new FieldInsnNode(GETFIELD, etat, action.name, action.desc), new JumpInsnNode(IFNULL, non),
+                Code.objet(0), new FieldInsnNode(GETFIELD, etat, action.name, action.desc),
+                new FieldInsnNode(GETFIELD, clip, "name", "Ljava/lang/String;"), new LdcInsnNode("poing/chakra_"),
+                new MethodInsnNode(INVOKEVIRTUAL, "java/lang/String", "startsWith", "(Ljava/lang/String;)Z", false), new InsnNode(IRETURN),
+                non, new FrameNode(F_SAME, 0, null, 0, null), new InsnNode(ICONST_0), new InsnNode(IRETURN)));
+        return m;
     }
 
     /** Le serveur pouvait demander versions, mods et journaux du joueur sans son accord. */

@@ -4,8 +4,8 @@ Prend les deux jars du système de combat (mod client et plugin Paper) tels que 
 deux jars aux noms Reborn, corrigés et reliés à ShinobiCore. Les jars d'origine ne sont pas modifiés. Ni eux, ni ceux
 de sortie, ni du code décompilé ne vont dans ce dépôt, qui est public : travailler dans un dossier hors du projet.
 
-> `reborn-combat-<v>.jar` contient des animations, sons et modèles d'Epic Fight et de Nightfall. Il ne se publie qu'avec
-> l'accord de leurs auteurs. `reborn-combat-<v>-sans-tiers.jar` n'en contient plus : c'est la solution de repli
+> `reborn-combat-<v>-r<n>.jar` contient des animations, sons et modèles d'Epic Fight et de Nightfall. Il ne se publie qu'avec
+> l'accord de leurs auteurs. `reborn-combat-<v>-r<n>-sans-tiers.jar` n'en contient plus : c'est la solution de repli
 > (`INTEGRATION_COMBAT.md` §7).
 
 ## Lancer
@@ -22,7 +22,10 @@ mvn -f tools/combat-adapter/pom.xml -q package                     # l'outil
   --monde-plugin "<purpur-api>.jar;minecraft/shinobi/ShinobiCore/target/ShinobiCore-1.0.0-SNAPSHOT.jar"
 ```
 
-`--sans-tiers` ajoute un second jar client, `reborn-combat-<v>-sans-tiers.jar` : seulement les styles de `styles.txt` et les
+**`r<n>` est la révision Reborn** (`Noms.REVISION`) : à monter d'un cran, puis reconstruire l'outil, dès que des jars déjà publiés
+changent sans nouvelle livraison du développeur.
+
+`--sans-tiers` ajoute un second jar client, `reborn-combat-<v>-r<n>-sans-tiers.jar` : seulement les styles de `styles.txt` et les
 sorts. Il lui faut le jar du développeur, pas un jar déjà adapté. Côté serveur, le réglage `contenu-tiers` du plugin (`config.yml`,
 `false` par défaut) refuse ce que ce jar n'a pas ; le mettre à `true` pour essayer le jar complet.
 

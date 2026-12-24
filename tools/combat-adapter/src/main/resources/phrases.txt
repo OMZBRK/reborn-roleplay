@@ -57,6 +57,7 @@ omoplates, cotes => omoplates, côtes
 (touche C) => (touche L)
 passe en mode combat (C) => passe en mode combat (L)
 Clic droit / V : => Clic droit / C :
+maintiens X => maintiens ta touche de recharge
 Alt : esquive => G : esquive
 Alt puis clic => G puis clic
 G : rugissement de la bete => Contre-griffe : esquive puis clic gauche

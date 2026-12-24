@@ -82,7 +82,7 @@ public final class Adapter {
         j.titre(v.nom());
         v.appliquer(jar, j);
         if (!j.erreurs.isEmpty()) return false;
-        Path fichier = sortie.resolve(plugin ? "reborn-combat-plugin-" + version(jar, true) + ".jar" : "reborn-combat-" + version(jar, false) + suffixe + ".jar");
+        Path fichier = sortie.resolve(Noms.fichier(plugin ? "reborn-combat-plugin" : Noms.ESPACE, version(jar, plugin), suffixe));
         jar.ecrire(fichier);
         System.out.println("\n-> " + fichier + (j.alertes.isEmpty() ? "" : "  (" + j.alertes.size() + " alerte(s) à lire)"));
         return true;

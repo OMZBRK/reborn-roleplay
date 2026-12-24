@@ -56,16 +56,19 @@ final class TissagePont implements Etape, Opcodes {
         }
         etat(jar, j);
         geants(jar, j);
+        recharge(jar, j);
         moteur(jar, j);
         principal(jar, j);
         for (String n : jar.classes()) partout(jar, n);
         verifierCompte(j);
         for (var e : pont.entrees.entrySet()) {
             String n = e.getKey();
-            boolean utile = n.startsWith(Noms.P + "pont/") || n.matches(Noms.P + "(MoteurReborn|StylesReserves)(\\$.*)?\\.class");
+            boolean utile = n.startsWith(Noms.P + "pont/") || n.matches(Noms.P + "(MoteurReborn|Recharge|StylesReserves)(\\$.*)?\\.class");
             if (utile) jar.entrees.put(n, e.getValue());
         }
-        if (!jar.a(PONT + ".class") || !jar.a(RESERVES + ".class")) j.erreur("MoteurReborn ou StylesReserves absent du jar du pont");
+        if (!jar.a(PONT + ".class") || !jar.a(RESERVES + ".class") || !jar.a(Noms.P + "Recharge.class")) {
+            j.erreur("MoteurReborn, Recharge ou StylesReserves absent du jar du pont");
+        }
         else j.fait("classes du pont ajoutées");
     }
 
@@ -98,6 +101,25 @@ final class TissagePont implements Etape, Opcodes {
         j.fait("os géants oubliés à la déconnexion");
     }
 
+    /**
+     * La recharge du pont se sert de l'immobilité, de l'arrêt et de l'éclat du moteur : ces membres-là s'ouvrent à son
+     * paquet. Leur signature est comparée au patron plus tard, avec toutes les références (Liens).
+     */
+    private void recharge(Jar jar, Journal j) {
+        ClassNode c = jar.classe(COMBAT);
+        for (String nom : List.of("stopCharge", "sendState", "addMod", "vfxEnergie")) {
+            MethodNode m = Code.methode(c, nom);
+            if (m == null) j.erreur("recharge : Combat." + nom + " introuvable");
+            else m.access &= ~ACC_PRIVATE;
+        }
+        for (String nom : List.of("kChargeSpeed", "kChargeJump")) {
+            FieldNode f = c.fields.stream().filter(x -> x.name.equals(nom)).findFirst().orElse(null);
+            if (f == null) j.erreur("recharge : Combat." + nom + " introuvable");
+            else f.access &= ~ACC_PRIVATE;
+        }
+        jar.ranger(c);
+    }
+
     private static MethodInsnNode vers(String nom, String desc) { return Code.statique(PONT, nom, desc); }
 
     private void moteur(Jar jar, Journal j) {
@@ -120,6 +142,7 @@ final class TissagePont implements Etape, Opcodes {
         Code.siFauxRetour(Code.methode(c, "setStyle"), Code.suite(Code.objet(1), Code.entier(2),
                 Code.statique(RESERVES, "permis", "(" + JOUEUR + "I)Z")));
         technique(Code.methode(c, "technique"), j);
+        clicDeMinecraft(Code.methode(c, "onDamage"), j);
         jauge(c, j);
         jar.ranger(c);
         j.fait("droit d'agir, étourdi et recharge branchés");
@@ -152,6 +175,22 @@ final class TissagePont implements Etape, Opcodes {
         j.fait("un seul message quand le chakra manque");
     }
 
+    /**
+     * Le moteur annule le clic de Minecraft d'un joueur en style ou étourdi : les deux premières lectures de
+     * {@code dealing}. Une technique de Reborn a la même cause de dégâts et tombait avec ; le pont sait les distinguer.
+     */
+    private void clicDeMinecraft(MethodNode m, Journal j) {
+        List<AbstractInsnNode> l = Code.chercher(m, x -> Code.champ(x, GETFIELD, COMBAT, "dealing"));
+        if (l.size() != 2) {
+            j.erreur("techniques de Reborn en style : " + l.size() + " lecture(s) de dealing trouvée(s) au lieu de deux");
+            return;
+        }
+        for (AbstractInsnNode i : l) {
+            m.instructions.insert(i, Code.suite(Code.objet(1), vers("passe", "(ZLorg/bukkit/event/entity/EntityDamageEvent;)Z")));
+        }
+        j.fait("un style n'annule que le clic de Minecraft, plus les techniques de Reborn");
+    }
+
     private void jauge(ClassNode c, Journal j) {
         int n = 0;
         for (MethodNode m : c.methods) {
@@ -176,7 +215,9 @@ final class TissagePont implements Etape, Opcodes {
             reglages.instructions.insertBefore(r, Code.suite(Code.objet(0), Code.statique(RESERVES, "charger", "(L" + PRINCIPAL + ";)V")));
         }
         for (AbstractInsnNode r : Code.chercher(on, x -> x.getOpcode() == RETURN)) {
-            on.instructions.insertBefore(r, Code.suite(Code.objet(0), vers("demarrer", "(L" + PRINCIPAL + ";)V")));
+            on.instructions.insertBefore(r, Code.suite(Code.objet(0), Code.objet(0),
+                    new FieldInsnNode(GETFIELD, PRINCIPAL, "combat", "L" + COMBAT + ";"),
+                    vers("demarrer", "(L" + PRINCIPAL + ";L" + COMBAT + ";)V")));
         }
         off.instructions.insert(Code.suite(vers("arreter", "()V")));
         jar.ranger(c);

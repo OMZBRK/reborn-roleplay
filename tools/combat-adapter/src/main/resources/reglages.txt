@@ -31,7 +31,7 @@ energie.cout.div_poing | 4000 | Poing divergent.
 energie.cout.div_flux | 5000 | Flux divergent.
 energie.cout.div_rafale | 6000 | Rafale divergente.
 energie.cout.div_ultime | 10000 | Divergence absolue.
-energie.charge-par-seconde | retirer | la recharge est la méditation de Reborn (touche X tenue)
+energie.charge-par-seconde | retirer | le rythme de la recharge est dans ShinobiCore (combat.recharge-par-seconde)
 energie.passive-par-seconde | retirer | la récupération passive est celle de Reborn (stat Contrôle)
 jutsu | titre | Techniques interrompues.
 jutsu.cooldown-interrompu-secondes | = | Un coup reçu pendant les signes annule la technique ; attente avant de la relancer. En jeu : /combat cooldown jutsu-interrompu <secondes>.
