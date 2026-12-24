@@ -70,7 +70,7 @@ services:
       # Auto-update Modrinth : cron quotidien qui détecte les mods à jour et
       # notifie le bot Discord. Opt-in (=true) ; vide/absent = désactivé.
       MODRINTH_SYNC_ENABLED: ${MODRINTH_SYNC_ENABLED:-}
-      REBORN_MC_VERSION: ${REBORN_MC_VERSION:-26.2}
+      REBORN_MC_VERSION: ${REBORN_MC_VERSION:-26.3}
       REBORN_PLAY_TOKEN_SECRET: ${REBORN_PLAY_TOKEN_SECRET}
       # Jeton de jeu et douane (docs/technique/PLUGINS_REFERENCE.md §5.4). Sans
       # ces lignes, .env.prod n'atteint pas le conteneur : « aucun serveur » et

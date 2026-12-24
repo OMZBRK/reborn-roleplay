@@ -8,7 +8,7 @@ Conçu autour de 3 garde-fous (décisions user) :
   signature + publication du manifeste se font là où vit la clé privée.
 - **Mods fragiles épinglés** — Axiom, emotecraft, PlayerAnimationLib, BendableCuboids
   ne s'auto-updatent jamais (`policy: pinned`). Les optimiseurs / shaders / QoL sont
-  en `policy: auto` → dernière version compatible **MC 26.2 + Fabric**.
+  en `policy: auto` → dernière version compatible **MC 26.3 + Fabric**.
 
 La purge des anciennes versions est déjà gérée par le launcher (il supprime tout
 jar absent du nouveau manifeste) — pas besoin de code ici pour ça.

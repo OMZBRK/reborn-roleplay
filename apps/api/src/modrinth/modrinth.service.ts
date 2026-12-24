@@ -19,7 +19,7 @@ interface ModMap {
   slug: string;
 }
 
-const GAME_VERSION = process.env.REBORN_MC_VERSION ?? '26.2';
+const GAME_VERSION = process.env.REBORN_MC_VERSION ?? '26.3';
 const LOADER = 'fabric';
 
 // Uniquement les mods `auto` (les `pinned` sont volontairement absents).
