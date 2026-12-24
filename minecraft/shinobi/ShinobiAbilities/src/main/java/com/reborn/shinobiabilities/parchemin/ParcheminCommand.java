@@ -276,9 +276,14 @@ public final class ParcheminCommand implements TabExecutor {
                 s.sendMessage("§aParchemin « " + a.name() + " » donné à " + t.getName() + ".");
             }
             case "slots" -> {
-                if (args.length < 2) { s.sendMessage("§cUsage : /parchemin slots <technique>"); return true; }
+                if (args.length < 2) { s.sendMessage("§cUsage : /parchemin slots <technique> [liberer <détenteur>]"); return true; }
                 Ability a = catalog.byId(args[1]);
                 if (a == null) { s.sendMessage("§cTechnique inconnue."); return true; }
+                if (args.length >= 4 && args[2].equalsIgnoreCase("liberer")) {   // rouleau détruit : rien d'autre ne rend sa place
+                    if (!slots.holders(a.id()).contains(args[3])) { s.sendMessage("§cPersonne de ce nom : recopie une ligne de /parchemin slots " + a.id() + "."); return true; }
+                    slots.release(a.id(), args[3]);
+                    if (s instanceof Player staff) libs.logStaff(staff, "Place de rang S libérée", a.name() + " · " + args[3]);
+                }
                 s.sendMessage("§6" + a.name() + " §7: " + slots.used(a.id()) + "/" + slots.max(a.id()) + " slots");
                 slots.holders(a.id()).forEach(h -> s.sendMessage("§7 - " + h));
             }
@@ -365,6 +370,10 @@ public final class ParcheminCommand implements TabExecutor {
             out.add("maitre");
         } else if (!biblio && args.length == 2 && List.of("donner", "seance", "valider", "refuser").contains(args[0].toLowerCase(Locale.ROOT))) {
             Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
+        } else if (!biblio && args.length == 3 && args[0].equalsIgnoreCase("slots")) {
+            out.add("liberer");
+        } else if (!biblio && args.length == 4 && args[0].equalsIgnoreCase("slots")) {
+            out.addAll(slots.holders(args[1]));
         } else if (!biblio && ((args.length == 3 && List.of("donner", "seance", "valider", "refuser").contains(args[0].toLowerCase(Locale.ROOT)))
                 || (args.length == 2 && args[0].equalsIgnoreCase("slots")))) {
             for (Ability a : catalog.reservablePool()) out.add(a.id());

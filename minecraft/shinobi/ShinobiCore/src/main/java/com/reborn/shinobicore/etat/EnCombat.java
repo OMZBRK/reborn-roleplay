@@ -27,12 +27,15 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li><b>Déconnexion en combat</b> : journal ({@code COMBAT / DECO_EN_COMBAT}) et alerte au Poste de garde ; pas de
  *       sanction automatique.</li>
  * </ul>
- * Mémoire seulement (un redémarrage met fin aux combats).
+ * Mémoire seulement (un redémarrage met fin aux combats). Une déconnexion n'y met pas fin : partir et revenir aurait levé
+ * le verrou en plein affrontement.
  */
 public final class EnCombat implements Listener {
 
-    private static final Map<UUID, Long> dernierCoup = new ConcurrentHashMap<>();
-    private static final Map<UUID, UUID> dernierAdversaire = new ConcurrentHashMap<>();
+    /** Dernier coup donné ou reçu : sa date (ms) et l'autre joueur. */
+    record Coup(long quand, UUID adversaire) { }
+
+    static final Map<UUID, Coup> derniers = new ConcurrentHashMap<>();
     private static volatile long dureeMs = 15_000L;
 
     private final ShinobiCore plugin;
@@ -48,9 +51,8 @@ public final class EnCombat implements Listener {
 
     /** Temps de combat restant (ms), 0 hors combat. Règle pure : {@link #reste(long, long, long)}. */
     public static long resteMs(UUID id) {
-        if (id == null) return 0;
-        Long t = dernierCoup.get(id);
-        return t == null ? 0 : reste(t, System.currentTimeMillis(), dureeMs);
+        Coup c = id == null ? null : derniers.get(id);
+        return c == null ? 0 : reste(c.quand(), System.currentTimeMillis(), dureeMs);
     }
 
     public static boolean actif(UUID id) { return resteMs(id) > 0; }
@@ -65,27 +67,31 @@ public final class EnCombat implements Listener {
         if (!(ev.getEntity() instanceof Player victime)) return;
         Player auteur = auteur(ev.getDamager());
         if (auteur == null || auteur.equals(victime)) return;
-        long now = System.currentTimeMillis();
-        dernierCoup.put(victime.getUniqueId(), now);
-        dernierCoup.put(auteur.getUniqueId(), now);
-        dernierAdversaire.put(victime.getUniqueId(), auteur.getUniqueId());
-        dernierAdversaire.put(auteur.getUniqueId(), victime.getUniqueId());
+        noter(auteur.getUniqueId(), victime.getUniqueId(), System.currentTimeMillis());
+    }
+
+    static void noter(UUID auteur, UUID victime, long maintenant) {
+        derniers.put(victime, new Coup(maintenant, auteur));
+        derniers.put(auteur, new Coup(maintenant, victime));
+    }
+
+    /** Un joueur s'en va : son combat en cours, qui l'attendra à son retour, ou null. Les combats finis sont oubliés ici. */
+    static Coup depart(UUID id, long maintenant, long duree) {
+        derniers.values().removeIf(c -> reste(c.quand(), maintenant, duree) <= 0);
+        return derniers.get(id);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent ev) {
         Player p = ev.getPlayer();
-        UUID id = p.getUniqueId();
-        long reste = resteMs(id);
-        UUID adv = dernierAdversaire.remove(id);
-        dernierCoup.remove(id);
-        if (reste <= 0) return;
-        Player ap = adv != null ? Bukkit.getPlayer(adv) : null;
-        String contre = ap != null ? ap.getName() : adv != null ? adv.toString() : "?";
-        var e = Journal.entree(Categorie.COMBAT, "DECO_EN_COMBAT").acteur(p).lieu(p.getLocation())
-                .detail("déconnecté " + ((dureeMs - reste) / 1000) + " s après le dernier coup · contre " + contre);
-        if (adv != null) e.cible(adv);
-        e.ecrire();
+        long now = System.currentTimeMillis();
+        Coup c = depart(p.getUniqueId(), now, dureeMs);
+        if (c == null) return;
+        Player ap = Bukkit.getPlayer(c.adversaire());
+        String contre = ap != null ? ap.getName() : c.adversaire().toString();
+        Journal.entree(Categorie.COMBAT, "DECO_EN_COMBAT").acteur(p).lieu(p.getLocation())
+                .detail("déconnecté " + ((now - c.quand()) / 1000) + " s après le dernier coup · contre " + contre)
+                .cible(c.adversaire()).ecrire();
         if (plugin.staffPanel() != null) plugin.staffPanel().onDecoEnCombat(p, contre, p.getLocation());
     }
 

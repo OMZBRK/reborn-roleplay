@@ -17,8 +17,9 @@ final class Noms {
     /**
      * Révision Reborn, ajoutée au numéro du développeur. À monter à chaque fois que des jars déjà publiés changent sans
      * nouvelle livraison : sinon deux contenus différents portent le même numéro. La première publication (24/12) n'en a pas.
+     * 2 : recharge maintenue, course et saut en style. 3 : emplacements de techniques.
      */
-    static final int REVISION = 2;
+    static final int REVISION = 3;
 
     private Noms() { }
 

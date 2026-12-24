@@ -61,6 +61,13 @@ public final class TechniquesService {
                     "Tu connais déjà « " + a.name() + " ».", NamedTextColor.YELLOW));
             return;
         }
+        // Une épreuve d'étagère vaut une technique entière : celles du combat demandent leurs séances, et le staff au rang S.
+        if (com.reborn.shinobiabilities.util.Emplacements.duCombat(a.id())) {
+            p.sendMessage(Component.text(
+                    "« " + a.name() + " » s'apprend en séances : reprends le parchemin et lis-le en main.",
+                    NamedTextColor.YELLOW));
+            return;
+        }
         if (minigame.isActive(p)) {
             p.sendMessage(Component.text(
                     "Termine d'abord ton entraînement en cours.", NamedTextColor.YELLOW));

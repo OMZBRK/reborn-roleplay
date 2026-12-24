@@ -32,7 +32,8 @@ import java.util.logging.Level;
  * {@code /persoreset} et {@code /persosuppr} ont été retirées.
  *
  * <ul>
- *   <li><b>Reset</b> (RedLine « Reset character ») : XP, niveau, stats, techniques apprises, grade (Genin), ryo, sacoche,
+ *   <li><b>Reset</b> (RedLine « Reset character ») : XP, niveau, stats, techniques apprises et posées (délai et jetons de
+ *       changement compris), grade (Genin), ryo, sacoche,
  *       inventaire, blessures, apparence (à recréer). Gardés : N°, nom, clan, village, âge, taille, sexe, natures de
  *       chakra, cosmétiques du compte.</li>
  *   <li><b>Suppression</b> : le personnage disparaît, le slot est libéré ; le N° reste réservé (index « supprimé »). Si le
@@ -65,6 +66,7 @@ public final class GestionPerso {
                 && plugin.characters().getActive(owner).id().equals(c.id());
         List<String> techniques = new ArrayList<>(c.knownAbilities());
         for (String t : techniques) c.forgetAbility(t);
+        c.setTechniques(List.of(), 0, -1);
         c.setExperience(0);
         c.setLevel(ShinobiCharacter.MIN_LEVEL);
         c.setRank(Rank.GENIN);

@@ -318,6 +318,19 @@ public final class LearningShelfManager implements Listener {
             }
         }
 
+        /**
+         * L'étagère ne retient que la technique, pas le rouleau : un rang S y perdrait sa place comptée, et une
+         * technique du combat ne s'apprend qu'en lisant le rouleau en main.
+         */
+        private boolean acceptee(Player viewer, String abilityId) {
+            Ability a = registry.byId(abilityId);
+            if (a == null) return false;
+            if (com.reborn.shinobiabilities.parchemin.ScrollCatalog.rank(a) != 'S'
+                    && !com.reborn.shinobiabilities.util.Emplacements.duCombat(abilityId)) return true;
+            viewer.sendMessage(Component.text("Ce rouleau ne se range pas ici : lis-le en main.", NamedTextColor.RED));
+            return false;
+        }
+
         @Override
         public void onRawClick(Player viewer, View view, InventoryClickEvent event) {
             Shelf shelf = shelf(view);
@@ -334,7 +347,7 @@ public final class LearningShelfManager implements Listener {
                 ItemStack cursor = event.getCursor();
                 if (cursor == null || !ParcheminItems.isParchemin(cursor)) return;
                 String abilityId = ParcheminItems.abilityIdOf(cursor);
-                if (registry.byId(abilityId) == null) return;
+                if (!acceptee(viewer, abilityId)) return;
                 shelf.slots[slot] = abilityId;
                 cursor.setAmount(cursor.getAmount() - 1);
                 saveSync();
@@ -349,7 +362,7 @@ public final class LearningShelfManager implements Listener {
             ItemStack item = event.getCurrentItem();
             if (item == null || !ParcheminItems.isParchemin(item)) return;
             String abilityId = ParcheminItems.abilityIdOf(item);
-            if (registry.byId(abilityId) == null) return;
+            if (!acceptee(viewer, abilityId)) return;
             for (int i = 0; i < 9; i++) {
                 if (!usable(shelf, i) || shelf.slots[i] != null) continue;
                 shelf.slots[i] = abilityId;

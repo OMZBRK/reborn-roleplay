@@ -245,6 +245,15 @@ public class ShinobiCharacter implements com.reborn.shinobicore.data.CharacterDa
     private boolean yeuxBandes;
     /** Couleur d'aura de méditation choisie (RGB), ou -1 = celle du serveur (halo du mod, {@code MeditationManager}). */
     private int auraCouleur = -1;
+    /**
+     * Emplacements de techniques ({@code emplacement/EmplacementsRegles}) : lignes {@code RANG} ou {@code RANG:identifiant}
+     * dans l'ordre des touches, gardées telles quelles (une technique retirée du jeu peut revenir). Vide = jamais réglées.
+     */
+    private List<String> techniquesPosees = List.of();
+    /** Dernier changement de technique payé (ms), 0 = jamais. */
+    private long techniqueChangeeLe;
+    /** Jetons de changement de technique ; -1 = jamais reçu ni dépensé, le réglage du serveur s'applique. */
+    private int jetonsTechnique = -1;
     /** Origine et date d'apprentissage des techniques, par id. Absent = inconnu. */
     private final Map<String, LearnMeta> learnMeta = new HashMap<>();
 
@@ -978,6 +987,23 @@ public class ShinobiCharacter implements com.reborn.shinobicore.data.CharacterDa
         int v = rgb < 0 ? -1 : rgb & 0xFFFFFF;
         if (v == auraCouleur) return;
         this.auraCouleur = v;
+        touch();
+    }
+
+    /** Lignes {@code RANG[:identifiant]} des emplacements de techniques, dans l'ordre des touches ; vide = jamais réglées. */
+    public List<String> techniquesPosees() { return techniquesPosees; }
+
+    /** Date (ms) du dernier changement de technique payé, 0 = jamais. */
+    public long techniqueChangeeLe() { return techniqueChangeeLe; }
+
+    /** Jetons de changement de technique ; -1 = jamais reçu ni dépensé. */
+    public int jetonsTechnique() { return jetonsTechnique; }
+
+    /** Cases, date et jetons changent ensemble : une seule sauvegarde, jamais un jeton pris sans la technique posée. */
+    public void setTechniques(List<String> posees, long changeeLe, int jetons) {
+        this.techniquesPosees = posees == null ? List.of() : List.copyOf(posees);
+        this.techniqueChangeeLe = Math.max(0L, changeeLe);
+        this.jetonsTechnique = Math.max(-1, jetons);
         touch();
     }
 

@@ -2,6 +2,7 @@ package com.reborn.shinobiabilities.parchemin;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.reborn.shinobiabilities.util.Emplacements;
 import com.reborn.shinobicore.technique.Ability;
 import com.reborn.shinobicore.technique.AbilityRegistry;
 import com.reborn.shinobicore.technique.JutsuRank;
@@ -28,12 +29,18 @@ import java.util.Map;
  * {@code secret: true} dans {@code abilities.yml} ne sortent <b>jamais</b> du tirage commun ; elles ne sortent que
  * des bibliothèques dont la <b>réserve</b> les contient. Clés facultatives d'une entrée d'{@code abilities.yml} :
  * {@code secret: true|false} (force), {@code clan: "Uchiha"}, {@code anbu: true}.
+ *
+ * <p><b>Techniques du combat</b> (docs/gameplay/EMPLACEMENTS_TECHNIQUES.md) : ShinobiCore les ajoute au registre dès que le
+ * moteur de combat tourne. Elles ne sortent des tirages que lorsque les emplacements sont allumés, et y remplacent alors
+ * celles d'{@code abilities.yml} : {@link Tirage}.
  */
 public final class ScrollCatalog {
 
     private final AbilityRegistry registry;
     private List<String> include = List.of("taijutsu/goken", "bukijutsu/kenjutsu", "ninjutsu/");
     private List<String> exclude = List.of();
+    /** {@code parchemins.anciennes-techniques}. */
+    private boolean anciennes;
 
     // ─── secrets ───
     private boolean secretRankS = true;
@@ -62,6 +69,7 @@ public final class ScrollCatalog {
 
     public void load(ConfigurationSection sec) {
         if (sec == null) return;
+        anciennes = sec.getBoolean("anciennes-techniques", false);
         if (sec.isList("categories")) include = lower(sec.getStringList("categories"));
         if (sec.isList("exclues")) exclude = lower(sec.getStringList("exclues"));
         ConfigurationSection s = sec.getConfigurationSection("secrets");
@@ -131,10 +139,22 @@ public final class ScrollCatalog {
         return false;
     }
 
-    /** Toutes les techniques éligibles, par rang puis par nom. */
+    /** Peut sortir d'un tirage aujourd'hui ({@link Tirage}). Le staff, lui, donne le rouleau qu'il veut. */
+    public boolean tirable(Ability a) {
+        return Tirage.permis(Emplacements.actif(), Emplacements.duCombat(a.id()), anciennes);
+    }
+
+    /** Tout le registre, moins ce qui ne se tire pas aujourd'hui : rouleau au hasard, Recueil des techniques. */
+    public List<Ability> tirables() {
+        List<Ability> out = new ArrayList<>();
+        for (Ability a : registry.all().values()) if (tirable(a)) out.add(a);
+        return out;
+    }
+
+    /** Toutes les techniques éligibles et tirables, par rang puis par nom. */
     public List<Ability> pool() {
         List<Ability> out = new ArrayList<>();
-        for (Ability a : registry.all().values()) if (eligible(a)) out.add(a);
+        for (Ability a : tirables()) if (eligible(a)) out.add(a);
         out.sort(Comparator.comparingInt((Ability a) -> bucket(rank(a))).thenComparing(Ability::name));
         return out;
     }
@@ -197,7 +217,7 @@ public final class ScrollCatalog {
         return out;
     }
 
-    /** Toutes les techniques qu'une réserve peut contenir, par rang puis par nom. */
+    /** Toutes les techniques qu'une réserve peut contenir, tirables aujourd'hui ou non, par rang puis par nom. */
     public List<Ability> reservablePool() {
         List<Ability> out = new ArrayList<>();
         for (Ability a : registry.all().values()) if (reservable(a)) out.add(a);
@@ -219,6 +239,7 @@ public final class ScrollCatalog {
         Map<String, Double> out = new LinkedHashMap<>();
         String clan = LibraryService.norm(owner);
         for (Ability a : reservablePool()) {
+            if (!tirable(a)) continue;
             char r = rank(a);
             boolean in = switch (type) {
                 case CLAN -> !clan.isEmpty() && clanOf(a) != null && LibraryService.norm(clanOf(a)).equals(clan);

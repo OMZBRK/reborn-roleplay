@@ -95,6 +95,7 @@ public final class JutsuEditGui extends AbilityScreen {
         JutsuItemType type = type(view);
         if (type == null) return out;
         for (Ability a : registry.castableFor(type)) {
+            if (!JutsuBindingStore.liable(a)) continue;
             if (requireLearned && (c == null || !c.knowsAbility(a.id()))) continue;
             out.add(a);
         }
@@ -158,7 +159,7 @@ public final class JutsuEditGui extends AbilityScreen {
 
     private ItemStack bindingIcon(int slot, Ability bound, boolean selected) {
         ItemStack it;
-        if (bound != null && bound.isCastable()) {
+        if (JutsuBindingStore.liable(bound)) {
             it = Ui.coloured(bound.jutsu().icon(),
                     "Slot " + (slot + 1) + " — " + bound.name(),
                     selected ? NamedTextColor.GOLD : NamedTextColor.AQUA,
@@ -207,7 +208,7 @@ public final class JutsuEditGui extends AbilityScreen {
 
         if (action.equals("bind")) {
             Ability a = registry.byId(value);
-            if (a == null || !a.isCastable() || a.jutsu().itemType() != type) return;
+            if (!JutsuBindingStore.liable(a) || a.jutsu().itemType() != type) return;
             bindings.set(target, type, view.integer(STATE_SELECTED, 0), a.id());
             GuiSounds.accept(viewer);
             refresh(viewer, view);

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
@@ -110,5 +111,29 @@ class YamlCharacterRepositoryTest {
         assertFalse(tmp.resolve(owner + ".yml").toFile().exists());
         String contenu = repo.contenuCompte(owner);
         assertTrue(contenu != null && contenu.contains(c.id().toString()));
+    }
+
+    @Test
+    void techniquesPosees_relisesTellesQuelles_etUnAncienFichierSeLit() throws Exception {
+        FichiersPersonnagesTest.FileManuelle file = new FichiersPersonnagesTest.FileManuelle();
+        YamlCharacterRepository repo = new YamlCharacterRepository(tmp.toFile(), Logger.getAnonymousLogger(), file, null);
+        UUID owner = UUID.randomUUID();
+        ShinobiCharacter ancien = new ShinobiCharacter(owner, "Kaito"), c = new ShinobiCharacter(owner, "Akane");
+        // une technique retirée du jeu et une ligne d'un futur format restent dans le fichier
+        List<String> lignes = List.of("D:katon_souffle", "D", "C:retiree_du_jeu", "Z:plus_tard");
+        c.setTechniques(lignes, 1_800_000_000_000L, 0);
+        assertTrue(repo.enregistrer(ancien));
+        assertTrue(repo.enregistrer(c));
+        file.toutLancerALEnvers();
+        String texte = Files.readString(tmp.resolve(owner + ".yml"));
+        assertEquals(1, texte.split("techniques-posees", -1).length - 1, "rien d'écrit pour un personnage jamais réglé");
+
+        YamlCharacterRepository apres = new YamlCharacterRepository(tmp.toFile(), Logger.getAnonymousLogger(), file, null);
+        for (ShinobiCharacter lu : apres.loadAll(owner)) {
+            boolean regle = lu.id().equals(c.id());
+            assertEquals(regle ? lignes : List.of(), lu.techniquesPosees());
+            assertEquals(regle ? 1_800_000_000_000L : 0L, lu.techniqueChangeeLe());
+            assertEquals(regle ? 0 : -1, lu.jetonsTechnique(), "0 jeton n'est pas « jamais reçu »");
+        }
     }
 }

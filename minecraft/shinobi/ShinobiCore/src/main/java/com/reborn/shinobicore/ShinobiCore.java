@@ -121,6 +121,8 @@ public final class ShinobiCore extends JavaPlugin {
     private com.reborn.shinobicore.stats.StatsServiceImpl statsService;
     private com.reborn.shinobicore.stats.CastAttributionImpl castAttribution;
     private com.reborn.shinobicore.combat.CombatServiceImpl combat;
+    /** Emplacements de techniques (24/12) : canal reborn:techniques, /emplacements, plugins/ShinobiCore/techniques.yml. */
+    private com.reborn.shinobicore.emplacement.EmplacementsService emplacements;
     private com.reborn.shinobicore.stats.StatsChannel statsChannel;
     private com.reborn.shinobicore.fiche.ServiceLogStore serviceLogStore;
     private com.reborn.shinobicore.fiche.ServiceRecords serviceRecords;
@@ -834,6 +836,10 @@ public final class ShinobiCore extends JavaPlugin {
                 statsService, this, org.bukkit.plugin.ServicePriority.Normal);
         services.register(com.reborn.shinobicore.api.CastAttribution.class,
                 castAttribution, this, org.bukkit.plugin.ServicePriority.Normal);
+        // Emplacements de techniques (24/12) : ce que lancent les touches 1 à 8. Avant le service de combat, qui s'en sert.
+        // Livrés éteints : interrupteur « actif » de plugins/ShinobiCore/techniques.yml (/emplacements systeme on|off).
+        emplacements = new com.reborn.shinobicore.emplacement.EmplacementsService(this);
+        emplacements.demarrer();
         // Porte unique d'un moteur de combat (RebornCombat) : droit d'agir, chakra, stats, KO.
         combat = new com.reborn.shinobicore.combat.CombatServiceImpl(this);
         getServer().getPluginManager().registerEvents(combat, this);
@@ -988,6 +994,7 @@ public final class ShinobiCore extends JavaPlugin {
         if (concentration != null) concentration.arreter();
         if (byakugan != null) byakugan.arreter();
         if (mudras != null) mudras.arreter();
+        if (emplacements != null) emplacements.arreter();
         if (exhaustionManager != null) exhaustionManager.stop();
         if (dummyManager != null) dummyManager.save();
         if (cinematicManager != null) cinematicManager.shutdown();
@@ -1028,6 +1035,7 @@ public final class ShinobiCore extends JavaPlugin {
         if (concentration       != null) concentration.plaques().recharger();
         if (byakugan            != null) byakugan.recharger();
         if (mudras              != null) mudras.recharger();
+        if (emplacements        != null) emplacements.recharger();
         if (to != null) {
             to.sendMessage(Component.text("Configuration ShinobiCore rechargée.", NamedTextColor.GREEN));
         }
@@ -1470,6 +1478,8 @@ public final class ShinobiCore extends JavaPlugin {
     public com.reborn.shinobicore.dojutsu.ByakuganService byakugan() { return byakugan; }
     /** Mudras au clavier et portes scellées (null avant le démarrage) : API {@code guider}, {@code annuler}, {@code enCours}. */
     public com.reborn.shinobicore.mudra.MudraModule mudras() { return mudras; }
+    /** Emplacements de techniques (null avant la fin du démarrage) : {@code actif}, {@code duCombat} pour les autres plugins. */
+    public com.reborn.shinobicore.emplacement.EmplacementsService emplacements() { return emplacements; }
 
     public com.reborn.shinobicore.meteo.MeteoCommand meteo() { return meteoCommand; }
     /** Journal universel (14/10) ; les add-ons passent par le service {@code JournalService}. */

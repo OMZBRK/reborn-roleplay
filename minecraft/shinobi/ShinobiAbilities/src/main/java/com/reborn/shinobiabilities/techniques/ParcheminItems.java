@@ -3,7 +3,6 @@ package com.reborn.shinobiabilities.techniques;
 import com.reborn.shinobiabilities.parchemin.ScrollCatalog;
 import com.reborn.shinobiabilities.util.Keys;
 import com.reborn.shinobicore.technique.Ability;
-import com.reborn.shinobicore.technique.AbilityRegistry;
 import com.reborn.shinobicore.util.Texts;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -115,9 +114,9 @@ public final class ParcheminItems {
         return item == null ? null : Keys.getString(item, PDC_STOLEN);
     }
 
-    /** A random scroll over the whole registry (admin handout). */
-    public static ItemStack createRandom(AbilityRegistry registry) {
-        var all = new ArrayList<>(registry.all().values());
+    /** Un rouleau au hasard (don du staff), parmi ce qui se tire aujourd'hui ; null s'il n'y a rien. */
+    public static ItemStack createRandom(ScrollCatalog catalog) {
+        List<Ability> all = catalog.tirables();
         if (all.isEmpty()) return null;
         Ability pick = all.get(ThreadLocalRandom.current().nextInt(all.size()));
         return create(pick);

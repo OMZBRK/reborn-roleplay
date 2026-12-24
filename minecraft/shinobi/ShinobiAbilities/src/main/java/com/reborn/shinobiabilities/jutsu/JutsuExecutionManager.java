@@ -193,7 +193,7 @@ public final class JutsuExecutionManager {
         String abilityId = bindings.get(c.id(), type, 0);
         if (abilityId == null) return;
         Ability a = registry.byId(abilityId);
-        if (a == null || !a.isCastable()) return;
+        if (!JutsuBindingStore.liable(a)) return;
 
         if (gateOrWarn(p, a) == null) return;
         // Quick-cast interrupts any picker cast in flight.
@@ -427,7 +427,7 @@ public final class JutsuExecutionManager {
         String id = bindings.get(s.characterId(), s.type(), bindingIndex);
         if (id == null) return null;
         Ability a = registry.byId(id);
-        return (a != null && a.isCastable()) ? a : null;
+        return JutsuBindingStore.liable(a) ? a : null;
     }
 
     private boolean requireLearned() {

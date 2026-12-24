@@ -57,13 +57,15 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
     private final LearningMinigame minigame;
     private final Runnable reloadHook;
     private final com.reborn.shinobiabilities.jutsu.JutsuExecutionManager execution;
+    private final com.reborn.shinobiabilities.parchemin.ScrollCatalog catalog;
 
     public SaCommand(org.bukkit.plugin.java.JavaPlugin plugin,
                      CoreServices core, AbilityRegistry registry,
                      JutsuBindingStore bindings, CooldownTracker cooldowns,
                      MobilityModule mobility, LearningMinigame minigame,
                      Runnable reloadHook,
-                     com.reborn.shinobiabilities.jutsu.JutsuExecutionManager execution) {
+                     com.reborn.shinobiabilities.jutsu.JutsuExecutionManager execution,
+                     com.reborn.shinobiabilities.parchemin.ScrollCatalog catalog) {
         this.plugin = plugin;
         this.core = core;
         this.registry = registry;
@@ -73,6 +75,7 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
         this.minigame = minigame;
         this.reloadHook = reloadHook;
         this.execution = execution;
+        this.catalog = catalog;
     }
 
     /* ------------------------------------------------------------ helpers */
@@ -274,7 +277,7 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
             return;
         }
         Ability a = registry.byId(args[4]);
-        if (a == null || !a.isCastable()) {
+        if (!JutsuBindingStore.liable(a)) {
             msg(sender, "Technique inconnue ou non castable : " + args[4], NamedTextColor.RED);
             return;
         }
@@ -484,7 +487,7 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
         }
         ItemStack scroll;
         if (args[1].equalsIgnoreCase("random")) {
-            scroll = ParcheminItems.createRandom(registry);
+            scroll = ParcheminItems.createRandom(catalog);
         } else {
             Ability a = registry.byId(args[1]);
             if (a == null) {

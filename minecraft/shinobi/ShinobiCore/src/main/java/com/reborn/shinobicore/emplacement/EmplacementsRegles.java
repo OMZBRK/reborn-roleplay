@@ -1,0 +1,270 @@
+package com.reborn.shinobicore.emplacement;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Les règles des huit emplacements de techniques (docs/gameplay/EMPLACEMENTS_TECHNIQUES.md §2) : rang d'une technique,
+ * cases d'un personnage, poser, échanger, délai et jeton. Rien de Bukkit ici ; {@link EmplacementsService} vérifie en plus
+ * que le joueur est hors combat.
+ */
+public final class EmplacementsRegles {
+
+    /** Les touches 1 à 8. */
+    public static final int MAX = 8;
+    public static final int JETONS_MAX = 999;
+    public static final double DELAI_MAX_JOURS = 365;
+    private static final long MINUTE = 60_000L, HEURE = 60 * MINUTE, JOUR = 24 * HEURE;
+
+    private EmplacementsRegles() { }
+
+    /* ================================================================ rangs */
+
+    public enum Rang {
+        D, C, B, A, S;
+
+        /** Lettre seule, casse libre ; null si ce n'est pas un rang d'emplacement. */
+        public static Rang lire(String s) {
+            if (s == null) return null;
+            try { return valueOf(s.trim().toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException e) { return null; }
+        }
+    }
+
+    /** Rang d'une technique que personne n'a réglée : sa ligne pour une nature, ses points d'arbre pour un style. */
+    public static Rang rangDeduit(boolean nature, int palier, int points) {
+        int place = nature ? Math.min(palier, 2) : Math.min(points, 4);
+        return Rang.values()[Math.max(0, place)];
+    }
+
+    /* ================================================================ description */
+
+    /** « Trois signes (Tigre, Coq, Rat), puis » : le morceau de phrase du moteur, et ce qui l'entoure. */
+    private static final Pattern SIGNES = Pattern.compile("(^|[.,;:!?]\\s+)[^.,;:!?()]*(?<!\\p{L})signes?(?!\\p{L})[^.,;:!?()]*"
+            + "(?:\\([^)]*\\)[^.,;:!?()]*)?([.,;:!?]|$)\\s*(?:puis\\s+)?(\\p{L}?)", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * La description du moteur sans les signes qu'elle annonce : ce sont ceux de son animation, pas ceux du parchemin et de la
+     * séance ({@code Mudra.suiteStable}). Un joueur qui les suivrait raterait sa séance.
+     */
+    public static String sansSignes(String description) {
+        if (description == null) return "";
+        return SIGNES.matcher(description.strip()).replaceAll(m -> {
+            String avant = m.group(1), suite = m.group(3);
+            boolean debut = avant.isEmpty() || ".!?".indexOf(avant.charAt(0)) >= 0;
+            return Matcher.quoteReplacement(debut ? avant + suite.toUpperCase(Locale.ROOT) : m.group(2) + " " + suite);
+        }).strip();
+    }
+
+    /* ================================================================ réglages */
+
+    /**
+     * @param nombre      emplacements par rang, {@value #MAX} en tout au plus
+     * @param delaiJours  jours entre deux changements payés (décimales permises, 0 = aucun délai)
+     * @param rangs       techniques dont le rang est réglé ; les autres : {@link #rangDeduit}
+     */
+    public record Reglages(boolean actif, Map<Rang, Integer> nombre, double delaiJours, int jetonsDepart, Map<String, Rang> rangs) {
+        public long delaiMs() { return Math.round(delaiJours * JOUR); }
+    }
+
+    public static boolean nombreValide(Map<Rang, Integer> nombre) {
+        int total = 0;
+        for (Rang r : Rang.values()) {
+            int n = nombre.getOrDefault(r, 0);
+            if (n < 0 || n > MAX) return false;
+            total += n;
+        }
+        return total >= 1 && total <= MAX;
+    }
+
+    public static boolean delaiValide(double jours) { return jours >= 0 && jours <= DELAI_MAX_JOURS; }   // NaN : faux
+
+    public static boolean jetonsValides(int n) { return n >= 0 && n <= JETONS_MAX; }
+
+    /* ================================================================ cases d'un personnage */
+
+    /** Un emplacement ; {@code id} null = vide. */
+    public record Case(Rang rang, String id) {
+
+        public boolean vide() { return id == null; }
+
+        /** Telle qu'elle est rangée dans le personnage : {@code RANG} ou {@code RANG:identifiant}. */
+        public String ligne() { return vide() ? rang.name() : rang.name() + ":" + id; }
+
+        /** Null si la ligne n'a pas de rang lisible. L'identifiant n'est jamais jugé : une technique retirée peut revenir. */
+        public static Case lire(String ligne) {
+            if (ligne == null) return null;
+            int i = ligne.indexOf(':');
+            Rang r = Rang.lire(i < 0 ? ligne : ligne.substring(0, i));
+            String id = i < 0 ? "" : ligne.substring(i + 1).trim();
+            return r == null ? null : new Case(r, id.isEmpty() ? null : id);
+        }
+    }
+
+    public static List<String> lignes(List<Case> cases) { return cases.stream().map(Case::ligne).toList(); }
+
+    /**
+     * Les cases d'un personnage pour les réglages du moment. Quand {@code emplacements} a changé, une technique posée garde
+     * sa touche si son rang a encore une place ; sinon elle quitte les emplacements, sans jeton pour la reposer plus tard.
+     * Rien n'est écrit ici : tant que le joueur ne change rien, revenir aux anciens réglages lui rend tout.
+     */
+    public static List<Case> cases(List<String> lignes, Map<Rang, Integer> nombre) {
+        Map<Rang, Integer> reste = new EnumMap<>(Rang.class);
+        int total = 0;
+        for (Rang r : Rang.values()) {
+            int n = nombre.getOrDefault(r, 0);
+            reste.put(r, n);
+            total += n;
+        }
+        Case[] out = new Case[total];
+        List<Case> aCaser = new ArrayList<>();
+        Set<String> vues = new HashSet<>();   // une technique ne prend qu'un emplacement, même dans un fichier retouché
+        List<Case> lues = lignes.stream().map(Case::lire).toList();
+        for (int i = 0; i < lues.size(); i++) {
+            Case c = lues.get(i);
+            if (c == null || c.vide() || reste.get(c.rang()) == 0 || !vues.add(c.id())) continue;
+            reste.merge(c.rang(), -1, Integer::sum);
+            if (i < total) out[i] = c;
+            else aCaser.add(c);
+        }
+        for (int i = 0; i < Math.min(total, lues.size()); i++) {
+            Case c = lues.get(i);
+            if (out[i] != null || c == null || reste.get(c.rang()) == 0) continue;
+            reste.merge(c.rang(), -1, Integer::sum);
+            out[i] = new Case(c.rang(), null);
+        }
+        for (Rang r : Rang.values()) for (int k = reste.get(r); k > 0; k--) aCaser.add(new Case(r, null));
+        int suivante = 0;
+        for (int i = 0; i < total; i++) if (out[i] == null) out[i] = aCaser.get(suivante++);
+        return List.of(out);
+    }
+
+    /**
+     * Technique oubliée, retirée du jeu ou passée à un autre rang : affichée éteinte, remplacée sans jeton ni délai. Une
+     * technique de style n'est jamais « oubliée » : le joueur peut remettre son arbre à zéro puis la débloquer de nouveau, et
+     * changerait ainsi de technique sans jeton.
+     *
+     * @param rang   son rang d'aujourd'hui, null si le combat ne la connaît plus
+     * @param nature technique de nature : elle s'apprend, et seul le staff la fait oublier
+     */
+    public static boolean perdue(Case c, Rang rang, boolean nature, boolean connue) {
+        return !c.vide() && (rang != c.rang() || nature && !connue);
+    }
+
+    /**
+     * Pourquoi cette technique ne part pas, ou null.
+     *
+     * @param rang son rang d'aujourd'hui, null si le combat ne la connaît pas
+     */
+    public static String refusLancer(List<Case> cases, String id, Rang rang, boolean connue) {
+        if (rang == null) return "Cette technique n'est pas disponible.";
+        if (!connue) return "Tu ne connais pas cette technique.";
+        int n = place(cases, id);
+        if (n < 0) return "Cette technique n'est pas dans tes emplacements.";
+        return cases.get(n).rang() == rang ? null : "Cette technique a changé de rang : remplace-la dans ta fiche.";
+    }
+
+    /* ================================================================ poser, échanger */
+
+    /** Ce que le personnage garde : ses cases, ses jetons, la date (ms) de son dernier changement payé (0 = jamais). */
+    public record Etat(List<Case> cases, int jetons, long changeeLe) { }
+
+    /** Réponse à une demande : {@code etat} null = refusée. {@code texte} est prêt à afficher. */
+    public record Resultat(Etat etat, boolean paye, String texte) {
+        public boolean ok() { return etat != null; }
+
+        public static Resultat refus(String texte) { return new Resultat(null, false, texte); }
+    }
+
+    /**
+     * Le joueur pose une technique. Gratuit dans une case vide ou perdue ; sinon un jeton, confirmé ({@code jeton}), et le
+     * délai écoulé.
+     *
+     * @param n      case, de 0 à 7
+     * @param rang   rang d'aujourd'hui de la technique
+     * @param perdue dit si la technique d'une case est perdue ({@link #perdue(Case, Rang, boolean, boolean)})
+     */
+    public static Resultat poser(Etat e, int n, String id, Rang rang, boolean connue, Predicate<Case> perdue,
+                                 boolean jeton, long maintenant, long delaiMs) {
+        if (n < 0 || n >= e.cases().size()) return Resultat.refus("Cet emplacement n'existe pas.");
+        if (!connue) return Resultat.refus("Tu ne connais pas cette technique.");
+        Case voulue = e.cases().get(n);
+        if (voulue.rang() != rang) return Resultat.refus("Emplacement de rang " + voulue.rang() + ", technique de rang " + rang + ".");
+        int deja = place(e.cases(), id);
+        if (deja >= 0 && !perdue.test(e.cases().get(deja))) return Resultat.refus("Déjà posée, touche " + (deja + 1) + ".");
+        List<Case> cases = placer(e.cases(), n, id);
+        if (voulue.vide() || perdue.test(voulue)) {
+            return new Resultat(new Etat(cases, e.jetons(), e.changeeLe()), false, "Technique posée.");
+        }
+        long attente = attente(e.changeeLe(), maintenant, delaiMs);
+        if (attente > 0) return Resultat.refus("Prochain changement dans " + duree(attente) + ".");
+        if (e.jetons() <= 0) return Resultat.refus("Il te faut un jeton pour changer cette technique.");
+        if (!jeton) return Resultat.refus("Ce changement coûte un jeton.");
+        return new Resultat(new Etat(cases, e.jetons() - 1, maintenant), true,
+                delaiMs > 0 ? "Technique changée. Prochain changement dans " + duree(delaiMs) + "." : "Technique changée.");
+    }
+
+    /** Le staff pose ({@code id}) ou vide ({@code id} null) : ni jeton, ni délai ; le rang compte toujours. */
+    public static Resultat poserStaff(Etat e, int n, String id, Rang rang) {
+        if (n < 0 || n >= e.cases().size()) return Resultat.refus("Cet emplacement n'existe pas.");
+        Case voulue = e.cases().get(n);
+        if (id != null && voulue.rang() != rang) {
+            return Resultat.refus("Emplacement " + (n + 1) + " de rang " + voulue.rang() + ", technique de rang " + rang + ".");
+        }
+        return new Resultat(new Etat(placer(e.cases(), n, id), e.jetons(), e.changeeLe()), false,
+                id == null ? "Emplacement " + (n + 1) + " vidé." : "Technique posée, touche " + (n + 1) + ".");
+    }
+
+    /** Échange deux touches, rang compris : toujours gratuit. */
+    public static Resultat echanger(Etat e, int a, int b) {
+        int n = e.cases().size();
+        if (a < 0 || b < 0 || a >= n || b >= n) return Resultat.refus("Cet emplacement n'existe pas.");
+        if (a == b) return Resultat.refus("Rien à échanger.");
+        List<Case> cases = new ArrayList<>(e.cases());
+        cases.set(a, e.cases().get(b));
+        cases.set(b, e.cases().get(a));
+        return new Resultat(new Etat(List.copyOf(cases), e.jetons(), e.changeeLe()), false, "Touches échangées.");
+    }
+
+    /** La case de cette technique, ou -1. */
+    public static int place(List<Case> cases, String id) {
+        for (int i = 0; i < cases.size(); i++) if (id != null && id.equals(cases.get(i).id())) return i;
+        return -1;
+    }
+
+    /** {@code id} dans la case {@code n}, et nulle part ailleurs. */
+    private static List<Case> placer(List<Case> cases, int n, String id) {
+        List<Case> l = new ArrayList<>(cases);
+        int avant = place(cases, id);
+        if (avant >= 0) l.set(avant, new Case(cases.get(avant).rang(), null));
+        l.set(n, new Case(cases.get(n).rang(), id));
+        return List.copyOf(l);
+    }
+
+    /* ================================================================ délai et jetons */
+
+    /** Ms avant le prochain changement permis. Jamais plus que le délai : une horloge reculée ne bloque personne. */
+    public static long attente(long changeeLe, long maintenant, long delaiMs) {
+        if (changeeLe <= 0 || delaiMs <= 0) return 0;
+        return Math.clamp(changeeLe + delaiMs - maintenant, 0, delaiMs);
+    }
+
+    /** Solde après un don (ou une reprise, négative) du staff. */
+    public static int jetons(int solde, int plus) { return Math.clamp((long) solde + plus, 0, JETONS_MAX); }
+
+    /** « 7 jours », « 3 j 4 h », « 5 h 12 min », « 12 min » ; arrondi à la minute au-dessus. */
+    public static String duree(long ms) {
+        long min = Math.max(1, (ms + MINUTE - 1) / MINUTE);
+        long j = min / 1440, h = min / 60 % 24, m = min % 60;
+        if (j > 0) return h > 0 ? j + " j " + h + " h" : j == 1 ? "1 jour" : j + " jours";
+        if (h > 0) return m > 0 ? h + " h " + m + " min" : h + " h";
+        return m + " min";
+    }
+}

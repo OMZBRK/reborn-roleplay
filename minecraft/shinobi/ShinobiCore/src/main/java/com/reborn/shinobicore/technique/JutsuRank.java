@@ -3,6 +3,7 @@ package com.reborn.shinobicore.technique;
 import net.kyori.adventure.text.format.NamedTextColor;
 
 import java.util.Locale;
+import java.util.logging.Logger;
 
 /**
  * Jutsu rank — E (basic) through HIDEN (secret / kinjutsu). Distinct
@@ -39,13 +40,20 @@ public enum JutsuRank {
         return this == HIDEN ? "Hiden" : name();
     }
 
-    /** Tolerant parse; accepts "Kinjutsu" as an alias for HIDEN.
-     *  Falls back to E on unknown input. */
-    public static JutsuRank from(String s) {
-        if (s == null) return E;
+    /** Rang écrit, casse libre ; « S » et « Kinjutsu » = HIDEN. Null si rien ne correspond. */
+    public static JutsuRank lire(String s) {
+        if (s == null) return null;
         String n = s.trim().toUpperCase(Locale.ROOT);
-        if (n.equals("KINJUTSU")) return HIDEN;
+        if (n.equals("S") || n.equals("KINJUTSU")) return HIDEN;
         try { return JutsuRank.valueOf(n); }
-        catch (IllegalArgumentException ignore) { return E; }
+        catch (IllegalArgumentException ignore) { return null; }
+    }
+
+    /** {@link #lire}, ou E si le rang est absent ou inconnu ; un rang inconnu est signalé au journal du serveur. */
+    public static JutsuRank from(String s) {
+        JutsuRank r = lire(s);
+        if (r != null) return r;
+        if (s != null) Logger.getLogger("ShinobiCore").warning("Rang de technique inconnu « " + s + " » : lu comme E (E, D, C, B, A, S).");
+        return E;
     }
 }

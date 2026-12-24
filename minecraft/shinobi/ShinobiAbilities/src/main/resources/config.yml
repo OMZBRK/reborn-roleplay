@@ -377,6 +377,9 @@ parchemins:
   # réserves (secrets, ci-dessous) ; senjutsu et « autres » restent hors des bibliothèques.
   categories: ["taijutsu/goken", "bukijutsu/kenjutsu", "ninjutsu/"]
   exclues: []
+  # Emplacements de techniques allumés (/emplacements systeme on) : seules les techniques de nature du combat sortent
+  # des bibliothèques. true = celles d'abilities.yml y restent aussi. Sans effet quand le système est éteint.
+  anciennes-techniques: false
   # Secrets (APPRENTISSAGE.md §3.8) : ne sortent JAMAIS du tirage commun (Village,
   # Académie, Hôpital…), seulement des bibliothèques dont la RÉSERVE les contient
   # (réglée par le staff, onglet « Secrets » ; défaut : Clan = techniques du clan,

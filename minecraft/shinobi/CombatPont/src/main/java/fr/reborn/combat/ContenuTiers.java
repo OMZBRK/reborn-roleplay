@@ -45,12 +45,13 @@ final class ContenuTiers {
         plugin.getLogger().info(ouvert
                 ? CLE + " : true. Tous les styles sont ouverts : il faut le mod complet, pas le mod « sans-tiers »."
                 : CLE + " : false. Styles ouverts : " + ouverts() + " ; " + retirees + " techniques fermées (animations tierces).");
-        if (combat == null) return;
+        if (combat == null) return;   // premier passage : MoteurReborn.demarrer annoncera les techniques
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!ouvert && !Tiers.style(Weapon.style(p))) combat.setStyle(p, 0, true);
             if (plugin.hasMod(p)) Proto.send(p, Techniques.catalogue());
         }
         if (avant && !ouvert) combat.bete.removeAll();
+        MoteurReborn.annoncer();
     }
 
     /** Le catalogue envoyé au mod et lu par l'arbre ne garde que ce qui se joue. Rend le nombre de techniques retirées. */

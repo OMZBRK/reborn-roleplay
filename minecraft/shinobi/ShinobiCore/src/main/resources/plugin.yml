@@ -248,6 +248,10 @@ commands:
     usage: "/<command> coin 1|2 | creer <nom> <signes…> | signes <id> <signes…> | nom <id> <nom…> | leve <id> <blocs> | liste | info [id] | tp <id> | ouvrir <id> | fermer <id> | retirer <id> | systeme on|off"
     aliases: [portescellee]
     permission: reborn.staff.portes
+  emplacements:
+    description: "Emplacements de techniques : joueur, où les régler ; staff (shinobicore.emplacements.staff), systeme, voir, apprendre, oublier, poser, jeton, delai, rang, liste, libre."
+    usage: "/<command> systeme <on|off> | voir <joueur> | apprendre <joueur> <technique|nature|tout> | oublier <joueur> <technique|nature|tout> | poser <joueur> <1-8> <technique|vide> | jeton <joueur> <+n|-n> | delai <joueur> | rang <technique> <D|C|B|A|S|auto> | liste [rang|nature] | libre [joueur]"
+    permission: shinobicore.use
   aller:
     description: "Staff — se téléporter à un joueur (pseudo, nom RP ou #N°)."
     usage: "/<command> <cible>"
@@ -461,6 +465,9 @@ permissions:
     default: op
   shinobicore.stats.admin:
     description: Staff — voir / modifier les stats d'un personnage, points bonus, respec forcé.
+    default: op
+  shinobicore.emplacements.staff:
+    description: "Staff — emplacements de techniques : allumer le système, techniques, jetons, délai et rangs, essai libre (/emplacements)."
     default: op
   shinobicore.fiche.staff:
     description: "Staff — fiche shinobi : éditer caractère, citation et dōjutsu, inscrire ou masquer des états de service (/fiche edit, /fiche service, /fiche json)."

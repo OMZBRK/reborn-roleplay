@@ -1,0 +1,38 @@
+# Emplacements de techniques (docs/gameplay/EMPLACEMENTS_TECHNIQUES.md) : les valeurs LIVRÉES, dans le jar.
+# Sur le serveur, plugins/ShinobiCore/techniques.yml ne contient que ce que le staff change (/emplacements systeme,
+# /emplacements rang, ou à la main puis /sc reload). Une clé absente là-bas prend la valeur d'ici.
+
+# Allumé : seules les techniques connues ET posées partent. Éteint : la barre libre du combat.
+actif: false
+
+# Emplacements par rang : 8 en tout au plus.
+emplacements:
+  D: 2
+  C: 2
+  B: 2
+  A: 1
+  S: 1
+
+# Changer une technique déjà posée.
+changement:
+  delai-jours: 7        # entre deux changements ; 0.5 = douze heures, 0 = aucun délai
+  jetons-depart: 1      # pour un personnage qui n'en a encore ni reçu ni dépensé
+
+# Rangs réglés à la main (D, C, B, A, S). Une technique absente prend le rang de sa place dans l'arbre du combat :
+# par sa ligne pour une nature (D, C, B), par ses points pour un style (0 = D, 1 = C, 2 = B, 3 = A, 4 et plus = S).
+rangs:
+  katon_eruption: B
+  katon_meteores: A
+  katon_soleil: S
+  raiton_cage: B
+  raiton_celeste: A
+  raiton_jugement: S
+  futon_trombe: B
+  futon_shuriken: A
+  futon_cyclone: S
+  suiton_muraille: B
+  suiton_maelstrom: A
+  suiton_cataracte: S
+  doton_etau: B
+  doton_seisme: A
+  doton_meteore: S

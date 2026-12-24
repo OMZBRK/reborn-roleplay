@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.reborn.shinobiabilities.CoreServices;
 import com.reborn.shinobiabilities.techniques.LearningMinigame;
 import com.reborn.shinobiabilities.techniques.ParcheminItems;
+import com.reborn.shinobiabilities.util.Emplacements;
 import com.reborn.shinobicore.character.ShinobiCharacter;
 import com.reborn.shinobicore.technique.Ability;
 import net.kyori.adventure.text.Component;
@@ -394,7 +395,7 @@ public final class SeanceService implements Listener {
         if (lib == null && rnd.nextDouble() < mishap) {                    // easter egg : le rouleau est perdu
             String msg = MISHAPS[rnd.nextInt(MISHAPS.length)];
             p.getInventory().setItemInMainHand(null);
-            if (ScrollCatalog.rank(a) == 'S') slots.release(a.id(), "rouleau:" + tr.scrollId());
+            slots.release(a.id(), "rouleau:" + tr.scrollId());
             p.sendMessage(Component.text(msg, NamedTextColor.GRAY, TextDecoration.ITALIC));
             p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.6f);
             log(p, "Parchemin perdu (aléa)", a.name());
@@ -435,13 +436,20 @@ public final class SeanceService implements Listener {
         Map<String, Progress> m = progress.get(c.id());
         if (m != null) m.remove(a.id());
         learnedAt.computeIfAbsent(c.id(), k -> new HashMap<>()).put(a.id(), System.currentTimeMillis());
-        if (ScrollCatalog.rank(a) == 'S' && scrollId != null) slots.transfer(a.id(), scrollId, c.id().toString());
+        // Le rang a pu quitter S depuis le don : le rouleau tient encore une place, qui suit le personnage.
+        if (scrollId != null && (ScrollCatalog.rank(a) == 'S' || slots.holders(a.id()).contains("rouleau:" + scrollId))) {
+            slots.transfer(a.id(), scrollId, c.id().toString());
+        }
         save();
         p.showTitle(Title.title(
                 Component.text("Technique apprise !", NamedTextColor.GOLD, TextDecoration.BOLD),
                 Component.text(a.name(), NamedTextColor.AQUA),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(600))));
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
+        if (Emplacements.aPoser(a.id())) {
+            p.sendMessage(Component.text("« " + a.name() + " » est apprise. Pose-la dans ta fiche (K, Techniques).",
+                    NamedTextColor.GREEN));
+        }
         xp(p, a, "technique-apprise", 100);
         log(p, "Technique apprise (parchemin)", a.name() + " · rang " + ScrollCatalog.rank(a));
     }
@@ -473,7 +481,11 @@ public final class SeanceService implements Listener {
         }
         progress.remove(charId);
         learnedAt.remove(charId);
-        pending.removeIf(pd -> pd.charId().equals(charId));
+        pending.removeIf(pd -> {
+            if (!pd.charId().equals(charId)) return false;
+            slots.release(pd.techId(), "rouleau:" + pd.scrollId());        // confié au staff, il disparaît avec la demande
+            return true;
+        });
         save();
         if (!freed.isEmpty()) {
             plugin.getLogger().info("[parchemins] mort RP de " + e.characterName() + " : " + freed.size()
@@ -499,7 +511,7 @@ public final class SeanceService implements Listener {
         Map<String, Progress> m = progress.computeIfAbsent(c.id(), k -> new HashMap<>());
         Progress pr = m.getOrDefault(a.id(), new Progress(0, 0));
         int total = ScrollCatalog.seances(ScrollCatalog.rank(a));
-        int done = Math.max(0, Math.min(total, pr.done() + n));
+        int done = Math.max(0, Math.min(total, Math.min(total, pr.done()) + n));   // le rang, donc le total, a pu baisser
         m.put(a.id(), new Progress(done, 0L));                             // délai remis à zéro
         save();
         return done;
@@ -530,7 +542,8 @@ public final class SeanceService implements Listener {
     /** Refuse une demande : le rouleau revient au joueur, la dernière séance est à refaire. */
     public String refuse(Player staff, Pending pd) {
         Player p = Bukkit.getPlayer(pd.playerId());
-        if (p == null) return "Le joueur doit être connecté (son rouleau lui est rendu).";
+        ShinobiCharacter c = p == null ? null : core.characters().getActive(p.getUniqueId());
+        if (c == null || !c.id().equals(pd.charId())) return "Le joueur doit être connecté avec ce personnage (son rouleau lui est rendu).";
         Ability a = catalog.byId(pd.techId());
         if (a == null) return "Technique inconnue.";
         pending.remove(pd);

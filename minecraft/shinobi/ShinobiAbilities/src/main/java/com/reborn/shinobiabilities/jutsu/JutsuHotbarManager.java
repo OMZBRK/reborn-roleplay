@@ -115,7 +115,7 @@ public final class JutsuHotbarManager {
         String[] bound = bindings.get(characterId, type);
         for (int i = 0; i < JutsuBindingStore.SLOTS; i++) {
             Ability a = registry.byId(bound[i]);
-            if (a != null && a.isCastable() && a.jutsu().itemType() == type) {
+            if (JutsuBindingStore.liable(a) && a.jutsu().itemType() == type) {
                 inv.setItem(i + 1, JutsuItems.pickerIcon(a, i + 1));
             } else {
                 inv.setItem(i + 1, JutsuItems.emptySlotIcon(i + 1));

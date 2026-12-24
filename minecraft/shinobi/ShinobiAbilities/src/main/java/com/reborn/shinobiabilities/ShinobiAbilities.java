@@ -306,7 +306,7 @@ public final class ShinobiAbilities extends JavaPlugin {
         PluginCommand sa = getCommand("shinobiabilities");
         if (sa != null) {
             SaCommand exec = new SaCommand(this, core, abilities, bindings,
-                    cooldowns, mobility, minigame, this::reloadAll, execution);
+                    cooldowns, mobility, minigame, this::reloadAll, execution, scrollCatalog);
             sa.setExecutor(exec);
             sa.setTabCompleter(exec);
         } else getLogger().warning("Commande 'shinobiabilities' absente du plugin.yml.");
@@ -367,10 +367,10 @@ public final class ShinobiAbilities extends JavaPlugin {
                     r -> LearningShelfManager.shelfItem(true));
             core.itemGive().register("Parchemin_Random",
                     "Parchemin de Technique (aléatoire)",
-                    r -> ParcheminItems.createRandom(abilities));
+                    r -> ParcheminItems.createRandom(scrollCatalog));
             core.itemGive().register("Book_RecueilTechniques",
                     "Recueil des Techniques",
-                    r -> EncyclopediaBook.build(abilities));
+                    r -> EncyclopediaBook.build(scrollCatalog.tirables()));
             core.itemGive().register("Util_TrailMap", "Carte des Pistes",
                     r -> com.reborn.shinobiabilities.mobility.TrailMapItem.create());
         }

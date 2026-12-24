@@ -5,6 +5,8 @@ import com.reborn.shinobicore.api.CombatService;
 import com.reborn.shinobicore.api.CombatService.Action;
 import com.reborn.shinobicore.api.CombatService.Coup;
 import com.reborn.shinobicore.api.CombatService.Issue;
+import com.reborn.shinobicore.api.CombatService.TechniqueCombat;
+import fr.reborn.combat.pont.Catalogue;
 import fr.reborn.combat.pont.Donnees;
 import fr.reborn.combat.pont.Regles;
 import fr.reborn.combat.pont.Suivi;
@@ -29,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -66,31 +69,65 @@ final class MoteurReborn {
             recharge = new Recharge(combat, service);
             plugin.getServer().getPluginManager().registerEvents(recharge, plugin);
             plugin.getLogger().info("Relié à ShinobiCore : chakra, stats, KO et droit d'agir de Reborn.");
+            annoncer();
         }
     }
 
     /**
      * Les méthodes ajoutées le 24/12 sont-elles là ? Un ShinobiCore plus ancien enregistre le service sans elles : chaque
-     * tick finirait en {@code NoSuchMethodError}.
+     * tick, ou chaque technique, finirait en {@code NoSuchMethodError}.
      */
     static boolean complet(Class<?> api) {
         try {
             api.getMethod("regenerer", Player.class, double.class);
             api.getMethod("garde", Player.class, boolean.class);
             api.getMethod("geste", Player.class, boolean.class, boolean.class);
+            api.getMethod("refusTechnique", Player.class, String.class);   // emplacements : catalogue et lancee sont venus avec
             return true;
         } catch (NoSuchMethodException e) {
             return false;
         }
     }
 
-    /** Tête de {@code onDisable} : plus de garde ni de style annoncés. Les recharges en cours, c'est le moteur qui les arrête juste après. */
+    /**
+     * Tête de {@code onDisable} : plus de garde, de style ni de techniques annoncés. Les recharges en cours, c'est le moteur
+     * qui les arrête juste après.
+     */
     static void arreter() {
-        if (service != null) for (Player p : Bukkit.getOnlinePlayers()) {
-            service.garde(p, false);
-            service.geste(p, false, false);
+        if (service != null) {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                service.garde(p, false);
+                service.geste(p, false, false);
+            }
+            service.catalogue(null);
         }
         service = null;
+    }
+
+    /* ------------------------------------------------------------------ techniques du personnage */
+
+    /**
+     * Le moteur présente ses techniques à Reborn : au démarrage, puis après chaque {@code /combat reload}. Rien à dire avant
+     * {@link #demarrer} : la configuration est lue une première fois plus tôt.
+     */
+    static void annoncer() {
+        if (service != null) Catalogue.presenter(service, MoteurReborn::techniques, MoteurReborn::debloquee);
+    }
+
+    /** Toutes les techniques ouvertes, lues dans le moteur à chaque appel : un style ou une technique fermés n'y sont plus. */
+    private static List<TechniqueCombat> techniques() {
+        Map<String, TechniqueCombat> l = new LinkedHashMap<>();
+        Techniques.PAR_STYLE.forEach((s, techs) -> {
+            String style = s >= 0 && s < Weapon.NOMS.length ? Weapon.NOMS[s] : null;
+            for (Techniques.Tech t : techs) Catalogue.ajouter(l, t.id(), t.nom(), style, t.ligne(), t.cout(), t.desc());
+        });
+        return List.copyOf(l.values());
+    }
+
+    /** L'arbre est rangé dans les données du personnage actif : sans personnage, on lirait celles du compte. */
+    private static boolean debloquee(Player p, String id) {
+        Arbre arbre = RebornCombat.get().arbre;
+        return service != null && arbre != null && service.personnage(p) != null && arbre.possede(p, Techniques.get(id));
     }
 
     private static Suivi suivi(PState s) {
@@ -157,6 +194,7 @@ final class MoteurReborn {
         if (!Regles.idValide(id)) return false;
         String refus = service.refus(p, Action.TECHNIQUE);
         if (refus == null) refus = service.refusNature(p, Regles.nature(id));
+        if (refus == null) refus = service.refusTechnique(p, id);
         if (refus == null) {
             chakra(p, s);
             return true;
@@ -286,11 +324,17 @@ final class MoteurReborn {
     /** Coût du moteur (config) → coût réel de ce personnage, arrondi au-dessus. */
     static int cout(int base, Player p) { return service == null ? base : (int) Math.ceil(service.cout(p, base)); }
 
-    /** Remplace {@code energie - cout} : débite la réserve du personnage. */
+    /**
+     * Remplace {@code energie - cout} : débite la réserve du personnage. Le moteur ne passe ici qu'une fois par technique, le
+     * geste déjà commencé, même quand elle est gratuite ; jamais pour un coup de R.
+     */
     static float payer(float energie, float cout, Player p, PState s, String id) {
         int base = RebornCombat.get().energieCout.getOrDefault(id, 0);
         if (Regles.technique(id)) suivi(s).derniereTechnique = id;
-        if (base <= 0 || service != null && service.payer(p, base)) return Math.max(0f, energie - cout);
+        if (base <= 0 || service != null && service.payer(p, base)) {
+            if (service != null) service.lancee(p, id);
+            return Math.max(0f, energie - cout);
+        }
         s.move = null;   // réserve vidée entre la vérification et le lancer
         Proto.broadcast(p.getLocation(), Proto.stop(p.getEntityId()));
         return energie;

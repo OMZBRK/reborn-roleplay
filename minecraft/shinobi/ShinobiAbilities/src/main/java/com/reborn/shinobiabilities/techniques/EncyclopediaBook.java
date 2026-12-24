@@ -1,7 +1,6 @@
 package com.reborn.shinobiabilities.techniques;
 
 import com.reborn.shinobicore.technique.Ability;
-import com.reborn.shinobicore.technique.AbilityRegistry;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -10,6 +9,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BookMeta;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +23,7 @@ public final class EncyclopediaBook {
 
     private EncyclopediaBook() {}
 
-    public static ItemStack build(AbilityRegistry registry) {
+    public static ItemStack build(Collection<Ability> techniques) {
         ItemStack book = new ItemStack(Material.WRITTEN_BOOK);
         BookMeta meta = (BookMeta) book.getItemMeta();
         meta.setTitle("Recueil des Techniques");
@@ -44,7 +44,7 @@ public final class EncyclopediaBook {
 
         // Group by category leaf, preserving file order.
         Map<String, List<Ability>> byLeaf = new LinkedHashMap<>();
-        for (Ability a : registry.all().values()) {
+        for (Ability a : techniques) {
             byLeaf.computeIfAbsent(a.category(), k -> new ArrayList<>()).add(a);
         }
 

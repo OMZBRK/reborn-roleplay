@@ -1,5 +1,7 @@
 package com.reborn.shinobiabilities.gui;
 
+import com.reborn.shinobiabilities.parchemin.ScrollCatalog;
+import com.reborn.shinobiabilities.util.Lignes;
 import com.reborn.shinobicore.technique.Ability;
 import com.reborn.shinobicore.technique.JutsuRank;
 import net.kyori.adventure.text.Component;
@@ -19,6 +21,9 @@ import java.util.List;
  * (supported codes: a e c b 6 d 7 8).
  */
 public final class AbilityText {
+
+    /** Une description du combat fait jusqu'à 200 caractères : sur une seule ligne, la bulle sort de l'écran. */
+    private static final int LARGEUR = 44;
 
     private AbilityText() {}
 
@@ -40,16 +45,14 @@ public final class AbilityText {
      */
     public static String[] loreOf(Ability a, String... trailing) {
         List<String> out = new ArrayList<>();
-        out.add(rankCode(a.rank()) + "Rang " + a.rank().displayName());
+        out.add(rankCode(a.rank()) + "Rang " + ScrollCatalog.rank(a));   // « S » comme sur le rouleau, pas « Hiden »
         out.add("&7" + a.category());
         if (a.isCastable()) {
             out.add("&b" + com.reborn.shinobiabilities.jutsu.TechniqueCosts.label(a) + " · "
                     + (a.jutsu().cooldownMillis() / 1000.0) + "s");
             out.add("&dScaling : " + a.profile().scalingLabel());
         }
-        if (!a.description().isBlank()) {
-            out.add("&8" + a.description());
-        }
+        for (String l : Lignes.couper(a.description(), LARGEUR)) out.add("&8" + l);
         for (String t : trailing) out.add(t);
         return out.toArray(new String[0]);
     }
@@ -57,7 +60,7 @@ public final class AbilityText {
     /** The uniform chat detail print (catalogue + techniques screens). */
     public static void printDetails(Player p, Ability a) {
         p.sendMessage(Component.text("— " + a.name() + " —", NamedTextColor.GOLD));
-        p.sendMessage(Component.text("Rang " + a.rank().displayName()
+        p.sendMessage(Component.text("Rang " + ScrollCatalog.rank(a)
                 + " · " + a.category(), a.rank().color()));
         if (!a.description().isBlank()) {
             p.sendMessage(Component.text(a.description(), NamedTextColor.GRAY));

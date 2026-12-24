@@ -445,11 +445,15 @@ public final class LibraryService implements Listener, PluginMessageListener {
 
     // ─────────────────────────────────────────────────────────────── tirage (arrivages)
 
+    /** Lignes réglées à garder même absentes du registre : sans son moteur, les techniques du combat y manquent toutes. */
+    private static java.util.Set<String> enAttente(Map<String, Double> lignes) {
+        return com.reborn.shinobiabilities.util.Emplacements.combatVu() ? java.util.Set.of() : java.util.Set.copyOf(lignes.keySet());
+    }
+
+    /** Sans regarder le rang : il a pu changer depuis le tirage ({@code /emplacements rang}), la place resterait prise. */
     private void releaseUntaken(Library l) {
         for (int i = 0; i < 9; i++) {
-            if (l.cells[i] == null || l.scrollIds[i] == null) continue;
-            Ability a = catalog.byId(l.cells[i]);
-            if (a != null && ScrollCatalog.rank(a) == 'S') slots.release(a.id(), "rouleau:" + l.scrollIds[i]);
+            if (l.cells[i] != null && l.scrollIds[i] != null) slots.release(l.cells[i], "rouleau:" + l.scrollIds[i]);
         }
     }
 
@@ -480,12 +484,21 @@ public final class LibraryService implements Listener, PluginMessageListener {
         }
         for (Map.Entry<String, Double> e : reserveOf(l).entrySet()) {
             Ability a = catalog.byId(e.getKey());
-            if (a != null) out.put(a, e.getValue());
+            if (a != null && catalog.tirable(a)) out.put(a, e.getValue());   // une réserve réglée garde ses lignes, elles attendent
         }
         return out;
     }
 
-    /** Nouveau tirage si le délai est passé (ou {@code force}). Arrivages désactivés : étagère vide. */
+    /** Des rouleaux tirés avant qu'on allume ou éteigne les emplacements de techniques : ils ne devraient plus être là. */
+    private boolean perime(Library l) {
+        for (String id : l.cells) {
+            Ability a = id == null ? null : catalog.byId(id);
+            if (a != null && !catalog.tirable(a)) return true;
+        }
+        return false;
+    }
+
+    /** Nouveau tirage si le délai est passé, si l'étagère est périmée (ou {@code force}). Arrivages désactivés : étagère vide. */
     public void ensureRoll(Library l, boolean force) {
         long now = System.currentTimeMillis();
         if (!l.draws) {
@@ -498,7 +511,7 @@ public final class LibraryService implements Listener, PluginMessageListener {
             }
             return;
         }
-        if (!force && now < l.nextRoll) return;
+        if (!force && now < l.nextRoll && !perime(l)) return;
         releaseUntaken(l);
         List<Ability> hit = new ArrayList<>();
         for (Map.Entry<Ability, Double> e : candidates(l).entrySet()) {
@@ -646,6 +659,7 @@ public final class LibraryService implements Listener, PluginMessageListener {
         o.add("secretPct", sp);
         JsonArray st = new JsonArray();
         for (Ability a : catalog.reservablePool()) {
+            if (!catalog.tirable(a)) continue;
             JsonObject t = catalog.lightJson(a);
             if (ScrollCatalog.rank(a) == 'S') t.addProperty("slots", slots.used(a.id()) + "/" + slots.max(a.id()));
             st.add(t);
@@ -708,7 +722,11 @@ public final class LibraryService implements Listener, PluginMessageListener {
         } else {
             if (l.cells[slot] == null) { toast(p, "Ce rouleau a déjà été pris."); send(p, libJson(p, l)); return; }
             a = catalog.byId(l.cells[slot]);
-            if (a == null) { l.cells[slot] = null; save(); send(p, libJson(p, l)); return; }
+            if (a == null) {   // technique du combat sans son moteur : le rouleau attend, le prochain tirage rendra sa place
+                toast(p, "Ce rouleau est illisible pour l'instant.");
+                send(p, libJson(p, l));
+                return;
+            }
         }
         var inv = inventory();
         double w = a == null ? 0.2 : ScrollCatalog.weight(ScrollCatalog.rank(a));
@@ -870,9 +888,10 @@ public final class LibraryService implements Listener, PluginMessageListener {
             l.reserve.clear();
         } else if (in.has("reserve") && in.get("reserve").isJsonObject()) {
             l.reserveCustom = true;
+            var gardees = enAttente(l.reserve);
             l.reserve.clear();
             for (Map.Entry<String, JsonElement> e : in.getAsJsonObject("reserve").entrySet()) {
-                if (catalog.reservable(catalog.byId(e.getKey()))) {
+                if (gardees.contains(e.getKey()) || catalog.reservable(catalog.byId(e.getKey()))) {
                     l.reserve.put(e.getKey(), Math.max(0, Math.min(100, e.getValue().getAsDouble())));
                 }
             }
@@ -885,17 +904,17 @@ public final class LibraryService implements Listener, PluginMessageListener {
             for (int i = 0; i < 5 && i < r.size(); i++) l.byRank[i] = Math.max(0, Math.min(100, r.get(i).getAsDouble()));
         }
         if (in.has("overrides")) {
+            var gardees = enAttente(l.overrides);
             l.overrides.clear();
             for (Map.Entry<String, JsonElement> e : in.getAsJsonObject("overrides").entrySet()) {
-                if (catalog.byId(e.getKey()) != null) {
+                if (gardees.contains(e.getKey()) || catalog.byId(e.getKey()) != null) {
                     l.overrides.put(e.getKey(), Math.max(0, Math.min(100, e.getValue().getAsDouble())));
                 }
             }
         }
         for (int i = l.count; i < 9; i++) {                      // cases retirées : leur rouleau disparaît
             if (l.cells[i] != null) {
-                Ability a = catalog.byId(l.cells[i]);
-                if (a != null && ScrollCatalog.rank(a) == 'S') slots.release(a.id(), "rouleau:" + l.scrollIds[i]);
+                slots.release(l.cells[i], "rouleau:" + l.scrollIds[i]);
                 l.cells[i] = null;
                 l.scrollIds[i] = null;
             }

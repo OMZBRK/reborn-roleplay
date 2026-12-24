@@ -1,5 +1,7 @@
 package com.reborn.shinobiabilities.jutsu;
 
+import com.reborn.shinobiabilities.util.Emplacements;
+import com.reborn.shinobicore.technique.Ability;
 import com.reborn.shinobicore.technique.JutsuItemType;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
@@ -26,6 +28,14 @@ import java.util.UUID;
 public final class JutsuBindingStore {
 
     public static final int SLOTS = 5;
+
+    /**
+     * Un sort que l'ancienne barre sait lancer. Jamais une technique du moteur de combat, même si {@code abilities.yml} portait le
+     * même identifiant : elle part de ses propres touches, avec son geste et son prix.
+     */
+    public static boolean liable(Ability a) {
+        return a != null && a.isCastable() && !Emplacements.duCombat(a.id());
+    }
 
     private final JavaPlugin plugin;
     private final File file;

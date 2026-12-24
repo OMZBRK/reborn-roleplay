@@ -1136,6 +1136,10 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
     private boolean doDelete(Player p, RpBag b, String ref) {
         ItemStack it = refGet(p, b, ref);
         if (isEmpty(it)) return false;
+        if ("parchemin_s".equals(RareteItems.itemId(it))) {   // ses places sont comptées : détruit, il garderait la sienne pour toujours
+            Notifs.msg(p, "refus", null, "Un rouleau de rang S ne se détruit pas.", null);
+            return false;
+        }
         JournalObjets.noter(plugin, p, "DETRUIT", it, it.getAmount(), p.getLocation(), null);
         refSet(p, b, ref, null);
         return true;

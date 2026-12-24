@@ -7,6 +7,7 @@ import java.util.Map;
 final class Techniques {
     static final Map<Integer, List<Tech>> PAR_STYLE = Map.of();
     private Techniques() { }
+    static Tech get(String id) { return null; }
     static byte[] catalogue() { return null; }
     static byte[] recharge(String id, int ticks) { return null; }
     enum Ou { SOL, AIR, LIBRE }

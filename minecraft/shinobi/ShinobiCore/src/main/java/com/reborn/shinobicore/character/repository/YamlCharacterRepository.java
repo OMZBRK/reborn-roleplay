@@ -366,6 +366,10 @@ public class YamlCharacterRepository implements CharacterRepository {
             try { c.setAuraCouleur(Integer.parseInt(aura.trim().replace("#", ""), 16)); } catch (NumberFormatException ignored) { }
         }
 
+        // Emplacements de techniques : lignes gardées telles quelles, même une technique que le combat ne connaît plus.
+        c.setTechniques(s.getStringList("techniques-posees"), s.getLong("technique-changee-le", 0L),
+                s.getInt("jetons-technique", -1));
+
         // Skills & unspent points (the /sc roll system).
         c.setSkillPoints(s.getInt("skill-points", 0));
         ConfigurationSection skillsSec = s.getConfigurationSection("skills");
@@ -590,6 +594,11 @@ public class YamlCharacterRepository implements CharacterRepository {
         if (c.yeuxBandes()) cfg.set(key + ".yeux.bandage", true);
         cfg.set(key + ".aura-meditation", c.auraCouleur() >= 0
                 ? String.format(java.util.Locale.ROOT, "#%06X", c.auraCouleur()) : null);
+
+        // Emplacements de techniques ; jetons absents = jetons de départ du serveur, 0 se garde.
+        cfg.set(key + ".techniques-posees", c.techniquesPosees().isEmpty() ? null : new ArrayList<>(c.techniquesPosees()));
+        cfg.set(key + ".technique-changee-le", c.techniqueChangeeLe() > 0 ? c.techniqueChangeeLe() : null);
+        cfg.set(key + ".jetons-technique", c.jetonsTechnique() >= 0 ? c.jetonsTechnique() : null);
 
         // Skills & unspent points (the /sc roll system).
         cfg.set(key + ".skill-points", c.skillPoints() > 0 ? c.skillPoints() : null);

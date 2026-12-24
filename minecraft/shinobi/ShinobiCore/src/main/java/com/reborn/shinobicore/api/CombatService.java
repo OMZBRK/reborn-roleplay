@@ -5,6 +5,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.function.DoubleConsumer;
 
@@ -101,6 +102,42 @@ public interface CombatService {
 
     /** Affinité manquante pour cette nature (phrase prête à afficher), ou null si permis ou sans nature. */
     String refusNature(Player p, String nature);
+
+    /* ------------------------------------------------------------------ techniques du personnage */
+
+    /**
+     * Une technique que le moteur de combat sait lancer.
+     *
+     * @param id          identifiant stable, {@code [a-z0-9_]{1,48}} : il est rangé dans les personnages, ne jamais le changer
+     * @param nom         nom affiché
+     * @param nature      « katon », « suiton », « futon », « doton », « raiton » ; null si elle appartient à un style
+     * @param style       nom du style qui la lance ; null si tous les styles la lancent
+     * @param palier      0, 1, 2… : sa ligne dans l'arbre du moteur
+     * @param points      points d'arbre qu'elle demande (0 = ouverte d'office)
+     * @param description une phrase courte
+     */
+    record TechniqueCombat(String id, String nom, String nature, String style, int palier, int points, String description) { }
+
+    /** Ce que le moteur de combat sait de ses techniques, demandé à chaque besoin : rien n'est recopié. */
+    interface CatalogueCombat {
+        /** Toutes les techniques ouvertes sur ce serveur, chacune une seule fois. */
+        List<TechniqueCombat> techniques();
+
+        /** Le personnage actif de ce joueur a-t-il débloqué cette technique dans l'arbre du moteur ? */
+        boolean debloquee(Player p, String id);
+    }
+
+    /** Le moteur de combat se présente, à son démarrage et après chaque rechargement ; null quand il s'arrête. */
+    default void catalogue(CatalogueCombat catalogue) { }
+
+    /**
+     * Le personnage peut-il lancer cette technique : la connaît-il, est-elle dans ses emplacements ? null = oui, sinon une
+     * phrase courte prête à afficher. À demander juste avant de lancer, après {@link #refus} et {@link #refusNature}.
+     */
+    default String refusTechnique(Player p, String id) { return null; }
+
+    /** La technique vient de partir (payée, geste commencé) : sa maîtrise monte. */
+    default void lancee(Player p, String id) { }
 
     /* ------------------------------------------------------------------ chakra */
 

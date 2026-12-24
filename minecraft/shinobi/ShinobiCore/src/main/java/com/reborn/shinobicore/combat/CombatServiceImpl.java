@@ -149,6 +149,17 @@ public final class CombatServiceImpl implements CombatService, Listener {
         return c.hasChakraAffinity(a) ? null : "Ton personnage n'a pas l'affinité " + a.displayName() + ".";
     }
 
+    /* ------------------------------------------------------------------ techniques du personnage */
+
+    @Override
+    public void catalogue(CatalogueCombat catalogue) { plugin.emplacements().catalogue(catalogue); }
+
+    @Override
+    public String refusTechnique(Player p, String id) { return plugin.emplacements().refusTechnique(p, id); }
+
+    @Override
+    public void lancee(Player p, String id) { plugin.emplacements().lancee(p, id); }
+
     /* ------------------------------------------------------------------ chakra */
 
     @Override

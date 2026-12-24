@@ -43,18 +43,29 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
     private final JavaPlugin plugin;
     private final Logger log;
     private final Map<String, Ability> byId = new LinkedHashMap<>();
+    /**
+     * Techniques du moteur de combat ({@link #complement}) : elles ne sont dans aucun fichier et survivent donc à
+     * {@link #load}, qui vide {@link #byId}. Une fiche des fichiers passe avant.
+     */
+    private Map<String, Ability> complement = Map.of();
+    /** Les deux ensemble, fichiers d'abord ; null = à refaire. */
+    private Map<String, Ability> tout;
 
     private final java.util.Map<String, java.util.List<String>> etiquettes = new java.util.concurrent.ConcurrentHashMap<>();
 
-    public AbilityRegistry(JavaPlugin plugin) {
+    public AbilityRegistry(JavaPlugin plugin) { this(plugin, plugin.getLogger()); }
+
+    /** Sans serveur (tests) : {@code plugin} peut être null. */
+    AbilityRegistry(JavaPlugin plugin, Logger log) {
         this.plugin = plugin;
-        this.log = plugin.getLogger();
+        this.log = log;
     }
 
     /** Replace the registry contents from {@code file}. Returns the
      *  number of abilities loaded. */
     public int load(File file) {
         byId.clear();
+        tout = null;
         if (file == null || !file.exists()) {
             log.warning("abilities.yml introuvable — aucun jutsu chargé.");
             return 0;
@@ -77,6 +88,26 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
         log.info(seen + " techniques fusionnées depuis " + file.getName()
                 + " (registre : " + byId.size() + ", +" + (byId.size() - before) + " nouvelles).");
         return seen;
+    }
+
+    /** Remplace les techniques venues du moteur de combat, dans l'ordre donné. */
+    public void complement(java.util.Collection<Ability> techniques) {
+        Map<String, Ability> m = new LinkedHashMap<>();
+        for (Ability a : techniques) m.put(a.id(), a);
+        complement = m;
+        tout = null;
+    }
+
+    private Map<String, Ability> tout() {
+        Map<String, Ability> t = tout;
+        if (t == null) tout = t = reunir(byId, complement);
+        return t;
+    }
+
+    static Map<String, Ability> reunir(Map<String, Ability> fichiers, Map<String, Ability> combat) {
+        Map<String, Ability> m = new LinkedHashMap<>(fichiers);
+        combat.forEach(m::putIfAbsent);
+        return m;
     }
 
     /** Parse every entry of {@code file} into the registry. Returns entries seen. */
@@ -128,7 +159,11 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
         }
         String name = str(m, "name", id);
         String category = str(m, "category", "autres/divers").toLowerCase(Locale.ROOT);
-        JutsuRank rank = JutsuRank.from(str(m, "rank", "E"));
+        JutsuRank rank = JutsuRank.lire(str(m, "rank", "E"));
+        if (rank == null) {
+            log.warning("Rang inconnu « " + m.get("rank") + " » sur " + id + " — lu comme E (E, D, C, B, A, S).");
+            rank = JutsuRank.E;
+        }
         ExecutionType execution = ExecutionType.from(str(m, "execution", "JUTSU"));
         MinigameType minigame = MinigameType.from(str(m, "minigame", "NONE"));
         Difficulty difficulty = Difficulty.from(str(m, "difficulty", "MEDIUM"));
@@ -258,6 +293,7 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
 
         byId.put(id, new Ability(id, name, category, rank, execution,
                 minigame, difficulty, mudras, steps, description, meta, requires, profile));
+        tout = null;
         // Étiquettes d'attaque (ETATS_JOUEUR §6.2) : « etiquettes: [TECHNIQUE, RAITON, CHAKRA] », sinon déduites.
         Object et = m.get("etiquettes");
         if (et instanceof java.util.List<?> l && !l.isEmpty()) {
@@ -313,16 +349,16 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
     /* ----------------------------------------------------------- queries */
 
     public Ability byId(String id) {
-        return id == null ? null : byId.get(id.trim().toLowerCase(Locale.ROOT));
+        return id == null ? null : tout().get(id.trim().toLowerCase(Locale.ROOT));
     }
 
-    /** Unmodifiable view, in file order. */
-    public Map<String, Ability> all() { return Collections.unmodifiableMap(byId); }
+    /** Unmodifiable view, in file order, then the combat engine's techniques. */
+    public Map<String, Ability> all() { return Collections.unmodifiableMap(tout()); }
 
     /** Castable jutsu whose category routes to {@code type}, file order. */
     public List<Ability> castableFor(JutsuItemType type) {
         List<Ability> out = new ArrayList<>();
-        for (Ability a : byId.values()) {
+        for (Ability a : tout().values()) {
             if (a.isCastable() && a.jutsu().itemType() == type) out.add(a);
         }
         return out;
@@ -332,7 +368,7 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
     public List<Ability> byCategoryPrefix(String prefix) {
         String p = prefix == null ? "" : prefix.trim().toLowerCase(Locale.ROOT);
         List<Ability> out = new ArrayList<>();
-        for (Ability a : byId.values()) {
+        for (Ability a : tout().values()) {
             if (a.category().startsWith(p)) out.add(a);
         }
         return out;

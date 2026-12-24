@@ -6,4 +6,5 @@ import org.bukkit.entity.Player;
 final class Arbre {
     void sync(Player p) { }
     void gagnerMaitrise(Player p, int xp) { }
+    boolean possede(Player p, Techniques.Tech t) { return false; }
 }

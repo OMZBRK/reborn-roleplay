@@ -187,7 +187,7 @@ public final class FichiersPersonnages {
     }
 
     /** Fichier temporaire puis renommage atomique (repli : renommage simple, puis écriture directe). */
-    static void ecritureAtomique(Path cible, String texte) throws IOException {
+    public static void ecritureAtomique(Path cible, String texte) throws IOException {
         Path dossier = cible.getParent();
         if (dossier != null) Files.createDirectories(dossier);
         Path tmp = cible.resolveSibling(cible.getFileName() + ".tmp");

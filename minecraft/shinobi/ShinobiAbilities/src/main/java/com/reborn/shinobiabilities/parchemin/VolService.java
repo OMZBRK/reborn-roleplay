@@ -207,7 +207,7 @@ public final class VolService implements Listener {
                 libs.refresh(p, l);
                 return;
             }
-            if (a == null) { l.cells[v.slot()] = null; libs.save(); libs.refresh(p, l); return; }
+            if (a == null) { fail(p, "Ce rouleau est illisible pour l'instant."); libs.refresh(p, l); return; }
             it = ParcheminItems.create(a, l.scrollIds[v.slot()]);
             l.cells[v.slot()] = null;
             l.scrollIds[v.slot()] = null;

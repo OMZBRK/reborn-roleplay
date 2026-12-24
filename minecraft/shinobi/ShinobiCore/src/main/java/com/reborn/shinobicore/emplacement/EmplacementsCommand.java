@@ -1,0 +1,298 @@
+package com.reborn.shinobicore.emplacement;
+
+import com.reborn.shinobicore.ShinobiCore;
+import com.reborn.shinobicore.api.CharacterService.ResolvedCharacter;
+import com.reborn.shinobicore.api.CombatService.TechniqueCombat;
+import com.reborn.shinobicore.api.JournalService.Categorie;
+import com.reborn.shinobicore.character.LearnOrigin;
+import com.reborn.shinobicore.character.PlayerIds;
+import com.reborn.shinobicore.character.ShinobiCharacter;
+import com.reborn.shinobicore.emplacement.EmplacementsRegles.Case;
+import com.reborn.shinobicore.emplacement.EmplacementsRegles.Etat;
+import com.reborn.shinobicore.emplacement.EmplacementsRegles.Rang;
+import com.reborn.shinobicore.emplacement.EmplacementsRegles.Resultat;
+import com.reborn.shinobicore.journal.Journal;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * {@code /emplacements} (docs/gameplay/EMPLACEMENTS_TECHNIQUES.md §4). Un joueur y lit où régler ses techniques ; tout le
+ * reste demande {@value #STAFF}. Les cibles acceptent un pseudo, un nom RP ou un {@code #N°}, même hors ligne. Chaque
+ * changement d'un personnage s'écrit au journal {@code STAFF}.
+ */
+final class EmplacementsCommand implements TabExecutor {
+
+    private static final String STAFF = "shinobicore.emplacements.staff", TITRE = "§6[Emplacements] §f";
+    private static final List<String> SOUS = List.of("systeme", "voir", "apprendre", "oublier", "poser", "jeton", "delai",
+            "rang", "liste", "libre");
+    private static final List<String> AVEC_CIBLE = List.of("voir", "apprendre", "oublier", "poser", "jeton", "delai", "libre");
+    private static final List<String> RANGS = List.of("D", "C", "B", "A", "S");
+    private static final String TOUT = "tout", VIDE = "vide", AUTO = "auto";
+
+    private final ShinobiCore plugin;
+    private final EmplacementsService svc;
+
+    EmplacementsCommand(ShinobiCore plugin, EmplacementsService svc) {
+        this.plugin = plugin;
+        this.svc = svc;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
+        boolean staff = s.hasPermission(STAFF);
+        if (a.length == 0 || !staff) {
+            if (s instanceof Player) s.sendMessage(svc.actif()
+                    ? TITRE + "Tes huit techniques se règlent dans ta fiche (§eK§f), onglet Techniques, ou avec §eF8§f."
+                    : TITRE + "Les emplacements sont éteints : ta barre de combat reste libre.");
+            if (staff) aide(s);
+            return true;
+        }
+        switch (a[0].toLowerCase(Locale.ROOT)) {
+            case "systeme", "système" -> systeme(s, a);
+            case "voir" -> voir(s, a);
+            case "apprendre" -> savoir(s, a, true);
+            case "oublier" -> savoir(s, a, false);
+            case "poser" -> poser(s, a);
+            case "jeton", "jetons" -> jeton(s, a);
+            case "delai", "délai" -> delai(s, a);
+            case "rang" -> rang(s, a);
+            case "liste" -> liste(s, a);
+            case "libre" -> libre(s, a);
+            default -> aide(s);
+        }
+        return true;
+    }
+
+    /* ================================================================ réglages du serveur */
+
+    private void systeme(CommandSender s, String[] a) {
+        String v = a.length < 2 ? "" : a[1].toLowerCase(Locale.ROOT);
+        if (!v.equals("on") && !v.equals("off")) {
+            s.sendMessage(TITRE + "Système " + (svc.actif() ? "§aallumé" : "§céteint") + "§f · §e/emplacements systeme on|off");
+            return;
+        }
+        if (!svc.allumer(v.equals("on"))) { nonEcrit(s); return; }
+        Journal.entree(Categorie.STAFF, "EMPLACEMENTS_SYSTEME").acteur(s).detail(v).ecrire();
+        s.sendMessage(TITRE + (svc.actif() ? "§aAllumés§f pour tout le serveur : seules les techniques connues et posées partent."
+                : "§cÉteints§f pour tout le serveur : la barre libre revient."));
+        if (svc.actif() && !svc.combatPresent()) err(s, "Aucun moteur de combat ne s'est présenté : rien à poser pour l'instant.");
+    }
+
+    private void rang(CommandSender s, String[] a) {
+        if (a.length < 3) { err(s, "/emplacements rang <technique> <D|C|B|A|S|auto>"); return; }
+        TechniqueCombat t = technique(s, a[1]);
+        if (t == null) return;
+        Rang r = Rang.lire(a[2]);
+        if (r == null && !a[2].equalsIgnoreCase(AUTO)) { err(s, "Rang inconnu : D, C, B, A, S ou auto."); return; }
+        Rang avant = svc.rang(t);
+        if (!svc.regler(t, r)) { nonEcrit(s); return; }
+        Rang apres = svc.rang(t);
+        Journal.entree(Categorie.STAFF, "EMPLACEMENTS_RANG").acteur(s).detail(t.id() + " · " + avant + " → " + apres).ecrire();
+        ok(s, EmplacementsService.nom(t) + " : rang " + apres + (r != null ? "." : regle(t) ? " (réglage livré)." : " (sa place dans l'arbre)."));
+        if (apres != avant) s.sendMessage("§7Ceux qui l'avaient posée la remplacent sans jeton.");
+    }
+
+    private void liste(CommandSender s, String[] a) {
+        Rang r = a.length < 2 ? null : Rang.lire(a[1]);
+        String nature = a.length < 2 || r != null ? null : a[1].toLowerCase(Locale.ROOT);
+        if (nature != null && !natures().contains(nature)) { err(s, "/emplacements liste [rang|nature]"); return; }
+        List<TechniqueCombat> l = svc.techniques().values().stream()
+                .filter(t -> (r == null || svc.rang(t) == r) && (nature == null || nature.equals(t.nature()))).toList();
+        s.sendMessage(TITRE + l.size() + " technique(s)" + (l.isEmpty() && !svc.combatPresent() ? " : aucun moteur de combat." : "."));
+        for (Rang x : Rang.values()) {
+            List<String> noms = l.stream().filter(t -> svc.rang(t) == x)
+                    .map(t -> "§f" + t.id() + (regle(t) ? "§e*" : "")).toList();
+            if (!noms.isEmpty()) s.sendMessage("§6" + x + " §7(" + noms.size() + ") " + String.join("§7, ", noms));
+        }
+        if (l.stream().anyMatch(this::regle)) s.sendMessage("§e*§7 rang réglé à la main ; les autres viennent de l'arbre du combat.");
+    }
+
+    private void libre(CommandSender s, String[] a) {
+        Player p = a.length > 1 ? PlayerIds.online(s, a[1]) : s instanceof Player x ? x : null;
+        if (p == null) { err(s, a.length > 1 ? "Joueur introuvable en ligne : " + a[1] : "/emplacements libre <joueur>"); return; }
+        boolean oui = svc.basculerLibre(p);
+        Journal.entree(Categorie.STAFF, "EMPLACEMENTS_LIBRE").acteur(s).cible(p).detail(oui ? "on" : "off").ecrire();
+        ok(s, p.getName() + (oui ? " : essai libre jusqu'à sa déconnexion, ni emplacement ni apprentissage." : " : essai libre terminé."));
+        if (p != s) p.sendMessage(TITRE + (oui ? "Essai libre : toutes les techniques, jusqu'à ta déconnexion." : "Essai libre terminé."));
+    }
+
+    /* ================================================================ un personnage */
+
+    private void voir(CommandSender s, String[] a) {
+        ShinobiCharacter c = cible(s, a, 2, "voir <joueur>");
+        if (c == null) return;
+        Player p = EmplacementsService.joueur(plugin, c);
+        Map<String, TechniqueCombat> l = svc.techniques();
+        Etat e = svc.etat(c);
+        long attente = svc.attente(c);
+        s.sendMessage(TITRE + nom(c) + " · " + e.jetons() + " jeton(s) · prochain changement : "
+                + (attente > 0 ? "dans " + EmplacementsRegles.duree(attente) : "possible"));
+        for (int i = 0; i < e.cases().size(); i++) {
+            Case k = e.cases().get(i);
+            TechniqueCombat t = l.get(k.id());
+            s.sendMessage("§e" + (i + 1) + " §7rang " + k.rang() + " · " + (k.vide() ? "§8vide" : "§f" + k.id()
+                    + (svc.perdue(c, k, l) ? " §c(oubliée, retirée ou d'un autre rang)"
+                    : t != null && !svc.connue(p, c, t) ? " §7(pas débloquée dans son arbre, F9)" : "")));
+        }
+        if (p == null) s.sendMessage("§7Pas en jeu sur ce personnage : son arbre de compétences n'est pas vérifié.");
+    }
+
+    /** {@code apprendre} et {@code oublier} : une technique, une nature ou toutes. Jamais un style, qui se débloque dans l'arbre. */
+    private void savoir(CommandSender s, String[] a, boolean apprendre) {
+        ShinobiCharacter c = cible(s, a, 3, (apprendre ? "apprendre" : "oublier") + " <joueur> <technique|nature|tout>");
+        if (c == null) return;
+        String quoi = a[2].toLowerCase(Locale.ROOT);
+        List<TechniqueCombat> l;
+        if (quoi.equals(TOUT) || natures().contains(quoi)) {
+            l = svc.techniques().values().stream()
+                    .filter(t -> t.nature() != null && (quoi.equals(TOUT) || quoi.equals(t.nature()))).toList();
+            if (l.isEmpty()) { err(s, "Aucune technique de nature : le moteur de combat ne s'est pas présenté."); return; }
+        } else if (!apprendre && svc.techniques().get(quoi) == null && c.knowsAbility(quoi)) {
+            // retirée du jeu depuis : le staff peut encore la faire oublier
+            c.forgetAbility(quoi);
+            fini(s, c, false, quoi, 1);
+            return;
+        } else {
+            TechniqueCombat t = technique(s, quoi);
+            if (t == null) return;
+            if (t.nature() == null) {
+                err(s, EmplacementsService.nom(t) + " est une technique de style : elle se débloque dans l'arbre de compétences (F9).");
+                return;
+            }
+            l = List.of(t);
+        }
+        int n = 0;
+        for (TechniqueCombat t : l) if (apprendre ? c.learnAbility(t.id(), LearnOrigin.STAFF) : c.forgetAbility(t.id())) n++;
+        if (n == 0) { err(s, nom(c) + (apprendre ? " connaît déjà tout cela." : " ne connaît rien de cela.")); return; }
+        fini(s, c, apprendre, l.size() == 1 ? EmplacementsService.nom(l.getFirst()) : quoi, n);
+    }
+
+    private void fini(CommandSender s, ShinobiCharacter c, boolean apprendre, String quoi, int n) {
+        svc.changee(c);
+        journal(s, c, apprendre ? "EMPLACEMENTS_APPRENDRE" : "EMPLACEMENTS_OUBLIER", quoi + " · " + n + " technique(s)");
+        ok(s, nom(c) + " : " + quoi + (apprendre ? ", " + n + " apprise(s)." : ", " + n + " oubliée(s)."));
+        Player p = EmplacementsService.joueur(plugin, c);
+        if (apprendre && p != null) p.sendMessage(TITRE + (n == 1 ? "Nouvelle technique : " + quoi + "." : n + " nouvelles techniques."));
+    }
+
+    private void poser(CommandSender s, String[] a) {
+        ShinobiCharacter c = cible(s, a, 4, "poser <joueur> <1-8> <technique|vide>");
+        if (c == null) return;
+        TechniqueCombat t = null;
+        if (!a[3].equalsIgnoreCase(VIDE) && (t = technique(s, a[3])) == null) return;
+        Integer n = entier(a[2]);
+        Resultat r = svc.poserStaff(c, n == null ? -1 : n - 1, t);
+        if (!r.ok()) { err(s, r.texte()); return; }
+        journal(s, c, "EMPLACEMENTS_POSER", "touche " + n + " · " + (t == null ? VIDE : t.id()));
+        ok(s, nom(c) + " : " + r.texte());
+    }
+
+    private void jeton(CommandSender s, String[] a) {
+        ShinobiCharacter c = cible(s, a, 3, "jeton <joueur> <+n|-n>");
+        if (c == null) return;
+        Integer n = entier(a[2]);
+        if (n == null || n == 0) { err(s, "/emplacements jeton <joueur> <+n|-n>"); return; }
+        int solde = svc.jetons(c, n);
+        journal(s, c, "EMPLACEMENTS_JETON", (n > 0 ? "+" : "") + n + " · solde " + solde);
+        ok(s, nom(c) + " : " + solde + " jeton(s) de technique.");
+        Player p = EmplacementsService.joueur(plugin, c);
+        if (n > 0 && p != null) p.sendMessage(TITRE + "Tu as reçu " + n + (n > 1 ? " jetons" : " jeton") + " de technique (" + solde + " en tout).");
+    }
+
+    private void delai(CommandSender s, String[] a) {
+        ShinobiCharacter c = cible(s, a, 2, "delai <joueur>");
+        if (c == null) return;
+        svc.effacerDelai(c);
+        journal(s, c, "EMPLACEMENTS_DELAI", "effacé");
+        ok(s, nom(c) + " : délai effacé, il peut changer une technique tout de suite.");
+    }
+
+    /* ================================================================ aides */
+
+    /** Le personnage visé par {@code a[1]}, ou null (le staff a déjà sa réponse). */
+    private ShinobiCharacter cible(CommandSender s, String[] a, int mots, String usage) {
+        if (a.length < mots) { err(s, "/emplacements " + usage); return null; }
+        ResolvedCharacter r = PlayerIds.character(s, a[1]);
+        if (r == null) err(s, "Personnage introuvable : " + a[1] + ".");
+        return r == null ? null : r.character();
+    }
+
+    private TechniqueCombat technique(CommandSender s, String id) {
+        TechniqueCombat t = svc.techniques().get(id.toLowerCase(Locale.ROOT));
+        if (t == null) err(s, svc.combatPresent() ? "Technique inconnue : " + id + "." : "Le moteur de combat ne s'est pas présenté.");
+        return t;
+    }
+
+    private List<String> natures() {
+        return svc.techniques().values().stream().map(TechniqueCombat::nature).filter(Objects::nonNull).distinct().toList();
+    }
+
+    private boolean regle(TechniqueCombat t) { return svc.reglages().rangs().containsKey(t.id()); }
+
+    /** « 3 », « +3 », « -3 » ; null si ce n'est pas un nombre. */
+    private static Integer entier(String s) {
+        try { return Integer.valueOf(s); } catch (NumberFormatException e) { return null; }
+    }
+
+    private static String nom(ShinobiCharacter c) { return PlayerIds.prefix(c) + c.name(); }
+
+    private static void journal(CommandSender s, ShinobiCharacter c, String action, String detail) {
+        Journal.entree(Categorie.STAFF, action).acteur(s).ciblePersonnage(c.ownerId(), c.id()).detail(detail).ecrire();
+    }
+
+    private static void nonEcrit(CommandSender s) {
+        err(s, "techniques.yml n'a pas pu être écrit : rien n'a changé (détail dans la console).");
+    }
+
+    private static void ok(CommandSender s, String m) { s.sendMessage("§a" + m); }
+
+    private static void err(CommandSender s, String m) { s.sendMessage("§c" + m); }
+
+    private void aide(CommandSender s) {
+        s.sendMessage(TITRE + "Système " + (svc.actif() ? "§aallumé" : "§céteint") + "§f.");
+        for (String l : List.of("systeme <on|off>", "voir <joueur>", "apprendre|oublier <joueur> <technique|nature|tout>",
+                "poser <joueur> <1-8> <technique|vide>", "jeton <joueur> <+n|-n>", "delai <joueur>",
+                "rang <technique> <D|C|B|A|S|auto>", "liste [rang|nature]", "libre [joueur]")) {
+            s.sendMessage("§e/emplacements " + l);
+        }
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
+        List<String> out = new ArrayList<>();
+        if (!s.hasPermission(STAFF)) return out;
+        String op = a[0].toLowerCase(Locale.ROOT);
+        if (a.length == 1) out.addAll(SOUS);
+        else if (a.length == 2 && AVEC_CIBLE.contains(op)) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+        else if (a.length == 2) switch (op) {
+            case "systeme" -> out.addAll(List.of("on", "off"));
+            case "rang" -> out.addAll(svc.techniques().keySet());
+            case "liste" -> { out.addAll(RANGS); out.addAll(natures()); }
+            default -> { }
+        }
+        else if (a.length == 3) switch (op) {
+            case "apprendre", "oublier" -> {
+                out.add(TOUT);
+                out.addAll(natures());
+                for (TechniqueCombat t : svc.techniques().values()) if (t.nature() != null) out.add(t.id());
+            }
+            case "poser" -> { for (int i = 1; i <= EmplacementsRegles.MAX; i++) out.add(String.valueOf(i)); }
+            case "jeton" -> out.addAll(List.of("+1", "-1"));
+            case "rang" -> { out.addAll(RANGS); out.add(AUTO); }
+            default -> { }
+        }
+        else if (a.length == 4 && op.equals("poser")) { out.add(VIDE); out.addAll(svc.techniques().keySet()); }
+        String debut = a[a.length - 1].toLowerCase(Locale.ROOT);
+        out.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(debut));
+        return out;
+    }
+}
