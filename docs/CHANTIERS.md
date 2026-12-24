@@ -19,9 +19,9 @@
 - 🟢 **Combat : conflits nettoyés (24/12)** — une action par touche (recharge sur V, voix sur F10, garde et parade réunies,
   esquive et dash réunis) ; course de chakra et saut chakraïque avec un style ; la recharge du combat remplace la méditation,
   qui reste à part dans son menu. `reborn-hud` 0.5.1, `reborn-combat` 2.45.0-r2, RebornCombat 1.32.0-r2, ShinobiCore,
-  ShinobiAbilities, ShinobiCombat : **ensemble**. À essayer à deux ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §3 et §7).
+  ShinobiAbilities, ShinobiCombat : **ensemble**, publié sur le dev le 24/12 (manifest 3.2.1). À essayer à deux ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §3 et §7).
 - 🟢 **Radio, trois défauts corrigés (24/12)** — clic droit pour mettre l'oreillette ; exclure un membre ne coupe plus un
-  autre porteur du même numéro ; un exclu voit « aucune escouade » au lieu de « oreillette exclue ». ShinobiRadio seul, à
+  autre porteur du même numéro ; un exclu voit « aucune escouade » au lieu de « oreillette exclue ». ShinobiRadio seul, publié sur le dev le 24/12 (manifest 3.2.1), à
   essayer à deux ([`gameplay/RADIO.md`](./gameplay/RADIO.md) §3-§4).
 - 🟡 **Reborn Combat et passage en 26.3 (23/12/2026)** — publié le 24/12 (manifest 3.2.0). Le nouveau combat
   (styles, garde, parade, techniques) remplace nos M1 et utilise notre chakra et notre KO
