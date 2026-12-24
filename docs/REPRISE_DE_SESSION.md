@@ -8,7 +8,7 @@
 
 ## 1. Le projet en trois phrases
 
-**Reborn Roleplay** est un serveur Minecraft de roleplay **Naruto** (MC 26.2, Java 25), avec son launcher, son
+**Reborn Roleplay** est un serveur Minecraft de roleplay **Naruto** (MC 26.3, Java 25), avec son launcher, son
 API, son panel staff, son bot Discord, un mod client qui porte toute l'interface (`reborn-hud`) et des plugins
 serveur qui portent le gameplay (les six `Shinobi*`). L'objectif est une **beta jouable le 31 décembre 2026** :
 « créer un perso → entrer dans Konoha → combattre → apprendre des techniques → mourir / renaître → jouer RP ».
@@ -76,7 +76,7 @@ git log --oneline -15       # qu'est-ce qui est arrivé depuis la dernière mise
 | Mod | `cd minecraft/mod-hud && ./gradlew compileJava --offline -q` ; client de dev + bancs de captures : [`technique/MOD_HUD.md`](./technique/MOD_HUD.md) §5 |
 | Serveur dev | SFTP, mot de passe dans le gestionnaire d'identification Windows (`reborn-sftp-dev`, lu avec `keyring` en Python) ; logs `logs/latest.log` — [`operations/PUBLICATION.md`](./operations/PUBLICATION.md) §3 |
 | Python | `pip install --target <scratchpad>/pylib …` pour paramiko, keyring, pyyaml ; écrire les scripts dans un fichier (les heredocs longs cassent) |
-| Pas de serveur Paper 26.2 local | Le code serveur ne se teste qu'après déploiement sur le dev |
+| Serveur Purpur 26.3 local | Depuis le 23/12 : `C:\Users\omarb\dev-cache\reborn-26.3\` (hors du dépôt). Le code serveur s'essaie d'abord là, puis sur le dev ; un seul serveur et un seul client à la fois (16 Go de RAM) |
 | Panneau Suivi | Mod Claude Code `tools/claude-suivi`, chargé dans toutes les sessions par `CLAUDE_CODE_PLUGIN_DIRS` (`~/.claude/settings.json`) ; données `.claude/suivi/etat.json` ; `/suivi` le rouvre |
 
 ## 7. En fin de chantier ou de session

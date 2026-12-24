@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-`reborn-roleplay` is a pnpm monorepo that hosts the entire ecosystem of a Minecraft RP server — desktop launcher, web API, Discord bot, staff panel, the Fabric client mods, the Paper server plugins (including the six Shinobi gameplay plugins), and the Blockbench/publishing tooling.
+`reborn-roleplay` is a pnpm monorepo that hosts the entire ecosystem of a Minecraft RP server — desktop launcher, web API, Discord bot, staff panel, the Fabric client mods, the Paper server plugins (including the seven Shinobi gameplay plugins), and the Blockbench/publishing tooling.
 
 **Start every session with `docs/REPRISE_DE_SESSION.md`** (French). It tells you what to read, how the user
 works, the non-negotiable rules and the local toolchain, so the user never has to repeat the context. In short:
@@ -19,9 +19,11 @@ works, the non-negotiable rules and the local toolchain, so the user never has t
 
 ## Platform (do not assume otherwise)
 
-**Minecraft 26.2 · Java 25 · Fabric Loader 0.19.3 · Fabric API 0.156.0+26.2 · no mappings.**
+**Minecraft 26.3 · Java 25 · Fabric Loader 0.20.1 · Fabric API 0.169.0+26.3 · no mappings.**
 
-Since 26.x the Mojang client ships **deobfuscated** — Yarn is gone, there is no `mappings(...)` line, and `modImplementation` no longer exists (use `implementation`). `DrawContext`/`GuiGraphics` was removed in favour of the extraction/retained model (`GuiGraphicsExtractor`). In 26.2 specifically, `Gui` was split into `Gui` + `Hud` — mixins targeting the old class fail at launch, not at build. See `docs/technique/MIGRATION_26.2.md`.
+Since 26.x the Mojang client ships **deobfuscated** — Yarn is gone, there is no `mappings(...)` line, and `modImplementation` no longer exists (use `implementation`). `DrawContext`/`GuiGraphics` was removed in favour of the extraction/retained model (`GuiGraphicsExtractor`). Since 26.2, `Gui` is split into `Gui` + `Hud`.
+
+**26.3 is a small version for Java code and a big one for the engine**: GLFW is gone, replaced by SDL3 (key codes are SDL scancodes — always `InputConstants.KEY_*`, through `keybind/Entrees`; never add `lwjgl-glfw`), `RenderPipeline`/`RenderPass`/`GpuBuffer` moved to `com.mojang.renderpearl.api`, shaders go through shaderc (strict GLSL), and the world is drawn in one open pass. Mixins targeting a class that moved fail at launch, not at build. See `docs/technique/MIGRATION_26.3.md`, then `docs/technique/MIGRATION_26.2.md` for the GUI model. The one-time switch of the live servers is `docs/operations/BASCULE_26.3.md`; `docs/ETAT_DES_LIEUX.md` says what actually runs.
 
 ## Workspace layout
 
@@ -37,12 +39,13 @@ Since 26.x the Mojang client ships **deobfuscated** — Yarn is gone, there is n
 - `minecraft/mod-ost` — Fabric client mod. Ogg Vorbis decoding (STBVorbis) + OpenAL playback
 - `minecraft/plugin-guardian` — Paper plugin (Java 25 + Gradle Kotlin DSL). Verifies the play-token at JOIN. Isolated from the pnpm monorepo (open standalone in IntelliJ)
 - `minecraft/plugin-ost` — Paper plugin (Java 25). OST broadcast + zone registry + late-join sync (`/ost play|playat|playglobal|stop`)
-- `minecraft/shinobi/` — **six Maven Paper/Purpur plugins**, aggregator POM at the root: `ShinobiCore` (characters, chakra, techniques, KO, progression, mobility, RP inventory, emotes), `ShinobiAbilities`, `ShinobiCombat`, `ShinobiLearning`, `ShinobiSense`, `ShinobiTail`. This copy is authoritative — the old separate `ShinobiReborn` repo is history (ADR 0003)
+- `minecraft/shinobi/` — **seven Maven Paper/Purpur plugins**, aggregator POM at the root: `ShinobiCore` (characters, chakra, techniques, KO, progression, mobility, RP inventory, emotes), `ShinobiAbilities`, `ShinobiCombat`, `ShinobiLearning`, `ShinobiRadio`, `ShinobiSense`, `ShinobiTail`. `CombatPont` sits next to them but is **not** a plugin: `tools/combat-adapter` merges its classes into RebornCombat. This copy is authoritative — the old separate `ShinobiReborn` repo is history (ADR 0003)
 - `minecraft/server-config` — server.properties / MagicSpells / Nexo templates
 - `tools/blockbench-reborn-compositor`, `tools/blockbench-handpaint` — Blockbench plugins (skin compositor, hand-paint AO/Shade)
+- `tools/combat-adapter` — Java CLI that turns the combat developer's two jars into `reborn-combat` (client mod) and `RebornCombat` (plugin). Neither the jars nor any decompiled code ever enter this public repo (`docs/technique/INTEGRATION_COMBAT.md`)
 - `tools/claude-hooks` — Claude Code hook that pings Discord through the Reborn bot
 - `tools/claude-suivi` — Claude Code mod: the « Suivi Reborn » side panel the user manages the project from (featured workstream with % and ETA, Game Plan beta, what awaits the user, running workflows). It reads the local `.claude/suivi/etat.json`, which every session keeps up to date at each milestone (`docs/REPRISE_DE_SESSION.md` §7)
-- `scripts/` — `publish-launcher.ps1`, `publish-mod-manifest.ps1`
+- `scripts/` — `publish-launcher.ps1`, `publish-mod-manifest.ps1`, `basculer-manifest-26.3.ps1` (one-off, with `modpack-26.3.json`)
 - `infra/docker-compose.yml` — Postgres 16 + Redis 7 for local dev; `docker-compose.prod.yml` + Caddy for prod
 
 ## Prerequisites
@@ -170,13 +173,13 @@ The API verifies inbound HMAC signatures via `apps/api/src/staff/hmac-signature.
 
 `apps/launcher/src-tauri/src/launcher/game.rs` orchestrates:
 
-0. **Mods cleanup** (`launcher/mods.rs::purge_incompatible_mods`) — reads `fabric.mod.json` from each jar in `mods/`, parses `depends.minecraft`, deletes any whose constraint doesn't accept the active MC version. Constraint parser handles exact, wildcard (`26.2.x`), `>=`/`<=`, `~`, `^`, `[a,b)` ranges, and composed AND constraints (needed for the 1.21 → 26.x jump); conservative on unknowns (= keep). Emits `mods:purged` event.
+0. **Mods cleanup** (`launcher/mods.rs::purge_incompatible_mods`) — reads `fabric.mod.json` from each jar in `mods/`, parses `depends.minecraft`, deletes any whose constraint doesn't accept the active MC version. Constraint parser handles exact, wildcard (`26.3.x`), `>=`/`<=`, `~`, `^`, `[a,b)` ranges, and composed AND constraints (needed for the 1.21 → 26.x jump); conservative on unknowns (= keep). Emits `mods:purged` event.
 1. `runtime::ensure_runtime` — **JRE 25** (`java-runtime-epsilon`) from `piston-meta.mojang.com` (Mojang rotates the JRE manifest URL hash; refresh from skyrising's gist linked in `runtime.rs` when it 404s).
-2. `mojang::fetch_version_json` — Minecraft metadata for the version returned by `minecraft_version()` (env `REBORN_MC_VERSION`, default `26.2`).
+2. `mojang::fetch_version_json` — Minecraft metadata for the version returned by `minecraft_version()` (env `REBORN_MC_VERSION`, default `26.3`).
 3. `libraries::ensure_libraries` — client jar + libs filtered by OS rules + native extraction. Modern Mojang JSONs (1.19+) put each native variant as a **separate library entry** with the classifier in the `name` (4 colon-separated parts). `libraries.rs` routes those to `natives_jars` for unzip; only the main artifact lands on the classpath.
 4. `assets::ensure_assets` — downloads the asset index + each hash-addressed object (~5000 files, **semaphore=8**, kept low to avoid Windows TLS saturation + AV scanning timeouts).
 5. `fabric::ensure_fabric` — picks the latest stable Fabric Loader from `meta.fabricmc.net` and downloads its libs.
-6. `jvm::build_command` builds the argv, then we override the vanilla main class with Fabric's. The classpath is **deduplicated by `group:artifact:classifier`** (see `dedupe_classpath`); without this, Fabric refuses to start with "duplicate ASM classes". Auto-connect is passed via `--quickPlayMultiplayer host:port` (the canonical MC 1.20+ form; legacy `--server`/`--port` are deprecated and silently ignored on 1.21+). Purge is **strict** on 26.x (`manifest/download.rs::purge_orphan_mods`): `mods/` must equal the manifest's active set.
+6. `jvm::build_command` builds the argv, then we override the vanilla main class with Fabric's. `MOJANG_JVM_FLAGS` copies the Java arguments of Mojang's 26.3 version JSON — re-read them at every version bump: without `-XX:StackShadowPages=32` the 26.3 client dies at random while loading resources. The classpath is **deduplicated by `group:artifact:classifier`** (see `dedupe_classpath`); without this, Fabric refuses to start with "duplicate ASM classes". Auto-connect is passed via `--quickPlayMultiplayer host:port` (the canonical MC 1.20+ form; legacy `--server`/`--port` are deprecated and silently ignored on 1.21+). Purge is **strict** on 26.x (`manifest/download.rs::purge_orphan_mods`): `mods/` must equal the manifest's active set.
 
 `mojang::download_with_sha1` retries transient failures (timeouts, connect errors, body interrupts, 5xx) up to 4 times with exponential backoff (0.5s/1s/2s/4s). Hash mismatches are **not** retried (they signal real corruption). The `auth::AuthState::http` reqwest client uses a 60s timeout to absorb slow batches on residential networks.
 
@@ -240,7 +243,7 @@ Pièges spécifiques :
 
 Beyond Postgres/Redis/JWT/MS OAuth (already documented in `.env.example` patterns), several pieces of the system depend on these:
 
-- `REBORN_MC_VERSION` — Minecraft version the launcher targets (default `26.2`). Bump in lockstep with the dev server, the mods' `gradle.properties`, and the signed manifest's `minecraftVersion`.
+- `REBORN_MC_VERSION` — Minecraft version the launcher targets (default `26.3`). Bump in lockstep with the dev server, the mods' `gradle.properties`, and the signed manifest's `minecraftVersion`.
 - `REBORN_SERVER_HOST` / `REBORN_SERVER_PORT` — auto-connect target. Empty → game launches to the main menu.
 - `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_BOT_TOKEN` / `DISCORD_GUILD_ID` / `DISCORD_TICKETS_CHANNEL_ID` / `DISCORD_REDIRECT_URI` — all required for OAuth + bot to function.
 - `REBORN_WEBHOOK_SECRET` — shared HMAC secret. Same value must be present in the API and bot processes; both read the root `.env`.

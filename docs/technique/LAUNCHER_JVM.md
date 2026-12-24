@@ -38,6 +38,8 @@ flags sont acceptés (`-XX:+PrintFlagsFinal -version`).
 | `-XX:+UseCompactObjectHeaders` | En-têtes d'objets compacts : −10 à −20 % de tas. **Produit** depuis Java 25 (JEP 519, flag `{product}` constaté), plus besoin de déverrouillage. |
 | `-XX:+PerfDisableSharedMem` | Pas de fichier `hsperfdata` mappé (écritures disque bloquantes sous antivirus). |
 | `-Dstdout.encoding=UTF-8` / `-Dstderr.encoding=UTF-8` | Voir §5. |
+| `-XX:StackShadowPages=32`, `--enable-native-access=ALL-UNNAMED`, `--add-exports java.base/jdk.internal.misc=ALL-UNNAMED` | Fiche officielle Mojang de 26.3 (`MOJANG_JVM_FLAGS`), voir [`MIGRATION_26.3.md`](./MIGRATION_26.3.md). |
+| `-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics` | Faille CVE-2026-114938 (corrigée dans Java 25.0.5.1) : ferme la porte sur un JRE plus ancien. Le launcher n'applique pas les arguments Java du profil Fabric, qui les contient ; ils sont donc recopiés. |
 
 **Retirés** (profil Aikar, pensé serveur Paper) :
 
@@ -75,7 +77,7 @@ complète réussie, écrit un témoin dans `<game_dir>/.reborn-verify/<ensemble>
 
 | Ensemble | Contenu | Empreinte |
 |---|---|---|
-| `runtime-java-runtime-epsilon` | ~410 fichiers du JRE | SHA-1 du manifeste piston-meta + liste (chemin, taille) stockée dans le témoin |
+| `runtime-java-runtime-epsilon-r<n>` | ~410 fichiers du JRE | SHA-1 du manifeste piston-meta + liste (chemin, taille) stockée dans le témoin |
 | `libraries-<mc>` | client jar + libraries (+ jars natives) | SHA-1 des lignes « chemin\|sha1\|taille » triées |
 | `assets-<index>` | ~5000 objets d'assets | idem |
 | `fabric-<loader>-<mc>` | libraries Fabric | idem |
@@ -95,6 +97,13 @@ différent **de même taille** n'est détecté que par « Réparer ».
 Mesures (2026-10-24, copie du game dir de dev, cache disque chaud) :
 vérification complète **4,1 s**, chemin rapide **0,42 s** (dont 0,33 s pour les
 5057 assets). Sur un disque froid avec antivirus, l'écart est bien plus grand.
+
+**Mettre à jour le Java des joueurs** : le chemin rapide n'interroge jamais Mojang, donc un JRE installé ne bouge plus.
+Pour imposer une version plus récente, augmenter `RUNTIME_REVISION` (`runtime.rs`) : le témoin change de nom, et le
+lancement suivant compare au catalogue puis ne retélécharge que les fichiers différents (de 25.0.1 à 25.0.5.1 : 103 Mo).
+
+**Version du pack** : `launcher_check_update` et `launcher_apply_update` refusent un manifest dont `minecraftVersion`
+n'est pas celle que lance le launcher (kind `version_mismatch`), avant toute purge. Seul un avertissement en dev.
 
 ### « Réparer »
 

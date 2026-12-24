@@ -5,6 +5,8 @@
 >
 > Le train « web » (API, panel, bot sur le VPS) est dans [`MAINTENANCE.md`](./MAINTENANCE.md) et
 > [`DEPLOY.md`](./DEPLOY.md). Le launcher : [`RELEASING.md`](./RELEASING.md).
+>
+> **Passage de 26.2 à 26.3** (une seule fois, tout en même temps) : [`BASCULE_26.3.md`](./BASCULE_26.3.md) remplace le §2.
 
 ---
 
@@ -68,7 +70,12 @@ Prérequis : JDK 25, `secrets/manifest_ed25519_private.pem` + `…_public.pem`, 
 (l'uploader lit le JWT dans le gestionnaire d'identifiants Windows).
 
 > ⚠️ Le script a été réécrit pour la 26.2 le 2026-10-08 mais **n'est pas commité** (chantier d'une autre
-> session). Ne pas le modifier.
+> session). Ne pas le modifier. Après le passage en 26.3 il affiche « attendu 26.2 » : simple avertissement, il continue.
+
+**Reborn Combat** (`reborn-combat`, depuis la 26.3) ne se construit pas ici : les deux jars sortent de
+[`tools/combat-adapter`](../../tools/combat-adapter/README.md) et restent **hors du dépôt**. Mod client et plugin se publient
+**ensemble**, ils partagent un protocole sans numéro de version
+([`INTEGRATION_COMBAT.md`](../technique/INTEGRATION_COMBAT.md) §6).
 
 **Incidents connus**
 
@@ -86,7 +93,7 @@ Après publication : mettre à jour `docs/ETAT_DES_LIEUX.md` (version + numéro 
 
 ## 3. Déployer un plugin sur le serveur dev (Minestrator)
 
-- Serveur **dev** : Purpur 26.2 chez Minestrator. Accès SFTP : le mot de passe est rangé dans le **gestionnaire
+- Serveur **dev** : Purpur 26.3 chez Minestrator (26.2 avant la bascule). Accès SFTP : le mot de passe est rangé dans le **gestionnaire
   d'identification Windows** (entrée keyring `reborn-sftp-dev`). On le relit au moment de l'envoi et on le passe en
   variable d'environnement à un petit script paramiko ; **il n'est jamais écrit dans un fichier ni dans une doc**.
   Sans accès : panel Minestrator → Fichiers → `plugins/`.
@@ -114,7 +121,7 @@ Après publication : mettre à jour `docs/ETAT_DES_LIEUX.md` (version + numéro 
   `plasmovoice-spigot-2.1.17` (Modrinth, Paper / Purpur 26.1.2 → 26.3) déjà installé selon l'utilisateur — **vérifier la
   version sur le panel** (2.1.x). Le port UDP de Plasmo Voice doit rester ouvert comme aujourd'hui.
 - **Modpack** : passer le client Plasmo Voice à **`plasmovoice-fabric-26.2-2.1.17`** (le mod compile contre 2.1.17 ; le
-  manifest signé 3.1.132 livre 2.1.16, compatible en principe mais à aligner).
+  manifest signé 3.1.132 livre 2.1.16, compatible en principe mais à aligner). En 26.3 : `plasmovoice-fabric-26.3-2.2.1`.
 - **Pack Nexo** : nouveaux fichiers `nexo/pack/assets/reborn/{items,models/item,textures/item}/oreillette.*` et l'entrée
   `oreillette` de `nexo/items/reborn_cosmetiques.yml` → copier dans `plugins/Nexo/`, puis `/nexo reload all`.
 - Au premier démarrage : `plugins/ShinobiRadio/config.yml` est créé ; logs attendus : `[radio] Activation et ligne

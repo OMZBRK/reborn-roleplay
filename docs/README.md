@@ -27,6 +27,7 @@
 | Fiche | Système |
 |---|---|
 | [`gameplay/KO_ET_MORT_RP.md`](./gameplay/KO_ET_MORT_RP.md) | KO, ATA, soins, zones d'entraînement, menu des corps, mise à mort RP, exécutions, scène de mort |
+| [`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) | **23/12, non publié** : le nouveau combat (7 styles ; 3 seulement ouverts dans la version de secours « sans-tiers » ; garde, parade, esquive, techniques de nature, arbre), commandes du staff, essais, points à trancher |
 | [`gameplay/APPRENTISSAGE.md`](./gameplay/APPRENTISSAGE.md) | Parchemins, bibliothèques à tirage, séances, concentration du chakra, slots du rang S |
 | [`gameplay/MUDRAS.md`](./gameplay/MUDRAS.md) | Mudras au clavier (barre des douze signes), portes scellées, apprentissage guidé — codé le 14/11, livré éteint |
 | [`gameplay/STATS_ET_PROGRESSION.md`](./gameplay/STATS_ET_PROGRESSION.md) | 6 stats, XP invisible, grades, points de Mérite |
@@ -61,6 +62,8 @@
 | [`technique/PLUGINS_REFERENCE.md`](./technique/PLUGINS_REFERENCE.md) | **Annuaire** : commandes, permissions, canaux réseau, config, fichiers de données |
 | [`technique/MOD_HUD.md`](./technique/MOD_HUD.md) | Le mod client : packages, touches, taille des menus, **banc de captures**, pièges 26.2 |
 | [`technique/MIGRATION_26.2.md`](./technique/MIGRATION_26.2.md) | Plateforme actuelle : versions, API 26.2, recette de build |
+| [`technique/MIGRATION_26.3.md`](./technique/MIGRATION_26.3.md) | **23/12, non publié** : passage en 26.3 (SDL3, renderpearl, shaders), versions, ordre de bascule |
+| [`technique/INTEGRATION_COMBAT.md`](./technique/INTEGRATION_COMBAT.md) | **23/12, non publié** : brancher le système de combat sur ShinobiCore (`CombatService`), noms, défauts à corriger, livrer une version |
 | [`technique/SPEC_STATS_SERVICE.md`](./technique/SPEC_STATS_SERVICE.md) | Spécification du `StatsService` |
 | [`technique/ETATS_JOUEUR.md`](./technique/ETATS_JOUEUR.md) | **Conception (non codée)** des états du joueur : inventaire du code et des clans, couches, modificateurs, matrice, « contourne X », migration |
 | [`technique/AUDIT_TECHNIQUES_ET_CREATOR.md`](./technique/AUDIT_TECHNIQUES_ET_CREATOR.md) | Système de techniques et Technique Creator |
@@ -75,6 +78,7 @@
 | Document | Pour |
 |---|---|
 | [`operations/PUBLICATION.md`](./operations/PUBLICATION.md) | **Publier le mod et déployer les plugins** (checklist, script, SFTP, prompt) |
+| [`operations/BASCULE_26.3.md`](./operations/BASCULE_26.3.md) | Passage unique en Minecraft 26.3 : fichiers, réglages, ordre, retour en arrière |
 | [`operations/RECETTE_GAMEPLAY.md`](./operations/RECETTE_GAMEPLAY.md) | **Tout tester de A à Z en jeu** (checklist numérotée, à jour de la 0.4.178) |
 | [`operations/DISCORD_STAFF.md`](./operations/DISCORD_STAFF.md) | Discord staff et joueurs : invitation du bot, audit et lecture des salons (lecture seule), style visé, plan cible, bannières à produire |
 | [`operations/COMMUNICATION.md`](./operations/COMMUNICATION.md) | **Proposition** (19/10) : plan de communication et d'ouverture — positionnement, calendrier en phases, plateformes et 20 premiers contenus, Discord joueurs, kit et droits, organisation ; 8 questions |

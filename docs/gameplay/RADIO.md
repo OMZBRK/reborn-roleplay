@@ -1,7 +1,7 @@
 # Radio — l'oreillette et l'escouade
 
 > **Statut : codée le 2026-10-14, publiée sur le dev le 15/10 (hud 0.4.179, manifest 3.1.135, plugin ShinobiRadio,
-> PlasmoVoice 2.1.17)** — plugin `ShinobiRadio` + mod `reborn-hud`
+> PlasmoVoice 2.1.17 ; en 26.3, le client passe en **2.2.1**)** — plugin `ShinobiRadio` + mod `reborn-hud`
 > (`radio/`, `voice/RadioVoix`), détail au **§12**. Conception v3 du même jour, décidée. Demande du 14/10 : « le proximity chat c'est déjà Plasmo
 > Voice, mais ce serait bien de faire un truc RADIO ». Une première proposition à canaux (équipe, section, fréquences
 > libres, appel de service) a été **remplacée le jour même** par les décisions de l'utilisateur
@@ -54,7 +54,7 @@
 | Élément | État au 14/10 | Où |
 |---|---|---|
 | Plasmo Voice **serveur** | **Installé** (confirmé par l'utilisateur le 14/10) ; version à relever sur le panel | serveur dev / prod |
-| Plasmo Voice **client** | `plasmovoice-fabric-26.2-2.1.16` dans le modpack (dernier manifest signé, 3.1.132) ; **`reborn-hud` compile contre 2.1.17** depuis le 14/10 (`libs/`, `compileOnly`) ; client de dev en 2.1.17 (`run/mods/`) | [`../ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md) §4, `minecraft/mod-hud/build.gradle` |
+| Plasmo Voice **client** | `plasmovoice-fabric-26.2-2.1.16` dans le modpack (dernier manifest signé, 3.1.132) ; **`reborn-hud` compile contre 2.1.17** depuis le 14/10 (`libs/`, `compileOnly`) ; client de dev en 2.1.17 (`run/mods/`). **En 26.3** : `plasmovoice-fabric-26.3-2.2.1` partout côté client (`libs/`, modpack) | [`../ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md) §4, `minecraft/mod-hud/build.gradle` |
 | `RebornVoiceAddon` | Addon **client** PV : détection de présence + branche la radio (`voice/RadioVoix`, 14/10) | `mod-hud/.../voice/RebornVoiceAddon.java` |
 | `VoiceState` | « Je parle », micro coupé / mute serveur, assourdi ; entités qui parlent (bulles) | `mod-hud/.../voice/VoiceState.java` |
 | Emplacement **Boucle d'oreille** | Un des 10 `CosmeticSlot`, rendu sur le corps, diffusé à tous | [`INVENTAIRE_ET_COSMETIQUES.md`](./INVENTAIRE_ET_COSMETIQUES.md) §10 |
@@ -63,6 +63,7 @@
 
 Versions publiées (Modrinth, 14/10) : **2.1.17** (15/09, jar serveur `spigot-2.1.17` pour Paper / Purpur 26.1.2 →
 26.3) et 2.2.0-beta.1 (30/09). Recommandation : **2.1.17 partout** (modpack, `libs/` du mod, serveur), pas la bêta.
+**26.3 (23/12)** : la 2.2.1 est sortie, le client l'utilise ; `ShinobiRadio` compile toujours contre l'API serveur 2.1.17.
 
 ---
 
@@ -261,7 +262,7 @@ et `ModeStaff` accepte aussi `/radio info|donner|reparer` en mode staff.
 | Banc de captures `REBORN_RADIO_DEBUG=1` (`REBORN_RADIO_POS` pour le point de vue) | `RadioDebug` | captures `Maquettes/gameplan/18_radio/code/` |
 
 L'écoute du Poste de garde (fiche › Plus › « Écouter la radio… ») s'active dès que le serveur a la radio (commande
-`/radio` déclarée ou premier message `reborn:radio`). Plasmo Voice du mod passé en **2.1.17** (`libs/`).
+`/radio` déclarée ou premier message `reborn:radio`). Plasmo Voice du mod passé en **2.1.17** (`libs/`), puis en **2.2.1** avec la 26.3 (23/12).
 
 **Oreillette (pack Nexo)** : `oreillette` dans `minecraft/server-config/nexo/items/reborn_cosmetiques.yml`, modèle et
 texture `pack/assets/reborn/{models/item,textures/item,items}/oreillette.*` générés par
