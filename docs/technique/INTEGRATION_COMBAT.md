@@ -5,7 +5,8 @@
 > [`tools/combat-adapter`](../../tools/combat-adapter/README.md).
 >
 > Versions reçues : plugin **1.32.0**, mod client **2.45.0** (avant : 1.29.0 et 2.42.0). Ce qui change : §4.3.
-> Prochains jars à publier : **révision 2** (`1.32.0-r2` et `2.45.0+r2`, §6).
+> Jars en ligne : révision 2. Prochain plugin : **révision 3** (`1.32.0-r3`, emplacements de techniques) ; le mod client, inchangé,
+> reste en `2.45.0+r2` (§6). Pour ajouter une technique : [`AJOUTER_UNE_TECHNIQUE.md`](./AJOUTER_UNE_TECHNIQUE.md).
 
 **En une phrase :** le moteur de combat garde ses coups, ses animations et ses effets ; tout ce qui touche au personnage
 (chakra, stats, KO, droit d'agir) passe par une seule porte de ShinobiCore, `CombatService`.
@@ -60,7 +61,7 @@ Le mod client et le plugin se publient **toujours ensemble** : ils partagent un 
 ## 3. L'API à appeler
 
 `CombatService.get()` renvoie `null` si ShinobiCore est absent : dans ce cas, pas de combat. Le pont ferme aussi le combat,
-avec le même message au démarrage, si ShinobiCore est trop ancien pour avoir `regenerer`, `garde` et `geste`. Tout s'appelle
+avec le même message au démarrage, si ShinobiCore est trop ancien pour avoir `regenerer`, `garde`, `geste` et `refusTechnique`. Tout s'appelle
 depuis le thread principal.
 
 | Moment | Appel |
@@ -68,7 +69,10 @@ depuis le thread principal.
 | Prendre un style, frapper, garder, esquiver, sauter, lancer | `refus(joueur, Action.…)` : `null` = permis, sinon la phrase à afficher (vide = rien à dire) |
 | À chaque tick d'un coup, d'une garde ou d'une charge | le même `refus` : l'action s'arrête si le joueur tombe, est ligoté, passe en scène… |
 | Technique de nature | `refusNature(joueur, "katon")` |
+| Au démarrage et après un rechargement | `catalogue(liste)` : la liste vivante des techniques (identifiant, nom, nature ou style, ligne, points, description) et « débloquée dans l'arbre ? » ; `null` à l'arrêt |
+| Avant de lancer une technique | `refusTechnique(joueur, id)` : connue et posée ([emplacements](../gameplay/EMPLACEMENTS_TECHNIQUES.md)) ? `null` tant que ce système est éteint |
 | Payer une technique | `payer(joueur, coûtDeBase)` : débite tout ou rien |
+| La technique est partie | `lancee(joueur, id)` : sa maîtrise monte |
 | Afficher la jauge | `chakra`, `chakraMax`, `cout` |
 | À chaque tick, touche de recharge tenue | `regenerer(joueur, secondes)`. Le moteur n'ajoute **jamais** de chakra |
 | Garde levée ou baissée | `garde(joueur, true/false)` |
@@ -244,7 +248,8 @@ les Jambes. Le nombre de coups est celui d'avant, mais le KO vient plus vite : r
 2. lance l'outil ([mode d'emploi](../../tools/combat-adapter/README.md)) et lit les `!!` et les `XX` ;
 3. **règle la révision** (`Noms.REVISION` de l'outil), ajoutée au numéro du développeur : `2.45.0+r2` dans le mod, `1.32.0-r2`
    dans le plugin, `-r2` dans les noms de fichiers. À monter dès que des jars déjà publiés changent sans nouvelle livraison ;
-   mod et plugin gardent la même. Rien ne compare ces numéros, ni le moteur, ni le launcher. Sur le serveur, l'ancien jar du
+   mod et plugin gardent la même, sauf quand seul le pont a changé : le jar client sort alors identique et ne se republie pas
+   (révision 3). Rien ne compare ces numéros, ni le moteur, ni le launcher. Sur le serveur, l'ancien jar du
    plugin doit partir : deux noms de fichier différents, un seul plugin ;
 4. met à jour `Touches.java`, `phrases.txt`, `accents.txt`, `reglages.txt` si des textes ou des réglages sont nouveaux, et
    `Tiers.java` (CombatPont) si un style, un coup ou un son a changé de nom ;

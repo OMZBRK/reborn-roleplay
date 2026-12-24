@@ -17,6 +17,9 @@
   bibliothèques dont la **réserve** les contient (§3.8) : archives d'un clan, quartier ANBU, réserve du palais. Le
   reste de l'apprentissage de clan (système « vraiment immersif ») est à concevoir. Senjutsu et « autres » restent
   hors des bibliothèques. Réglable : `parchemins.categories`, `parchemins.exclues`, `parchemins.secrets`.
+- **Avec les emplacements de techniques allumés** ([`EMPLACEMENTS_TECHNIQUES.md`](./EMPLACEMENTS_TECHNIQUES.md) §6), les
+  bibliothèques donnent les techniques de **nature du combat** à la place de celles d'avant (`parchemins.anciennes-techniques`).
+  Une technique apprise se pose ensuite dans la fiche. Éteints : rien ne change.
 - **Le parchemin est un vrai objet** : il se vole, s'échange, se brûle, se pose dans un coffre. Il est
   **unique** (pas de recopie) et non empilable.
 - **Deux sources** : les **événements RP** (le staff place des rouleaux dans des coffres, sur des tables) et les
@@ -280,6 +283,8 @@ lancer une **simulation** (moyenne sur 10 000 tirages). Ordre de grandeur sur 6 
   technique** (`perso:<uuid>`). Stockage : `parchemins-s.yml`.
 - Un S ne sort d'une bibliothèque que s'il reste un slot ; il le réserve à sa sortie.
 - `/parchemin slots <technique>` : voir qui occupe les slots.
+- Un rouleau S ne se détruit pas depuis la sacoche et ne se range pas dans une étagère d'Apprentissage. S'il disparaît
+  quand même (sac vidé par le staff…), sa place reste prise : `/parchemin slots <technique> liberer <détenteur>`.
 
 ## 6. À la mort RP (lot 4)
 

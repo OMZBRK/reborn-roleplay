@@ -16,10 +16,15 @@
 ## 0. Où en est-on — en une minute
 
 - **Cap : bilan du 15 janvier 2027, puis Alpha 1 à Konoha** (nouveau calendrier, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis).
-- 🟢 **Combat : conflits nettoyés (24/12)** — une action par touche (recharge sur V, voix sur F10, garde et parade réunies,
+- 🟢 **Emplacements de techniques (24/12)** — huit techniques par personnage (rangs D à S), posées dans la fiche hors combat, un
+  jeton et un délai pour en changer ; les techniques de nature du combat s'apprennent par parchemin ou professeur. Codé, essayé
+  avec le vrai client, **livré éteint** (`/emplacements systeme on`). `reborn-hud` 0.5.2, ShinobiCore, ShinobiAbilities et
+  RebornCombat r3 ensemble. ❓ Emplacements par rang, délai, rangs des plus fortes ([`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md) §8).
+  Côté développeurs du combat : une page, [`technique/AJOUTER_UNE_TECHNIQUE.md`](./technique/AJOUTER_UNE_TECHNIQUE.md).
+- ✅ **Combat : conflits nettoyés (24/12)** — une action par touche (recharge sur V, voix sur F10, garde et parade réunies,
   esquive et dash réunis) ; course de chakra et saut chakraïque avec un style ; la recharge du combat remplace la méditation,
   qui reste à part dans son menu. `reborn-hud` 0.5.1, `reborn-combat` 2.45.0-r2, RebornCombat 1.32.0-r2, ShinobiCore,
-  ShinobiAbilities, ShinobiCombat : **ensemble**, publié sur le dev le 24/12 (manifest 3.2.1). À essayer à deux ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §3 et §7).
+  ShinobiAbilities, ShinobiCombat : **ensemble**, publié sur le dev le 24/12 (manifest 3.2.1), « ça marche bien » le soir même ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §3).
 - 🟢 **Radio, trois défauts corrigés (24/12)** — clic droit pour mettre l'oreillette ; exclure un membre ne coupe plus un
   autre porteur du même numéro ; un exclu voit « aucune escouade » au lieu de « oreillette exclue ». ShinobiRadio seul, publié sur le dev le 24/12 (manifest 3.2.1), à
   essayer à deux ([`gameplay/RADIO.md`](./gameplay/RADIO.md) §3-§4).
@@ -226,7 +231,7 @@ lieux placés « à l'œil », à corriger en jeu (`/carte set`).
 | 9 | Launcher : bouton « Copier le lien » et/ou signature de code | Problème Norton chez des joueurs |
 | 10 | Afficher ou non les chiffres sur les tuiles de la fiche shinobi | Infobulles déjà sans chiffres |
 | 11 | Faction : reprendre **réputation par village, diplomatie, quotas de grades** (6 Jōnin, Sannin) ? | Benchmark §5 lot A3 |
-| 12 | **Règles de combat** faciles (parade avec réarmement, garde haute/basse, pression de garde, tenketsu, loadout) : Sprint 1 ou 2 ? | Benchmark §5 lot B |
+| 12 | ~~**Règles de combat** faciles (parade, garde, loadout)~~ : réglé par Reborn Combat et les emplacements de techniques (24/12) ; restent les tenketsu | Benchmark §5 lot B |
 | 13 | **Bureau des missions** tenu par les joueurs (modèle Solve), par le staff, ou les deux ? | Benchmark §5 lot C |
 | 14 | **Vol d'yeux** (extraction sur corps KO / cadavre validée par le staff, cécité, bandage, greffe) dans la beta ? | Benchmark §5 lot E1 |
 | 15 | **Greffe d'ADN** (marchand type Kabuto) : compatible avec les clans sur candidature ? | Benchmark §2.6 |

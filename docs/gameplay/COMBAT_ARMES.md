@@ -68,7 +68,7 @@ personnage, les techniques se paient avec son chakra, et perdre mène au KO de R
 | **Maj + Espace** | saut chakraïque : maintenir, viser, relâcher | pareil |
 | Espace en l'air | double saut du style | double saut de Reborn, s'il est appris |
 | **1 à 9** | lancer la technique de la barre | objet de la barre |
-| **F8** | placer les techniques sur la barre | rien, une phrase le dit |
+| **F8** | placer les techniques sur la barre ; [emplacements](./EMPLACEMENTS_TECHNIQUES.md) allumés : ouvre la fiche | rien, une phrase le dit ; emplacements allumés : ouvre la fiche |
 | **F9** | arbre de compétences | pareil |
 
 - **Tout se règle** dans Paramètres → Commandes → Combat. Une touche choisie par le joueur n'est jamais changée.
@@ -134,6 +134,9 @@ personnage, les techniques se paient avec son chakra, et perdre mène au KO de R
 ---
 
 ## 5. Les techniques
+
+> **Huit techniques choisies à l'avance** : codé, livré éteint ([`EMPLACEMENTS_TECHNIQUES.md`](./EMPLACEMENTS_TECHNIQUES.md)).
+> Allumé, seules les techniques connues et posées partent, sur les touches 1 à 8.
 
 Cinq natures, neuf techniques chacune, plus les techniques propres à certains styles. **Celles des natures partent de tous
 les styles** ; le Shikotsumyaku n'en a pas d'autres.
@@ -232,7 +235,7 @@ le fichier du serveur, la règle Kaguya s'applique quand même.
 
 | Sujet | Aujourd'hui | Question |
 |---|---|---|
-| Apprentissage | 6 styles sont ouverts à tous, le Shikotsumyaku au clan Kaguya ; les 45 techniques de nature à qui a l'affinité | les faire apprendre (parchemins, grade, professeur) ? |
+| Apprentissage | 6 styles sont ouverts à tous, le Shikotsumyaku au clan Kaguya ; les 45 techniques de nature à qui a l'affinité | codé : les [emplacements](./EMPLACEMENTS_TECHNIQUES.md) les font apprendre par parchemin ou professeur. Quand les allumer ? |
 | Endurance | les coups n'en coûtent pas ; KO plus rapide qu'avant à nombre de coups égal | freiner la cadence ? |
 | Coupe finale du katana | elle rendait toute la vie ; retiré | garder ainsi, ou rendre un peu de vie ? |
 | Grâce à terre | 1,5 s | assez long ? |

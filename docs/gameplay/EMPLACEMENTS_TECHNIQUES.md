@@ -1,0 +1,180 @@
+# Emplacements de techniques
+
+> **Fiche système, 24/12/2026.** Codé et essayé sur un serveur local avec le vrai client (§7), livré **éteint** :
+> `/emplacements systeme on` l'allume. `reborn-hud` 0.5.2, ShinobiCore, ShinobiAbilities et RebornCombat r3, **ensemble**.
+> Décision de départ : [`DECISIONS.md`](../pilotage/DECISIONS.md), 24/12, planche « Pour l'alpha ».
+> Voir aussi [`COMBAT_ARMES.md`](./COMBAT_ARMES.md) (le combat) et [`APPRENTISSAGE.md`](./APPRENTISSAGE.md) (les parchemins).
+
+---
+
+## 1. En une phrase
+
+**Un personnage se bat avec huit techniques, choisies à l'avance parmi celles qu'il connaît.** Il les pose hors combat ; en
+changer une demande un jeton et du temps.
+
+---
+
+## 2. Les règles
+
+| Règle | Valeur de départ | Réglage (`techniques.yml`) |
+|---|---|---|
+| Emplacements par personnage | 8 : **2 D, 2 C, 2 B, 1 A, 1 S** | `emplacements` |
+| Ce qu'on y pose | une technique **connue**, du **même rang** que l'emplacement | — |
+| Poser dans un emplacement vide | gratuit | — |
+| Changer une technique posée | **1 jeton**, contre une autre du même rang | — |
+| Délai entre deux changements | 7 jours | `changement.delai-jours` |
+| Jetons d'un personnage au départ | 1 | `changement.jetons-depart` |
+| Échanger deux touches | gratuit | — |
+| Vider un emplacement | impossible pour le joueur : vider puis reposer contournerait le jeton | — |
+
+- **Tout se règle hors combat** : ni combat en cours, ni style pris, ni duel, ni à terre. Une phrase dit pourquoi.
+- **Une technique ne prend qu'un emplacement.**
+- **Oubliée, retirée du jeu ou passée à un autre rang** : elle reste affichée, éteinte, et se remplace sans jeton ni délai.
+- **Technique de style refermée dans l'arbre** (points remis à zéro) : elle garde sa case, éteinte, et repart dès qu'on la
+  rouvre. La remplacer coûte le jeton et le délai : sinon remettre l'arbre à zéro offrirait un changement.
+- **Technique d'un autre style** : elle garde sa place, pâle, et ne part pas tant que le bon style n'est pas pris.
+- Le jeton et le délai appartiennent au **personnage**, pas au compte.
+- **Se déconnecter ne met pas fin au combat** : au retour, le verrou court toujours.
+- **Huit au plus.** Un serveur peut en régler moins ; les touches en trop ne font rien.
+
+### Connaître une technique
+
+| Technique | Comment |
+|---|---|
+| **De nature** (Katon, Suiton…) | parchemin, séances, professeur ([`APPRENTISSAGE.md`](./APPRENTISSAGE.md)) ou don du staff ; l'affinité reste exigée |
+| **D'un style** (Katana, Poings…) | arbre de compétences (F9) ; celles qui coûtent 0 point sont connues d'office |
+
+Les enchaînements au clic et à R ne demandent aucun emplacement : ce sont les coups du style, pas des techniques posées.
+
+### Les rangs
+
+Le rang d'une technique vient, dans l'ordre : du réglage `rangs`, sinon de sa place dans l'arbre du combat.
+
+| Place | Nature | Style |
+|---|---|---|
+| 1re ligne, ou 0 point | D | D |
+| 2e ligne, ou 1 point | C | C |
+| 3e ligne, ou 2 points | B | B |
+| 3 points | — | A |
+| 4 points et plus | — | S |
+
+Les plus fortes de chaque nature sont réglées à la main :
+
+| Nature | D | C | B | A | S |
+|---|---|---|---|---|---|
+| Katon | Souffle de feu, Fleurs du phénix, Traînée ardente | Boule de feu suprême, Couronne ardente, Cendres ardentes | Éruption | Pluie de météores | Astre ardent |
+| Raiton | Chaîne d'éclairs, Dards de foudre, Onde foudroyante | Percée foudroyante, Orbe foudroyant, Rayon foudroyant | Cage de foudre | Foudre céleste | Jugement du tonnerre |
+| Fūton | Lame de vent, Paume de vent, Lames croisées | Bourrasque, Souffle du vide, Danse des faux | Trombe | Shuriken du vide | Œil du cyclone |
+| Suiton | Mille aiguilles, Balles d'eau, Fouet d'eau | Ressac, Cloche des abysses, Canon d'eau | Muraille d'eau | Maelstrom | Grande cataracte |
+| Doton | Mâchoire de pierre, Éclats de roche, Rempart | Poing du colosse, Chute des stèles, Forêt de pics | Étau de la montagne | Fracture du monde | Astre de pierre |
+
+Il manque **une technique B et une A par nature** pour atteindre le barème de l'alpha (3 D, 3 C, 2 B, 2 A, 1 S).
+
+---
+
+## 3. En jeu
+
+- **Fiche (K), onglet Techniques**, ou **F8** (qui la referme aussi) : les huit emplacements sous le personnage, avec leur
+  touche et leur rang. Sur un petit écran, la rangée passe sous les panneaux.
+- Clic sur un emplacement : la liste de droite montre les techniques connues de ce rang. Clic sur l'une d'elles : posée.
+- Emplacement déjà pris : une confirmation annonce le jeton et la date du prochain changement.
+- Glisser un emplacement sur un autre échange leurs touches.
+- **En combat**, les touches **1 à 8** lancent les huit techniques, avec n'importe quel style. La 9e case disparaît.
+
+---
+
+## 4. Pour le staff
+
+Commande `/emplacements`, permission `shinobicore.emplacements.staff`.
+
+| Commande | Effet |
+|---|---|
+| `/emplacements systeme <on\|off>` | allumer ou éteindre pour tout le serveur ; éteint, la barre libre du combat revient |
+| `/emplacements voir <joueur>` | ses huit techniques, ses jetons, son délai |
+| `/emplacements apprendre <joueur> <technique\|nature\|tout>` | lui faire connaître une technique, une nature entière, ou tout |
+| `/emplacements oublier <joueur> <technique\|nature\|tout>` | l'inverse |
+| `/emplacements poser <joueur> <1-8> <technique\|vide>` | poser ou vider sans jeton ni délai |
+| `/emplacements jeton <joueur> <+n\|-n>` | donner ou reprendre des jetons |
+| `/emplacements delai <joueur>` | effacer son délai |
+| `/emplacements rang <technique> <D\|C\|B\|A\|S\|auto>` | changer le rang d'une technique |
+| `/emplacements liste [rang\|nature]` | les techniques du serveur et leur rang |
+| `/emplacements libre [joueur]` | **essais des développeurs** : ni emplacement ni apprentissage pour ce joueur, jusqu'à sa déconnexion |
+
+---
+
+## 5. Technique
+
+**Le serveur décide, le mod affiche.** Un mod modifié qui envoie une technique non posée est refusé.
+
+```
+RebornCombat ──catalogue()──► ShinobiCore : EmplacementsService ◄──► personnage (fichier du personnage)
+     │                               ▲        │
+     └──refusTechnique() avant ──────┘        └──► canal reborn:techniques ──► reborn-hud (barre, fiche)
+        chaque lancement
+```
+
+- **`CombatService`** : `catalogue` (le combat donne la liste vivante de ses techniques), `refusTechnique` (connue et posée ?),
+  `lancee` (la maîtrise monte).
+- **Le mod du combat n'est pas modifié** : `reborn-hud` impose la barre par ses mixins (`Techniques.barre`,
+  `Techniques.placer`). Si un nom change dans une livraison, la barre libre revient et le serveur refuse toujours.
+- **Une technique ajoutée par un développeur apparaît seule**, avec un rang déduit de sa place. Rien à déclarer ici.
+- **Parchemins** : toute technique de nature du combat entre d'elle-même au catalogue d'apprentissage.
+
+### Données du personnage
+
+| Clé | Contenu |
+|---|---|
+| `techniques-posees` | huit lignes `RANG` ou `RANG:identifiant`, dans l'ordre des touches |
+| `technique-changee-le` | date du dernier changement payé (ms) |
+| `jetons-technique` | nombre de jetons ; absent = `jetons-depart` |
+
+### Canal `reborn:techniques` (JSON UTF-8, `v` = 1, champs inconnus ignorés)
+
+| Sens | Message | Effet |
+|---|---|---|
+| S → C | `{"v":1,"t":"barre","actif":true,"cases":[{"r":"D","id":"katon_souffle"},{"r":"D"},…]}` | ce que lancent les touches ; à l'arrivée, au changement de personnage, après chaque changement |
+| S → C | `{"v":1,"t":"barre","actif":false}` | système éteint, joueur en essai libre, ou aucun moteur de combat : barre du combat d'origine |
+| S → C | `{"v":1,"t":"etat","cases":[…],"jetons":1,"prochain":0,"delai":7,"verrou":"…","techniques":[…]}` | l'écran ; `prochain` = ms avant le prochain changement permis ; `verrou` absent = on peut changer |
+| S → C | `{"v":1,"t":"avis","ok":true,"texte":"…"}` | réponse à une demande |
+| C → S | `{"v":1,"a":"ouvrir"}` | demande l'`etat` |
+| C → S | `{"v":1,"a":"poser","c":2,"id":"katon_boule","jeton":false}` | `c` de 0 à 7 ; `jeton` = le joueur a confirmé la dépense |
+| C → S | `{"v":1,"a":"echanger","c":0,"d":4}` | échange deux touches |
+
+Une entrée de `cases` : `r` (rang), `id` (absent = vide), `nom`, `perdu` (`true` = oubliée, retirée ou d'un autre rang : remplacement
+gratuit). Une entrée de `techniques` (seulement celles que le personnage connaît) : `id`, `nom`, `r`, `nature`, `style`, `desc`.
+
+---
+
+## 6. Avec les parchemins
+
+| Système | Ce qui sort des bibliothèques et des rouleaux au hasard |
+|---|---|
+| **Éteint** | rien ne change : les techniques d'avant ; celles du combat se lancent sans être apprises |
+| **Allumé** | les techniques de **nature** du combat ; celles d'avant seulement si `parchemins.anciennes-techniques: true` |
+
+- Le staff donne toujours le rouleau qu'il veut : `/parchemin donner <joueur> <technique>`.
+- Une technique du combat demande ses séances : l'épreuve rapide de l'étagère la refuse.
+- Allumer ou éteindre refait le tirage des étagères.
+
+---
+
+## 7. Vérifié
+
+**Le 24/12, serveur Purpur 26.3 local et vrai client, un joueur.** Poser les huit, remplacer avec jeton puis refus sous délai,
+échanger, lancer (chakra et recharge), technique d'un autre style, technique oubliée puis remplacement gratuit, essai libre,
+rang changé en direct, `/combat reload`, `/sa reload`, parchemin lu et séance commencée, redémarrage du serveur, système éteint
+puis rallumé, pose par le staff, étagères avec et sans le plugin du combat, rouleau de rang S indestructible et place rendue.
+
+**Pas encore essayé : à deux joueurs.** Verrou en plein combat, à terre, et déconnexion pendant un affrontement.
+
+---
+
+## 8. À trancher
+
+| Sujet | Aujourd'hui | Question |
+|---|---|---|
+| Emplacements par rang | 2 D, 2 C, 2 B, 1 A, 1 S | garder ? |
+| Délai | 7 jours | pour une alpha de deux semaines, plus court ? |
+| Jetons | 1 au départ, puis donnés par le staff | en vendre, en gagner ? |
+| Passifs de clan (rang C) | hors des huit emplacements | — |
+| Style de départ de chaque voie | pas commencé | à voir avec ceux qui font les styles |

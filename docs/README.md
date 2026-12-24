@@ -28,6 +28,7 @@
 |---|---|
 | [`gameplay/KO_ET_MORT_RP.md`](./gameplay/KO_ET_MORT_RP.md) | KO, ATA, soins, zones d'entraînement, menu des corps, mise à mort RP, exécutions, scène de mort |
 | [`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) | **en ligne depuis le 24/12** : le nouveau combat (7 styles ; 3 seulement ouverts dans la version de secours « sans-tiers » ; garde, parade, esquive, techniques de nature, arbre), commandes du staff, essais, points à trancher |
+| [`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md) | Huit techniques par personnage, rangs D à S, jeton de changement et délai — codé le 24/12, livré éteint |
 | [`gameplay/APPRENTISSAGE.md`](./gameplay/APPRENTISSAGE.md) | Parchemins, bibliothèques à tirage, séances, concentration du chakra, slots du rang S |
 | [`gameplay/MUDRAS.md`](./gameplay/MUDRAS.md) | Mudras au clavier (barre des douze signes), portes scellées, apprentissage guidé — codé le 14/11, livré éteint |
 | [`gameplay/STATS_ET_PROGRESSION.md`](./gameplay/STATS_ET_PROGRESSION.md) | 6 stats, XP invisible, grades, points de Mérite |
@@ -64,6 +65,7 @@
 | [`technique/MIGRATION_26.2.md`](./technique/MIGRATION_26.2.md) | Version précédente : versions, API 26.2, recette de build |
 | [`technique/MIGRATION_26.3.md`](./technique/MIGRATION_26.3.md) | **en ligne depuis le 24/12** : passage en 26.3 (SDL3, renderpearl, shaders), versions, ordre de bascule |
 | [`technique/INTEGRATION_COMBAT.md`](./technique/INTEGRATION_COMBAT.md) | **en ligne depuis le 24/12** : brancher le système de combat sur ShinobiCore (`CombatService`), noms, défauts à corriger, livrer une version |
+| [`technique/AJOUTER_UNE_TECHNIQUE.md`](./technique/AJOUTER_UNE_TECHNIQUE.md) | Une page pour ceux qui font les techniques du combat : où elles vont, rang, essai libre |
 | [`technique/SPEC_STATS_SERVICE.md`](./technique/SPEC_STATS_SERVICE.md) | Spécification du `StatsService` |
 | [`technique/ETATS_JOUEUR.md`](./technique/ETATS_JOUEUR.md) | **Conception (non codée)** des états du joueur : inventaire du code et des clans, couches, modificateurs, matrice, « contourne X », migration |
 | [`technique/AUDIT_TECHNIQUES_ET_CREATOR.md`](./technique/AUDIT_TECHNIQUES_ET_CREATOR.md) | Système de techniques et Technique Creator |
