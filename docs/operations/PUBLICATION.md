@@ -57,6 +57,7 @@ $env:JAVA_HOME = "C:\Users\omarb\dev-cache\jdk-25.0.4.1+1"
 .\scripts\publish-mod-manifest.ps1 -Version 0.4.170              # reborn-hud
 .\scripts\publish-mod-manifest.ps1 -Mod mod-ost -Version 0.2.5   # autre mod
 .\scripts\publish-mod-manifest.ps1 -Version 0.4.170 -DryRun      # s'arrête après signature
+.\scripts\publier-jars-manifest.ps1 -Jars a.jar,b.jar -Notes "..." -Apercu   # plusieurs mods ensemble, ou reborn-combat
 ```
 
 Le script fait tout le parcours : vérifie `mod_version`, build propre (`clean build -x test`), contrôle du poids,

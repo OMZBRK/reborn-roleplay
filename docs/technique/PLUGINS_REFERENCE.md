@@ -2156,7 +2156,7 @@ voisins reçoivent la nouvelle face dès l'accord, avant que le marcheur bouge (
 du corps) ; avec beaucoup de latence, des coins enchaînés peuvent être jugés depuis une position en retard et refusés (le
 joueur reste au bord) ; au sommet, le serveur rend la gravité pendant que le mod finit sa sortie sur 6 ticks : des paquets
 refusés pour écart de position sont à surveiller dans le bilan ; plafonds absents. C1b : des PV retirés sans dégât d'entité
-(`setHealth`) ne font pas lâcher ; avec `course-exigee: false`, le verrou de 30 s de la course après un coup n'empêche plus de se
+(`setHealth`) ne font pas lâcher ; avec `course-exigee: false`, le verrou de la course après un coup (30 s, 5 s avec un style pris) n'empêche plus de se
 raccrocher ; un client modifié qui se raccroche toutes les 4 ticks échappe à la mesure de vitesse, mais paie son chakra.
 
 **Vérifié** : C0 et C1a en jeu sur le dev (24/11 et 27/11). C1b et bond : tests unitaires et lecture du code côté plugin,

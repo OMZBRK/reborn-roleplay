@@ -29,6 +29,34 @@
 
 ---
 
+## 0 bis. Nouveau calendrier (24/12/2026)
+
+> Remplace la sortie du 31 décembre 2026 et les totaux de techniques des §3.1 et §3.2.
+
+| Quand | Quoi |
+|---|---|
+| **15 janvier 2027** | **Bilan.** Oui : Discord du serveur et début de la communication. Non : nouvelle date |
+| **1er trimestre** | **Alpha 1**, 2 semaines : Konoha et le Pays du Feu, on teste les **systèmes**. Puis **Alpha 2**, 2 semaines : Kiri et le Pays de l'Eau, on teste le **RP** |
+| **2e trimestre** | **Bêta** : guerre des clans, 3 semaines à 1 mois, personnages définitifs, un serveur par village et une frontière entre les deux |
+| **Été** | **Version 1** : Konoha, Kiri, Amé et leurs frontières |
+
+**Techniques visées** (planche « Pour l'alpha ») :
+
+| Famille | D | C | B | A | S | Total |
+|---|---|---|---|---|---|---|
+| Une nature (× 5) | 3 | 3 | 2 | 2 | 1 | 11 (55 en tout) |
+| Taï, ken (chacun) | 2 | 2 | 1 | 1 | 1 | 7 |
+| Un clan | — | 1 (passif) | 1 | 1 | 1 | 4 |
+| Une lignée | — | 1 (passif) | 1 | 1 | 1 | 4 |
+
+**8 emplacements** par personnage, fixes en combat. Changer une technique : un jeton, contre une autre du même rang, sous délai.
+**À fixer** : combien d'emplacements par rang, et le délai (en semaines).
+
+**Déjà en jeu** : le nouveau combat a **9 techniques par nature, 45 en tout**, classées en trois paliers (genin, chūnin,
+jōnin) et sans lien avec l'apprentissage. Restent à faire : les rangs D à S, les emplacements, le jeton, l'apprentissage.
+
+---
+
 ## 1. Objectif
 
 Livrer un **gameplay loop complet et jouable** :

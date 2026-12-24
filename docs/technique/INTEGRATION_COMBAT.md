@@ -5,6 +5,7 @@
 > [`tools/combat-adapter`](../../tools/combat-adapter/README.md).
 >
 > Versions reçues : plugin **1.32.0**, mod client **2.45.0** (avant : 1.29.0 et 2.42.0). Ce qui change : §4.3.
+> Prochains jars à publier : **révision 2** (`1.32.0-r2` et `2.45.0+r2`, §6).
 
 **En une phrase :** le moteur de combat garde ses coups, ses animations et ses effets ; tout ce qui touche au personnage
 (chakra, stats, KO, droit d'agir) passe par une seule porte de ShinobiCore, `CombatService`.
@@ -14,9 +15,9 @@
 ## 1. Ce qui est en place
 
 ```
-jars du développeur ──► tools/combat-adapter ──► reborn-combat-<v>.jar          (mod client)
-                        noms, textes, correctifs    reborn-combat-plugin-<v>.jar  (plugin RebornCombat)
-                        + pont CombatPont             reborn-combat-<v>-sans-tiers.jar  (option --sans-tiers, §7)
+jars du développeur ──► tools/combat-adapter ──► reborn-combat-<v>-r<n>.jar          (mod client)
+                        noms, textes, correctifs    reborn-combat-plugin-<v>-r<n>.jar  (plugin RebornCombat)
+                        + pont CombatPont             reborn-combat-<v>-r<n>-sans-tiers.jar  (option --sans-tiers, §7)
                                                               │
                                                               ▼
                                             ShinobiCore : CombatService (chakra, stats, KO, états, clan)
@@ -58,8 +59,9 @@ Le mod client et le plugin se publient **toujours ensemble** : ils partagent un 
 
 ## 3. L'API à appeler
 
-`CombatService.get()` renvoie `null` si ShinobiCore est absent : dans ce cas, pas de combat. Tout s'appelle depuis le
-thread principal.
+`CombatService.get()` renvoie `null` si ShinobiCore est absent : dans ce cas, pas de combat. Le pont ferme aussi le combat,
+avec le même message au démarrage, si ShinobiCore est trop ancien pour avoir `regenerer`, `garde` et `geste`. Tout s'appelle
+depuis le thread principal.
 
 | Moment | Appel |
 |---|---|
@@ -68,7 +70,9 @@ thread principal.
 | Technique de nature | `refusNature(joueur, "katon")` |
 | Payer une technique | `payer(joueur, coûtDeBase)` : débite tout ou rien |
 | Afficher la jauge | `chakra`, `chakraMax`, `cout` |
-| Touche de recharge tenue ou relâchée | `recharger(joueur, true/false)`. Le moteur n'ajoute **jamais** de chakra |
+| À chaque tick, touche de recharge tenue | `regenerer(joueur, secondes)`. Le moteur n'ajoute **jamais** de chakra |
+| Garde levée ou baissée | `garde(joueur, true/false)` |
+| Style pris ou rangé, geste commencé ou fini | `geste(joueur, enStyle, enGeste)` : le reste de Reborn laisse alors ses touches et ses sauts |
 | **Tout dégât** | `porter(Coup.mains / arme / technique, infliger)` |
 | Recul, étourdi, attraction | seulement si `peutViser(attaquant, cible)`, et si le coup `porte()` pour la mêlée |
 | Étourdir un joueur | `etourdir(joueur, ms)`, puis `finEtourdi(joueur)` si c'est levé avant |
@@ -89,6 +93,11 @@ if (!reborn.payer(joueur, 5000)) { afficher(joueur, "Pas assez de chakra."); ret
 Issue issue = reborn.porter(Coup.technique(joueur, cible, base, "katon_boule", "katon"));
 if (issue.porte()) reculer(cible);
 ```
+
+**La recharge est refusée** (`Action.RECHARGE`) pendant ce qui se paie en chakra ou se tient : course de chakra, incantation
+d'une technique de Reborn et 0,6 s après son départ (sans message), méditation, paume de soin, prise à la gorge, exécution,
+portage, fouille, sceau de contention (une phrase courte). La règle est dans le code de ShinobiCore, pas dans `etats.yml` : elle
+vaut aussi sur un serveur qui garde son ancien fichier.
 
 **Quatre règles :**
 
@@ -116,9 +125,11 @@ par le développeur ». Si le code a changé sans que le défaut soit clairement
 | Client, `Rapport.envoyer` | envoie liste des mods et lignes de journal sans accord | coupé par défaut (`-Dreborn.combat.rapport=true` pour l'autoriser), ou demander au joueur |
 | Client, `EfSource` | télécharge des jars et fouille le dossier Téléchargements si les données manquent | à supprimer |
 | Client, touche de recharge | envoyée dans un seul style | dans tous les styles. **Corrigé par le développeur en 2.45** |
-| Client, touches | 8 sur 11 déjà prises par `reborn-hud` | C garde, G esquive, X recharge, R coup lourd, L mode combat, F8 techniques, F9 arbre, les autres sans touche |
+| Client, touches | 8 sur 11 déjà prises par `reborn-hud` | C garde, G esquive, V recharge, R coup lourd, L mode combat, F8 techniques, F9 arbre, les autres sans touche |
 | Client, phrases « touche L » (`MurasamaClient`, `EcranVue`) | la touche est écrite en dur | celle que le joueur a réglée (`Disponibles.touche`) |
 | Plugin, `Combat.onDamage` | priorité `HIGH`, comme le KO | `NORMAL` |
+| Plugin, `Combat.onDamage` | un style pris annule aussi les techniques de Reborn (même cause de dégâts qu'un clic) | n'annuler que le vrai clic (`CastAttribution.isGenuineMelee`) |
+| Plugin, `Envol.saut` | retomber de son propre double saut blesse | sa hauteur (4 blocs) comptée en moins dans la chute |
 | Plugin, `Combat.onDamage` | courir bloque gratuitement tout coup de face, techniques comprises | règle retirée |
 | Plugin, `Weapon.createTanto` | le Tantō porte le marqueur des Chaînes : ses coups sont injouables | son propre marqueur. **Corrigé par le développeur en 1.32** |
 | Plugin, `Os.GEANTS` | la place de l'os géant reste en mémoire si le joueur part pendant le geste | l'oublier dans `Combat.cleanup` |
@@ -157,7 +168,7 @@ par le développeur ». Si le code a changé sans que le défaut soit clairement
 | **7e style, Shikotsumyaku** : 18 coups, 20 animations `os_*`, 6 familles de sons `os.*`, 1 modèle, 3 effets (salve, phalanges, os géant) | coups d'**arme** (stat Kenjutsu), réservés au clan Kaguya (`styles-reserves`, §5) |
 | `Os.cibles` cherche ses cibles, blesse, étourdit et pousse sans passer par `Combat.doHits` | greffé comme un coup de mêlée |
 | Les 45 techniques de nature partent de **tous les styles** | un seul paiement, affinité toujours exigée |
-| Recharge dans tous les styles, côté mod et côté plugin | X ouvre notre méditation ; la leur ne démarre jamais |
+| Recharge dans tous les styles, côté mod et côté plugin | V, avec ou sans style ; leur geste, la quantité vient de `CombatService.regenerer`. Le serveur vérifie l'immobilité : le chakra remonte une fois le joueur posé, plus de 0,4 bloc d'écart arrête tout, et deux départs sont espacés de 0,5 s (`pont/Place`). Touche encore tenue, elle repart seule |
 | `Styles.NB` et `Weapon.NB` passent de 7 à 8 | roue et arbre suivent le nombre de styles, sans valeur écrite en dur |
 | Marqueur du Tantō | contrôlé, plus rien à corriger |
 
@@ -202,10 +213,14 @@ Dans ShinobiCore (`config.yml`, bloc `combat:`) :
 | `nature-exige-affinite` | `true` | une technique de nature exige l'affinité du personnage |
 | `technique-facteur` | `2.0` | les techniques gardent leur force d'origine malgré `degats-base` divisé par deux |
 | `technique-lettre-chakra` | `A` | poids de la stat Chakra |
-| `recharge-tenue` | `true` | la touche de recharge ouvre la méditation |
+| `recharge-par-seconde` | `0.38` | part de la réserve rendue par seconde, touche de recharge tenue |
 | `creatif` | `false` | frapper en créatif (essais) |
 
 Et : `ko.a-terre-grace-ms: 1500` (ShinobiCore), `m1.mode: mur | partout | aucun` (ShinobiCombat).
+
+Course de chakra coupée par un coup (ShinobiAbilities, `mobility.naruto-run`) : `interrupt-lockout-ms: 30000` avant de
+repartir, `interrupt-lockout-style-ms: 5000` avec un style pris. C'est le style au moment de repartir qui compte. Clé absente du
+fichier d'un serveur : 5 s.
 
 **Dégâts d'un coup** = `degats-base` × force du coup × stat (Taïjutsu à mains nues, Kenjutsu armé : +8 % par point
 effectif). **D'une technique** = la même base × 2 × (+10 % par point effectif de Chakra), puis critique et roue des natures.
@@ -227,12 +242,16 @@ les Jambes. Le nombre de coups est celui d'avant, mais le KO vient plus vite : r
 
 1. range les jars **hors du dépôt**, qui est public : ni jar, ni ressource extraite, ni code décompilé dedans ;
 2. lance l'outil ([mode d'emploi](../../tools/combat-adapter/README.md)) et lit les `!!` et les `XX` ;
-3. met à jour `Touches.java`, `phrases.txt`, `accents.txt`, `reglages.txt` si des textes ou des réglages sont nouveaux, et
+3. **règle la révision** (`Noms.REVISION` de l'outil), ajoutée au numéro du développeur : `2.45.0+r2` dans le mod, `1.32.0-r2`
+   dans le plugin, `-r2` dans les noms de fichiers. À monter dès que des jars déjà publiés changent sans nouvelle livraison ;
+   mod et plugin gardent la même. Rien ne compare ces numéros, ni le moteur, ni le launcher. Sur le serveur, l'ancien jar du
+   plugin doit partir : deux noms de fichier différents, un seul plugin ;
+4. met à jour `Touches.java`, `phrases.txt`, `accents.txt`, `reglages.txt` si des textes ou des réglages sont nouveaux, et
    `Tiers.java` (CombatPont) si un style, un coup ou un son a changé de nom ;
    **style nouveau** : l'outil le signale (`!!`) et le ferme dans le jar sans tiers. L'ajouter dans `Style.java`, vérifier
    d'où viennent ses fichiers, puis l'ouvrir ou non dans `styles.txt` (§7.1) ;
-4. démarre un serveur local et vérifie dans le journal : `Relié à ShinobiCore`, `matrice chargée : 40 lignes` ;
-5. rejoue la liste d'essais de [`COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §7.
+5. démarre un serveur local et vérifie dans le journal : `Relié à ShinobiCore`, `matrice chargée : 40 lignes` ;
+6. rejoue la liste d'essais de [`COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §7.
 
 **Un point d'accroche a disparu (`XX`)** : le code du moteur a changé de forme. Rien n'est écrit. Il faut adapter
 `TissagePont.java`, ou mieux, faire appeler `CombatService` par les sources.
@@ -250,7 +269,7 @@ solution de repli. Les notes de travail sur ces ressources ne sont pas dans le d
 
 ### 7.1 Les deux jars client
 
-| | `reborn-combat-<v>.jar` | `reborn-combat-<v>-sans-tiers.jar` |
+| | `reborn-combat-<v>-r<n>.jar` | `reborn-combat-<v>-r<n>-sans-tiers.jar` |
 |---|---|---|
 | Sert à | la version à publier (décision du 23/12) | solution de repli |
 | Archives Epic Fight et Nightfall | embarquées | absentes |
@@ -440,7 +459,7 @@ l'outil.
 | Étourdi pendant les trois gestes ; KO pendant l'os géant | le geste s'arrête, rien ne part ; mémoire vide après le départ du joueur |
 | Clan : autre clan, sans clan, Kaguya, changement de clan, staff, liste vide, réglage absent, jar complet | conforme au §5 |
 | 5 techniques, une par nature, en Poings, Jambes et os | refusées sans affinité ; payées une seule fois au prix de ShinobiCore |
-| X en Poings, Jambes et os | notre méditation s'ouvre, leur recharge jamais |
+| X en Poings, Jambes et os (avant le 24/12, la recharge est depuis sur V) | notre méditation s'ouvre, leur recharge jamais |
 | Pas assez de chakra | un seul message |
 
 | Contre-vérification du 23/12 (banc à part) | Résultat |

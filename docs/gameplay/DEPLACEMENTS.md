@@ -547,7 +547,7 @@ et plafonnait à 33 blocs de haut.
 - **Combat au mur** (22/12) : on y frappe (M1, combo, arme) et on y **garde** (immobile, sans tomber). Un M1 reçu **ne fait
   plus tomber** et ne pousse plus ; le **coup final** du combo, une parade réussie ou une garde brisée étourdissent, et là on
   tombe (le coup final éjecte hors de la paroi). Le mod aide un peu la visée quand un corps couché est à portée et presque
-  dans le viseur (30°). `coup-fait-tomber: true` rend l'ancienne règle. Tout dégât coupe déjà la course de chakra pour 30 s : après un coup
+  dans le viseur (30°). `coup-fait-tomber: true` rend l'ancienne règle. Tout dégât coupe déjà la course de chakra pour 30 s (5 s avec un style de combat pris, 24/12) : après un coup
   reçu en course, pas de retour au mur avant ce délai.
 - **Sans message du mur** : KO, mort, téléportation, changement de monde, de personnage ou de mode de jeu.
 - **Trop vite** : trois mesures de suite au-delà de la vitesse permise (marge de 30 %) font lâcher, refusent l'accroche

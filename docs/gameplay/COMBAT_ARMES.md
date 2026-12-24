@@ -61,19 +61,32 @@ personnage, les techniques se paient avec son chakra, et perdre mène au KO de R
 | Clic gauche | enchaîner les coups | rien sur un joueur, une phrase rappelle L |
 | **R** | coup lourd ; maintenir pour le charger | rien |
 | **C** | garde ; juste avant l'impact : parade | rien, sauf au mur (parade de Reborn) |
-| Clic droit | garde aussi | utiliser |
+| Clic droit | garde aussi | utiliser ; au mur, parade si Garde n'a pas de touche |
 | **G** + direction | esquive ; clic gauche aussitôt après : contre | dash de Reborn |
-| **X** | maintenir : recharger son chakra (méditation) | course de chakra |
+| **V** | maintenir : recharger son chakra, pleine en moins de 3 s | pareil |
+| **X** | course de chakra | pareil |
+| **Maj + Espace** | saut chakraïque : maintenir, viser, relâcher | pareil |
+| Espace en l'air | double saut du style | double saut de Reborn, s'il est appris |
 | **1 à 9** | lancer la technique de la barre | objet de la barre |
 | **F8** | placer les techniques sur la barre | rien, une phrase le dit |
 | **F9** | arbre de compétences | pareil |
 
 - **Tout se règle** dans Paramètres → Commandes → Combat. Une touche choisie par le joueur n'est jamais changée.
-- **C, G, X et R servent deux fois**, mais une seule action part : celle du style s'il est pris, sinon celle de Reborn.
+- **Une touche, une action.** Garde et parade n'ont qu'une ligne dans les réglages, esquive et dash aussi.
+- **C ou G sert déjà à autre chose** (s'accroupir sur C, par exemple) : l'autre action la garde, Garde ou Esquive reste sans
+  touche. Une touche que le joueur a lui-même donnée à Garde ou Esquive reste, même en double : une phrase le lui dit. Le clic droit garde toujours, au mur aussi. Une phrase le dit une fois : « C te sert à t'accroupir — garde au clic droit ».
+- **Une touche du combat sans rien, ou en double**, est signalée une fois en jeu : « Recharger n'a pas de touche — choisis-la
+  dans Paramètres, Commandes ».
+- **La course de chakra continue** quand on prend un style. Frapper, garder, lancer une technique, recharger ou charger un
+  saut l'arrête ; l'esquive, le double saut et relâcher une touche, non. Un coup reçu l'arrête aussi : 5 s avant de repartir
+  avec un style, 30 s sans.
+- **Recharger** se fait immobile ; le coup d'un adversaire coupe la recharge 0,6 s, puis elle repart si V est encore tenue. Charger
+  un saut l'arrête. La méditation (`/meditation`, menu) reste à part, lente.
+- **Style pris** : lâcher un objet, dégainer, échanger les mains, la molette et le choix d'un sort sont coupés.
 - **Fourreau ou rugissement** (Katana et Griffes) n'a pas de touche au départ : à choisir dans les réglages.
 - **Cachées**, car elles doublent Reborn : réglages de vue, changement d'épaule, coupe libre à la souris.
 
-**Toutes les autres touches** (clavier AZERTY, valeurs de départ relevées en jeu, aucune collision) :
+**Toutes les autres touches** (clavier AZERTY, valeurs de départ) :
 
 | Touche | Action | Touche | Action |
 |---|---|---|---|
@@ -86,7 +99,7 @@ personnage, les techniques se paient avec son chakra, et perdre mène au KO de R
 | J | faction | M | carte |
 | T | tchat | ! | commande |
 | B | radio | H | portée de la voix |
-| I | couper le micro | V | réglages de la voix |
+| I | couper le micro | F10 | réglages de la voix |
 | ; | animations | P | mode photo |
 | Alt gauche | regard libre | F5 | vue |
 | F1 | cinéma | F2 | capture |
@@ -195,7 +208,7 @@ le fichier du serveur, la règle Kaguya s'applique quand même.
 1. Prendre chaque style avec L, faire un combo complet, puis un coup lourd chargé.
 2. Se protéger avec C : garder, parer, esquiver avec G. Aucun coup arrêté ne doit blesser.
 3. Lancer une technique de sa nature, puis d'une autre : la seconde est refusée.
-4. Vider son chakra, puis maintenir X plus de 5 s : la jauge remonte ; relâcher relève.
+4. Vider son chakra, puis maintenir V, avec puis sans style : la jauge remonte en moins de 3 s ; relâcher arrête.
 5. Mettre l'autre KO avec une rafale : il reste à terre 1,5 s, puis un coup le rend inconscient.
 6. À terre, essayer L, C et une technique : rien ne part, une phrase s'affiche.
 7. Faire un duel avec un troisième joueur collé à l'adversaire : il ne prend rien.
@@ -208,7 +221,7 @@ le fichier du serveur, la règle Kaguya s'applique quand même.
 14. Avec un personnage Kaguya **sans** la permission staff : maintenir L, prendre Shikotsumyaku, faire les six temps, puis R
     après 2, 4 et 6 clics, puis R maintenu.
 15. Avec un personnage d'un autre clan : le Shikotsumyaku n'est pas dans la roue.
-16. En Shikotsumyaku, lancer une technique de sa nature : le chakra baisse une fois. Maintenir X : la méditation s'ouvre.
+16. En Shikotsumyaku, lancer une technique de sa nature : le chakra baisse une fois. Maintenir V : il remonte.
 17. Frapper un corps inconscient avec un os géant et une technique : il ne bouge pas.
 18. En Shikotsumyaku : ranger le style, faire une émote, s'accrocher à un mur, porter quelqu'un, passer en première personne.
     Les os disparaissent aussitôt, sans rester en l'air. Pareil vu par l'autre joueur, et quand il se déconnecte.
@@ -224,7 +237,8 @@ le fichier du serveur, la règle Kaguya s'applique quand même.
 | Coupe finale du katana | elle rendait toute la vie ; retiré | garder ainsi, ou rendre un peu de vie ? |
 | Grâce à terre | 1,5 s | assez long ? |
 | Porter quelqu'un | on peut encore frapper et lancer une technique | l'interdire tant qu'on porte ? |
-| Recharger avec X | rien avant 5 s de méditation, et une phrase dans le tchat à chaque appui | rendre un peu de chakra dès 1 s, sans phrase ? |
+| Course coupée par un coup | on repart après 5 s avec un style, 30 s sans (réglé le 24/12) ; c'est le style au moment de repartir qui compte | garder ces deux durées ? |
+| Zoom (Zoomify) | sans touche : C est la garde | quelle touche lui donner ? |
 | Éclair plein écran du Black Flash | image inversée environ une demi-seconde, aussi pour les proches | l'adoucir pour les joueurs sensibles ? |
 | Combat sur les murs | anciens coups Reborn | attendre que le nouveau combat sache le faire ? |
 | Styles de lignée | seul le Shikotsumyaku est réservé, aux Kaguya | en réserver d'autres (Griffes…) ? demander aussi un niveau ou un professeur ? |

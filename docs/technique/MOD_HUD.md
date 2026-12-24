@@ -1,6 +1,6 @@
 # Le mod client `reborn-hud` — toute l'interface Reborn
 
-> **Référence technique, à jour au 2026-12-23** (`reborn-hud` **0.5.0**, première version 26.3,
+> **Référence technique, à jour au 2026-12-24** (`reborn-hud` **0.5.1** dans le dépôt ; 0.5.0, première version 26.3,
 > en ligne depuis le 24/12 ; la version en ligne est dans [`../ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md)). Le mod `minecraft/mod-hud` porte
 > **toute la couche UI** du serveur : menus, HUD en jeu, chat, écrans de jeu, effets visuels, et le banc de
 > captures. Les règles visuelles (DA) sont dans [`../design/DIRECTION_ARTISTIQUE.md`](../design/DIRECTION_ARTISTIQUE.md).
@@ -738,8 +738,8 @@ Le combat d'armes est un mod à part (`reborn-combat`), jamais une dépendance :
 
 | Moment | Commande | Se tait |
 |---|---|---|
-| Style pris | coups, garde, esquive, recharge et double saut du mod | nos M1, garde, dash, double saut, course |
-| Sans style | dash, course, double saut de Reborn | nos M1 et notre garde ; un clic sur un joueur rappelle L |
+| Style pris | coups, garde, esquive, recharge et double saut du mod ; course et saut chargé de Reborn | nos M1, garde, dash, double saut |
+| Sans style | dash, course, double saut de Reborn, recharge du mod | nos M1 et notre garde ; un clic sur un joueur rappelle L |
 | Au mur | nos M1 et notre garde | le style, rangé par le serveur puis rendu |
 | `gestesBloques()` : mur, saut chargé, concentration, menu, mudras, émote, narration, photo, à terre, douane | le système en cours | touches du mod, garde et charge relâchées |
 
@@ -761,6 +761,11 @@ Le combat d'armes est un mod à part (`reborn-combat`), jamais une dépendance :
   (douleur, ATA, menottes…) ; il est décidé sur le client, le serveur ne pourrait que taire son animation.
 - **Roue** (`mixin/armes/RoueArmesMixin`) : un nom long (« Shikotsumyaku ») s'écarte du carré du centre, et chaque nom a un
   voile léger. Les écrans du combat gardent l'échelle d'interface du joueur, baissée seulement s'ils débordent (`ui/MenuScale`).
+- **Course de chakra** (0.5.1) : seul un appui l'arrête, pas la garde ni le coup lourd relâchés (`ArmesLien.appui` lit le message
+  du mod) ; un bouton tenu au départ ne tourne plus le corps ; après un arrêt demandé ici, `NarutoRun` ignore 1 s le « active »
+  en retard du serveur, qui rallumait la course et coupait la recharge.
+- **Refus du saut chargé** (0.5.1) : `Anim.attacking` est vrai pendant tout clip du mod, pose de recharge comprise. Le refus se lit
+  donc avant ce test, sinon il ne se disait jamais avec un style. Il passe devant la ligne d'`ArmesHud`, écrite au même endroit.
 - **Taille de la fenêtre** : `ui/Fenetre` donne largeur et hauteur aux éléments du HUD, avec un repli sans client (tests).
 - **Mixins** : `reborn-hud.armes.mixins.json`, facultatif (`required: false`), cibles en `@Pseudo`, posé par `ArmesMixins`
   seulement si `reborn-combat` est chargé.
@@ -768,10 +773,14 @@ Le combat d'armes est un mod à part (`reborn-combat`), jamais une dépendance :
 ## 2. Touches
 
 **Reborn Combat (23/12)** : table complète dans [`../gameplay/COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §3. Minecraft 26.3 accepte
-plusieurs actions par touche, donc C, G, X et R sont **partagées** (`keybind/TouchesArmes`) : le contexte choisit, et
-`TouchesConflits` ne les signale pas. Au premier lancement avec le mod, une touche du combat encore sur son défaut suit la
-touche Reborn que le joueur a choisie pour le même geste ; une touche personnalisée n'est jamais changée
-(`RebornPrefs.touchesArmes`). F8 et F9 (techniques, arbre) viennent de l'adaptateur (`tools/combat-adapter`, `Touches.java`).
+plusieurs actions par touche : C (garde, parade), G (esquive, dash) et R sont **partagées** (`keybind/TouchesArmes`), avec une
+seule ligne dans les réglages. Depuis le 24/12, la recharge est sur V et les réglages de Plasmo Voice sur F10 ; les
+raccourcis d'Iris (R, K, I) et le zoom (C) restés d'origine sont déliés. Au premier lancement avec le mod, une touche du combat encore
+sur son défaut suit la touche Reborn que le joueur a choisie pour le même geste ; une touche personnalisée n'est jamais changée
+(`RebornPrefs.touchesArmes`). **Garde et Esquive cèdent** (0.5.1, `TouchesArmes.ceder`) : leur touche sert aussi à une action qui
+n'est ni Parer ni Dash (s'accroupir sur C), elles restent sans touche, et Parer ou Dash avec elles. Le clic droit garde alors,
+au mur aussi (`CombatInput.clicDroitPare`), et le rappel « Garde » le montre. `TouchesConflits.prevenir` dit une fois chaque
+touche en double ou sans touche, un avis toutes les 5 s, retenu dans `RebornPrefs.touchesDites`. F8 et F9 (techniques, arbre) viennent de l'adaptateur (`tools/combat-adapter`, `Touches.java`).
 
 **Lot 3 (05/11, 0.4.196)** : **Concentration = Y** (`HudKeybinds.CONCENTRATION`, sans effet avant le lot 4 ; `RappelsTouches.concentrationBranchee` à passer à vrai au lot 4), **Couper le micro = I**. Les touches de la voix sont **fusionnées avec Plasmo Voice** : `keybind/TouchesPlasmo` (sans classe Plasmo, chargé partout) et `voice/PlasmoTouches` (chargé par l'addon Plasmo) recopient Couper le micro, Couper le son, Appuyer pour parler et Parler à la radio dans les raccourcis de Plasmo et inversement — une seule liaison par action. **Migration 4** (`TouchesMigration`) : touches vanilla inutiles déliées et masquées (Progrès, Amis, spectateur, barres du créatif), micro Plasmo resté sur US-M en AZERTY corrigé, Y / I posées seulement si libres, échange Dégainer ↔ Concentration en QWERTZ. L'écran des touches (Paramètres › Commandes, `ControlsTab`) est rangé par catégories avec les conflits en vermillon (`TouchesConflits`). Rappels : seule la Concentration en temps normal, le reste en concentration, combat ou action ; en bas à droite, déplaçables (élément RAPPELS de l'éditeur).
 
@@ -794,7 +803,7 @@ le Poste de garde quand ils sont là) et dans Options → Commandes, catégorie 
 | **P** | Mode photo ; la **galerie** s'ouvre dedans (bouton « Galerie », ou G) | **G** | Dash de combat |
 | **C** | Parade (maintenir) | **Ctrl gauche** | Allures (touche de sprint de Minecraft) : tenir = trot, 2 appuis = sprint (le triple appui ne lance plus la course depuis le 16/10) ([`../gameplay/DEPLACEMENTS.md`](../gameplay/DEPLACEMENTS.md)) |
 | **X** | Course de chakra en bascule (15/10 au soir) : un appui la lance, un autre l'arrête ; seule commande de la course depuis le 16/10 | **U** | Mudras (14/11, §1 sexies) : ouvre ou referme la barre des douze signes, composés sur la rangée des chiffres ; sans effet tant que le serveur n'a pas allumé le système |
-| **N** | Menu OST (`mod-ost`) | **V** | Réglages de Plasmo Voice (touche de Plasmo Voice) |
+| **N** | Menu OST (`mod-ost`) | **V** | Recharge du chakra (maintenir) ; réglages de Plasmo Voice sur F10 |
 | **F7** | Poste de garde (staff) | Espace (à terre) / Entrée, Échap (mort) | Volonté (si apprise) / scène de mort |
 | **J** | Volet Faction (16/10) : ta section, ton village, les annonces ; la même touche le referme. Libre dans Minecraft et le modpack, même lettre en AZERTY / QWERTZ (aucune migration) | **Entrée / Retour** | Aussi : accepter / refuser une invitation dans une section (après la radio, avant le duel) |
 | **H** | Portée de la voix (31/10, §10) : fait tourner les portées de proximité du serveur Plasmo Voice, **un cran plus bas** à chaque appui (normale → chuchotée → criée → normale : chuchoter tient en un appui, baisser la voix ne passe plus par la plus grande portée), annoncée en bas à droite : depuis le lot 2, sur la ligne de rappel « Portée de la voix [H] », qui devient « Voix : chuchotée » 2,5 s avec une puce à la couleur de la portée (en notification si le rappel n'est pas affiché) ; le micro des vitals en prend la couleur (vert, jaune, rouge). À terre : refusée (chuchoter seulement) ; voix refusée par l'état (mort RP, cinématique…) : refusée avec la raison du serveur. Libre dans Minecraft 26.2 (seulement F3 + H, raccourci de débogage), dans Plasmo Voice (Alt gauche, M, V) et le modpack ; même lettre en AZERTY / QWERTZ | | |
