@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { useRef, type ReactNode } from "react";
+import { Mascotte } from "../Mascotte";
 
 export type SplashVariant = "rules" | "lore";
 
@@ -85,23 +86,7 @@ export function SplashHeader({ variant, title, subtitle, badgeLine1, badgeLine2,
         </motion.div>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, x: 30 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.8, delay: 0.5 }}
-        className="reborn-splash-mascot"
-      >
-        <div className="reborn-mascot-circle">
-          <span className="font-mono text-[10px] tracking-[0.05em] text-foreground-muted">
-            320 × 380
-          </span>
-        </div>
-        <div className="reborn-mascot-label font-mono text-[11px] uppercase tracking-[0.08em] text-foreground-muted">
-          Mascotte RP
-          <br />
-          placeholder
-        </div>
-      </motion.div>
+      <Mascotte pose={isLore ? "lore" : "reglement"} vedette className="reborn-splash-mascot" />
 
       <motion.button
         type="button"

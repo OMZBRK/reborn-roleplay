@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle,
   ArrowLeft,
   Bug,
   CheckCircle2,
@@ -40,6 +39,7 @@ import {
 } from "../lib/content";
 import { formatIpcError } from "../lib/errors";
 import { useBadgesStore } from "../stores/badges-store";
+import { Mascotte } from "../components/Mascotte";
 import {
   ChatThread,
   FOCUS_RING,
@@ -148,8 +148,9 @@ export function Tickets() {
   // mode.kind === "list" → master-detail
   const selectedId = mode.id;
   const listError = listFeed.sync.error;
+  const aucunTicket = !listFeed.loading && !listError && list.length === 0;
   return (
-    <div className="tk-shell">
+    <div className={`tk-shell${aucunTicket ? " is-vide" : ""}`}>
       <aside className="tk-sidebar">
         <div className="tk-sidebar-header">
           <button
@@ -160,14 +161,17 @@ export function Tickets() {
             <ArrowLeft size={15} />
             Tickets
           </button>
-          <button
-            type="button"
-            className={`tk-new-btn ${FOCUS_RING}`}
-            onClick={() => setMode({ kind: "create" })}
-          >
-            <Plus size={14} />
-            Nouveau ticket
-          </button>
+          {/* Liste vide : le bouton est déjà au centre, sous la mascotte. */}
+          {!aucunTicket && (
+            <button
+              type="button"
+              className={`tk-new-btn ${FOCUS_RING}`}
+              onClick={() => setMode({ kind: "create" })}
+            >
+              <Plus size={14} />
+              Nouveau ticket
+            </button>
+          )}
         </div>
 
         <div className="tk-list">
@@ -188,10 +192,10 @@ export function Tickets() {
               Chargement…
             </div>
           )}
-          {!listFeed.loading && list.length === 0 && !listError && (
+          {aucunTicket && (
             <div className="tk-list-empty">
               <MessageSquare size={28} className="mx-auto mb-3 opacity-40" />
-              Aucun ticket pour le moment.
+              Tes tickets s'afficheront ici.
               <br />
               Le staff répond sous 48h.
             </div>
@@ -220,7 +224,7 @@ export function Tickets() {
             onDeleted={() => handleDeleted(selectedId)}
           />
         ) : (
-          <EmptyPane onNew={() => setMode({ kind: "create" })} />
+          <EmptyPane aucunTicket={aucunTicket} onNew={() => setMode({ kind: "create" })} />
         )}
       </section>
     </div>
@@ -323,15 +327,25 @@ function TicketListItem({
 // Empty pane (rien sélectionné)
 // ──────────────────────────────────────────────────────────
 
-function EmptyPane({ onNew }: { onNew: () => void }) {
+function EmptyPane({ aucunTicket, onNew }: { aucunTicket: boolean; onNew: () => void }) {
   return (
     <div className="tk-pane-empty">
-      <div className="tk-pane-empty-icon">
-        <MessageSquare size={26} />
-      </div>
-      <h2 className="tk-pane-empty-title">Aucun ticket sélectionné</h2>
+      {/* La mascotte n'accueille que s'il n'y a vraiment aucun ticket : pendant
+          le chargement elle clignoterait avant la sélection du premier. */}
+      {aucunTicket ? (
+        <Mascotte pose="salut" taille={200} />
+      ) : (
+        <div className="tk-pane-empty-icon">
+          <MessageSquare size={26} />
+        </div>
+      )}
+      <h2 className="tk-pane-empty-title">
+        {aucunTicket ? "Aucun ticket pour l'instant" : "Aucun ticket sélectionné"}
+      </h2>
       <p className="text-sm text-foreground-subtle">
-        Choisis une conversation à gauche ou ouvre-en une nouvelle.
+        {aucunTicket
+          ? "Une question, un souci\u00a0? Ouvre un ticket, le staff te répond ici."
+          : "Choisis une conversation à gauche ou ouvre-en une nouvelle."}
       </p>
       <button type="button" className={`wl-btn-primary glow ${FOCUS_RING}`} onClick={onNew}>
         <Plus size={16} />
@@ -732,7 +746,7 @@ function ChatPane({
   if (!ticket) {
     return (
       <div className="tk-pane-empty" role="alert">
-        <AlertTriangle className="text-danger" />
+        <Mascotte pose="oups" taille={180} />
         <p className="max-w-md text-center text-sm text-danger">
           {feed.sync.error
             ? `Impossible d'ouvrir ce ticket. ${feed.sync.error}`

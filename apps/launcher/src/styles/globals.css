@@ -1067,12 +1067,102 @@ body,
 }
 
 /* ============================================================
+   Mascotte (components/Mascotte.tsx)
+   ============================================================ */
+
+/* Image carrée posée sur un halo de la couleur de la page (crimson partout,
+   vert / violet sur les pages vedettes) : son ombre au sol, noire, se perdrait
+   sur le fond sombre. Le côté est fixé avant le chargement, rien ne saute. Il
+   suit aussi la hauteur de la fenêtre, pour que le texte et les boutons
+   passent d'abord. */
+.reborn-mascotte {
+  --mascotte-halo: rgba(176, 28, 50, 0.34);
+  position: relative;
+  flex: none;
+  width: min(var(--mascotte-taille, 180px), 24vh);
+  aspect-ratio: 1;
+  pointer-events: none;
+  user-select: none;
+}
+.reborn-mascotte::before,
+.reborn-mascotte::after {
+  content: "";
+  position: absolute;
+  background: radial-gradient(closest-side, var(--mascotte-halo), transparent);
+}
+/* Lueur derrière elle… */
+.reborn-mascotte::before {
+  inset: -8%;
+}
+/* … et flaque de lumière sous ses pieds. */
+.reborn-mascotte::after {
+  inset: 84% 4% -2%;
+}
+.reborn-mascotte img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Ombre au sol à part : même cadre, entre le halo et l'image. */
+.reborn-mascotte .reborn-mascotte-ombre {
+  position: absolute;
+  inset: 0;
+}
+@media (max-height: 460px) {
+  .reborn-mascotte {
+    display: none;
+  }
+}
+
+/* Sections pas encore ouvertes (App.tsx, PlaceholderPage) : même composition
+   que Règlement et Lore, texte à gauche et mascotte à droite. Fenêtre étroite :
+   elle passe au-dessus du texte (wrap-reverse). */
+.reborn-bientot {
+  container: bientot / size;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-content: center;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 40px 48px 24px;
+}
+.reborn-bientot-texte {
+  width: 340px;
+  min-width: 0;
+}
+.reborn-bientot-titre {
+  margin: 14px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(40px, 17cqw, 64px);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--color-foreground);
+}
+.reborn-bientot-mascotte {
+  width: min(100cqw - 364px, 64cqh, 620px); /* 364 = texte + écart */
+}
+@container bientot (max-width: 600px) {
+  .reborn-bientot-texte {
+    width: 100%;
+    text-align: center;
+  }
+  .reborn-bientot-mascotte {
+    width: min(60cqw, 44cqh);
+  }
+}
+
+/* ============================================================
    Content pages — Règlement & Lore (3-niveaux : splash / grid / detail)
    ============================================================ */
 
 /* ---------- SPLASH (niveau 1) ---------- */
 
 .reborn-splash {
+  container: splash / size;
   position: relative;
   flex: 1;
   display: flex;
@@ -1145,7 +1235,11 @@ body,
   font-size: clamp(64px, 10vw, 140px);
   line-height: 0.86;
   letter-spacing: 0.02em;
-  margin: 0;
+  /* Le dégradé ne se peint que dans la boîte du titre, plus basse que ses
+     capitales accentuées (line-height 0.86) : sans cette marge, l'accent de
+     « RÈGLEMENT » disparaît. */
+  margin: -0.16em 0 0;
+  padding-top: 0.16em;
   background: linear-gradient(180deg, #ffffff 0%, #ffffff 55%, rgba(255, 255, 255, 0.65) 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -1202,40 +1296,23 @@ body,
   box-shadow: 0 0 24px rgba(139, 92, 246, 0.2);
 }
 
-/* Mascot placeholder (right side) */
+/* Mascotte (components/Mascotte.tsx) : debout au bas de l'écran, dans le vide
+   à droite du titre. Sa largeur est la plus petite de : la hauteur libre, la
+   place que laisse « RÈGLEMENT » (le titre le plus long), et la moitié droite
+   de l'écran, pour que le parchemin commence à droite du chevron, qui est au
+   milieu. Elle disparaît quand il n'y a plus la place. */
 .reborn-splash-mascot {
+  --mascotte-halo: color-mix(in srgb, var(--accent-color) 34%, transparent);
   position: absolute;
-  right: 4%;
+  right: clamp(0px, 5cqw - 40px, 80px);
   bottom: 0;
-  width: 240px;
-  height: 300px;
-  border-radius: 50% 50% 12px 12px / 60% 60% 12px 12px;
-  background: repeating-linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.04) 0 8px,
-    rgba(255, 255, 255, 0.02) 8px 16px
-  );
-  border: 1.5px dashed rgba(255, 255, 255, 0.1);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  padding-bottom: 28px;
   z-index: 1;
+  width: min(74cqh, 71cqw - 176px, 46cqw + 38px, 800px);
 }
-.reborn-mascot-circle {
-  width: 110px;
-  height: 110px;
-  border-radius: 50%;
-  border: 1.5px dashed rgba(255, 255, 255, 0.18);
-  display: grid;
-  place-items: center;
-  margin-bottom: 18px;
-}
-.reborn-mascot-label {
-  text-align: center;
-  max-width: 220px;
-  line-height: 1.5;
+@container splash (max-width: 560px) or (max-height: 420px) {
+  .reborn-splash-mascot {
+    display: none;
+  }
 }
 
 /* Scroll chevron */
@@ -3324,7 +3401,21 @@ body,
   gap: 14px;
   padding: 32px;
   text-align: center;
+  text-wrap: balance;
   color: var(--color-foreground-muted);
+}
+/* Aucun ticket, fenêtre étroite : la liste vide laisse la place au message,
+   sinon son seul bouton serait coupé. */
+@media (max-width: 800px) {
+  .tk-shell.is-vide {
+    flex-direction: column;
+  }
+  .tk-shell.is-vide .tk-sidebar {
+    width: 100%;
+  }
+  .tk-shell.is-vide .tk-list {
+    display: none;
+  }
 }
 .tk-pane-empty-icon {
   width: 64px;
@@ -4025,6 +4116,12 @@ select.tk-create-select {
   gap: 16px;
   margin-bottom: 24px;
 }
+/* Fenêtre étroite : les boutons passent sous le titre. */
+@media (max-width: 900px) {
+  .reborn-shots-head {
+    flex-wrap: wrap;
+  }
+}
 .reborn-shots-subhead {
   margin-top: 6px;
   display: flex;
@@ -4041,6 +4138,7 @@ select.tk-create-select {
 }
 .reborn-shots-head-btn {
   display: inline-flex;
+  flex: none; /* un message long à côté ne doit pas écraser le bouton */
   align-items: center;
   gap: 6px;
   height: 32px;
@@ -4165,6 +4263,7 @@ select.tk-create-select {
 /* Feedback éphémère (partage / suppression) dans le header. */
 .reborn-shots-flash {
   max-width: 440px;
+  overflow-wrap: anywhere; /* chemins de fichier sans espace */
   font-size: 11px;
   font-weight: 600;
   line-height: 1.4;
@@ -4358,20 +4457,6 @@ select.tk-create-select {
 }
 .reborn-feed-notice-close:hover {
   color: var(--color-foreground);
-}
-.reborn-feed-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 64px 0;
-  color: var(--color-foreground-muted);
-  text-align: center;
-}
-.reborn-feed-empty-sub {
-  font-size: var(--text-xs);
-  opacity: 0.7;
-  max-width: 360px;
 }
 
 /* ── Grande vue (lightbox) du feed ──────────────────────────────── */
@@ -4964,17 +5049,8 @@ select.tk-create-select {
   gap: 14px;
   padding: 60px 24px;
   text-align: center;
+  text-wrap: balance;
   margin-top: 16px;
-}
-.reborn-shots-empty-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-elevated);
-  color: var(--color-foreground-subtle);
 }
 .reborn-shots-empty-hint {
   display: inline-flex;
@@ -5730,17 +5806,6 @@ select.tk-create-select {
   align-items: center;
   gap: 14px;
   text-align: center;
-}
-.reborn-map-stub-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 72px;
-  height: 72px;
-  color: var(--color-accent);
-  background: var(--color-accent-soft);
-  border-radius: var(--radius-full);
-  box-shadow: 0 0 24px rgba(160, 24, 43, 0.2);
 }
 .reborn-map-stub-tag {
   font-size: var(--text-2xs);
@@ -6550,10 +6615,16 @@ select.tk-create-select {
 .reborn-route-error {
   display: flex;
   flex: 1;
+  flex-direction: column;
   height: 100%;
   align-items: center;
   justify-content: center;
   padding: 48px 32px;
+}
+/* Debout sur le bord de la fiche : ses pieds sont à 4 % du bas de l'image. */
+.reborn-route-error .reborn-mascotte {
+  z-index: 1;
+  margin-bottom: -10px;
 }
 .reborn-route-error-card {
   width: 100%;
@@ -6565,7 +6636,7 @@ select.tk-create-select {
   box-shadow: var(--shadow-lg);
 }
 .reborn-route-error-title {
-  margin: 12px 0 0;
+  margin: 0;
   font-family: var(--font-display);
   font-size: 26px;
   letter-spacing: 0.04em;

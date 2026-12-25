@@ -71,6 +71,12 @@ export function Screenshots() {
     [],
   );
 
+  // Captures affichées au moment d'une actualisation ratée (cf reload).
+  const nbCaptures = useRef(0);
+  useEffect(() => {
+    nbCaptures.current = records.length;
+  }, [records]);
+
   const reload = useCallback(async () => {
     setLoading(true);
     try {
@@ -78,10 +84,11 @@ export function Screenshots() {
       setRecords(items.map(toRecord));
       setLoadError(null);
     } catch (e) {
-      const msg = formatIpcError(e, "Impossible de lire le dossier des captures");
-      // Des captures déjà affichées restent visibles : simple message.
+      const msg = formatIpcError(e);
       setLoadError(msg);
-      toast(msg, true);
+      // Des captures déjà affichées restent visibles : simple message. Sans
+      // elles, l'erreur est au centre de la page, une seule fois.
+      if (nbCaptures.current > 0) toast(msg, true);
     } finally {
       setLoading(false);
     }

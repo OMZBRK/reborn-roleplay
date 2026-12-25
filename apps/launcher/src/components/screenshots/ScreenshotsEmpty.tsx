@@ -1,4 +1,5 @@
-import { AlertTriangle, Camera, FolderOpen, RefreshCw } from "lucide-react";
+import { FolderOpen, RefreshCw } from "lucide-react";
+import { Mascotte } from "../Mascotte";
 
 type Props = {
   /** fresh = dossier vide, no-match = filtres qui excluent tout, error = lecture impossible. */
@@ -21,13 +22,12 @@ export function ScreenshotsEmpty({ variant = "fresh", message, onReset, onRetry,
   if (variant === "error") {
     return (
       <div className="reborn-shots-empty" role="alert">
-        <div className="reborn-shots-empty-icon">
-          <AlertTriangle className="h-9 w-9" aria-hidden />
-        </div>
+        <Mascotte pose="oups" taille={180} />
         <div>
           <h2 className="font-display text-xl tracking-wide">Captures illisibles</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-[var(--color-foreground-subtle)]">
-            {message ?? "Le dossier des captures n'a pas pu être lu."}
+          {/* anywhere : le message cite le chemin du dossier, sans espace où couper. Guillemets collés à ce chemin. */}
+          <p className="mx-auto mt-2 max-w-lg text-sm text-[var(--color-foreground-subtle)] [overflow-wrap:anywhere]">
+            {message?.replace(/« /g, "«\u00a0").replace(/ ([»:])/g, "\u00a0$1") ?? "Le dossier des captures n'a pas pu être lu."}
           </p>
         </div>
         <div className="flex gap-2">
@@ -51,9 +51,7 @@ export function ScreenshotsEmpty({ variant = "fresh", message, onReset, onRetry,
   if (variant === "no-match") {
     return (
       <div className="reborn-shots-empty">
-        <div className="reborn-shots-empty-icon">
-          <Camera className="h-9 w-9" aria-hidden />
-        </div>
+        <Mascotte pose="salut" taille={180} />
         <div>
           <h2 className="font-display text-xl tracking-wide">Aucun résultat</h2>
           <p className="mt-2 text-sm text-[var(--color-foreground-subtle)]">
@@ -71,9 +69,7 @@ export function ScreenshotsEmpty({ variant = "fresh", message, onReset, onRetry,
 
   return (
     <div className="reborn-shots-empty">
-      <div className="reborn-shots-empty-icon">
-        <Camera className="h-9 w-9" aria-hidden />
-      </div>
+      <Mascotte pose="salut" taille={180} />
       <div>
         <h2 className="font-display text-xl tracking-wide">Aucune capture pour le moment</h2>
         <p className="mt-2 text-sm text-[var(--color-foreground-subtle)]">

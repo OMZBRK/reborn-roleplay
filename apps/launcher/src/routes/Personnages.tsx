@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { AlertTriangle, CloudOff, FileText, Info, Play, RefreshCw, UsersRound } from "lucide-react";
+import { AlertTriangle, FileText, Info, Play, RefreshCw, UsersRound } from "lucide-react";
+import { Mascotte } from "../components/Mascotte";
 import { CartePersonnage, EmplacementLibre } from "../components/personnages/Cartes";
 import { DetailPersonnage } from "../components/personnages/Detail";
 import { dateDe, dateJour } from "../components/personnages/format";
@@ -159,9 +160,7 @@ function Chargement() {
 function Erreur({ message, onReessayer }: { message: string; onReessayer: () => void }) {
   return (
     <div className="reborn-perso-erreur" role="alert">
-      <span className="reborn-perso-vide-icone" aria-hidden>
-        <CloudOff className="h-6 w-6" />
-      </span>
+      <Mascotte pose="oups" taille={180} />
       <h2 className="reborn-perso-vide-titre">Personnages indisponibles</h2>
       <p className="reborn-perso-vide-texte">{message}</p>
       <button type="button" className="reborn-perso-bouton-second" onClick={onReessayer}>
@@ -193,9 +192,7 @@ function EtatVide() {
   return (
     <div className="reborn-perso-vide">
       <div className="reborn-perso-vide-carte">
-        <span className="reborn-perso-vide-icone" aria-hidden>
-          <UsersRound className="h-6 w-6" />
-        </span>
+        <Mascotte pose="salut" taille={150} />
         <h2 className="reborn-perso-vide-titre">Aucun personnage pour l'instant</h2>
         <p className="reborn-perso-vide-texte">
           {candidat

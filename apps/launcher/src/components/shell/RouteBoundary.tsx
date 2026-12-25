@@ -1,13 +1,14 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { AlertTriangle, Loader2, RefreshCw, RotateCcw } from "lucide-react";
-import { formatIpcError } from "../../lib/errors";
+import { Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { Mascotte } from "../Mascotte";
 
 // Coque des pages chargées à la demande (App.tsx + AuthenticatedLayout) :
 //   - RouteFallback : indicateur sobre pendant le chargement d'un chunk de
 //     page (invisible les 200 premières ms, cf .reborn-route-fallback) ;
 //   - RouteErrorBoundary : une page qui plante (ou dont le chunk ne se
-//     charge pas) affiche la cause réelle + quoi faire, au lieu de laisser
-//     la fenêtre vide. La navigation (resetKey = pathname) la réarme.
+//     charge pas) affiche quoi faire, au lieu de laisser la fenêtre vide ;
+//     le détail technique (en anglais) reste dans la console. La navigation
+//     (resetKey = pathname) la réarme.
 
 export function RouteFallback() {
   return (
@@ -29,7 +30,7 @@ export function describeRouteError(error: unknown): string {
   if (CHUNK_ERROR_RE.test(raw)) {
     return "Une partie du launcher n'a pas pu être chargée (fichier manquant ou bloqué, souvent par l'antivirus). Recharge le launcher ; si ça persiste, réinstalle-le depuis le site Reborn.";
   }
-  return formatIpcError(error, "Cette page a rencontré une erreur inattendue");
+  return "Cette page a planté. Réessaie, ou recharge le launcher.";
 }
 
 type BoundaryProps = {
@@ -63,8 +64,8 @@ export class RouteErrorBoundary extends Component<BoundaryProps, BoundaryState> 
     if (!this.state.failed) return this.props.children;
     return (
       <div className="reborn-route-error">
+        <Mascotte pose="oups" taille={190} />
         <div className="reborn-route-error-card" role="alert">
-          <AlertTriangle className="h-6 w-6 text-[var(--color-warning)]" aria-hidden />
           <h1 className="reborn-route-error-title">Page indisponible</h1>
           <p className="reborn-route-error-message">{describeRouteError(this.state.error)}</p>
           <div className="reborn-route-error-actions">

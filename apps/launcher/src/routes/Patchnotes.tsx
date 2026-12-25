@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { AlertCircle, Loader2, Pin, RefreshCw, Sparkles, X } from "lucide-react";
+import { AlertCircle, Loader2, Pin, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchPatchnote,
@@ -9,6 +9,7 @@ import {
 } from "../lib/content";
 import { formatIpcError } from "../lib/errors";
 import { Markdown } from "../components/Markdown";
+import { Mascotte } from "../components/Mascotte";
 import { useBadgesStore } from "../stores/badges-store";
 import { Portal } from "../components/system/Portal";
 
@@ -167,7 +168,7 @@ export function Patchnotes() {
         </div>
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-card border border-border/60 bg-surface/40 px-8 py-12 text-center">
-          <Sparkles className="h-7 w-7 text-foreground-muted" aria-hidden />
+          <Mascotte pose="salut" taille={180} />
           <p className="text-sm text-foreground">Aucun patch note publié pour l'instant.</p>
           <p className="text-xs text-foreground-subtle">
             Les prochaines mises à jour du launcher et du serveur apparaîtront ici.

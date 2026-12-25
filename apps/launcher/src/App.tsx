@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { MotionConfig } from "framer-motion";
 import { AuthenticatedLayout } from "./components/AuthenticatedLayout";
+import { Mascotte, type PoseMascotte } from "./components/Mascotte";
 import { ResumeSplash } from "./components/ResumeSplash";
 import { WindowControls } from "./components/shell/WindowControls";
 import { RouteErrorBoundary, RouteFallback } from "./components/shell/RouteBoundary";
@@ -152,7 +153,14 @@ export function App() {
                     element={canEnter ? <AuthenticatedLayout /> : <Navigate to="/login" replace />}
                   >
                     <Route path="/home" element={<Home />} />
-                    <Route path="/shop" element={<PlaceholderPage title="Boutique" />} />
+                    <Route
+                      path="/shop"
+                      element={
+                        <PlaceholderPage title="Boutique" pose="boutique">
+                          Garde ta bourse au chaud : il n'y a rien à acheter ici pour l'instant.
+                        </PlaceholderPage>
+                      }
+                    />
                     <Route path="/whitelist" element={<Whitelist />} />
                     <Route path="/personnages" element={<Personnages />} />
                     <Route path="/rp" element={<Rp />} />
@@ -171,7 +179,15 @@ export function App() {
                     <Route path="/lore/:slug" element={<LoreDetail />} />
                     <Route path="/patchnotes" element={<Patchnotes />} />
                     <Route path="/tickets" element={<Tickets />} />
-                    <Route path="/docs" element={<PlaceholderPage title="Documentation" />} />
+                    <Route
+                      path="/docs"
+                      element={
+                        <PlaceholderPage title="Documentation" pose="documentation">
+                          Les guides ne sont pas encore en ligne. En attendant, lis le règlement et le
+                          lore, et ouvre un ticket si tu as une question.
+                        </PlaceholderPage>
+                      }
+                    />
                     <Route path="/settings" element={<Settings />} />
                   </Route>
 
@@ -207,18 +223,25 @@ export function App() {
 }
 
 // Sections annoncées mais pas encore construites (Boutique, Documentation).
-function PlaceholderPage({ title }: { title: string }) {
+function PlaceholderPage({
+  title,
+  pose,
+  children,
+}: {
+  title: string;
+  pose: PoseMascotte;
+  children: ReactNode;
+}) {
   return (
-    <div className="reborn-radial-bg-strong reborn-pattern-overlay flex h-full items-center justify-center px-8">
-      <div className="max-w-md text-center">
+    <div className="reborn-bientot reborn-radial-bg-strong reborn-pattern-overlay">
+      <div className="reborn-bientot-texte">
         <span className="inline-block rounded-full border border-accent/40 bg-accent/10 px-2.5 py-0.5 text-2xs font-bold uppercase tracking-[0.14em] text-accent">
           Bientôt
         </span>
-        <h1 className="mt-4 font-display text-4xl tracking-wide text-foreground">{title}</h1>
-        <p className="mt-3 text-[13px] leading-relaxed text-foreground-subtle">
-          Cette section arrive dans une prochaine mise à jour du launcher.
-        </p>
+        <h1 className="reborn-bientot-titre">{title}</h1>
+        <p className="mt-3 text-sm leading-relaxed text-foreground-subtle">{children}</p>
       </div>
+      <Mascotte pose={pose} className="reborn-bientot-mascotte" />
     </div>
   );
 }

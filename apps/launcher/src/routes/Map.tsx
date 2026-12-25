@@ -1,4 +1,5 @@
-import { Layers, Lock, Map as MapIcon, MapPin } from "lucide-react";
+import { Layers, Lock, MapPin } from "lucide-react";
+import { Mascotte } from "../components/Mascotte";
 
 // Page Map — stub visuel pour annoncer la fonctionnalité à venir.
 // Pas de scan FS ni de vrai rendu : on affiche un aperçu figé + une
@@ -11,9 +12,8 @@ export function Map() {
   return (
     <div className="reborn-map-page reborn-radial-bg-strong reborn-pattern-overlay">
       <div className="reborn-map-stub">
-        <div className="reborn-map-stub-icon">
-          <MapIcon className="h-9 w-9" aria-hidden />
-        </div>
+        {/* Petite : l'aperçu de la carte doit rester à l'écran. */}
+        <Mascotte pose="documentation" taille={120} />
         <div className="reborn-map-stub-tag">v1.1 — EN COURS DE DÉVELOPPEMENT</div>
         <h1 className="reborn-map-stub-title">Carte du monde</h1>
         <p className="reborn-map-stub-sub">

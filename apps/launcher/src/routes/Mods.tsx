@@ -32,6 +32,7 @@ import {
 } from "../lib/launcher";
 import { formatIpcError } from "../lib/errors";
 import { useTauriEvent } from "../hooks/use-tauri-event";
+import { Mascotte } from "../components/Mascotte";
 import { ModCard } from "../components/mods/ModCard";
 import { ModsTabs, type ModsTab } from "../components/mods/ModsTabs";
 import { useAuthStore } from "../stores/auth-store";
@@ -388,9 +389,7 @@ export function Mods() {
                   transition={{ duration: 0.2 }}
                   className="reborn-mods-locked"
                 >
-                  <div className="reborn-mods-locked-icon">
-                    <Sparkles className="h-7 w-7" />
-                  </div>
+                  <Mascotte pose="documentation" taille={180} />
                   <div className="reborn-mods-locked-title">
                     SHADERS — À VENIR
                   </div>
@@ -684,9 +683,7 @@ function OptionalModCard({
 function ModsEmpty() {
   return (
     <div className="reborn-mods-locked">
-      <div className="reborn-mods-locked-icon">
-        <Package className="h-7 w-7" />
-      </div>
+      <Mascotte pose="salut" taille={180} />
       <div className="reborn-mods-locked-title">AUCUN MOD INSTALLÉ</div>
       <div className="reborn-mods-locked-desc">
         Lance le jeu une fois depuis l'accueil : le launcher téléchargera les

@@ -123,6 +123,8 @@ const SCENARIOS = {
   "douane-a-revoir": "candidat : douane à revoir, nouvelle séance réservable dès maintenant pour demain",
   "premier-personnage": "joueur avec son seul premier personnage (Mes personnages : emplacement libre)",
   "sans-personnage": "joueur whitelisté sans personnage (Mes personnages vide, « Lancer le jeu »)",
+  vide: "pages vides : aucun ticket, patch note, mod, capture ni personnage",
+  erreurs: "pages en erreur : /patchnotes plante, captures illisibles, feed et personnages injoignables",
   maquette:"maquettes candidature, douane, accueil et personnages (&ecran=L1 … L11, L10a, L10b)",
 } as const;
 
@@ -2418,7 +2420,7 @@ const REN: PersonnageCompte = {
 };
 
 function personnagesDemo(scenario: Scenario): MesPersonnages {
-  if (CANDIDATS.has(scenario) || scenario === "sans-personnage") return { characters: [] };
+  if (CANDIDATS.has(scenario) || scenario === "sans-personnage" || scenario === "vide") return { characters: [] };
   if (scenario === "premier-personnage") return { characters: [KAITO] };
   return { characters: [KAITO, REN] };
 }
@@ -2531,7 +2533,7 @@ function createHandlers(scenario: Scenario): Handlers {
         `${pad(d.getUTCHours())}-${pad(d.getUTCMinutes())}-${pad(d.getUTCSeconds())}`;
       return `${DATA_DIR}\\logs\\reborn-${stamp}.log`;
     },
-    launcher_mods_list: () => MODS,
+    launcher_mods_list: () => (scenario === "vide" ? [] : MODS),
     launcher_mods_purge: () => [],
     launcher_list_optional_mods: () => optionalMods.map((m) => ({ ...m })),
     launcher_set_mod_pref: (a) => {
@@ -2590,10 +2592,10 @@ function createHandlers(scenario: Scenario): Handlers {
     douane_acces: cand.acces,
 
     // ── Mes personnages (lib/personnages.ts) ──
-    // Candidat : aucun personnage ; « hors-ligne » : API injoignable.
+    // Candidat : aucun personnage ; « hors-ligne », « erreurs » : API injoignable.
     me_characters: async () => {
       await wait(350);
-      if (scenario === "hors-ligne") {
+      if (scenario === "hors-ligne" || scenario === "erreurs") {
         throw ipcError("network", "Impossible de joindre le serveur Reborn (délai dépassé) — vérifie ta connexion.");
       }
       return personnagesDemo(scenario);
@@ -2663,6 +2665,9 @@ function createHandlers(scenario: Scenario): Handlers {
 
     // ── Contenus ──
     patchnotes_list: (a) => {
+      if (scenario === "vide") return { items: [], total: 0 };
+      // Réponse mal formée : la page plante au rendu (RouteErrorBoundary).
+      if (scenario === "erreurs") return { items: [null as unknown as PatchNoteSummary], total: 1 };
       const page = typeof a.page === "number" && a.page > 0 ? a.page : 1;
       const size = typeof a.size === "number" && a.size > 0 ? a.size : 10;
       const items = PATCHNOTES.slice((page - 1) * size, page * size).map(toSummary);
@@ -2675,9 +2680,22 @@ function createHandlers(scenario: Scenario): Handlers {
     },
     rules_current: () => RULES,
     lore_current: () => LORE,
-    screenshots_list: () => [],
+    screenshots_list: () => {
+      if (scenario === "erreurs") {
+        throw ipcError(
+          "io",
+          `Impossible de lire le dossier « ${DATA_DIR}\\screenshots » : Accès refusé. (os error 5) — accès refusé : vérifie que le dossier n'est pas en lecture seule ni bloqué par l'antivirus.`,
+        );
+      }
+      return [];
+    },
     screenshots_process_pending_shares: () => ({ shared: 0, failed: 0 }),
-    shots_feed: () => ({ items: [], nextCursor: null }),
+    shots_feed: () => {
+      if (scenario === "erreurs") {
+        throw ipcError("network", "Impossible de joindre le serveur Reborn (délai dépassé) — vérifie ta connexion.");
+      }
+      return { items: [], nextCursor: null };
+    },
   };
 }
 
@@ -2827,6 +2845,10 @@ function install(scenario: Scenario): void {
               : [];
   }
   if (scenario === "douane" || scenario === "douane-demain") LAUNCHED.scope = "douane";
+  if (scenario === "vide") {
+    tickets = [];
+    badges = { ...badges, unreadTickets: 0, unreadPatchnotes: 0 };
+  }
 
   const handlers = createHandlers(scenario);
   const lookup = (cmd: string) =>

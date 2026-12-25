@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { AlertCircle, Heart, Loader2, RefreshCw, Users, X } from "lucide-react";
+import { AlertCircle, Heart, Loader2, RefreshCw, X } from "lucide-react";
 import {
   fetchShotFeed,
   processPendingShares,
@@ -8,6 +8,7 @@ import {
   type ShotView,
 } from "../lib/screenshots";
 import { formatIpcError } from "../lib/errors";
+import { Mascotte } from "../components/Mascotte";
 import { Portal } from "../components/system/Portal";
 
 // Feed communautaire : les screenshots partagés par les joueurs (POST /v1/shots
@@ -183,22 +184,28 @@ export function Feed() {
             <span>Chargement du feed…</span>
           </div>
         ) : error && items.length === 0 ? (
-          <div className="reborn-feed-empty" role="alert">
-            <Users className="h-8 w-8 opacity-40" aria-hidden />
-            <p>Impossible de charger le feed.</p>
-            <p className="reborn-feed-empty-sub">{error}</p>
+          <div className="reborn-shots-empty" role="alert">
+            <Mascotte pose="oups" taille={180} />
+            <div>
+              <h2 className="font-display text-xl tracking-wide">Impossible de charger le feed</h2>
+              <p className="mx-auto mt-2 max-w-md text-sm text-foreground-subtle">{error}</p>
+            </div>
             <button type="button" className="reborn-shots-head-btn" onClick={() => void load(true)}>
               <RefreshCw className="h-3 w-3" aria-hidden />
               Réessayer
             </button>
           </div>
         ) : items.length === 0 ? (
-          <div className="reborn-feed-empty">
-            <Users className="h-8 w-8 opacity-40" aria-hidden />
-            <p>Aucune capture partagée pour l'instant.</p>
-            <p className="reborn-feed-empty-sub">
-              Sois le premier : ouvre une capture dans Screenshots et clique « Partager ».
-            </p>
+          <div className="reborn-shots-empty">
+            <Mascotte pose="salut" taille={180} />
+            <div>
+              <h2 className="font-display text-xl tracking-wide">
+                Aucune capture partagée pour l'instant
+              </h2>
+              <p className="mx-auto mt-2 max-w-md text-sm text-foreground-subtle">
+                Sois le premier : ouvre une capture dans Screenshots et clique «&nbsp;Partager&nbsp;».
+              </p>
+            </div>
           </div>
         ) : (
           <>
