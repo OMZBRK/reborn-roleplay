@@ -1,0 +1,176 @@
+/* Idées : tableau en colonnes. Couleurs : jetons du kit seulement (app/globals.css). */
+.choix {
+  display: none;
+  margin-bottom: 16px;
+}
+.tableau {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.colonne {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 60dvh;
+  padding: 4px;
+  margin: -4px;
+  border-radius: 10px;
+}
+.colonne[data-survol] {
+  background: var(--color-gold-soft);
+}
+.colonne h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 4px 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.colonne h2 > span:last-child {
+  font-weight: 400;
+  color: var(--color-fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.point[data-statut='ACCEPTED'] {
+  background: var(--color-info);
+}
+.point[data-statut='IN_PROGRESS'] {
+  background: var(--color-warning);
+}
+.point[data-statut='DONE'] {
+  background: var(--color-success);
+}
+.point[data-statut='REJECTED'] {
+  background: var(--color-danger);
+}
+.vide {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--color-border);
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--color-fg-3);
+}
+
+.carte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.carte:hover {
+  border-color: var(--color-border-strong);
+}
+.ouvrir {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* Toute la carte ouvre l'idée ; le statut reste au-dessus. */
+.ouvrir::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+}
+.ouvrir:focus-visible {
+  outline: none;
+}
+.ouvrir:focus-visible::after {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+.carte p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-fg-2);
+}
+.carte small {
+  margin-top: -4px;
+  font-size: 13px;
+  color: var(--color-fg-3);
+}
+.carte .statut {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.statut {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: auto;
+  height: 32px;
+  padding-left: 10px;
+  font-size: 13px;
+}
+.texte {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-fg-2);
+}
+
+/* Les colonnes se resserrent jusqu'à 168 px ; en dessous, le tableau défile. */
+@media (max-width: 1359px) {
+  .tableau {
+    grid-template-columns: repeat(5, minmax(168px, 1fr));
+    gap: 12px;
+    padding-bottom: 12px;
+    overflow-x: auto;
+  }
+  .colonne {
+    margin: 0;
+    padding: 0;
+  }
+  .carte {
+    padding: 12px;
+  }
+}
+/* Défilement : le fondu dit qu'il y a une suite à droite. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .tableau {
+    padding-right: 32px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+}
+@media (max-width: 767px) {
+  .choix {
+    display: block;
+  }
+  .tableau {
+    display: block;
+    overflow: visible;
+  }
+  .colonne {
+    padding: 0;
+    min-height: 0;
+  }
+  .colonne:not([data-affichee]),
+  .colonne h2 {
+    display: none;
+  }
+  .statut {
+    height: 40px;
+  }
+}

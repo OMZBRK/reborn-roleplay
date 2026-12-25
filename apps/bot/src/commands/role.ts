@@ -15,16 +15,34 @@ import { ApiError, setPlayerRole, type RebornRole } from "../api-client.js";
  * cible et du rôle attribué. OWNER n'est pas proposé (réservé au SQL).
  */
 
-const ROLE_CHOICES: { name: string; value: RebornRole }[] = [
-  { name: "Joueur (retire la whitelist)", value: "PLAYER" },
-  { name: "Whitelisté", value: "WHITELISTED" },
-  { name: "Helper", value: "HELPER" },
-  { name: "Modélisateur", value: "MODELISATEUR" },
-  { name: "Développeur", value: "DEVELOPPEUR" },
-  { name: "Reviewer whitelist", value: "WHITELIST_REVIEWER" },
-  { name: "Modérateur", value: "MODERATOR" },
-  { name: "Admin", value: "ADMIN" },
-];
+/** Noms des grades, dans l'ordre des rangs (mêmes libellés que le panel). */
+const GRADES: Record<RebornRole, string> = {
+  PLAYER: "Joueur",
+  WHITELISTED: "Whitelisté",
+  TESTEUR: "Testeur",
+  BUILDER: "Builder",
+  GRAPHISTE: "Graphiste",
+  SCENARISTE: "Scénariste",
+  COMMUNITY_MANAGER: "Community manager",
+  ANIMATEUR: "Animateur",
+  GAME_DESIGNER: "Game designer",
+  HELPER: "Helper",
+  MODELISATEUR: "Modélisateur",
+  DEVELOPPEUR: "Développeur",
+  WHITELIST_REVIEWER: "Recruteur",
+  MODERATOR: "Modérateur",
+  RESPONSABLE: "Responsable",
+  ADMIN: "Administrateur",
+  OWNER: "Propriétaire",
+};
+
+/** Discord accepte 25 choix au plus par option (16 ici). */
+const ROLE_CHOICES = (Object.keys(GRADES) as RebornRole[])
+  .filter((value) => value !== "OWNER")
+  .map((value) => ({
+    name: value === "PLAYER" ? "Joueur (retire la whitelist)" : GRADES[value],
+    value,
+  }));
 
 export const data = new SlashCommandBuilder()
   .setName("role")
@@ -60,7 +78,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     const res = await setPlayerRole(interaction.user.id, pseudo, role);
     if (!res.changed) {
       await interaction.editReply(
-        `\`${res.minecraftUsername}\` a déjà le rôle **${res.role}** — rien à changer.`,
+        `\`${res.minecraftUsername}\` a déjà le rôle **${GRADES[res.role]}** — rien à changer.`,
       );
       return;
     }
@@ -71,7 +89,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
         { name: "Joueur", value: `\`${res.minecraftUsername}\``, inline: true },
         {
           name: "Rôle",
-          value: `${res.previousRole} → **${res.role}**`,
+          value: `${GRADES[res.previousRole]} → **${GRADES[res.role]}**`,
           inline: true,
         },
         { name: "Par", value: `<@${interaction.user.id}>`, inline: true },

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 /**
  * Saisie d'un code de double authentification en six cases (PANEL_V2 §4.8).
@@ -24,6 +24,14 @@ export function CodeSixCases({
 }) {
   const cases = useRef<Array<HTMLInputElement | null>>([]);
   const chiffres = valeur.padEnd(6, ' ').slice(0, 6).split('');
+
+  // Désactivées pendant l'envoi, les cases perdent le curseur : après un code
+  // refusé, il revient à la première.
+  const envoi = useRef(false);
+  useEffect(() => {
+    if (envoi.current && !desactive && valeur === '') cases.current[0]?.focus();
+    envoi.current = desactive;
+  }, [desactive, valeur]);
 
   function poser(texte: string, depuis: number) {
     const propre = texte.replace(/\D/g, '');

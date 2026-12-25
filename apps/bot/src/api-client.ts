@@ -1,11 +1,32 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { config } from "./config.js";
 
 /**
  * Client HTTP signe pour appeler les endpoints staff de l'API Reborn.
  * Le bot signe chaque requete avec REBORN_WEBHOOK_SECRET ; cote API,
- * le HmacSignatureGuard verifie le header X-Reborn-Signature.
+ * le HmacSignatureGuard verifie (contrat REBORN-GAME-V1, le meme que le
+ * serveur de jeu : apps/api/src/game/game-signature.ts). Methode, chemin,
+ * date, numero unique et corps sont signes : une requete ne se rejoue pas.
  */
+
+/** En-tetes d'une requete signee. `chemin` : tel qu'envoye, `/v1` compris. */
+export function enTetesSignes(
+  secret: string,
+  methode: string,
+  chemin: string,
+  corps: string,
+): Record<string, string> {
+  const serveur = "bot";
+  const horodatage = String(Math.floor(Date.now() / 1000));
+  const nonce = randomUUID();
+  const chaine = ["REBORN-GAME-V1", methode, chemin, serveur, horodatage, nonce, corps].join("\n");
+  return {
+    "x-reborn-server": serveur,
+    "x-reborn-timestamp": horodatage,
+    "x-reborn-nonce": nonce,
+    "x-reborn-signature": createHmac("sha256", secret).update(chaine, "utf8").digest("hex"),
+  };
+}
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) {
@@ -97,9 +118,11 @@ export function routeAbsente(err: unknown): boolean {
 /** Message d'échec d'un appel à l'API, lisible par le staff. */
 export function messageEchec(err: unknown): string {
   if (routeAbsente(err)) {
-    return "l'API n'accepte pas encore la décision par partie depuis Discord. Décide depuis le panel en attendant sa mise à jour.";
+    return "l'API ne connaît pas encore cette action depuis Discord. Fais-la depuis le panel en attendant sa mise à jour.";
   }
-  return err instanceof ApiError ? `API ${err.status} : ${err.message}` : String(err);
+  if (!(err instanceof ApiError)) return String(err);
+  // Un refus de l'API est déjà écrit pour le staff ; une panne garde son code.
+  return err.status < 500 ? err.message : `API ${err.status} : ${err.message}`;
 }
 
 export interface AssignmentResponse {
@@ -113,6 +136,11 @@ export interface AssignmentResponse {
   assignedAt: string | null;
 }
 
+/** Adresse de prise en charge : `whitelist` au singulier, `tickets` au pluriel, comme dans l'API. */
+function cheminAssignation(kind: "whitelist" | "ticket", id: string): string {
+  return `/staff/${kind === "ticket" ? "tickets" : kind}/${id}/assign`;
+}
+
 /** Claim / release flows pour le bouton "Prendre en charge". */
 export async function claimAssignment(
   kind: "whitelist" | "ticket",
@@ -120,7 +148,7 @@ export async function claimAssignment(
   discordUserId: string,
   force = false,
 ): Promise<AssignmentResponse> {
-  return sendSigned("POST", `/staff/${kind}/${id}/assign`, {
+  return sendSigned("POST", cheminAssignation(kind, id), {
     discordUserId,
     force,
   });
@@ -131,7 +159,7 @@ export async function releaseAssignment(
   id: string,
   discordUserId: string,
 ): Promise<AssignmentResponse> {
-  return sendSigned("DELETE", `/staff/${kind}/${id}/assign`, {
+  return sendSigned("DELETE", cheminAssignation(kind, id), {
     discordUserId,
   });
 }
@@ -139,11 +167,19 @@ export async function releaseAssignment(
 export type RebornRole =
   | "PLAYER"
   | "WHITELISTED"
+  | "TESTEUR"
+  | "BUILDER"
+  | "GRAPHISTE"
+  | "SCENARISTE"
+  | "COMMUNITY_MANAGER"
+  | "ANIMATEUR"
+  | "GAME_DESIGNER"
   | "HELPER"
   | "MODELISATEUR"
   | "DEVELOPPEUR"
   | "WHITELIST_REVIEWER"
   | "MODERATOR"
+  | "RESPONSABLE"
   | "ADMIN"
   | "OWNER";
 
@@ -175,15 +211,12 @@ async function sendSigned<T>(
   payload: object,
 ): Promise<T> {
   const body = JSON.stringify(payload);
-  const signature = createHmac("sha256", config.webhookSecret)
-    .update(body)
-    .digest("hex");
-  const url = `${config.apiBaseUrl.replace(/\/$/, "")}${path}`;
+  const url = new URL(`${config.apiBaseUrl.replace(/\/$/, "")}${path}`);
   const res = await fetch(url, {
     method,
     headers: {
       "content-type": "application/json",
-      "x-reborn-signature": signature,
+      ...enTetesSignes(config.webhookSecret, method, url.pathname + url.search, body),
     },
     body,
     signal: AbortSignal.timeout(8000),

@@ -1,4 +1,5 @@
 import {
+  applyDecorators,
   Body,
   Controller,
   Delete,
@@ -24,6 +25,7 @@ import {
   UploadFileDto,
   WriteFileDto,
 } from './dto/files.dto';
+import { FilesDoubleAuthGuard } from './files-double-auth.guard';
 import { FilesService } from './files.service';
 import { ZONES_FICHIERS } from './files.scopes';
 
@@ -33,14 +35,27 @@ const UNE_ZONE_FICHIERS: Capacite[] = ZONES_FICHIERS.map(
 );
 
 /**
+ * Tout ce qui modifie ou recharge : le droit d'écrire, et une session ouverte
+ * avec le code à six chiffres, comme pour envoyer une commande en console.
+ */
+const Modifie = () =>
+  applyDecorators(
+    ExigeCapacite('fichiers.ecrire'),
+    UseGuards(FilesDoubleAuthGuard),
+  );
+
+/**
  * `/v1/files/*` — Gestionnaire de fichiers du serveur de DEV (Phase 1).
  *
- * Garde : au moins une capacité `fichiers.<zone>` (modélisateur, développeur,
- * admin, owner — inchangé pour eux). Recruteur et Modérateur passaient
+ * Garde : au moins une capacité `fichiers.<zone>` (builder, graphiste,
+ * modélisateur, développeur, admin, owner), et `fichiers.ecrire` pour tout ce
+ * qui modifie ou recharge (le builder lit seulement), en plus de la double
+ * authentification de la session. Recruteur et Modérateur passaient
  * l'ancienne garde de rang sans rien voir ; ils sont refusés dès la garde.
- * L'accès réel (racines autorisées, écriture) reste déterminé PAR GRADE dans
- * la carte de files.scopes.ts — un modélisateur ne voit que Nexo, emotes et
- * creator-assets, un dev en plus MagicSpells/MythicMobs/ModelEngine/abilities.
+ * L'accès réel (racines autorisées, écriture racine par racine) reste déterminé
+ * PAR GRADE dans la carte de files.scopes.ts — un modélisateur ne voit que Nexo,
+ * emotes et creator-assets, un dev en plus
+ * MagicSpells/MythicMobs/ModelEngine/abilities.
  * Chaque lecture/écriture/suppression est journalisée dans l'AuditLog.
  */
 @Controller('files')
@@ -52,12 +67,17 @@ export class FilesController {
   /**
    * Racines autorisées + droit d'écriture du grade appelant. Ouvert à tout le
    * staff (réponse vide sans zone) : le panel s'en sert pour savoir quoi
-   * afficher, comme avant.
+   * afficher, comme avant. `raison` : ce qui manque à cette session pour écrire
+   * (même sens que `GET /v1/admin/console`), null si rien ou si le grade n'écrit pas.
    */
   @Get('scopes')
   @ExigeCapacite('panel.acceder')
-  scopes(@CurrentUser() user: RequestUser) {
-    return this.files.scopesFor(user.role);
+  async scopes(@CurrentUser() user: RequestUser) {
+    const scopes = this.files.scopesFor(user.role);
+    return {
+      ...scopes,
+      raison: scopes.canWrite ? await this.files.manqueDoubleAuth(user) : null,
+    };
   }
 
   /** Cibles de rechargement (plugins) accessibles au grade appelant (vide sans zone). */
@@ -78,31 +98,37 @@ export class FilesController {
   }
 
   @Post('write')
+  @Modifie()
   write(@Body() dto: WriteFileDto, @CurrentUser() user: RequestUser) {
     return this.files.write(user.role, user.sub, dto.path, dto.content);
   }
 
   @Post('upload')
+  @Modifie()
   upload(@Body() dto: UploadFileDto, @CurrentUser() user: RequestUser) {
     return this.files.upload(user.role, user.sub, dto.path, dto.contentBase64);
   }
 
   @Delete()
+  @Modifie()
   remove(@Query() q: DeleteFileDto, @CurrentUser() user: RequestUser) {
     return this.files.remove(user.role, user.sub, q.path);
   }
 
   @Post('mkdir')
+  @Modifie()
   mkdir(@Body() dto: MkdirDto, @CurrentUser() user: RequestUser) {
     return this.files.mkdir(user.role, user.sub, dto.path);
   }
 
   @Post('move')
+  @Modifie()
   move(@Body() dto: MoveDto, @CurrentUser() user: RequestUser) {
     return this.files.move(user.role, user.sub, dto.from, dto.to);
   }
 
   @Post('reload')
+  @Modifie()
   reload(@Body() dto: ReloadDto, @CurrentUser() user: RequestUser) {
     return this.files.reload(user.role, user.sub, dto.target);
   }
@@ -113,6 +139,7 @@ export class FilesController {
    * coller dans un effet MagicSpells `itemdisplay`.
    */
   @Post('nexo/animated-item')
+  @Modifie()
   createAnimatedItem(
     @Body() dto: CreateAnimatedItemDto,
     @CurrentUser() user: RequestUser,

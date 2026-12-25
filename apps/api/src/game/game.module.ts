@@ -38,6 +38,7 @@ import { GameService } from './game.service';
     GameSignatureGuard,
     GameTachesService,
   ],
-  exports: [GameService],
+  // GameSignatureService : `ConsoleModule` signe ses routes avec le même garde.
+  exports: [GameService, GameSignatureService],
 })
 export class GameModule {}

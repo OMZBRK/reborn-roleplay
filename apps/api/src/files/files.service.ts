@@ -11,8 +11,26 @@ import { Role } from '@prisma/client';
 import * as posix from 'node:path/posix';
 import SftpClient from 'ssh2-sftp-client';
 import { AuditService } from '../audit/audit.service';
+import type { RequestUser } from '../auth/current-user.decorator';
+import { manqueDoubleAuth, type RaisonDoubleAuth } from '../auth/double-auth';
 import { PrismaService } from '../prisma/prisma.service';
-import { RELOAD_TARGETS, SCOPES, type FileScopes } from './files.scopes';
+import {
+  commandeAjoutee,
+  dossierSurveille,
+  estYaml,
+  YamlIllisible,
+} from './files.commandes';
+import {
+  aClesPour,
+  ecritureFichiersPour,
+  peutRecharger,
+  racineCouvre,
+  RELOAD_TARGETS,
+  SCOPES,
+  secretsMasquesPour,
+  type FileScopes,
+} from './files.scopes';
+import { masquerSecrets, remettreSecrets, SecretTouche } from './files.secrets';
 
 // Types de la carte des droits, réexportés pour les imports existants.
 export type { FileScopes, ScopeRoot } from './files.scopes';
@@ -30,6 +48,8 @@ const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp']);
 const MAX_READ_BYTES = 4_000_000;
 /** Au-delà, un texte est tronqué pour l'affichage. */
 const TEXT_TRUNCATE_BYTES = 400_000;
+/** Éléments regardés dans un dossier déplacé, sous-dossiers compris. */
+const DOSSIER_ELEMENTS_MAX = 500;
 
 export interface FileEntry {
   name: string;
@@ -41,6 +61,8 @@ export interface FileEntry {
 export interface DirListing {
   path: string;
   parent: string | null;
+  /** Le grade peut écrire dans ce dossier. */
+  ecriture: boolean;
   entries: FileEntry[];
 }
 export interface FileContent {
@@ -50,7 +72,11 @@ export interface FileContent {
   content: string;
   editable: boolean;
   kind: 'text' | 'image' | 'binary';
+  /** Le grade peut modifier ce fichier (`editable` : le panel sait l'éditer). */
+  ecriture: boolean;
 }
+
+type Contenu = Omit<FileContent, 'ecriture'>;
 
 @Injectable()
 export class FilesService {
@@ -66,47 +92,72 @@ export class FilesService {
 
   /** Scopes visibles par un grade (vide si aucun accès). */
   scopesFor(role: Role): FileScopes {
-    const s = SCOPES[role];
     return {
       server: 'dev',
-      canWrite: s?.write ?? false,
-      roots: s?.roots ?? [],
+      canWrite: ecritureFichiersPour(role),
+      roots: [...(SCOPES[role] ?? [])],
     };
+  }
+
+  /**
+   * Ce qui manque à cette session pour modifier un fichier ou recharger un
+   * plugin (PANEL_V3 §5), null si rien ; relu en base. Lire n'en a pas besoin.
+   */
+  async manqueDoubleAuth(user: RequestUser): Promise<RaisonDoubleAuth | null> {
+    const compte = await this.prisma.user.findUnique({
+      where: { id: user.sub },
+      select: { twoFactorEnabled: true },
+    });
+    return manqueDoubleAuth(user, compte?.twoFactorEnabled ?? false);
   }
 
   /**
    * Normalise un chemin relatif reçu du client et le valide contre la carte de
    * scopes du grade. Rejette tout `..`/échappement et tout chemin hors des
    * racines autorisées. Retourne le chemin relatif nettoyé (POSIX, sans slash
-   * de tête). `requireWrite` exige en plus le droit d'écriture du grade.
+   * de tête ni de fin). `requireWrite` exige en plus une racine où le grade
+   * écrit. Un fichier à clés est refusé dans les deux cas.
    */
   private assertAllowed(role: Role, rawPath: string, requireWrite: boolean): string {
-    const scope = SCOPES[role];
-    if (!scope || scope.roots.length === 0) {
+    const roots = SCOPES[role];
+    if (!roots) {
       throw new ForbiddenException('Aucun accès fichier pour ce grade.');
-    }
-    if (requireWrite && !scope.write) {
-      throw new ForbiddenException('Écriture non autorisée pour ce grade.');
     }
     if (rawPath.includes('\0')) {
       throw new BadRequestException('Chemin invalide.');
     }
     // Normalisation POSIX + retrait du slash de tête → chemin relatif propre.
-    let rel = posix.normalize(rawPath.replace(/\\/g, '/')).replace(/^\/+/, '');
+    let rel = posix
+      .normalize(rawPath.replace(/\\/g, '/'))
+      .replace(/^\/+|\/+$/g, '');
     if (rel === '.' || rel === './') rel = '';
     // Après normalisation, un `..` résiduel = tentative d'échappement.
     if (rel === '..' || rel.startsWith('../') || rel.includes('/../')) {
       throw new ForbiddenException('Chemin hors périmètre.');
     }
     // Doit être une racine autorisée OU un descendant d'une racine autorisée.
-    const ok = scope.roots.some((r) => {
-      if (r.path === '') return true; // OWNER : racine serveur
-      return rel === r.path || rel.startsWith(r.path + '/');
-    });
-    if (!ok) {
+    if (!roots.some((r) => racineCouvre(r.path, rel))) {
       throw new ForbiddenException('Chemin hors périmètre autorisé.');
     }
+    if (aClesPour(role, rel, requireWrite)) {
+      throw new ForbiddenException(
+        `Réservé ${role === Role.ADMIN ? 'au propriétaire' : 'aux administrateurs'} : ce chemin contient des clés.`,
+      );
+    }
+    if (requireWrite && !this.peutEcrire(role, rel)) {
+      throw new ForbiddenException(
+        'Ton grade lit ce dossier sans pouvoir y écrire.',
+      );
+    }
     return rel;
+  }
+
+  /** Le grade peut-il écrire à ce chemin, déjà validé en lecture ? */
+  private peutEcrire(role: Role, rel: string): boolean {
+    return (
+      SCOPES[role]?.some((r) => !r.lecture && racineCouvre(r.path, rel)) ??
+      false
+    );
   }
 
   /** Base SFTP (jail racine) — préfixe appliqué à tout chemin relatif. */
@@ -118,6 +169,108 @@ export class FilesService {
   private remote(rel: string): string {
     const b = this.base();
     return rel ? posix.join(b, rel) : b;
+  }
+
+  /** Un fichier aux secrets masqués s'édite, il ne se déplace ni ne s'efface. */
+  private refuserSiMasque(role: Role, rel: string): void {
+    if (secretsMasquesPour(role, rel)) {
+      throw new ForbiddenException(
+        'Ce fichier porte des secrets : seul le propriétaire le déplace ou le supprime.',
+      );
+    }
+  }
+
+  // ─────────────────────────── Contrôle du contenu ───────────────────────────
+
+  /**
+   * Ce qui part vraiment sur le serveur : secrets masqués remis à leur place, et
+   * refus d'une commande de console ajoutée par un grade sous administrateur.
+   */
+  private async preparer(
+    sftp: SftpClient,
+    role: Role,
+    rel: string,
+    contenu: Buffer,
+  ): Promise<Buffer> {
+    const masque = secretsMasquesPour(role, rel);
+    const controle = dossierSurveille(role, rel) && estYaml(rel);
+    if (!masque && !controle) return contenu;
+    const remote = this.remote(rel);
+    const enPlace =
+      (await sftp.exists(remote)) === false
+        ? null
+        : ((await sftp.get(remote)) as Buffer).toString('utf8');
+    if (controle) {
+      this.refuserCommande(rel, enPlace, contenu);
+      return contenu;
+    }
+    if (enPlace === null) return contenu;
+    try {
+      return Buffer.from(
+        remettreSecrets(enPlace, contenu.toString('utf8')),
+        'utf8',
+      );
+    } catch (e) {
+      if (e instanceof SecretTouche) throw new ForbiddenException(e.message);
+      throw e;
+    }
+  }
+
+  private refuserCommande(
+    rel: string,
+    enPlace: string | null,
+    contenu: Buffer,
+  ): void {
+    let ajout: ReturnType<typeof commandeAjoutee>;
+    try {
+      ajout = commandeAjoutee(enPlace, contenu.toString('utf8'));
+    } catch (e) {
+      if (e instanceof YamlIllisible) throw new BadRequestException(e.message);
+      throw e;
+    }
+    if (ajout) {
+      const ou = ajout.ligne === null ? '' : `, ligne ${ajout.ligne}`;
+      throw new ForbiddenException(
+        `${posix.basename(rel)}${ou} : « ${ajout.extrait} » lance une commande sur le serveur. Seul un administrateur ajoute ou change une telle ligne.`,
+      );
+    }
+  }
+
+  /**
+   * Déplacer ou renommer ne fait pas entrer une commande : un fichier qui
+   * devient un .yml surveillé est contrôlé comme un nouveau fichier.
+   */
+  private async controlerDeplacement(
+    sftp: SftpClient,
+    role: Role,
+    from: string,
+    to: string,
+  ): Promise<void> {
+    if (!dossierSurveille(role, to)) return;
+    const dejaSurveille = dossierSurveille(role, from);
+    const lire = async (rel: string) =>
+      (await sftp.get(this.remote(rel))) as Buffer;
+    if ((await sftp.exists(this.remote(from))) !== 'd') {
+      if (estYaml(to) && !(dejaSurveille && estYaml(from))) {
+        this.refuserCommande(from, null, await lire(from));
+      }
+      return;
+    }
+    if (dejaSurveille) return;
+    const dossiers = [from];
+    let vus = 0;
+    for (let d = dossiers.pop(); d !== undefined; d = dossiers.pop()) {
+      for (const f of await sftp.list(this.remote(d))) {
+        if (++vus > DOSSIER_ELEMENTS_MAX) {
+          throw new BadRequestException(
+            'Dossier trop gros pour être déplacé d’un coup : déplace-le en plusieurs fois.',
+          );
+        }
+        const rel = `${d}/${f.name}`;
+        if (f.type === 'd') dossiers.push(rel);
+        else if (estYaml(rel)) this.refuserCommande(rel, null, await lire(rel));
+      }
+    }
   }
 
   // ─────────────────────────── SFTP plumbing ───────────────────────────
@@ -170,22 +323,23 @@ export class FilesService {
   // ─────────────────────────── Opérations ───────────────────────────
 
   async list(role: Role, rawPath?: string): Promise<DirListing> {
-    const scope = SCOPES[role];
-    if (!scope || scope.roots.length === 0) {
+    const roots = SCOPES[role];
+    if (!roots) {
       throw new ForbiddenException('Aucun accès fichier pour ce grade.');
     }
     const raw = rawPath ?? '';
     // Racine virtuelle : liste les racines autorisées comme des dossiers.
     if (raw === '' || raw === '.' || raw === '/') {
       // OWNER (racine réelle) descend directement dans le vrai dossier base.
-      if (scope.roots.length === 1 && scope.roots[0].path === '') {
+      if (roots.length === 1 && roots[0].path === '') {
         return this.listReal(role, '');
       }
       const now = new Date().toISOString();
       return {
         path: '',
         parent: null,
-        entries: scope.roots.map((r) => ({
+        ecriture: false,
+        entries: roots.map((r) => ({
           name: r.label,
           path: r.path,
           type: 'dir' as const,
@@ -222,13 +376,17 @@ export class FilesService {
             : a.name.localeCompare(b.name),
         );
     });
-    return { path: rel, parent: this.parentOf(role, rel), entries };
+    return {
+      path: rel,
+      parent: this.parentOf(role, rel),
+      ecriture: this.peutEcrire(role, rel),
+      entries,
+    };
   }
 
   /** Parent navigable : null si `rel` est une racine autorisée (remonte au top virtuel). */
   private parentOf(role: Role, rel: string): string | null {
-    const scope = SCOPES[role];
-    const isRoot = scope?.roots.some((r) => r.path === rel);
+    const isRoot = SCOPES[role]?.some((r) => r.path === rel);
     if (isRoot) return ''; // remonte au sélecteur de racines
     const idx = rel.lastIndexOf('/');
     return idx === -1 ? '' : rel.slice(0, idx);
@@ -241,7 +399,7 @@ export class FilesService {
     const isText = TEXT_EXT.has(ext);
     const isImage = IMAGE_EXT.has(ext);
 
-    const result = await this.withSftp(async (sftp): Promise<FileContent> => {
+    const result = await this.withSftp(async (sftp): Promise<Contenu> => {
       const exists = await sftp.exists(remote);
       if (exists === false) throw new NotFoundException('Fichier introuvable.');
       if (exists === 'd') throw new BadRequestException('C\'est un dossier.');
@@ -275,7 +433,7 @@ export class FilesService {
           path: rel,
           size: buf.length,
           encoding: 'utf8',
-          content: slice.toString('utf8'),
+          content: this.sansSecrets(role, rel, slice.toString('utf8')),
           editable: !truncated,
           kind: 'text',
         };
@@ -298,7 +456,18 @@ export class FilesService {
       metadata: { server: 'dev', size: result.size, kind: result.kind },
       source: 'panel',
     });
-    return result;
+    return { ...result, ecriture: this.peutEcrire(role, rel) };
+  }
+
+  /** Le texte tel que ce grade peut le lire. */
+  private sansSecrets(role: Role, rel: string, texte: string): string {
+    if (!secretsMasquesPour(role, rel)) return texte;
+    try {
+      return masquerSecrets(texte);
+    } catch (e) {
+      if (e instanceof SecretTouche) throw new ForbiddenException(e.message);
+      throw e;
+    }
   }
 
   async write(
@@ -309,12 +478,13 @@ export class FilesService {
   ): Promise<{ path: string; size: number }> {
     const rel = this.assertAllowed(role, rawPath, true);
     const remote = this.remote(rel);
-    const buf = Buffer.from(content, 'utf8');
+    let buf = Buffer.from(content, 'utf8');
     await this.withSftp(async (sftp) => {
       // Refuse d'écraser un dossier ; écriture directe (pas de `.bak`).
       if ((await sftp.exists(remote)) === 'd') {
         throw new BadRequestException('La cible est un dossier.');
       }
+      buf = await this.preparer(sftp, role, rel, buf);
       await sftp.put(buf, remote);
     });
     void this.audit.log({
@@ -346,6 +516,7 @@ export class FilesService {
       if ((await sftp.exists(remote)) === 'd') {
         throw new BadRequestException('La cible est un dossier.');
       }
+      buf = await this.preparer(sftp, role, rel, buf);
       await sftp.put(buf, remote);
     });
     void this.audit.log({
@@ -365,6 +536,7 @@ export class FilesService {
     rawPath: string,
   ): Promise<{ deleted: boolean }> {
     const rel = this.assertAllowed(role, rawPath, true);
+    this.refuserSiMasque(role, rel);
     const remote = this.remote(rel);
     await this.withSftp(async (sftp) => {
       const exists = await sftp.exists(remote);
@@ -586,6 +758,8 @@ export class FilesService {
   ): Promise<{ moved: boolean; from: string; to: string }> {
     const from = this.assertAllowed(role, rawFrom, true);
     const to = this.assertAllowed(role, rawTo, true);
+    this.refuserSiMasque(role, from);
+    this.refuserSiMasque(role, to);
     if (!from || !to) throw new BadRequestException('Chemin vide.');
     if (from === to) throw new BadRequestException('Source et destination identiques.');
     // Empêche de déplacer un dossier à l'intérieur de lui-même.
@@ -601,6 +775,7 @@ export class FilesService {
       if ((await sftp.exists(rTo)) !== false) {
         throw new BadRequestException('La destination existe déjà.');
       }
+      await this.controlerDeplacement(sftp, role, from, to);
       await sftp.rename(rFrom, rTo);
     });
     void this.audit.log({
@@ -615,21 +790,15 @@ export class FilesService {
 
   /** Cibles de reload accessibles au grade (pour l'UI). */
   reloadTargetsFor(role: Role): { key: string; label: string }[] {
-    const scope = SCOPES[role];
-    if (!scope) return [];
     return Object.entries(RELOAD_TARGETS)
-      .filter(([, t]) =>
-        scope.roots.some(
-          (r) => r.path === '' || t.root === r.path || t.root.startsWith(r.path + '/'),
-        ),
-      )
+      .filter(([key]) => peutRecharger(role, key))
       .map(([key, t]) => ({ key, label: t.label }));
   }
 
   /**
    * Enfile une commande de rechargement WHITELISTÉE dans la file d'attente. Le
    * pont côté jeu (ShinobiCore) la draine, l'exécute en console et renvoie le
-   * résultat. Le grade doit avoir accès à la racine du plugin ciblé.
+   * résultat. Le grade doit pouvoir écrire dans le dossier du plugin ciblé.
    */
   async reload(
     role: Role,
@@ -640,12 +809,7 @@ export class FilesService {
     if (!t) {
       throw new BadRequestException('Cible de rechargement inconnue.');
     }
-    const scope = SCOPES[role];
-    const allowed =
-      scope?.roots.some(
-        (r) => r.path === '' || t.root === r.path || t.root.startsWith(r.path + '/'),
-      ) ?? false;
-    if (!allowed) {
+    if (!peutRecharger(role, target)) {
       throw new ForbiddenException('Rechargement hors périmètre autorisé.');
     }
     const cmd = await this.prisma.serverCommand.create({

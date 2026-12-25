@@ -242,6 +242,8 @@ describe('douane — rôles et heure de Paris', () => {
   it('examinateur : WHITELIST_REVIEWER ou plus, pas HELPER', () => {
     expect(estExaminateur(Role.WHITELIST_REVIEWER)).toBe(true);
     expect(estExaminateur(Role.MODERATOR)).toBe(true);
+    expect(estExaminateur(Role.RESPONSABLE)).toBe(true);
+    expect(estExaminateur(Role.ANIMATEUR)).toBe(false);
     expect(estExaminateur(Role.OWNER)).toBe(true);
     expect(estExaminateur(Role.HELPER)).toBe(false);
     expect(estExaminateur(Role.DEVELOPPEUR)).toBe(false);

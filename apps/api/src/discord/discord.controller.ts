@@ -2,6 +2,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Logger,
@@ -15,6 +16,21 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { DiscordService } from './discord.service';
+
+const CSP_PAGE =
+  "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+const ENTITES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+function echapper(texte: string): string {
+  return texte.replace(/[&<>"']/g, (c) => ENTITES[c]);
+}
 
 @Controller('auth/discord')
 export class DiscordController {
@@ -95,8 +111,11 @@ export class DiscordController {
    */
   @Get('start')
   @UseGuards(JwtAuthGuard)
-  start(@CurrentUser() user: RequestUser) {
-    return this.service.startLinkFlow(user.sub);
+  start(
+    @CurrentUser() user: RequestUser,
+    @Headers('x-reborn-code') code?: string,
+  ) {
+    return this.service.startLinkFlow(user.sub, code);
   }
 
   /**
@@ -110,14 +129,23 @@ export class DiscordController {
     @Query('code') code: string | undefined,
     @Query('state') state: string | undefined,
     @Query('error') error: string | undefined,
-    @Query('error_description') errorDescription: string | undefined,
     @Res() res: Response,
   ) {
+    // La page n'a ni script ni image : rien d'autre que son style ne doit s'y charger.
+    res.setHeader('Content-Security-Policy', CSP_PAGE);
     if (error) {
+      // Jamais le texte de l'adresse : il s'écrirait sur une page officielle.
       return res
         .status(HttpStatus.BAD_REQUEST)
         .type('html')
-        .send(this.renderHtml(false, errorDescription ?? error));
+        .send(
+          this.renderHtml(
+            false,
+            error === 'access_denied'
+              ? 'liaison annulée sur Discord'
+              : 'Discord a refusé la liaison',
+          ),
+        );
     }
     if (!code || !state) {
       return res
@@ -141,15 +169,18 @@ export class DiscordController {
   @Delete('unlink')
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(JwtAuthGuard)
-  async unlink(@CurrentUser() user: RequestUser) {
-    await this.service.unlink(user.sub);
+  async unlink(
+    @CurrentUser() user: RequestUser,
+    @Headers('x-reborn-code') code?: string,
+  ) {
+    await this.service.unlink(user.sub, code);
   }
 
   private renderHtml(success: boolean, message: string | null): string {
     const title = success ? 'Compte Discord lie' : 'Echec de la liaison';
     const body = success
       ? 'Tu peux fermer cet onglet et retourner dans le launcher Reborn.'
-      : `Une erreur est survenue : ${message ?? 'inconnue'}.`;
+      : `Une erreur est survenue : ${echapper(message ?? 'inconnue')}.`;
     const accent = success ? '#3b5bdb' : '#ef4444';
     return `<!doctype html>
 <html lang="fr">

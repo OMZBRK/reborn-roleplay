@@ -58,14 +58,9 @@
 {$ADMIN_DOMAIN} {
 	encode gzip zstd
 
-	header {
-		X-Content-Type-Options "nosniff"
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		# Anti-clickjacking : le panel ne doit pas etre embarque dans
-		# une iframe externe.
-		X-Frame-Options "DENY"
-	}
+	# Le reste (Referrer-Policy no-referrer, X-Frame-Options, X-Content-Type-Options, CSP) vient de Next :
+	# apps/admin/next.config.ts et middleware.ts. L'ecrire aussi ici enverrait chaque en-tete deux fois.
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
 	reverse_proxy reborn-admin:3000
 }

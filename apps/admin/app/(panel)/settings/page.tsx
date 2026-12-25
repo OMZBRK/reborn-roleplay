@@ -1,58 +1,54 @@
 'use client';
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'next/navigation';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { ChangerGrade, peutChangerGrade } from '@/components/ChangerGrade';
 import { CodeSixCases } from '@/components/CodeSixCases';
 import { MCAvatar } from '@/components/MCAvatar';
-import { ReglagesTabs } from '@/components/shell/SectionTabs';
-import { Badge, BadgeStatut } from '@/components/ui/Badge';
+import { ReglagesTabs, useOngletReglages } from '@/components/shell/ReglagesTabs';
+import { Badge } from '@/components/ui/Badge';
 import { Button, Mot } from '@/components/ui/Button';
 import { Card, ListeKV } from '@/components/ui/Card';
 import { DataTable, type Colonne } from '@/components/ui/DataTable';
-import { InputRecherche } from '@/components/ui/Field';
 import { Interrupteur } from '@/components/ui/Field';
-import { Icone } from '@/components/ui/Icone';
+import { GradeBadge } from '@/components/ui/GradeBadge';
 import { Kbd } from '@/components/ui/Kbd';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { Callout, Chargement, EmptyState, messageErreur } from '@/components/ui/States';
+import { Callout, Chargement, messageErreur } from '@/components/ui/States';
 import { Segmented } from '@/components/ui/Tabs';
 import { api } from '@/lib/api';
 import { useDroits } from '@/lib/droits';
-import { dateHeure, ilYa } from '@/lib/format';
-import { estStaff, libelleGrade } from '@/lib/libelles';
 import { MOTIFS_CANDIDATURE, MOTIFS_ORAL_A_REPASSER, REPONSES_TYPES } from '@/lib/modeles';
 import { usePreferences } from '@/lib/preferences';
-import { statutCompte } from '@/lib/statuts';
-import type { PlayerListItem, Role } from '@/lib/types';
 
 /**
- * Réglages (PANEL_V2 §4.7), en pied de barre : Compte (profil, double
- * authentification), Préférences (propres à chaque membre, dans le
- * navigateur), Équipe (administrateurs : changer un grade), Modèles
- * (motifs et réponses types communs).
+ * Réglages, en pied de barre : Compte (profil, double authentification),
+ * Préférences (propres à chaque membre, dans le navigateur), Modèles (motifs
+ * et réponses types communs). L'ancien onglet Équipe renvoie à /equipe.
  */
 export default function ReglagesPage() {
   const params = useSearchParams();
+  const router = useRouter();
   const { peut } = useDroits();
-  const onglet = params.get('onglet') ?? 'compte';
+  const { courant: onglet } = useOngletReglages();
+  const versEquipe = params.get('onglet') === 'equipe' && peut('equipe.voir');
+  useEffect(() => {
+    if (versEquipe) router.replace('/equipe');
+  }, [versEquipe, router]);
   const sousTitre: Record<string, string> = {
     compte: 'Ton compte et la sécurité de ton accès au panel',
     preferences: 'Tes préférences, gardées dans ce navigateur',
-    equipe: 'Grades du staff · réservé aux administrateurs',
     modeles: 'Motifs de candidature et réponses types, communs à tout le staff',
   };
+  if (versEquipe) return null;
   return (
     <div className="page">
-      <PageHeader titre="Réglages" sousTitre={sousTitre[onglet] ?? sousTitre.compte} />
+      <PageHeader titre="Réglages" sousTitre={sousTitre[onglet]} />
       <ReglagesTabs />
       {onglet === 'preferences' ? (
         <Preferences />
-      ) : onglet === 'equipe' && peut('grades.changer') ? (
-        <Equipe />
-      ) : onglet === 'modeles' && peut('reponses-types.gerer') ? (
+      ) : onglet === 'modeles' ? (
         <Modeles />
       ) : (
         <Compte />
@@ -87,7 +83,7 @@ function Compte() {
               lignes={[
                 { cle: 'pseudo', label: 'Pseudo Minecraft', valeur: moi.minecraftUsername },
                 { cle: 'nom', label: 'Nom affiché', valeur: moi.displayName ?? '—' },
-                { cle: 'grade', label: 'Grade', valeur: libelleGrade(moi.role) },
+                { cle: 'grade', label: 'Grade', valeur: <GradeBadge role={moi.role} /> },
                 {
                   cle: 'discord',
                   label: 'Discord',
@@ -240,7 +236,7 @@ function Preferences() {
         <div className="set">
           <div>
             <div className="set-l">Densité des tableaux</div>
-            <div className="set-h">Compacte : lignes de 36 px. Confortable : lignes de 44 px.</div>
+            <div className="set-h">Compacte : plus de lignes à l’écran.</div>
           </div>
           <div className="set-c">
             <Segmented
@@ -263,6 +259,7 @@ function Preferences() {
           onChange={(v) => maj({ enchainer: v })}
         />
         <LignePreference
+          className="clavier"
           titre="Raccourcis clavier"
           aide={
             <>
@@ -293,9 +290,6 @@ function Preferences() {
           </div>
           <div className="set-c tabular text-fg">24 heures</div>
         </div>
-        <p className="help mt-3 flex items-center gap-1.5">
-          <Icone nom="lock" taille={14} /> Réglables par un administrateur quand le réglage d’équipe sera branché.
-        </p>
       </Card>
     </div>
   );
@@ -306,14 +300,16 @@ function LignePreference({
   aide,
   actif,
   onChange,
+  className = '',
 }: {
+  className?: string;
   titre: string;
   aide: React.ReactNode;
   actif: boolean;
   onChange: (v: boolean) => void;
 }) {
   return (
-    <div className="set">
+    <div className={`set ${className}`}>
       <div>
         <div className="set-l">{titre}</div>
         <div className="set-h">{aide}</div>
@@ -322,101 +318,6 @@ function LignePreference({
         <Interrupteur actif={actif} onChange={onChange} label={titre} />
       </div>
     </div>
-  );
-}
-
-// ──────────────────────────── Équipe ────────────────────────────
-
-function Equipe() {
-  const { moi, peut } = useDroits();
-  const [saisie, setSaisie] = useState('');
-  const [q, setQ] = useState('');
-  const [cible, setCible] = useState<{ id: string; pseudo: string; role: Role } | null>(null);
-  useEffect(() => {
-    const t = setTimeout(() => setQ(saisie.trim()), 250);
-    return () => clearTimeout(t);
-  }, [saisie]);
-
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['admin', 'players', 'search', 'equipe', q],
-    queryFn: () =>
-      api<PlayerListItem[]>(`/admin/players/search?take=100${q ? `&q=${encodeURIComponent(q)}` : ''}`),
-    placeholderData: keepPreviousData,
-  });
-  // Sans recherche : le staff parmi les derniers connectés ; avec : tous les comptes trouvés.
-  const lignes = (data ?? []).filter((j) => (q ? true : estStaff(j.role)));
-
-  const colonnes: Colonne<PlayerListItem>[] = [
-    {
-      cle: 'membre',
-      titre: 'Compte',
-      rendu: (j) => (
-        <span className="who">
-          <MCAvatar uuid={j.minecraftUuid} size={26} />
-          <span className="two min-w-0">
-            <span className="block truncate font-medium text-fg">
-              {j.minecraftUsername}
-              {moi?.id === j.id && <span className="ml-1 font-normal text-fg-3">· toi</span>}
-            </span>
-            {j.discordUsername && <span className="sub2 truncate">@{j.discordUsername}</span>}
-          </span>
-        </span>
-      ),
-    },
-    { cle: 'grade', titre: 'Grade', serre: true, rendu: (j) => libelleGrade(j.role) },
-    { cle: 'statut', titre: 'Statut', serre: true, cacherEtroit: true, rendu: (j) => <BadgeStatut statut={statutCompte(j)} /> },
-    {
-      cle: 'activite',
-      titre: 'Dernière connexion',
-      serre: true,
-      rendu: (j) => (j.lastLoginAt ? <span title={dateHeure(j.lastLoginAt)}>{ilYa(j.lastLoginAt)}</span> : 'jamais'),
-    },
-    {
-      cle: 'action',
-      titre: <span className="sr-only">Action</span>,
-      align: 'droite',
-      serre: true,
-      rendu: (j) =>
-        peutChangerGrade(moi, { id: j.id, role: j.role }, peut('grades.changer')) ? (
-          <Mot onClick={() => setCible({ id: j.id, pseudo: j.minecraftUsername, role: j.role })}>Changer de grade</Mot>
-        ) : (
-          <span className="text-fg-3">—</span>
-        ),
-    },
-  ];
-
-  return (
-    <>
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <InputRecherche
-          value={saisie}
-          onChange={(e) => setSaisie(e.target.value)}
-          placeholder="Pseudo, Discord ou UUID"
-          aria-label="Rechercher un compte"
-          conteneur="w-full sm:w-96"
-        />
-        <span className="help">
-          {q ? 'Tous les comptes trouvés : un joueur peut être promu.' : 'Le staff parmi les 100 derniers connectés.'}
-        </span>
-      </div>
-      <DataTable<PlayerListItem>
-        label="Membres du staff"
-        colonnes={colonnes}
-        lignes={lignes}
-        cle={(j) => j.id}
-        chargement={isLoading}
-        erreur={error as Error | null}
-        onReessayer={() => void refetch()}
-        vide={<EmptyState icone="users" titre={q ? `Aucun compte pour « ${q} ».` : 'Aucun membre du staff récemment connecté.'} aide="Cherche un pseudo pour le retrouver." />}
-        pied={<span>Un grade s’affiche en mot. Chaque changement est inscrit au journal.</span>}
-      />
-      <div className="mt-4">
-        <Callout ton="neutre">
-          La liste complète de l’équipe (double authentification, dernière activité) arrivera avec sa route dédiée.
-        </Callout>
-      </div>
-      {cible && <ChangerGrade ouvert onFermer={() => setCible(null)} cible={cible} />}
-    </>
   );
 }
 

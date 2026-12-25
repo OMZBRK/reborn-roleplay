@@ -2,36 +2,189 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { usePrise } from '@/components/AssignmentBlock';
 import { MCAvatar } from '@/components/MCAvatar';
+import { Nouveautes } from '@/components/Nouveautes';
 import { Mot } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { DataTable, type Colonne, type GroupeLignes } from '@/components/ui/DataTable';
 import { Icone } from '@/components/ui/Icone';
 import { Kbd } from '@/components/ui/Kbd';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { StatTile } from '@/components/ui/StatTile';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { Chip, Segmented } from '@/components/ui/Tabs';
 import {
   useEtatServeur,
   useFileATraiter,
+  useProchaineSeance,
   useSeancesDuJour,
   type ElementFile,
   type TypeElement,
 } from '@/lib/a-traiter';
-import { heureCourte, jourLong } from '@/lib/candidature';
+import { heureCourte, jourLong, jourProche } from '@/lib/candidature';
 import { useDroits } from '@/lib/droits';
 import { attenteDepuis, dateHeure, nombre, pluriel } from '@/lib/format';
-import { pageArrivee } from '@/lib/navigation';
+import { pagesPermises, type ClePage } from '@/lib/navigation';
 
 /**
- * À traiter (PANEL_V2 §4.1) : une seule file de tout ce qui attend une
- * action du staff — écrits à relire, tickets, connexions suspectes — en
- * retard d'abord, puis du plus ancien au plus récent ; « à moi » en premier.
- * La séance de douane du jour est dans la bande « Aujourd'hui » : c'est un
- * rendez-vous, pas une tâche. Remplace le tableau de bord et « Mes prises ».
+ * Accueil (PANEL_V3 §3) : quatre tuiles selon le grade, la file « À traiter »
+ * et les raccourcis. Un grade sans file voit les raccourcis en premier, puis
+ * ce que l'équipe a écrit en dernier.
  */
+export default function AccueilPage() {
+  const { moi, peut } = useDroits();
+  const f = useFileATraiter();
+  const aUneFile = f.voit.ecrits || f.voit.tickets || f.voit.alertes;
+  const nbTuiles = [f.voit.ecrits, f.voit.tickets, peut('douane.organiser')].filter(Boolean).length + 1;
+
+  return (
+    <div className="page">
+      <PageHeader
+        titre={`Bonjour ${moi?.displayName ?? moi?.minecraftUsername ?? ''}`}
+        sousTitre={<span className="inline-block first-letter:uppercase">{jourLong(new Date())}</span>}
+      />
+      {/* Une tuile seule répéterait la barre du haut (joueurs en ligne). */}
+      {nbTuiles > 1 && <Tuiles file={f} />}
+      {aUneFile && <FileATraiter file={f} />}
+      <Raccourcis avecTuiles={nbTuiles > 1} />
+      {!aUneFile && peut('wiki.editer') && (
+        <div className="mt-8">
+          <Nouveautes />
+        </div>
+      )}
+    </div>
+  );
+}
+
+type FileChargee = ReturnType<typeof useFileATraiter>;
+
+// ──────────────────────────── Tuiles ────────────────────────────
+
+function Tuiles({ file: f }: { file: FileChargee }) {
+  const { moi, peut } = useDroits();
+  const douane = peut('douane.organiser');
+  const serveur = useEtatServeur();
+  const prochaine = useProchaineSeance(douane);
+  const duJour = useSeancesDuJour(douane).data ?? [];
+
+  // Comme les compteurs du menu : à moi, ou pris par personne.
+  const aFaire = f.elements.filter((e) => !e.assignee || e.assignee.id === moi?.id);
+  const ecrits = aFaire.filter((e) => e.type === 'ecrit');
+  const tickets = aFaire.filter((e) => e.type === 'ticket');
+  const nonPris = tickets.filter((e) => !e.assignee).length;
+  const s = prochaine.data;
+  const etat = serveur.data;
+
+  return (
+    <div className="mb-8 grid grid-cols-2 gap-3 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none lg:gap-4">
+      {f.voit.ecrits && (
+        <StatTile
+          label="Candidatures à relire"
+          icone="scroll-text"
+          href="/whitelist"
+          chargement={f.chargement}
+          valeur={nombre(ecrits.length)}
+          detail={ecrits[0] ? <Anciennete e={ecrits[0]} /> : 'Tout est relu'}
+        />
+      )}
+      {f.voit.tickets && (
+        <StatTile
+          label="Tickets à traiter"
+          icone="ticket"
+          href="/tickets"
+          chargement={f.chargement}
+          valeur={nombre(tickets.length)}
+          detail={nonPris > 0 ? pluriel(nonPris, 'non pris', 'non pris') : tickets.length > 0 ? 'Tous pris' : 'Tout est traité'}
+        />
+      )}
+      <StatTile
+        label="Joueurs en ligne"
+        icone="users"
+        href={peut('joueurs.voir') ? '/players' : '/pilotage'}
+        chargement={serveur.isLoading}
+        valeur={etat?.online ? nombre(etat.players.online) : '—'}
+        unite={etat?.online ? `/ ${nombre(etat.players.max)}` : undefined}
+        detail={etat?.online ? 'Serveur en ligne' : 'Serveur hors ligne'}
+      />
+      {douane && (
+        <StatTile
+          label="Prochaine douane"
+          icone="landmark"
+          // Plusieurs séances le même jour : la liste, qui les met en tête.
+          href={s && duJour.length < 2 ? `/douane/${s.id}` : '/douane'}
+          chargement={prochaine.isLoading}
+          valeur={s ? heureCourte(s.startAt) : '—'}
+          unite={s ? jourProche(s.startAt) : undefined}
+          detail={
+            s
+              ? [
+                  `${s.placesPrises} / ${s.capacite} inscrits`,
+                  s.examinateurs.some((x) => x.id === moi?.id) && 'tu es examinateur',
+                  duJour.length > 1 && `${duJour.length} séances aujourd’hui`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : 'Aucune séance prévue'
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+/** La file est triée, en retard d'abord : son premier écrit est celui qui presse. */
+function Anciennete({ e }: { e: ElementFile }) {
+  return (
+    <span className={e.retard ? 'late' : ''} title={`Depuis le ${dateHeure(e.depuis)}`}>
+      Plus ancienne : {attenteDepuis(e.depuis).replaceAll(' ', '\u00a0')}
+    </span>
+  );
+}
+
+// ──────────────────────────── Raccourcis ────────────────────────────
+
+/** Pages proposées, par ordre d'intérêt : les six premières permises. */
+const RACCOURCIS: readonly ClePage[] = [
+  'joueurs',
+  'console',
+  'fichiers',
+  'annonces',
+  'wiki',
+  'idees',
+  'equipe',
+  'statistiques',
+];
+
+function Raccourcis({ avecTuiles }: { avecTuiles: boolean }) {
+  const { capacites } = useDroits();
+  const permises = pagesPermises(capacites);
+  const pages = RACCOURCIS.filter((c) => c !== 'joueurs' || !avecTuiles)
+    .flatMap((c) => permises.filter((p) => p.cle === c))
+    .slice(0, 6);
+  return (
+    <section className="mt-8 first-of-type:mt-0" aria-labelledby="titre-raccourcis">
+      <h2 id="titre-raccourcis" className="eyebrow mb-3">
+        Raccourcis
+      </h2>
+      <div className="grid gap-3 sm:grid-cols-2 lg:gap-4 xl:grid-cols-3">
+        {pages.map((p) => (
+          <Link key={p.cle} href={p.href} className="card raccourci">
+            <span className="raccourci-i">
+              <Icone nom={p.icone} taille={20} />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-semibold text-fg">{p.label}</span>
+              <span className="block text-[13px] text-fg-3">{p.phrase}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ──────────────────────────── File « À traiter » ────────────────────────────
 
 type Filtre = 'tout' | 'moi' | 'nonpris';
 
@@ -41,22 +194,15 @@ const LIBELLE_TYPE: Record<TypeElement, string> = {
   alerte: 'Alertes',
 };
 
-export default function ATraiterPage() {
+/**
+ * Une seule file de tout ce qui attend une action du staff — écrits à relire,
+ * tickets, connexions suspectes — en retard d'abord, puis du plus ancien au
+ * plus récent ; « à moi » en premier.
+ */
+function FileATraiter({ file: f }: { file: FileChargee }) {
   const router = useRouter();
   const params = useSearchParams();
-  const { capacites, peut } = useDroits();
-  const f = useFileATraiter();
-  const aUneFile = f.voit.ecrits || f.voit.tickets || f.voit.alertes;
-
-  // Les grades sans file (modélisateur) arrivent sur leur section. Juste après
-  // la connexion (`?arrivee=1`), la page d'arrivée suit le grade : le
-  // développeur part sur Techniques, mais peut revenir ici par la barre.
-  const arrivee = params.get('arrivee') === '1';
-  useEffect(() => {
-    const cible = pageArrivee(capacites);
-    if (!aUneFile || (arrivee && cible !== '/dashboard')) router.replace(cible);
-    else if (arrivee) router.replace('/dashboard');
-  }, [aUneFile, arrivee, capacites, router]);
+  const { peut } = useDroits();
 
   const filtreUrl = params.get('filtre');
   const [filtre, setFiltre] = useState<Filtre>(
@@ -103,8 +249,6 @@ export default function ATraiterPage() {
       (t === 'alerte' && f.voit.alertes),
   );
 
-  if (!aUneFile) return null;
-
   const colonnes: Colonne<ElementFile>[] = [
     {
       cle: 'type',
@@ -120,9 +264,12 @@ export default function ATraiterPage() {
     {
       cle: 'sujet',
       titre: 'Sujet',
+      principal: true,
+      souple: true,
       rendu: (e) => (
         <span className="two block min-w-0">
-          <Link href={e.href} className="block max-w-[420px] truncate font-medium text-fg lien-discret">
+          {/* La ligne reçoit déjà le focus et s'ouvre avec Entrée. */}
+          <Link href={e.href} tabIndex={-1} className="block truncate font-medium text-fg lien-discret">
             {e.sujet}
           </Link>
           <span className="sub2 truncate">{e.detail}</span>
@@ -170,41 +317,37 @@ export default function ATraiterPage() {
     },
     {
       cle: 'action',
-      titre: 'Action',
+      titre: <span className="sr-only">Action</span>,
       align: 'droite',
       serre: true,
-      rendu: (e) => <ActionLigne element={e} />,
+      rendu: (e) => (e.prise && !e.assignee ? <MotPrendre element={e} /> : null),
     },
   ];
 
   return (
-    <div className="page">
-      <PageHeader
-        titre="À traiter"
-        sousTitre={
-          <>
-            <span className="first-letter:uppercase inline-block">{jourLong(new Date())}</span>
-            {' · '}
-            <b>{pluriel(totalVisible, 'élément')}</b>
-            {f.aMoi.length > 0 && <>, dont {nombre(aMoi.length)} à toi</>}
+    <section aria-labelledby="titre-file">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="titre-file" className="eyebrow">
+            À traiter
+          </h2>
+          <p className="text-[13px] text-fg-3">
+            {pluriel(totalVisible, 'élément')}
+            {aMoi.length > 0 && <>, dont {nombre(aMoi.length)} à toi</>}
             {' · '}en retard d’abord, puis le plus ancien
-          </>
-        }
-        actions={
-          <Segmented<Filtre>
-            label="Filtrer la file"
-            valeur={filtre}
-            onChange={setFiltre}
-            options={[
-              { valeur: 'tout', label: 'Tout', n: totalVisible },
-              { valeur: 'moi', label: 'À moi', n: aMoi.length },
-              { valeur: 'nonpris', label: 'Non pris', n: nonPris.length },
-            ]}
-          />
-        }
-      />
-
-      <BandeAujourdhui />
+          </p>
+        </div>
+        <Segmented<Filtre>
+          label="Filtrer la file"
+          valeur={filtre}
+          onChange={setFiltre}
+          options={[
+            { valeur: 'tout', label: 'À faire', n: totalVisible },
+            { valeur: 'moi', label: 'À moi', n: aMoi.length },
+            { valeur: 'nonpris', label: 'Non pris', n: nonPris.length },
+          ]}
+        />
+      </div>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Types">
@@ -257,7 +400,7 @@ export default function ATraiterPage() {
           />
         }
       />
-    </div>
+    </section>
   );
 }
 
@@ -271,18 +414,6 @@ function PrisPar({ element: e }: { element: ElementFile }) {
       {moi && e.assignee.id === moi.id ? 'Toi' : e.assignee.minecraftUsername}
     </span>
   );
-}
-
-function ActionLigne({ element: e }: { element: ElementFile }) {
-  const router = useRouter();
-  if (!e.prise || e.assignee) {
-    return (
-      <Mot onClick={() => router.push(e.href)} aria-label={`Ouvrir : ${e.sujet}`}>
-        Ouvrir
-      </Mot>
-    );
-  }
-  return <MotPrendre element={e} />;
 }
 
 function MotPrendre({ element: e }: { element: ElementFile }) {
@@ -299,54 +430,5 @@ function MotPrendre({ element: e }: { element: ElementFile }) {
     >
       Prendre
     </Mot>
-  );
-}
-
-/**
- * Bande « Aujourd'hui », une ligne, seulement si elle a du contenu : la
- * séance de douane du jour (si le grade organise la douane) et l'état du
- * serveur de jeu.
- */
-function BandeAujourdhui() {
-  const { moi, peut } = useDroits();
-  const seances = useSeancesDuJour(peut('douane.organiser'));
-  const serveur = useEtatServeur();
-  const liste = seances.data ?? [];
-  const etat = serveur.data;
-  if (liste.length === 0 && !etat) return null;
-
-  return (
-    <Card corps={false} className="mb-4">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-[13px] text-fg-2">
-        <span className="eyebrow">Aujourd’hui</span>
-        {liste.length > 0 && <span className="h-4 w-px bg-border" aria-hidden />}
-        {liste.map((s) => {
-          const examinateur = !!moi && s.examinateurs.some((x) => x.id === moi.id);
-          return (
-            <span key={s.id} className="inline-flex flex-wrap items-center gap-2">
-              <Icone nom="landmark" taille={16} className="text-fg-3" />
-              <b className="font-medium text-fg">Séance de douane {heureCourte(s.startAt)}</b>
-              <span className="tabular">
-                · {s.placesPrises} / {s.capacite} inscrits
-              </span>
-              {examinateur && <span>· tu es examinateur</span>}
-              <Link href={`/douane/${s.id}`} className="mot">
-                Voir
-              </Link>
-            </span>
-          );
-        })}
-        {etat && (
-          <span className="ml-auto inline-flex items-center gap-2">
-            <span
-              className="badge-dot"
-              style={{ background: etat.online ? 'var(--color-success)' : 'var(--color-fg-3)' }}
-              aria-hidden
-            />
-            {etat.online ? `Reborn · ${nombre(etat.players.online)} en ligne` : 'Reborn · serveur hors ligne'}
-          </span>
-        )}
-      </div>
-    </Card>
   );
 }

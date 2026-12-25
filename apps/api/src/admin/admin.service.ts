@@ -17,13 +17,14 @@ import {
   TicketStatus,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
-import { aCapacite, peutTraiterTicket } from '../auth/capacites';
+import { aCapacite, auMoins, peutTraiterTicket } from '../auth/capacites';
 import {
   estActif,
   estExaminateur,
   lireRetardMax,
 } from '../douane/douane.regles';
 import { PrismaService } from '../prisma/prisma.service';
+import { nomPays } from '../security/login-anomaly.service';
 import {
   type OralARepasserVue,
   refusRepasserOral,
@@ -332,7 +333,6 @@ export interface AuditLogItem {
   targetEntity: string | null;
   metadata: unknown;
   source: string;
-  ipAddress: string | null;
   createdAt: string;
 }
 
@@ -667,6 +667,7 @@ export class AdminService {
     private readonly audit: AuditService,
   ) {}
 
+  /** Journal, sans l'adresse IP de l'auteur : aucune page ne la montre. */
   async listAudit(
     query: ListAuditQueryDto,
   ): Promise<{ total: number; items: AuditLogItem[] }> {
@@ -721,7 +722,6 @@ export class AdminService {
         targetEntity: r.targetEntity,
         metadata: r.metadata,
         source: r.source,
-        ipAddress: r.ipAddress,
         createdAt: r.createdAt.toISOString(),
       })),
     };
@@ -1097,7 +1097,12 @@ export class AdminService {
     return rows.map(toPlayerListItem);
   }
 
-  async getPlayer(id: string): Promise<PlayerDetail> {
+  /**
+   * Fiche joueur. Candidature, oral et tickets ne partent qu'aux grades qui
+   * traitent les tickets : l'animateur consulte la fiche sans eux.
+   */
+  async getPlayer(id: string, role: Role): Promise<PlayerDetail> {
+    const dossiers = aCapacite(role, 'tickets.traiter');
     const user = await this.prisma.user.findUnique({
       where: { id },
       include: {
@@ -1109,9 +1114,9 @@ export class AdminService {
       },
     });
     if (!user) throw new NotFoundException('Joueur introuvable.');
-    const demandeurOral = await this.demandeurOral(
-      user.oralRetakeRequestedById,
-    );
+    const demandeurOral = dossiers
+      ? await this.demandeurOral(user.oralRetakeRequestedById)
+      : null;
     return {
       id: user.id,
       minecraftUsername: user.minecraftUsername,
@@ -1129,21 +1134,25 @@ export class AdminService {
       ipConnue: !!user.lastKnownIp,
       // Le pays suit l'IP : lecture à la demande, journalisée (revelerIp).
       lastKnownCountry: null,
-      oralPassedAt: user.oralPassedAt?.toISOString() ?? null,
-      oralARepasser: vueOralARepasser(user, demandeurOral),
-      peutExigerOral: refusRepasserOral(user, user.whitelistApp) === null,
-      whitelist: user.whitelistApp
-        ? {
-            id: user.whitelistApp.id,
-            status: user.whitelistApp.status,
-            firstName: user.whitelistApp.firstName,
-            lastName: user.whitelistApp.lastName,
-            village: user.whitelistApp.village,
-            submittedAt: user.whitelistApp.submittedAt.toISOString(),
-            reviewedAt: user.whitelistApp.reviewedAt?.toISOString() ?? null,
-          }
+      oralPassedAt: dossiers
+        ? (user.oralPassedAt?.toISOString() ?? null)
         : null,
-      tickets: user.tickets.map((t) => ({
+      oralARepasser: dossiers ? vueOralARepasser(user, demandeurOral) : null,
+      peutExigerOral:
+        dossiers && refusRepasserOral(user, user.whitelistApp) === null,
+      whitelist:
+        dossiers && user.whitelistApp
+          ? {
+              id: user.whitelistApp.id,
+              status: user.whitelistApp.status,
+              firstName: user.whitelistApp.firstName,
+              lastName: user.whitelistApp.lastName,
+              village: user.whitelistApp.village,
+              submittedAt: user.whitelistApp.submittedAt.toISOString(),
+              reviewedAt: user.whitelistApp.reviewedAt?.toISOString() ?? null,
+            }
+          : null,
+      tickets: (dossiers ? user.tickets : []).map((t) => ({
         id: t.id,
         subject: t.subject,
         category: t.category,
@@ -1172,7 +1181,9 @@ export class AdminService {
   /**
    * Renvoie la liste de tout ce qui est assigne au staff donne :
    * candidatures whitelist (non terminees) + tickets ouverts (non
-   * CLOSED). Sert a la page "Mes prises en charge" du panel.
+   * CLOSED). Sert a la page "Mes prises en charge" du panel. Un compte passé
+   * à un grade de l'équipe sous Helper ne garde pas la vue de ses anciennes
+   * prises : candidatures jamais, tickets « Bug » s'il les traite.
    */
   async myInbox(
     staffUserId: string,
@@ -1181,24 +1192,29 @@ export class AdminService {
     whitelist: WhitelistListItem[];
     tickets: TicketListItem[];
   }> {
+    const dossiers = auMoins(role, Role.HELPER);
     const [whitelistRows, ticketRows] = await Promise.all([
-      this.prisma.whitelistApplication.findMany({
-        where: {
-          assignedToUserId: staffUserId,
-          status: { in: ['PENDING', 'NEEDS_REVISION'] },
-        },
-        orderBy: { assignedAt: 'desc' },
-        include: INCLUDE_LIGNE_WHITELIST,
-      }),
-      this.prisma.ticket.findMany({
-        where: {
-          assignedToUserId: staffUserId,
-          status: { in: ['OPEN', 'IN_PROGRESS'] },
-          ...filtreCategorieTickets(role),
-        },
-        orderBy: { assignedAt: 'desc' },
-        include: INCLUDE_LIGNE_TICKET,
-      }),
+      dossiers
+        ? this.prisma.whitelistApplication.findMany({
+            where: {
+              assignedToUserId: staffUserId,
+              status: { in: ['PENDING', 'NEEDS_REVISION'] },
+            },
+            orderBy: { assignedAt: 'desc' },
+            include: INCLUDE_LIGNE_WHITELIST,
+          })
+        : [],
+      dossiers || aCapacite(role, 'tickets.bug')
+        ? this.prisma.ticket.findMany({
+            where: {
+              assignedToUserId: staffUserId,
+              status: { in: ['OPEN', 'IN_PROGRESS'] },
+              ...filtreCategorieTickets(role),
+            },
+            orderBy: { assignedAt: 'desc' },
+            include: INCLUDE_LIGNE_TICKET,
+          })
+        : [],
     ]);
     return {
       whitelist: whitelistRows.map((row) => ligneWhitelist(row)),
@@ -1208,7 +1224,7 @@ export class AdminService {
 
   /**
    * Refuse un ticket que le grade ne traite pas : sans `tickets.traiter`, seul
-   * un ticket « Bug » passe (développeur). 404 si le ticket n'existe pas.
+   * un ticket « Bug » passe (testeur, game designer, développeur). 404 si le ticket n'existe pas.
    */
   async verifierAccesTicket(id: string, role: Role): Promise<void> {
     if (aCapacite(role, 'tickets.traiter')) return;
@@ -1246,7 +1262,10 @@ export class AdminService {
       metadata: { connue: !!user.lastKnownIp },
       source: 'panel',
     });
-    return { ip: user.lastKnownIp, pays: user.lastKnownCountry };
+    return {
+      ip: user.lastKnownIp,
+      pays: user.lastKnownCountry && nomPays(user.lastKnownCountry),
+    };
   }
 
   /**
@@ -1269,7 +1288,7 @@ export class AdminService {
       id: a.id,
       userId: a.userId,
       ipConnue: a.ipAddress.length > 0,
-      country: a.country,
+      country: a.country && nomPays(a.country),
       reason: a.reason,
       acknowledged: a.acknowledged,
       notifiedVia: a.notifiedVia,
@@ -1299,7 +1318,7 @@ export class AdminService {
       metadata: { connue: a.ipAddress.length > 0 },
       source: 'panel',
     });
-    return { ip: a.ipAddress || null, pays: a.country };
+    return { ip: a.ipAddress || null, pays: a.country && nomPays(a.country) };
   }
 
   async getTicket(id: string): Promise<TicketDetail> {

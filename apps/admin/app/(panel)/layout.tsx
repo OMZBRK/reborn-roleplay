@@ -1,36 +1,36 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
-import { MCAvatar } from '@/components/MCAvatar';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { BarreBas } from '@/components/shell/BarreBas';
 import { CommandPalette } from '@/components/shell/CommandPalette';
-import { RaccourcisGlobaux } from '@/components/shell/Raccourcis';
+import { useMenuReplie } from '@/components/shell/menu-replie';
+import { AideRaccourcis, RaccourcisGlobaux } from '@/components/shell/Raccourcis';
 import { Sidebar } from '@/components/shell/Sidebar';
-import { Icone } from '@/components/ui/Icone';
-import { Kbd } from '@/components/ui/Kbd';
-import { ErrorState } from '@/components/ui/States';
-import { useCompteursMenu } from '@/lib/a-traiter';
-import { clearTokens, isAuthenticated } from '@/lib/auth';
+import { Topbar } from '@/components/shell/Topbar';
+import { Button } from '@/components/ui/Button';
+import { Chargement, EmptyState, ErrorState } from '@/components/ui/States';
+import { fermerSession } from '@/lib/api';
+import { isAuthenticated } from '@/lib/auth';
+import { oublierBrouillons } from '@/lib/brouillons';
 import { useDroits } from '@/lib/droits';
-import { pageArrivee, sectionsPermises } from '@/lib/navigation';
-import logo from '@/components/shell/logo.png';
 
 /**
- * Coquille du panel v2 (PANEL_V2 §3.2, §9) : barre latérale à six sections +
- * Réglages, palette Ctrl K, raccourcis globaux. Sous 1 024 px la barre
- * devient un tiroir ouvert par le bouton menu de la barre du haut ; sur
- * téléphone (moins de 768 px), une barre du bas garde À traiter · Rechercher ·
- * Moi sous le pouce.
+ * Coquille du panel v3 (PANEL_V3 §2) : barre de gauche avec toutes les pages
+ * du grade, barre du haut, palette Ctrl K, raccourcis globaux. Sous 1 024 px
+ * la barre de gauche devient un tiroir ; sur téléphone, une barre du bas
+ * garde l'essentiel sous le pouce.
  */
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const chemin = usePathname();
   const qc = useQueryClient();
   const [pret, setPret] = useState(false);
-  const [menu, setMenu] = useState(false);
+  const [tiroir, setTiroir] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [aide, setAide] = useState(false);
+  const [replie, basculerReplie] = useMenuReplie();
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -40,11 +40,33 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
     setPret(true);
   }, [router]);
 
-  // Le tiroir se referme à chaque changement de page.
-  useEffect(() => setMenu(false), [chemin]);
+  // Le tiroir se referme à chaque changement de page, et avec Échap. Ouvert,
+  // il prend le focus (le reste de la page est `inert`) et le rend en partant.
+  useEffect(() => setTiroir(false), [chemin]);
+  useEffect(() => {
+    if (!tiroir) return;
+    const avant = document.activeElement as HTMLElement | null;
+    document.querySelector<HTMLElement>('.side-link')?.focus();
+    const touche = (e: KeyboardEvent) => e.key === 'Escape' && setTiroir(false);
+    window.addEventListener('keydown', touche);
+    return () => {
+      window.removeEventListener('keydown', touche);
+      avant?.focus();
+    };
+  }, [tiroir]);
+
+  // Nouvelle page : le clavier et les lecteurs d'écran repartent de son contenu.
+  const dernier = useRef(chemin);
+  useEffect(() => {
+    if (dernier.current === chemin) return;
+    dernier.current = chemin;
+    const contenu = document.getElementById('contenu');
+    if (!contenu?.contains(document.activeElement)) contenu?.focus({ preventScroll: true });
+  }, [chemin]);
 
   function deconnecter() {
-    clearTokens();
+    void fermerSession();
+    oublierBrouillons();
     qc.clear();
     router.replace('/');
   }
@@ -52,113 +74,73 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
   if (!pret) return null;
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-replie={replie || undefined}>
       <a href="#contenu" className="skip-link">
         Aller au contenu
       </a>
-      <Sidebar
-        ouvert={menu}
-        onNaviguer={() => setMenu(false)}
-        onRechercher={() => {
-          setMenu(false);
-          setPalette(true);
-        }}
-        onDeconnecter={deconnecter}
-      />
-      {menu && <div className="veil lg:hidden" onClick={() => setMenu(false)} aria-hidden />}
-      <div className="min-w-0">
-        <div className="topbar">
-          <button
-            type="button"
-            className="btn btn-icon btn-ghost"
-            aria-label="Ouvrir le menu"
-            aria-expanded={menu}
-            onClick={() => setMenu(true)}
-          >
-            <Icone nom="menu" />
-          </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo.src} alt="" width={24} height={24} className="rounded-[6px]" />
-          <span className="side-brand-t text-[18px]">Reborn</span>
-          <button
-            type="button"
-            className="side-search ml-auto mb-0 w-auto min-w-[44px]"
-            onClick={() => setPalette(true)}
-            aria-label="Rechercher"
-          >
-            <Icone nom="search" taille={16} />
-            <span className="hidden sm:inline">Rechercher…</span>
-            <span className="hidden md:inline-flex">
-              <Kbd>Ctrl K</Kbd>
-            </span>
-          </button>
-        </div>
+      <Sidebar ouvert={tiroir} onNaviguer={() => setTiroir(false)} />
+      {tiroir && <div className="veil lg:hidden" onClick={() => setTiroir(false)} aria-hidden />}
+      <div className="min-w-0" inert={tiroir}>
+        <Topbar
+          onMenu={() =>
+            window.matchMedia('(min-width: 1024px)').matches ? basculerReplie() : setTiroir(true)
+          }
+          onRechercher={() => setPalette(true)}
+          onAide={() => setAide(true)}
+          onDeconnecter={deconnecter}
+        />
         <main id="contenu" className="main" tabIndex={-1}>
-          <GardeProfil>
+          <GardeProfil onDeconnecter={deconnecter}>
             <Suspense fallback={null}>{children}</Suspense>
           </GardeProfil>
         </main>
       </div>
-      <BarreBas onRechercher={() => setPalette(true)} />
+      <div inert={tiroir}>
+        <BarreBas onRechercher={() => setPalette(true)} onMenu={() => setTiroir(true)} />
+      </div>
       <CommandPalette ouvert={palette} onFermer={() => setPalette(false)} />
-      <RaccourcisGlobaux onPalette={() => setPalette((v) => !v)} />
+      <RaccourcisGlobaux onPalette={() => setPalette((v) => !v)} onAide={() => setAide(true)} />
+      <AideRaccourcis ouvert={aide} onFermer={() => setAide(false)} />
     </div>
   );
 }
 
 /**
- * Barre du bas, téléphone seulement (PANEL_V2 §9) : À traiter (ou la section
- * d'arrivée d'un grade sans file), Rechercher (palette), Moi (Réglages ›
- * Compte). Le reste passe par le tiroir.
- */
-function BarreBas({ onRechercher }: { onRechercher: () => void }) {
-  const chemin = usePathname() ?? '';
-  const { moi, capacites, charge } = useDroits();
-  const compteurs = useCompteursMenu();
-  if (charge || !moi) return null;
-  const file = sectionsPermises(capacites).find((s) => s.cle === 'a-traiter');
-  const accueil = file ? '/dashboard' : pageArrivee(capacites);
-  const n = file ? (compteurs['a-traiter']?.n ?? 0) : 0;
-  const retard = file ? !!compteurs['a-traiter']?.retard : false;
-  const surAccueil = chemin === accueil || (file !== undefined && chemin.startsWith('/inbox'));
-  const surMoi = chemin === '/settings';
-  return (
-    <nav className="barre-bas" aria-label="Accès rapide">
-      <Link href={accueil} className="barre-bas-l" aria-current={surAccueil ? 'page' : undefined}>
-        <span className="relative">
-          <Icone nom={file ? 'inbox' : 'book-open'} />
-          {n > 0 && (
-            <span className={`barre-bas-n ${retard ? 'late' : ''}`} aria-hidden>
-              {n > 99 ? '99+' : n}
-            </span>
-          )}
-        </span>
-        <span>{file ? 'À traiter' : 'Accueil'}</span>
-        {n > 0 && <span className="sr-only">{`, ${n} en attente`}</span>}
-      </Link>
-      <button type="button" className="barre-bas-l" onClick={onRechercher}>
-        <Icone nom="search" />
-        <span>Rechercher</span>
-      </button>
-      <Link href="/settings" className="barre-bas-l" aria-current={surMoi ? 'page' : undefined}>
-        <MCAvatar uuid={moi.minecraftUuid} size={22} />
-        <span>Moi</span>
-      </Link>
-    </nav>
-  );
-}
-
-/**
  * Le profil (et donc les capacités) doit être lu avant d'afficher une page :
- * sans lui, le panel ne sait pas ce qu'il peut montrer.
+ * sans lui, le panel ne sait pas ce qu'il peut montrer. Un compte sorti du
+ * staff est arrêté ici.
  */
-function GardeProfil({ children }: { children: React.ReactNode }) {
-  const { moi, charge, erreur } = useDroits();
-  if (charge) return null;
+function GardeProfil({
+  onDeconnecter,
+  children,
+}: {
+  onDeconnecter: () => void;
+  children: React.ReactNode;
+}) {
+  const { moi, charge, erreur, peut } = useDroits();
+  if (charge) {
+    return (
+      <div className="page">
+        <Chargement lignes={4} />
+      </div>
+    );
+  }
   if (erreur && !moi) {
     return (
-      <div className="page-narrow mt-10">
+      <div className="page-narrow">
         <ErrorState erreur={erreur} onReessayer={() => window.location.reload()} />
+      </div>
+    );
+  }
+  if (!peut('panel.acceder')) {
+    return (
+      <div className="page-narrow">
+        <EmptyState
+          icone="lock"
+          titre="Ton compte n’a pas accès au panel."
+          aide="Si tu viens de rejoindre l’équipe, demande ton grade à un administrateur."
+          action={<Button onClick={onDeconnecter}>Se déconnecter</Button>}
+        />
       </div>
     );
   }

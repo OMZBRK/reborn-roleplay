@@ -7,7 +7,7 @@ import type {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { calculerSuivi, SANS_CLAN } from '../whitelist/whitelist.rules';
-import { ROLES_STAFF } from './game-acces.regles';
+import { creationLibre } from './game-acces.regles';
 
 /**
  * Vue candidature exposee a ShinobiCore pour le wizard de creation de perso.
@@ -52,7 +52,7 @@ export interface CandidatureView {
   type?: CharacterType | null;
   /** Sexe déclaré (`HOMME` / `FEMME`), simple suggestion : le sexe reste libre en jeu (Q13). */
   sex?: CharacterSex | null;
-  /** true si l'utilisateur est staff (choix libre, rien n'est verrouille). */
+  /** Création libre, rien n'est verrouillé (game-acces.regles › creationLibre). */
   staff?: boolean;
   /** Prevalidation HRP acceptee (via test oral). */
   hrpApproved?: boolean;
@@ -94,7 +94,7 @@ export function construireVueCandidature(
   app: CandidaturePourVue | null,
   maintenant: Date = new Date(),
 ): CandidatureView {
-  const staff = ROLES_STAFF.has(compte.role);
+  const staff = creationLibre(compte.role);
   const { phase } = calculerSuivi({
     role: compte.role,
     oralPassedAt: compte.oralPassedAt,
@@ -104,7 +104,7 @@ export function construireVueCandidature(
     now: maintenant,
   });
   if (!app || phase !== 'ACCEPTE') {
-    // Pas de candidature acceptee, mais on connait le grade : staff = libre quand meme.
+    // Pas de candidature acceptee, mais on connait le grade : libre quand meme s'il y a droit.
     return { found: false, staff };
   }
 

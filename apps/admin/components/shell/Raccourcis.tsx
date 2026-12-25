@@ -1,27 +1,34 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useDroits } from '@/lib/droits';
-import { sectionsPermises } from '@/lib/navigation';
+import { pagesPermises } from '@/lib/navigation';
 import { preferences } from '@/lib/preferences';
 import { dansUnChamp } from '@/lib/raccourcis';
+import { useNaviguer } from '@/components/contenu/garde-sortie';
 import { Dialog, fenetreOuverte } from '@/components/ui/Dialog';
 import { Kbd } from '@/components/ui/Kbd';
 
 /**
  * Raccourcis valables partout (PANEL_V2 §11) : Ctrl K ouvre la palette,
  * « / » va au champ de recherche de la page, « G » puis une lettre change de
- * section, « ? » ouvre l'aide. Inactifs dans un champ (sauf Ctrl K), quand
+ * page, « ? » ouvre l'aide. Inactifs dans un champ (sauf Ctrl K), quand
  * une fenêtre est ouverte ou quand le staff les a coupés.
  */
-export function RaccourcisGlobaux({ onPalette }: { onPalette: () => void }) {
-  const router = useRouter();
+export function RaccourcisGlobaux({
+  onPalette,
+  onAide,
+}: {
+  onPalette: () => void;
+  onAide: () => void;
+}) {
+  const naviguer = useNaviguer();
   const { capacites } = useDroits();
-  const [aide, setAide] = useState(false);
   const attenteG = useRef<number | null>(null);
   const palette = useRef(onPalette);
   palette.current = onPalette;
+  const aide = useRef(onAide);
+  aide.current = onAide;
   const caps = useRef(capacites);
   caps.current = capacites;
 
@@ -40,13 +47,11 @@ export function RaccourcisGlobaux({ onPalette }: { onPalette: () => void }) {
       if (attenteG.current !== null) {
         window.clearTimeout(attenteG.current);
         attenteG.current = null;
-        const s = sectionsPermises(caps.current).find(
-          (x) => x.touche === e.key.toLowerCase(),
-        );
-        if (s) {
+        const page = pagesPermises(caps.current).find((p) => p.touche === e.key.toLowerCase());
+        if (page) {
           e.preventDefault();
           e.stopPropagation();
-          router.push(s.permis[0]!.href);
+          void naviguer(page.href);
         }
         return;
       }
@@ -68,16 +73,16 @@ export function RaccourcisGlobaux({ onPalette }: { onPalette: () => void }) {
       }
       if (e.key === '?') {
         e.preventDefault();
-        setAide(true);
+        aide.current();
       }
     }
     // Phase de capture : la séquence « G puis lettre » passe avant les
-    // raccourcis de la page (« P » prend une ligne, « G P » va à Pilotage).
+    // raccourcis de la page (« P » prend une ligne, « G P » va à Statistiques).
     window.addEventListener('keydown', surTouche, true);
     return () => window.removeEventListener('keydown', surTouche, true);
-  }, [router]);
+  }, [naviguer]);
 
-  return <AideRaccourcis ouvert={aide} onFermer={() => setAide(false)} />;
+  return null;
 }
 
 const AIDE: Array<{ ou: string; lignes: Array<[string[], string]> }> = [
@@ -86,7 +91,6 @@ const AIDE: Array<{ ou: string; lignes: Array<[string[], string]> }> = [
     lignes: [
       [['Ctrl', 'K'], 'Rechercher un joueur, un personnage, une page'],
       [['/'], 'Aller au champ de recherche de la page'],
-      [['G', 'A · J · C · M · W · P'], 'À traiter, Joueurs, Candidatures, Modération, Contenu, Pilotage'],
       [['Échap'], 'Fermer la fenêtre ou le tiroir'],
       [['?'], 'Cette aide'],
     ],
@@ -96,7 +100,7 @@ const AIDE: Array<{ ou: string; lignes: Array<[string[], string]> }> = [
     lignes: [
       [['↓', '↑'], 'Ligne suivante, précédente'],
       [['Entrée'], 'Ouvrir'],
-      [['P'], 'Prendre (À traiter)'],
+      [['P'], 'Prendre (Accueil)'],
     ],
   },
   {
@@ -116,6 +120,7 @@ const AIDE: Array<{ ou: string; lignes: Array<[string[], string]> }> = [
     ou: 'Fiche ticket',
     lignes: [
       [['R'], 'Répondre'],
+      [['P'], 'Prendre'],
       [['/'], 'Réponses types (en début de réponse)'],
       [['Ctrl', 'Entrée'], 'Envoyer'],
       [['Ctrl', 'Maj', 'Entrée'], 'Envoyer et résoudre'],
@@ -124,6 +129,7 @@ const AIDE: Array<{ ou: string; lignes: Array<[string[], string]> }> = [
 ];
 
 export function AideRaccourcis({ ouvert, onFermer }: { ouvert: boolean; onFermer: () => void }) {
+  const { capacites } = useDroits();
   return (
     <Dialog
       ouvert={ouvert}
@@ -133,10 +139,19 @@ export function AideRaccourcis({ ouvert, onFermer }: { ouvert: boolean; onFermer
       description="Inactifs dans un champ de saisie, sauf avec Ctrl. Refuser n’a jamais de touche seule. Désactivables dans Réglages › Préférences."
     >
       <div className="grid gap-5 sm:grid-cols-2">
-        {AIDE.map((bloc) => (
-          <div key={bloc.ou}>
+        {[
+          ...AIDE,
+          {
+            ou: 'Changer de page',
+            lignes: pagesPermises(capacites).map((p): [string[], string] => [
+              ['G', p.touche.toUpperCase()],
+              p.label,
+            ]),
+          },
+        ].map((bloc) => (
+          <div key={bloc.ou} className="last:sm:col-span-2">
             <div className="eyebrow mb-2">{bloc.ou}</div>
-            <ul className="flex flex-col gap-2">
+            <ul className={bloc.ou === 'Changer de page' ? 'grid gap-2 sm:grid-cols-2 sm:gap-x-5' : 'grid gap-2'}>
               {bloc.lignes.map(([touches, effet]) => (
                 <li key={effet} className="flex items-start gap-3 text-[13px]">
                   <span className="flex min-w-[118px] flex-wrap gap-1">

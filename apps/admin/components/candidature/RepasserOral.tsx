@@ -59,9 +59,12 @@ export function FaireRepasserOral({
   const idForm = useId();
   const zone = useRef<HTMLTextAreaElement>(null);
   const [motif, setMotif] = useState('');
+  /** Envoi demandé sans motif : la consigne s'affiche sous le champ. */
+  const [tente, setTente] = useState(false);
 
   function fermer() {
     setMotif('');
+    setTente(false);
     onFermer();
   }
 
@@ -85,7 +88,8 @@ export function FaireRepasserOral({
   const pret = longueur >= MOTIF_MIN;
 
   function envoyer() {
-    if (pret && !mut.isPending) mut.mutate(motif.trim());
+    if (!pret) setTente(true);
+    else if (!mut.isPending) mut.mutate(motif.trim());
   }
 
   const vu = [
@@ -112,10 +116,9 @@ export function FaireRepasserOral({
             type="submit"
             form={idForm}
             variante="danger-solid"
-            disabled={!pret}
             enCours={mut.isPending}
           >
-            {pret ? 'Faire repasser l’oral' : 'Écris le motif'}
+            Faire repasser l’oral
           </Button>
         </>
       }
@@ -157,7 +160,7 @@ export function FaireRepasserOral({
         <Field
           label="Motif"
           compteur={`Visible du joueur · ${longueur} / ${MOTIF_MAX}`}
-          aide="Ctrl + Entrée valide, Entrée passe à la ligne."
+          erreur={tente && !pret && `Écris le motif (${MOTIF_MIN} caractères au moins).`}
         >
           {(id) => (
             <Textarea
@@ -167,6 +170,7 @@ export function FaireRepasserOral({
               rows={3}
               maxLength={MOTIF_MAX}
               aria-required="true"
+              aria-invalid={(tente && !pret) || undefined}
               value={motif}
               placeholder="Ex. : candidature au clan Nara, le conseil demande un nouvel oral."
               onChange={(e) => setMotif(e.target.value)}

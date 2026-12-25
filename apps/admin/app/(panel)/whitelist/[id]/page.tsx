@@ -27,15 +27,18 @@ import {
 } from '@/components/candidature/RepasserOral';
 import { TexteLong } from '@/components/candidature/TexteLong';
 import { EVENEMENT_VOIX, VoixLecteur } from '@/components/candidature/VoixLecteur';
+import { FicheEnAttente, FicheErreur, Infos } from '@/components/listes/Fiche';
 import { Tag } from '@/components/ui/Badge';
-import { BoutonIcone, Button } from '@/components/ui/Button';
+import { BoutonIcone, Button, ButtonLink } from '@/components/ui/Button';
 import { ListeKV } from '@/components/ui/Card';
 import { Drawer, useConfirm } from '@/components/ui/Dialog';
 import { Icone } from '@/components/ui/Icone';
 import { Kbd } from '@/components/ui/Kbd';
 import { MenuPlus } from '@/components/ui/Menu';
-import { Chargement, ErrorState, messageErreur } from '@/components/ui/States';
+import { LienRetour } from '@/components/ui/PageHeader';
+import { messageErreur } from '@/components/ui/States';
 import { api } from '@/lib/api';
+import { defilement } from '@/lib/defilement';
 import {
   LIBELLE_DECOUVERTE,
   LIBELLE_NARUTO,
@@ -49,19 +52,20 @@ import {
 } from '@/lib/candidature';
 import { ongletDossiers, useOrdreDossiers } from '@/lib/dossiers';
 import { useDroits } from '@/lib/droits';
-import { attenteDepuis } from '@/lib/format';
+import { attenteDepuis, ecouleDepuis } from '@/lib/format';
 import { libelleGrade } from '@/lib/libelles';
-import { preferences } from '@/lib/preferences';
+import { SEUIL_ECRIT_MS, preferences } from '@/lib/preferences';
 import { useRaccourcis } from '@/lib/raccourcis';
 import type { WhitelistDetail } from '@/lib/types';
 
 /**
- * Fiche candidature (PANEL_V2 §4.3) : à gauche le dossier (ancres HRP ·
- * Personnage · Histoire · Voix, touches 1 à 4), à droite le panneau de
- * décision collant (décision par partie, « Valider l'écrit »), le bloc Douane
- * (séance, oral, secours hors jeu) et la note privée. Les échanges avec le
- * candidat sont dans un tiroir. Après une décision : « Décision enregistrée ·
- * Suivante », et la suivante s'ouvre si « Enchaîner » est actif.
+ * Fiche candidature : à gauche le dossier entier (ancres HRP · Personnage ·
+ * Histoire · Voix, touches 1 à 4), à droite le panneau de décision collant
+ * (« Valider l'écrit » ou décision par partie), le bloc Douane (séance, oral,
+ * secours hors jeu) et la note privée. Les échanges avec le candidat sont
+ * dans un tiroir. Après une décision : « Décision enregistrée · Suivante »,
+ * et la suivante s'ouvre si « Enchaîner » est actif. Sous 1 024 px, une barre
+ * collée en bas mène à la décision.
  *
  * Première whitelist : aucun clan (tous les clans passent par une session en
  * jeu). Le dossier montre le nom de famille choisi, jamais un clan.
@@ -121,22 +125,42 @@ function Fiche({ id }: { id: string }) {
     setAncre('hrp');
   }, [id]);
 
-  // Ancre active selon le défilement.
+  // Ancre active : la dernière partie arrivée en haut (tout en bas, la dernière visible).
+  const finDuSaut = useRef(0);
   useEffect(() => {
-    const els = ANCRES.map((a) => document.getElementById(`dossier-${a.cle}`)).filter(
-      (e): e is HTMLElement => !!e,
-    );
-    if (els.length === 0) return;
-    const obs = new IntersectionObserver(
-      (entrees) => {
-        const visible = entrees
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (visible) setAncre(visible.target.id.replace('dossier-', '') as Ancre);
-      },
-      { rootMargin: '-80px 0px -55% 0px' },
-    );
-    els.forEach((e) => obs.observe(e));
+    let image = 0;
+    function lire() {
+      image = 0;
+      // Saut demandé (touches 1 à 4) : la partie visée reste active pendant qu'on y va.
+      if (Date.now() < finDuSaut.current) return;
+      const page = document.documentElement;
+      const auBout = window.scrollY + window.innerHeight >= page.scrollHeight - 4;
+      const seuil = auBout && window.scrollY > 0 ? window.innerHeight * 0.75 : 220;
+      const passees = ANCRES.filter((a) => {
+        const el = document.getElementById(`dossier-${a.cle}`);
+        return !!el && el.getBoundingClientRect().top <= seuil;
+      });
+      setAncre(passees.at(-1)?.cle ?? 'hrp');
+    }
+    function surDefilement() {
+      if (!image) image = requestAnimationFrame(lire);
+    }
+    window.addEventListener('scroll', surDefilement, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', surDefilement);
+      cancelAnimationFrame(image);
+    };
+  }, []);
+
+  // Panneau de décision à l'écran : la barre du bas n'a plus à y mener.
+  const [decisionVisible, setDecisionVisible] = useState(false);
+  useEffect(() => {
+    const el = document.getElementById('decision');
+    if (!el) return;
+    const obs = new IntersectionObserver(([e]) => setDecisionVisible(!!e?.isIntersecting), {
+      rootMargin: '-80px 0px -140px 0px',
+    });
+    obs.observe(el);
     return () => obs.disconnect();
   }, [data?.id]);
 
@@ -147,8 +171,9 @@ function Fiche({ id }: { id: string }) {
   const lien = (cible: string) => `/whitelist/${cible}?onglet=${onglet.cle}`;
 
   function allerA(a: Ancre) {
+    finDuSaut.current = Date.now() + 900;
     setAncre(a);
-    document.getElementById(`dossier-${a}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById(`dossier-${a}`)?.scrollIntoView({ behavior: defilement(), block: 'start' });
   }
 
   function apresDecision(resume: string, etat: EtatApresDecision) {
@@ -206,18 +231,17 @@ function Fiche({ id }: { id: string }) {
     !!data,
   );
 
-  if (isLoading) {
+  const retour = { href: `/whitelist?onglet=${onglet.cle}`, label: 'Candidatures' };
+  if (isLoading) return <FicheEnAttente retour={retour} />;
+  // Un rafraîchissement raté ne ferme pas la fiche (motif en cours de frappe).
+  if (!data) {
     return (
-      <div className="page">
-        <Chargement lignes={5} />
-      </div>
-    );
-  }
-  if (error || !data) {
-    return (
-      <div className="page">
-        <ErrorState erreur={error ?? new Error('Candidature introuvable.')} onReessayer={() => void refetch()} />
-      </div>
+      <FicheErreur
+        retour={retour}
+        introuvable="Candidature introuvable."
+        erreur={error}
+        onReessayer={() => void refetch()}
+      />
     );
   }
 
@@ -230,6 +254,17 @@ function Fiche({ id }: { id: string }) {
     .slice(dernierStaff + 1)
     .filter((m) => m.authorType === 'USER').length;
   const ouverteAuxMessages = data.status === 'PENDING' || data.status === 'NEEDS_REVISION';
+  const enRetard = data.phase === 'ECRIT_EN_ATTENTE' && ecouleDepuis(data.submittedAt) > SEUIL_ECRIT_MS;
+  const boutonEchanges = (
+    <Button icone="message-square" onClick={() => setEchanges(true)} title="Échanges · E">
+      Échanges
+      {nbMessages > 0 && (
+        <span className="compte-or" title="Messages du candidat sans réponse">
+          {nbMessages}
+        </span>
+      )}
+    </Button>
+  );
   const peutFaireRepasser = peut('candidatures.relire') && data.peutExigerOral;
 
   const entreesPlus = [
@@ -287,41 +322,33 @@ function Fiche({ id }: { id: string }) {
 
   return (
     <div className="page">
-      {/* En-tête */}
       <header className="ph">
         <div className="min-w-0 flex-1">
-          <nav className="crumbs" aria-label="Fil d’Ariane">
-            <Link href="/whitelist">Candidatures</Link>
-            <Icone nom="chevron-right" taille={12} />
-            <Link href={`/whitelist?onglet=${onglet.cle}`}>Dossiers</Link>
-            <Icone nom="chevron-right" taille={12} />
-            <span>{nom}</span>
-          </nav>
+          <LienRetour href={retour.href}>{retour.label}</LienRetour>
           <h1 className="ph-title">{nom}</h1>
-          <div className="ph-sub flex flex-wrap items-center gap-x-2 gap-y-1">
-            <MCAvatar uuid={data.user.minecraftUuid} size={20} />
-            {peut('joueurs.voir') ? (
-              <Link href={`/players/${data.user.id}`} className="font-medium text-fg lien-discret">
-                {data.user.minecraftUsername}
-              </Link>
-            ) : (
-              <span className="font-medium text-fg">{data.user.minecraftUsername}</span>
-            )}
-            <span>· {data.village}</span>
-            <span title={dateHeure(data.submittedAt)}>· envoyée il y a {attenteDepuis(data.submittedAt)}</span>
-            {data.writtenApprovedAt && <span>· écrit validé le {jourLong(data.writtenApprovedAt)}</span>}
-            {v1 && <Tag title="Envoyée avec l’ancien launcher">ancien formulaire</Tag>}
+          <div className="ph-sub">
+            <Infos>
+              <span className="inline-flex items-center gap-2">
+                <MCAvatar uuid={data.user.minecraftUuid} size={20} />
+                {peut('joueurs.voir') ? (
+                  <Link href={`/players/${data.user.id}`} className="font-medium text-fg lien-discret">
+                    {data.user.minecraftUsername}
+                  </Link>
+                ) : (
+                  <span className="font-medium text-fg">{data.user.minecraftUsername}</span>
+                )}
+              </span>
+              <span>{data.village}</span>
+              <span className={enRetard ? 'late' : ''} title={dateHeure(data.submittedAt)}>
+                envoyée il y a {attenteDepuis(data.submittedAt)}
+              </span>
+              {data.writtenApprovedAt && <span>écrit validé le {jourLong(data.writtenApprovedAt)}</span>}
+              {v1 && <Tag title="Envoyée avec l’ancien launcher">ancien formulaire</Tag>}
+            </Infos>
           </div>
         </div>
         <div className="ph-act">
-          <Button icone="message-square" onClick={() => setEchanges(true)} title="Échanges · E">
-            Échanges
-            {nbMessages > 0 && (
-              <span className="compte-or" title="Messages du candidat sans réponse">
-                {nbMessages}
-              </span>
-            )}
-          </Button>
+          <span className="max-lg:hidden">{boutonEchanges}</span>
           {position >= 0 && ids.length > 1 && (
             <span className="inline-flex items-center gap-1.5">
               <BoutonIcone
@@ -331,7 +358,7 @@ function Fiche({ id }: { id: string }) {
                 disabled={!precedente}
                 onClick={() => precedente && router.push(lien(precedente))}
               />
-              <span className="tabular text-[12px] text-fg-3">
+              <span className="tabular px-1 text-[13px] text-fg-3">
                 {position + 1} / {ids.length}
               </span>
               <BoutonIcone
@@ -348,20 +375,18 @@ function Fiche({ id }: { id: string }) {
       </header>
 
       {bandeau && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[8px] border border-border-strong bg-surface-2 px-4 py-3 text-[13px] text-fg" role="status">
-          <Icone nom="check" taille={16} className="text-success" />
-          <span className="flex-1">
+        <div className="card mb-4 flex flex-wrap items-center gap-3 px-4 py-3" role="status">
+          <Icone nom="circle-check" taille={18} className="text-success" />
+          <span className="min-w-0 flex-1 text-fg">
             Décision enregistrée · {bandeau.resume}
             {bandeau.reste && <> · reste la partie {bandeau.reste}</>}
           </span>
           {bandeau.suivante ? (
-            <Link href={lien(bandeau.suivante)} className="mot inline-flex items-center gap-2">
+            <ButtonLink href={lien(bandeau.suivante)}>
               Suivante ({Math.max(0, ids.filter((x) => x !== id).length)}) <Kbd>N</Kbd>
-            </Link>
+            </ButtonLink>
           ) : (
-            <Link href={`/whitelist?onglet=${onglet.cle}`} className="mot">
-              Retour aux dossiers
-            </Link>
+            <ButtonLink href={retour.href}>Retour aux candidatures</ButtonLink>
           )}
         </div>
       )}
@@ -375,12 +400,12 @@ function Fiche({ id }: { id: string }) {
                 key={a.cle}
                 type="button"
                 aria-current={ancre === a.cle ? 'true' : undefined}
+                title={`Touche ${a.touche}`}
                 onClick={() => allerA(a.cle)}
               >
-                {a.label} <Kbd>{a.touche}</Kbd>
+                {a.label}
               </button>
             ))}
-            <span className="ml-auto pr-2 text-[12px] text-fg-3">Formulaire v{data.formVersion}</span>
           </nav>
 
           <Section id="hrp" titre="Partie HRP">
@@ -428,11 +453,6 @@ function Fiche({ id }: { id: string }) {
                   : null,
               ]}
             />
-            {!v1 && (
-              <p className="help mt-2">
-                Première candidature : pas de clan. Les clans se rejoignent en jeu, en session de clan.
-              </p>
-            )}
             {data.appearance && (
               <>
                 <h4>Caractère et apparence (ancien formulaire)</h4>
@@ -442,10 +462,9 @@ function Fiche({ id }: { id: string }) {
           </Section>
 
           <Section id="histoire" titre="Histoire">
-            <h4 className="mt-0">Histoire du personnage</h4>
-            <TexteLong texte={data.history} max={v1 ? 4000 : 12000} markdown={!v1} lignesRepliees={14} />
+            <TexteLong texte={data.history} max={v1 ? 4000 : 12000} markdown={!v1} deplie />
             <h4>Objectifs roleplay</h4>
-            <TexteLong texte={data.objectives} max={8000} />
+            <TexteLong texte={data.objectives} max={8000} deplie />
             {data.support && (
               <>
                 <h4>Support visuel</h4>
@@ -473,7 +492,11 @@ function Fiche({ id }: { id: string }) {
             <ListeKV
               largeur={150}
               lignes={[
-                { cle: 'envoi', label: 'Envoyée le', valeur: dateHeure(data.submittedAt) },
+                {
+                  cle: 'envoi',
+                  label: 'Envoyée le',
+                  valeur: `${dateHeure(data.submittedAt)} · formulaire v${data.formVersion}`,
+                },
                 data.reviewedAt
                   ? {
                       cle: 'relue',
@@ -530,7 +553,10 @@ function Fiche({ id }: { id: string }) {
         </div>
 
         {/* ── Décision ── */}
-        <aside className="stack collant" aria-label="Décision">
+        <aside
+          className="stack collant lg:-m-1 lg:max-h-[calc(100dvh-80px)] lg:overflow-y-auto lg:p-1 lg:[scrollbar-width:thin]"
+          aria-label="Décision"
+        >
           <PanneauDecision ref={decision} data={data} onDecision={apresDecision} />
           <BlocDouane
             applicationId={data.id}
@@ -551,31 +577,29 @@ function Fiche({ id }: { id: string }) {
             <OralHorsJeu id={data.id} phase={data.phase} douaneEnJeu={data.suivi.douaneEnJeu} />
           </BlocDouane>
           <NotePriveeEcrit ref={note} id={data.id} note={data.writtenStaffNotes} />
-          <div className="hints px-1">
+          <div className="hints px-1 max-lg:hidden">
             <Kbd>1</Kbd>–<Kbd>4</Kbd> parties · <Kbd>Espace</Kbd> voix · <Kbd>N</Kbd> suivante ·{' '}
             <Kbd>?</Kbd> aide
           </div>
         </aside>
       </div>
 
-      {/* Écran étroit (moins de 1 024 px) : le panneau de décision passe sous le
-          dossier ; une barre « Décider » collée en bas y mène (au-dessus de la
-          barre du bas du téléphone). */}
+      {/* Moins de 1 024 px : la décision est sous le dossier ; cette barre y
+          mène, au-dessus de la barre du bas du téléphone. */}
       <div className="h-16 lg:hidden" aria-hidden />
-      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-border bg-surface px-4 py-3 max-md:bottom-14 lg:hidden">
-        <span className="min-w-0 flex-1 truncate text-[13px] text-fg-2">{nom}</span>
-        <Button icone="message-square" taille="sm" onClick={() => setEchanges(true)}>
-          Échanges
-        </Button>
-        <Button
-          variante="primary"
-          taille="sm"
-          onClick={() =>
-            document.getElementById('titre-decision')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }
-        >
-          Décider
-        </Button>
+      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-border bg-surface px-4 py-2.5 max-md:bottom-[calc(60px+env(safe-area-inset-bottom))] lg:hidden">
+        {boutonEchanges}
+        {!decisionVisible && (
+          <Button
+            variante="primary"
+            className="flex-1"
+            onClick={() =>
+              document.getElementById('decision')?.scrollIntoView({ behavior: defilement(), block: 'start' })
+            }
+          >
+            {data.phase === 'ECRIT_EN_ATTENTE' ? 'Décider' : 'Voir la décision'}
+          </Button>
+        )}
       </div>
 
       <Drawer
@@ -584,19 +608,21 @@ function Fiche({ id }: { id: string }) {
         titre="Échanges"
         description={`Avec ${data.user.minecraftUsername}${data.discordThreadId ? ' · relayés sur le fil Discord' : ''}`}
         corpsBrut
+        sansGarde
       >
         <ChatPanel
-            ref={chat}
-            endpoint={`/admin/whitelist/${data.id}/messages`}
-            queryKey={['admin', 'whitelist', data.id]}
-            messages={data.messages}
-            canSend={ouverteAuxMessages}
-            playerUuid={data.user.minecraftUuid}
-            playerName={data.user.minecraftUsername}
-            roleJoueur="Candidat"
-            emptyLabel="Aucun message : le candidat peut t’écrire depuis son launcher."
-            closedLabel={`Candidature ${data.status === 'APPROVED' ? 'acceptée' : 'refusée'} : conversation close.`}
-          />
+          key={data.id}
+          ref={chat}
+          endpoint={`/admin/whitelist/${data.id}/messages`}
+          queryKey={['admin', 'whitelist', data.id]}
+          messages={data.messages}
+          canSend={ouverteAuxMessages}
+          playerUuid={data.user.minecraftUuid}
+          playerName={data.user.minecraftUsername}
+          roleJoueur="Candidat"
+          emptyLabel="Aucun message : le candidat peut t’écrire depuis son launcher."
+          closedLabel={`Candidature ${data.status === 'APPROVED' ? 'acceptée' : 'refusée'} : conversation close.`}
+        />
       </Drawer>
 
       {peutFaireRepasser && (
@@ -624,7 +650,7 @@ function Section({ id, titre, children }: { id: string; titre: string; children:
 function Faits({ faits }: { faits: Array<[string, string] | null> }) {
   const liste = faits.filter((f): f is [string, string] => !!f);
   return (
-    <dl className="facts">
+    <dl className="facts [&>div]:-mb-px [&>div]:-mr-px">
       {liste.map(([dt, dd]) => (
         <div key={dt}>
           <dt>{dt}</dt>

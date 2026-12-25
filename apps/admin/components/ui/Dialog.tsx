@@ -8,6 +8,8 @@ import {
   useId,
   useRef,
   useState,
+  type FocusEvent,
+  type FormEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -96,6 +98,51 @@ export function fenetreOuverte(): boolean {
   return pile.length > 0;
 }
 
+const valeurDe = (el: HTMLInputElement) =>
+  el.type === 'checkbox' || el.type === 'radio' ? String(el.checked) : el.value;
+
+/**
+ * Saisie en cours : un clic à côté, Échap ou la croix demandent avant de la
+ * perdre. « Annuler » ferme sans question. Un champ compte si l'on y a écrit et
+ * qu'il est encore là avec une autre valeur (la recherche ne compte pas).
+ */
+function useSaisieGardee(actif: boolean, onFermer: () => void) {
+  const { confirmer } = useConfirm();
+  /** Valeur de chaque champ à sa prise de focus, et ceux où l'on a écrit. */
+  const avant = useRef(new Map<HTMLInputElement, string>());
+  const touches = useRef(new Set<HTMLInputElement>());
+
+  const suivi = {
+    onFocus(e: FocusEvent<HTMLElement>) {
+      const el = e.target as HTMLInputElement;
+      if (!/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || touches.current.has(el)) return;
+      avant.current.set(el, valeurDe(el));
+    },
+    onInput(e: FormEvent<HTMLElement>) {
+      const el = e.target as HTMLInputElement;
+      if (actif && el.type !== 'search') touches.current.add(el);
+    },
+  };
+
+  async function quitter() {
+    const sale = [...touches.current].some(
+      (el) => el.isConnected && valeurDe(el) !== avant.current.get(el),
+    );
+    const oui =
+      !sale ||
+      (await confirmer({
+        titre: 'Fermer sans enregistrer ?',
+        message: 'Ce que tu as écrit sera perdu.',
+        confirmer: 'Fermer',
+        annuler: 'Rester',
+        danger: true,
+      }));
+    if (oui) onFermer();
+  }
+
+  return { suivi, quitter: () => void quitter() };
+}
+
 function EnTete({
   idTitre,
   idDesc,
@@ -143,6 +190,7 @@ export function Dialog({
   pied,
   large = false,
   alerte = false,
+  sansGarde = false,
 }: {
   ouvert: boolean;
   onFermer: () => void;
@@ -153,21 +201,25 @@ export function Dialog({
   large?: boolean;
   /** `role="alertdialog"` (confirmation d'un geste à risque). */
   alerte?: boolean;
+  /** Rien à perdre : ferme sans question même si un champ a changé. */
+  sansGarde?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const idTitre = useId();
   const idDesc = useId();
-  usePiegeFocus(ref, ouvert, onFermer);
+  const { suivi, quitter } = useSaisieGardee(!sansGarde, onFermer);
+  usePiegeFocus(ref, ouvert, quitter);
   if (!ouvert || typeof document === 'undefined') return null;
   return createPortal(
     <>
-      <div className="veil" onClick={onFermer} aria-hidden />
+      <div className="veil" onClick={quitter} aria-hidden />
       <div
         ref={ref}
         role={alerte ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-labelledby={idTitre}
         aria-describedby={description ? idDesc : undefined}
+        {...suivi}
         className={`dialog ${large ? 'dialog-lg' : ''}`}
         tabIndex={-1}
       >
@@ -177,7 +229,7 @@ export function Dialog({
             idDesc={idDesc}
             titre={titre}
             description={description}
-            onFermer={onFermer}
+            onFermer={quitter}
           />
         </div>
         {children && <div className="dlg-b">{children}</div>}
@@ -198,6 +250,7 @@ export function Drawer({
   pied,
   large = false,
   corpsBrut = false,
+  sansGarde = false,
 }: {
   ouvert: boolean;
   onFermer: () => void;
@@ -208,21 +261,25 @@ export function Drawer({
   large?: boolean;
   /** Contenu sans marge ni défilement propre (conversation pleine hauteur). */
   corpsBrut?: boolean;
+  /** Rien à perdre : ferme sans question même si un champ a changé. */
+  sansGarde?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const idTitre = useId();
   const idDesc = useId();
-  usePiegeFocus(ref, ouvert, onFermer);
+  const { suivi, quitter } = useSaisieGardee(!sansGarde, onFermer);
+  usePiegeFocus(ref, ouvert, quitter);
   if (!ouvert || typeof document === 'undefined') return null;
   return createPortal(
     <>
-      <div className="veil" onClick={onFermer} aria-hidden />
+      <div className="veil" onClick={quitter} aria-hidden />
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitre}
         aria-describedby={description ? idDesc : undefined}
+        {...suivi}
         className={`drawer ${large ? 'drawer-lg' : ''}`}
         tabIndex={-1}
       >
@@ -232,7 +289,7 @@ export function Drawer({
             idDesc={idDesc}
             titre={titre}
             description={description}
-            onFermer={onFermer}
+            onFermer={quitter}
           />
         </div>
         {corpsBrut ? (
@@ -283,24 +340,30 @@ interface ContexteConfirmation {
 
 const Contexte = createContext<ContexteConfirmation | null>(null);
 
-type Demande =
+type Demande = { cle: number } & (
   | { genre: 'confirmation'; options: OptionsConfirmation; resoudre: (v: boolean) => void }
-  | { genre: 'saisie'; options: OptionsSaisie; resoudre: (v: string | null) => void };
+  | { genre: 'saisie'; options: OptionsSaisie; resoudre: (v: string | null) => void }
+);
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
-  const [demande, setDemande] = useState<Demande | null>(null);
+  // Une question peut en couvrir une autre (« Fermer sans enregistrer ? »).
+  const [demandes, setDemandes] = useState<Demande[]>([]);
+  const suivante = useRef(0);
 
   const confirmer = useCallback(
     (options: OptionsConfirmation) =>
       new Promise<boolean>((resoudre) =>
-        setDemande({ genre: 'confirmation', options, resoudre }),
+        setDemandes((l) => [
+          ...l,
+          { cle: ++suivante.current, genre: 'confirmation', options, resoudre },
+        ]),
       ),
     [],
   );
   const demander = useCallback(
     (options: OptionsSaisie) =>
       new Promise<string | null>((resoudre) =>
-        setDemande({ genre: 'saisie', options, resoudre }),
+        setDemandes((l) => [...l, { cle: ++suivante.current, genre: 'saisie', options, resoudre }]),
       ),
     [],
   );
@@ -308,24 +371,28 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   return (
     <Contexte.Provider value={{ confirmer, demander }}>
       {children}
-      {demande?.genre === 'confirmation' && (
-        <FenetreConfirmation
-          options={demande.options}
-          onFin={(v) => {
-            demande.resoudre(v);
-            setDemande(null);
-          }}
-        />
-      )}
-      {demande?.genre === 'saisie' && (
-        <FenetreSaisie
-          options={demande.options}
-          onFin={(v) => {
-            demande.resoudre(v);
-            setDemande(null);
-          }}
-        />
-      )}
+      {demandes.map((d) => {
+        const retirer = () => setDemandes((l) => l.filter((x) => x !== d));
+        return d.genre === 'confirmation' ? (
+          <FenetreConfirmation
+            key={d.cle}
+            options={d.options}
+            onFin={(v) => {
+              d.resoudre(v);
+              retirer();
+            }}
+          />
+        ) : (
+          <FenetreSaisie
+            key={d.cle}
+            options={d.options}
+            onFin={(v) => {
+              d.resoudre(v);
+              retirer();
+            }}
+          />
+        );
+      })}
     </Contexte.Provider>
   );
 }
@@ -350,6 +417,7 @@ function FenetreConfirmation({
     <Dialog
       ouvert
       alerte={o.danger}
+      sansGarde
       onFermer={() => onFin(false)}
       titre={o.titre}
       description={o.message}

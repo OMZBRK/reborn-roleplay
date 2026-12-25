@@ -79,10 +79,10 @@ export function uploadMedia(file: File): Promise<{ id: string; url: string }> {
 // ── Couleurs et limites ─────────────────────────────────
 
 export const COULEURS = [
-  { nom: 'Laque', valeur: '#A0182B' },
+  { nom: 'Rouge', valeur: '#A0182B' },
   { nom: 'Or', valeur: '#D9A95E' },
   { nom: 'Crème', valeur: '#F5E9D0' },
-  { nom: 'Succès', valeur: '#16A34A' },
+  { nom: 'Vert', valeur: '#16A34A' },
 ] as const;
 
 export const LIMITE_TEXTE = 4000;
@@ -126,23 +126,42 @@ function aujourdhui(): string {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 }
 
+/** Textes des modèles à remplacer avant de publier. */
+const A_REMPLACER = [
+  'ce qui change pour le joueur, en une phrase',
+  'Première vérification, avec la touche',
+  'Deuxième vérification.',
+  'nom de la zone',
+  'Ce qui a été construit, en deux phrases',
+  'pseudo, pseudo',
+  'Titre de l’annonce',
+  'Sous-titre court',
+  'Le texte de l’annonce.',
+];
+
+/** Première ligne encore à compléter (texte du modèle ou « … » laissé seul), sinon null. */
+export function ligneACompleter(blocs: Bloc[]): string | null {
+  const lignes = blocs.flatMap((b) => b.texte?.split('\n') ?? []);
+  return lignes.find((l) => /(^|[:·])\s*…\s*(·|$)/.test(l) || A_REMPLACER.some((m) => l.includes(m)))?.trim() ?? null;
+}
+
 export function modeles(): Modele[] {
   return [
     {
       id: 'dev-update',
       nom: 'Dev update',
-      description: 'Ajouts, ajustements, fix et à tester',
+      description: 'Ajouts, ajustements, corrections et à tester',
       canal: 'dev-updates',
       couleur: '#A0182B',
       blocs: [
         {
-          texte: `# Dev Update · ${aujourdhui()}\n-# reborn-hud 0.4.x · launcher 0.3.x · plugins Shinobi\nCe qui est arrivé **sur le serveur de dev** depuis la dernière mise à jour.`,
+          texte: `# Dev Update · ${aujourdhui()}\nCe qui est arrivé **sur le serveur de dev** depuis la dernière mise à jour.`,
         },
         { images: [] },
         { separateur: true },
         { texte: '## Ajouts\n**Système :** ce qui change pour le joueur, en une phrase.\n**Autre système :** …' },
         { texte: '## Ajustements\n…' },
-        { texte: '## Fix\n… · … · …' },
+        { texte: '## Corrections\n… · … · …' },
         { separateur: true },
         {
           texte:
@@ -195,7 +214,7 @@ export function modeles(): Modele[] {
       blocs: [
         {
           texte:
-            '# Installer le launcher Reborn\n-# Version 0.3.x · Windows 10 / 11 · les mises à jour suivantes se font toutes seules',
+            '# Installer le launcher Reborn\n-# Windows 10 / 11 · les mises à jour suivantes se font toutes seules',
         },
         { images: [] },
         { separateur: true },

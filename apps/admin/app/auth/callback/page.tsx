@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Icone } from '@/components/ui/Icone';
+import { CadreConnexion } from '@/components/CadreConnexion';
 import { setTokens } from '@/lib/auth';
 
 /**
@@ -65,37 +65,28 @@ export default function AuthCallbackPage() {
     const access = params.get('access');
     const refresh = params.get('refresh');
     if (!access || !refresh) {
-      setErreur('Jetons absents de la réponse.');
+      setErreur('La connexion n’a pas abouti. Réessaie.');
       return;
     }
     setTokens(access, refresh);
     // On efface l'adresse : une capture ou un retour arrière ne montrent pas les jetons.
     window.history.replaceState({}, '', '/auth/callback');
-    // `arrivee` : la page d'arrivée suit le grade (PANEL_V2 §3.2, voir dashboard).
-    router.replace('/dashboard?arrivee=1');
+    router.replace('/dashboard');
   }, [router]);
 
+  if (erreur) {
+    return (
+      <CadreConnexion titre="Connexion refusée" role="alert">
+        <p className="mt-2 text-fg-2">{erreur}</p>
+        <a href="/" className="btn btn-block mt-6 h-11">
+          Réessayer
+        </a>
+      </CadreConnexion>
+    );
+  }
   return (
-    <main className="reborn-auth-bg flex min-h-screen items-center justify-center px-4">
-      <div className="card w-full max-w-[400px] px-8 py-9 text-center" role={erreur ? 'alert' : 'status'}>
-        {erreur ? (
-          <>
-            <div className="empty-i mx-auto">
-              <Icone nom="lock" taille={18} />
-            </div>
-            <h1 className="text-[18px] font-semibold text-fg">Connexion refusée</h1>
-            <p className="mt-2 text-[13px] text-fg-2">{erreur}</p>
-            <a href="/" className="btn btn-block mt-6">
-              Réessayer
-            </a>
-          </>
-        ) : (
-          <>
-            <span className="spin mx-auto block text-fg-3" aria-hidden />
-            <h1 className="mt-4 text-[16px] font-semibold text-fg">Connexion en cours…</h1>
-          </>
-        )}
-      </div>
-    </main>
+    <CadreConnexion titre="Connexion en cours…" role="status">
+      <span className="spin mx-auto mt-4 block text-fg-3" aria-hidden />
+    </CadreConnexion>
   );
 }

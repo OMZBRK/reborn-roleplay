@@ -15,6 +15,7 @@ import {
   type StaffDiscordMessage,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { aCapacite } from '../auth/capacites';
 import type { RequestUser } from '../auth/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -23,12 +24,13 @@ import {
   type StaffCadreSpec,
   type StaffMessageResult,
 } from '../webhooks/webhooks.service';
-import type {
-  ActionMessage,
-  BlocDto,
-  Canal,
-  PingOption,
-  StaffMessageBodyDto,
+import {
+  CANAUX,
+  type ActionMessage,
+  type BlocDto,
+  type Canal,
+  type PingOption,
+  type StaffMessageBodyDto,
 } from './dto/staff-messages.dto';
 import { StaffMediaService } from './staff-media.service';
 
@@ -126,6 +128,19 @@ function verifierBlocs(blocs: BlocDto[]): void {
     });
 }
 
+/** Salons d'un grade : tous avec `discord.publier`, sinon « build-updates » avec `discord.build`. */
+function canauxDe(user: RequestUser): readonly Canal[] {
+  if (aCapacite(user.role, 'discord.publier')) return CANAUX;
+  return aCapacite(user.role, 'discord.build') ? ['build-updates'] : [];
+}
+
+function verifierCanal(canal: Canal, user: RequestUser): void {
+  if (!canauxDe(user).includes(canal)) {
+    throw new ForbiddenException('Ton grade ne publie que dans build-updates.');
+  }
+}
+
+/** Mentions par salon : aucune dans « build-updates ». */
 function verifierPing(canal: Canal, ping: PingOption): void {
   if (ping === 'everyone' && canal !== 'annonces') {
     throw new BadRequestException('@everyone est réservé aux annonces.');
@@ -159,23 +174,26 @@ export class StaffMessagesService {
     private readonly media: StaffMediaService,
   ) {}
 
-  async list(canal?: Canal): Promise<StaffMessageView[]> {
+  /** Messages des salons du grade, ou d'un seul d'entre eux. */
+  async list(user: RequestUser, canal?: Canal): Promise<StaffMessageView[]> {
+    const canaux = canauxDe(user).filter((c) => !canal || c === canal);
     const rows = await this.prisma.staffDiscordMessage.findMany({
-      where: canal ? { channel: CANAL_ENUM[canal] } : undefined,
+      where: { channel: { in: canaux.map((c) => CANAL_ENUM[c]) } },
       orderBy: { updatedAt: 'desc' },
       take: 100,
     });
     return rows.map((r) => this.view(r));
   }
 
-  async get(id: string): Promise<StaffMessageView> {
-    return this.view(await this.find(id));
+  async get(id: string, user: RequestUser): Promise<StaffMessageView> {
+    return this.view(await this.find(id, user));
   }
 
   async create(
     user: RequestUser,
     dto: StaffMessageBodyDto,
   ): Promise<StaffMessageView> {
+    verifierCanal(dto.canal, user);
     const ping = dto.ping ?? 'aucun';
     verifierBlocs(dto.blocs);
     verifierPing(dto.canal, ping);
@@ -214,7 +232,8 @@ export class StaffMessagesService {
     user: RequestUser,
     dto: StaffMessageBodyDto,
   ): Promise<StaffMessageView> {
-    const row = await this.find(id);
+    const row = await this.find(id, user);
+    verifierCanal(dto.canal, user);
     const ping = dto.ping ?? 'aucun';
     verifierBlocs(dto.blocs);
     verifierPing(dto.canal, ping);
@@ -304,7 +323,7 @@ export class StaffMessagesService {
     id: string,
     user: RequestUser,
   ): Promise<{ removed: true; deleted: boolean }> {
-    const row = await this.find(id);
+    const row = await this.find(id, user);
     if (row.previewMessageId) {
       await this.webhooks
         .staffMessageDelete({
@@ -472,11 +491,15 @@ export class StaffMessagesService {
     };
   }
 
-  private async find(id: string): Promise<StaffDiscordMessage> {
+  private async find(
+    id: string,
+    user: RequestUser,
+  ): Promise<StaffDiscordMessage> {
     const row = await this.prisma.staffDiscordMessage.findUnique({
       where: { id },
     });
     if (!row) throw new NotFoundException('Message introuvable.');
+    verifierCanal(ENUM_CANAL[row.channel], user);
     return row;
   }
 

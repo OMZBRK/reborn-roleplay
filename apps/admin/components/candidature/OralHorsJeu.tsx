@@ -15,10 +15,10 @@ import { ChoixDecision } from './ui';
 
 type Resultat = 'APPROVED' | 'NEEDS_REVISION' | 'REJECTED';
 
-const OPTIONS_ORAL: Array<{ valeur: Resultat; label: string; ton: 'success' | 'warning' | 'danger' }> = [
-  { valeur: 'APPROVED', label: 'Accepter', ton: 'success' },
-  { valeur: 'NEEDS_REVISION', label: 'À revoir', ton: 'warning' },
-  { valeur: 'REJECTED', label: 'Refuser', ton: 'danger' },
+const OPTIONS_ORAL: Array<{ valeur: Resultat; label: string; danger?: boolean }> = [
+  { valeur: 'APPROVED', label: 'Accepter' },
+  { valeur: 'NEEDS_REVISION', label: 'À revoir' },
+  { valeur: 'REJECTED', label: 'Refuser', danger: true },
 ];
 
 /** Motif proposé pendant la transition (douane en jeu pas encore ouverte, §3.11). */
@@ -76,16 +76,16 @@ export function OralHorsJeu({
             : res.canReapplyAt
               ? `Nouvelle candidature possible le ${jourLong(res.canReapplyAt)} à ${heureCourte(res.canReapplyAt)}.`
               : undefined;
-      toast.success('Oral tranché', { description: suite });
+      toast.success('Oral décidé', { description: suite });
     },
-    onError: (e) => toast.error('Oral non tranché', { description: messageErreur(e) }),
+    onError: (e) => toast.error('Décision non enregistrée', { description: messageErreur(e) }),
   });
 
   return (
-    <div className="border-t border-[var(--color-line)] pt-3">
+    <div className="border-t border-line pt-3">
       <button
         type="button"
-        className="flex w-full items-center gap-3 text-left text-[13px] text-fg-2"
+        className="flex min-h-9 w-full items-center gap-3 text-left pointer-coarse:min-h-11 text-[14px] font-medium text-fg"
         aria-expanded={ouvert}
         onClick={() => setOuvert((v) => !v)}
       >
@@ -99,19 +99,20 @@ export function OralHorsJeu({
           <p className="help">
             {douaneEnJeu
               ? 'Secours seulement (crash, micro du jeu) : l’oral se passe à la douane en jeu.'
-              : 'La douane en jeu n’est pas ouverte : l’oral se passe en vocal puis se tranche ici.'}
+              : 'La douane en jeu n’est pas ouverte : l’oral se passe en vocal puis se décide ici.'}
           </p>
           {!possible ? (
             <p className="help">
               {phase === 'ACCEPTE'
-                ? 'Candidat accepté : pas d’oral à trancher.'
+                ? 'Candidat accepté : pas d’oral à décider.'
                 : phase === 'REFUSE'
                   ? 'Candidature refusée : une nouvelle candidature complète est nécessaire.'
-                  : 'L’oral se tranche une fois l’écrit accepté (HRP et RP validés).'}
+                  : 'L’oral se décide une fois l’écrit accepté (HRP et RP validés).'}
             </p>
           ) : (
             <>
               <ChoixDecision
+                label="Résultat de l’oral"
                 options={OPTIONS_ORAL}
                 valeur={resultat}
                 onChange={(v) => setResultat((c) => (c === v ? null : v))}

@@ -22,9 +22,10 @@ export type CapaciteFixe =
   | 'pilotage.analyses'
   | 'pilotage.demographie'
   | 'pilotage.revenus'
+  | 'equipe.voir'
+  | 'grades.changer'
   | 'joueurs.voir'
   | 'joueurs.ip'
-  | 'grades.changer'
   | 'candidatures.relire'
   | 'candidatures.reinitialiser'
   | 'douane.organiser'
@@ -36,13 +37,14 @@ export type CapaciteFixe =
   | 'sanctions.poser'
   | 'securite.voir'
   | 'audit.voir'
+  | 'console.voir'
+  | 'console.executer'
   | 'wiki.editer'
   | 'wiki.supprimer'
   | 'discord.publier'
-  | 'techniques.editer'
-  | 'techniques.deployer'
-  | 'techniques.supprimer'
-  | 'reponses-types.gerer';
+  | 'discord.build'
+  | 'reponses-types.gerer'
+  | 'publications.gerer';
 
 /** `fichiers.<zone>` (zones de files.scopes.ts) et `fichiers.ecrire`. */
 export type CapaciteFichiers = `fichiers.${string}`;

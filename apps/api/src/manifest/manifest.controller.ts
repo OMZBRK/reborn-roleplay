@@ -7,11 +7,10 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { ExigeCapacite } from '../auth/capacite.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { MinRole } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { PublishManifestDto } from './manifest.dto';
 import { ManifestService } from './manifest.service';
@@ -27,10 +26,10 @@ export class ManifestController {
   }
 }
 
-/** Endpoints admin pour publier / lister les manifests. ADMIN+ only. */
+/** Endpoints admin pour publier / lister les manifests (`publications.gerer`). */
 @Controller('admin/manifest')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@MinRole(Role.ADMIN)
+@ExigeCapacite('publications.gerer')
 export class AdminManifestController {
   constructor(private readonly manifest: ManifestService) {}
 

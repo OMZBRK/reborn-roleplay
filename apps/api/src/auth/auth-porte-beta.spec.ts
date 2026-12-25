@@ -115,6 +115,49 @@ describe('AuthService.refresh — porte de la beta', () => {
     expect(prisma.session.create).toHaveBeenCalled();
   });
 
+  it.each([Role.TESTEUR, Role.BUILDER, Role.ANIMATEUR, Role.GAME_DESIGNER])(
+    'grade de l’équipe rangé sous Helper (%s) : passe la porte « helper »',
+    async (role) => {
+      sessionDe(role);
+      await service.refresh('x'.repeat(30), {});
+      expect(prisma.session.create).toHaveBeenCalled();
+    },
+  );
+
+  it('whitelisté : la porte « helper » reste fermée', async () => {
+    sessionDe(Role.WHITELISTED);
+    await expect(service.refresh('x'.repeat(30), {})).rejects.toBeInstanceOf(
+      HttpException,
+    );
+  });
+
+  it('porte « moderator » : un builder ne passe pas', async () => {
+    process.env.LAUNCHER_BETA_GATE = 'moderator';
+    sessionDe(Role.BUILDER);
+    await expect(service.refresh('x'.repeat(30), {})).rejects.toBeInstanceOf(
+      HttpException,
+    );
+  });
+
+  it('connexion au panel : toute l’équipe, jamais un joueur ni un whitelisté', () => {
+    const admis = Object.values(Role).filter((role) => {
+      try {
+        service.verifierAccesPanel(role);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    expect(admis).toEqual(
+      Object.values(Role).filter(
+        (r) => r !== Role.PLAYER && r !== Role.WHITELISTED,
+      ),
+    );
+    expect(() => service.verifierAccesPanel(Role.WHITELISTED)).toThrow(
+      'Ton grade (Whitelisté) ne donne pas accès au panel staff.',
+    );
+  });
+
   it('au démarrage, alerte pour les entrées ignorées', () => {
     const warn = jest
       .spyOn(Logger.prototype, 'warn')

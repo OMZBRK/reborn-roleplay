@@ -5,7 +5,7 @@
  * un code brut. Les tons d'affichage des statuts sont dans lib/statuts.ts.
  */
 
-import type { Role, TicketCategory, TicketStatus } from './types';
+import type { FamilleGrade, Role, TicketCategory, TicketStatus } from './types';
 
 // ──────────────────────────── Grades ────────────────────────────
 
@@ -16,11 +16,19 @@ import type { Role, TicketCategory, TicketStatus } from './types';
 export const ORDRE_GRADES: readonly Role[] = [
   'PLAYER',
   'WHITELISTED',
+  'TESTEUR',
+  'BUILDER',
+  'GRAPHISTE',
+  'SCENARISTE',
+  'COMMUNITY_MANAGER',
+  'ANIMATEUR',
+  'GAME_DESIGNER',
   'HELPER',
   'MODELISATEUR',
   'DEVELOPPEUR',
   'WHITELIST_REVIEWER',
   'MODERATOR',
+  'RESPONSABLE',
   'ADMIN',
   'OWNER',
 ];
@@ -29,27 +37,56 @@ export const ORDRE_GRADES: readonly Role[] = [
 export const LIBELLES_GRADES: Record<Role, string> = {
   PLAYER: 'Joueur',
   WHITELISTED: 'Whitelisté',
+  TESTEUR: 'Testeur',
+  BUILDER: 'Builder',
+  GRAPHISTE: 'Graphiste',
+  SCENARISTE: 'Scénariste',
+  COMMUNITY_MANAGER: 'Community manager',
+  ANIMATEUR: 'Animateur',
+  GAME_DESIGNER: 'Game designer',
   HELPER: 'Helper',
   MODELISATEUR: 'Modélisateur',
   DEVELOPPEUR: 'Développeur',
   WHITELIST_REVIEWER: 'Recruteur',
   MODERATOR: 'Modérateur',
+  RESPONSABLE: 'Responsable',
   ADMIN: 'Administrateur',
   OWNER: 'Propriétaire',
 };
 
-/** Ce que le grade ouvre au panel, en une ligne (fenêtre « Changer de grade »). */
-export const RESUME_GRADES: Record<Role, string> = {
-  PLAYER: 'Aucun accès au panel.',
-  WHITELISTED: 'Joueur whitelisté, aucun accès au panel.',
-  HELPER: 'Tickets, fiche joueur sans sécurité, wiki.',
-  MODELISATEUR: 'Fichiers du serveur (Nexo, ressources du créateur, emotes), wiki.',
-  DEVELOPPEUR: 'Techniques, fichiers élargis, tickets « Bug », wiki.',
-  WHITELIST_REVIEWER: 'Candidatures, séances de douane, examens en jeu, tickets.',
-  MODERATOR: 'En plus : sanctions, indicateurs d’activité, modèles de réponses.',
-  ADMIN: 'Tout, dont la sécurité, le journal et les grades.',
-  OWNER: 'Tout, dont la racine du serveur.',
+/** Famille de chaque grade de l'équipe (même table que l'API, auth/grades.ts). */
+export const FAMILLE_GRADE: Partial<Record<Role, FamilleGrade>> = {
+  TESTEUR: 'essai',
+  BUILDER: 'creation',
+  GRAPHISTE: 'creation',
+  SCENARISTE: 'animation',
+  COMMUNITY_MANAGER: 'animation',
+  ANIMATEUR: 'animation',
+  GAME_DESIGNER: 'technique',
+  HELPER: 'moderation',
+  MODELISATEUR: 'creation',
+  DEVELOPPEUR: 'technique',
+  WHITELIST_REVIEWER: 'moderation',
+  MODERATOR: 'moderation',
+  RESPONSABLE: 'direction',
+  ADMIN: 'direction',
+  OWNER: 'direction',
 };
+
+/** Familles dans l'ordre d'affichage de la page Équipe. */
+export const FAMILLES_GRADES: ReadonlyArray<{ code: FamilleGrade; label: string }> = [
+  { code: 'direction', label: 'Direction' },
+  { code: 'moderation', label: 'Modération' },
+  { code: 'animation', label: 'Animation' },
+  { code: 'creation', label: 'Création' },
+  { code: 'technique', label: 'Technique' },
+  { code: 'essai', label: 'Essai' },
+];
+
+/** Famille d'un grade ; null pour un joueur ou un grade inconnu. */
+export function familleGrade(role: string | null | undefined): FamilleGrade | null {
+  return role ? (FAMILLE_GRADE[role as Role] ?? null) : null;
+}
 
 export function libelleGrade(role: string | null | undefined): string {
   if (!role) return '—';
@@ -61,8 +98,9 @@ export function rangGrade(role: string | null | undefined): number {
   return role ? ORDRE_GRADES.indexOf(role as Role) : -1;
 }
 
+/** Membre de l'équipe : tout grade qui a une famille (ni joueur ni whitelisté). */
 export function estStaff(role: string | null | undefined): boolean {
-  return rangGrade(role) >= rangGrade('HELPER');
+  return familleGrade(role) !== null;
 }
 
 // ──────────────────────────── Tickets ────────────────────────────
@@ -126,6 +164,7 @@ export const FAMILLES_AUDIT: ReadonlyArray<{ prefixe: string; label: string }> =
   { prefixe: 'player', label: 'Joueurs' },
   { prefixe: 'files', label: 'Fichiers' },
   { prefixe: 'abilities', label: 'Techniques' },
+  { prefixe: 'console', label: 'Console' },
   { prefixe: 'discord', label: 'Annonces Discord' },
   { prefixe: 'release', label: 'Versions du launcher' },
   { prefixe: 'manifest', label: 'Manifeste du jeu' },
@@ -165,6 +204,10 @@ const ACTIONS: Record<string, string> = {
   'ticket.closed': 'Ticket fermé',
   'role.change': 'Grade changé',
   'player.ip.view': 'Adresse IP affichée',
+  'player.2fa.enable': 'Double authentification activée',
+  'player.2fa.disable': 'Double authentification désactivée',
+  'player.discord.link': 'Discord lié',
+  'player.discord.unlink': 'Discord délié',
   'anomaly.ip.view': 'Adresse IP d’une connexion suspecte affichée',
   'douane.seance.create': 'Séance de douane planifiée',
   'douane.seance.update': 'Séance de douane modifiée',
@@ -178,7 +221,7 @@ const ACTIONS: Record<string, string> = {
   'douane.presence.retrait': 'Retrait du hall',
   'douane.presence.report': 'Passage reporté',
   'douane.dossier.read': 'Dossier lu au Poste de garde',
-  'douane.jeu.decision': 'Oral tranché en jeu',
+  'douane.jeu.decision': 'Oral décidé en jeu',
   'files.read': 'Fichier lu',
   'files.write': 'Fichier enregistré',
   'files.upload': 'Fichier envoyé',
@@ -198,6 +241,9 @@ const ACTIONS: Record<string, string> = {
   'release.publish': 'Version du launcher publiée',
   'release.delete': 'Version du launcher supprimée',
   'manifest.publish': 'Manifeste du jeu publié',
+  'console.commande': 'Commande envoyée à un serveur',
+  'console.issue': 'Issue d’une commande de la console',
+  'console.refus': 'Commande de la console refusée',
 };
 
 /**
@@ -213,6 +259,35 @@ export function libelleAction(code: string): string {
   if (partie) return `Écrit ${PARTIE[partie[1]!]} ${DECISION[partie[2]!]}`;
   const famille = FAMILLES_AUDIT.find((f) => c.startsWith(`${f.prefixe}.`));
   return famille ? `${famille.label} · autre action` : 'Autre action';
+}
+
+/** Ce que vise une action, par genre (« manifest:<id> »). Sans lien ni nom propre. */
+const CIBLES: Record<string, string> = {
+  anomaly: 'Connexion suspecte',
+  'douane-reservation': 'Place en séance de douane',
+  'staff-discord-message': 'Annonce',
+  release: 'Version du launcher',
+  manifest: 'Manifeste du jeu',
+  abilities: 'Techniques',
+};
+
+/** Plugins rechargés depuis Fichiers (mêmes mots que l'API, files.scopes.ts). */
+const RECHARGES: Record<string, string> = {
+  nexo: 'Nexo',
+  creator: 'Création de personnage',
+  magicspells: 'MagicSpells',
+  mythicmobs: 'MythicMobs',
+  modelengine: 'ModelEngine',
+  emotes: 'Emotes',
+  abilities: 'Techniques',
+};
+
+/** Nom français de ce que vise une action ; null pour un compte, dont le nom est déjà affiché. */
+export function libelleCible(genre: string, id: string): string | null {
+  if (genre === 'user') return null;
+  if (genre === 'console') return `Console ${libelleServeur(id)}`;
+  if (genre === 'reload') return RECHARGES[id] ?? 'Plugin';
+  return CIBLES[genre] ?? 'Autre élément';
 }
 
 // ──────────────────────────── Serveurs ────────────────────────────

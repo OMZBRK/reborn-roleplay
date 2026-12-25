@@ -13,11 +13,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { Role } from '@prisma/client';
+import { ExigeCapacite } from '../auth/capacite.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { MinRole } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { CreateReleaseDto, GetUpdateQueryDto } from './releases.dto';
 import { ReleasesService } from './releases.service';
@@ -50,7 +49,7 @@ export class LauncherUpdateController {
 
 @Controller('admin/releases')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@MinRole(Role.ADMIN)
+@ExigeCapacite('publications.gerer')
 export class AdminReleasesController {
   constructor(private readonly releases: ReleasesService) {}
 

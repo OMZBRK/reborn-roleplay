@@ -6,22 +6,9 @@ import {
 } from '@nestjs/common';
 import { AppStatus, DouaneReservationStatut, Role } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
-import { aCapacite, LIBELLES_GRADES } from '../auth/capacites';
+import { aCapacite, auMoins, LIBELLES_GRADES } from '../auth/capacites';
 import { PrismaService } from '../prisma/prisma.service';
 import { GARDE_VOIX_MS } from '../whitelist/whitelist.rules';
-
-/** Ordre croissant de privilège (identique à RolesGuard / AssignmentService). */
-const ROLE_RANKS: Role[] = [
-  Role.PLAYER,
-  Role.WHITELISTED,
-  Role.HELPER,
-  Role.MODELISATEUR,
-  Role.DEVELOPPEUR,
-  Role.WHITELIST_REVIEWER,
-  Role.MODERATOR,
-  Role.ADMIN,
-  Role.OWNER,
-];
 
 interface Actor {
   id: string;
@@ -65,10 +52,6 @@ export class RoleService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
   ) {}
-
-  private rank(role: Role): number {
-    return ROLE_RANKS.indexOf(role);
-  }
 
   /**
    * Panel staff (JWT) : l'acteur est identifié par son userId Reborn. Le
@@ -114,12 +97,12 @@ export class RoleService {
       throw new ForbiddenException('Tu ne peux pas changer ton propre grade.');
     }
     // Libellés français (jamais de code de grade brut dans un message).
-    if (this.rank(target.role) >= this.rank(actor.role)) {
+    if (auMoins(target.role, actor.role)) {
       throw new ForbiddenException(
         `Impossible : ${target.minecraftUsername} a un grade égal ou supérieur au tien (${LIBELLES_GRADES[target.role]}).`,
       );
     }
-    if (this.rank(newRole) >= this.rank(actor.role)) {
+    if (auMoins(newRole, actor.role)) {
       throw new ForbiddenException(
         `Tu ne peux pas attribuer un grade égal ou supérieur au tien (${LIBELLES_GRADES[actor.role]}).`,
       );

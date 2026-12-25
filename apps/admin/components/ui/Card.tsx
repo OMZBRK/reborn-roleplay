@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
 /**
- * Carte du kit (PANEL_V2 §5.4) : surface, bordure, rayon 8, en-tête avec un
- * titre de 16 px et une action ou une méta à droite.
+ * Carte du kit : surface, bordure, rayon 8, en-tête avec un titre de 15 px et
+ * une action ou une méta à droite. Jamais une carte dans une carte.
  */
 export function Card({
   titre,
@@ -35,7 +35,7 @@ export function Card({
   );
 }
 
-/** En-tête de section en petites capitales (seul emploi des capitales). */
+/** Titre d'une section de page, avec une précision ou une action à droite. */
 export function SectionTitre({
   children,
   droite,

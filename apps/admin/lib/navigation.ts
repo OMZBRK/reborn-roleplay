@@ -1,180 +1,236 @@
 /**
- * Architecture du panel v2 (PANEL_V2 §3.1) : six sections + Réglages en pied
- * de barre. Les onglets sont des liens vers les adresses existantes (le bot
- * renvoie vers /tickets/<id>, le jeu vers /whitelist/<id>) : aucune adresse
- * ne change. Chaque onglet déclare les capacités qui l'ouvrent ; une section
- * sans onglet permis n'apparaît pas.
+ * Navigation du panel v3 (PANEL_V3 §2) : chaque page est une ligne de la
+ * barre de gauche, rangée sous un titre simple. Aucune adresse ne change (le
+ * bot renvoie vers /tickets/<id>, le jeu vers /whitelist/<id>). Chaque page
+ * déclare les capacités qui l'ouvrent ; un groupe sans page permise
+ * n'apparaît pas.
  */
 
 import type { NomIcone } from '@/components/ui/Icone';
-import {
-  CAPACITES_FILE,
-  UNE_ZONE_FICHIERS,
-  aUneCapacite,
-  type ExigenceCapacite,
-} from './droits';
+import { UNE_ZONE_FICHIERS, aUneCapacite, type ExigenceCapacite } from './droits';
 
-export interface OngletNav {
-  cle: string;
+export type ClePage =
+  | 'accueil'
+  | 'joueurs'
+  | 'candidatures'
+  | 'douane'
+  | 'creneaux'
+  | 'tickets'
+  | 'securite'
+  | 'journal'
+  | 'console'
+  | 'fichiers'
+  | 'wiki'
+  | 'idees'
+  | 'annonces'
+  | 'equipe'
+  | 'statistiques';
+
+export interface PageNav {
+  cle: ClePage;
   label: string;
+  /** Ce que l'on fait sur la page, en une phrase (accueil, palette). */
+  phrase: string;
   href: string;
-  /** Au moins une de ces capacités ouvre l'onglet. */
-  capacites: readonly ExigenceCapacite[];
-  icone?: NomIcone;
-  /** Préfixes d'adresse qui rendent l'onglet actif (par défaut : href). */
-  prefixes?: readonly string[];
-}
-
-export interface SectionNav {
-  cle: 'a-traiter' | 'joueurs' | 'candidatures' | 'moderation' | 'contenu' | 'pilotage';
-  label: string;
   icone: NomIcone;
+  /** Au moins une de ces capacités ouvre la page (liste vide : tout le staff). */
+  capacites: readonly ExigenceCapacite[];
   /** Lettre du raccourci « G puis … ». */
   touche: string;
-  onglets: readonly OngletNav[];
 }
 
-export const SECTIONS: readonly SectionNav[] = [
+export interface GroupeNav {
+  cle: string;
+  /** null : la page est seule, sans titre (Accueil). */
+  label: string | null;
+  pages: readonly PageNav[];
+}
+
+export const GROUPES: readonly GroupeNav[] = [
   {
-    cle: 'a-traiter',
-    label: 'À traiter',
-    icone: 'inbox',
-    touche: 'a',
-    onglets: [
+    cle: 'accueil',
+    label: null,
+    pages: [
       {
-        cle: 'file',
-        label: 'À traiter',
+        cle: 'accueil',
+        label: 'Accueil',
+        phrase: 'Voir ce qui t’attend.',
         href: '/dashboard',
-        capacites: CAPACITES_FILE,
-        prefixes: ['/dashboard', '/inbox'],
+        icone: 'house',
+        capacites: [],
+        touche: 'a',
       },
     ],
   },
   {
     cle: 'joueurs',
     label: 'Joueurs',
-    icone: 'users',
-    touche: 'j',
-    onglets: [
-      { cle: 'liste', label: 'Joueurs', href: '/players', capacites: ['joueurs.voir'] },
-    ],
-  },
-  {
-    cle: 'candidatures',
-    label: 'Candidatures',
-    icone: 'scroll-text',
-    touche: 'c',
-    onglets: [
+    pages: [
       {
-        cle: 'dossiers',
-        label: 'Dossiers',
-        href: '/whitelist',
-        capacites: ['candidatures.relire'],
-        icone: 'scroll-text',
+        cle: 'joueurs',
+        label: 'Joueurs',
+        phrase: 'Retrouver un joueur, sa fiche et son casier.',
+        href: '/players',
+        icone: 'users',
+        capacites: ['joueurs.voir'],
+        touche: 'j',
       },
       {
-        cle: 'seances',
-        label: 'Séances de douane',
+        cle: 'candidatures',
+        label: 'Candidatures',
+        phrase: 'Relire les écrits et décider.',
+        href: '/whitelist',
+        icone: 'scroll-text',
+        capacites: ['candidatures.relire'],
+        touche: 'c',
+      },
+      {
+        cle: 'douane',
+        label: 'Douane',
+        phrase: 'Planifier et suivre les séances d’examen.',
         href: '/douane',
-        capacites: ['douane.organiser'],
         icone: 'landmark',
+        capacites: ['douane.organiser'],
+        touche: 'd',
       },
       {
         // Ancien système (un candidat par créneau), servi jusqu'à la mise en
         // service de la douane en jeu.
         cle: 'creneaux',
         label: 'Anciens créneaux',
+        phrase: 'Suivre les oraux pris avec l’ancien système.',
         href: '/oral-slots',
-        capacites: ['douane.organiser'],
         icone: 'clock',
+        capacites: ['douane.organiser'],
+        touche: 'o',
       },
     ],
   },
   {
     cle: 'moderation',
     label: 'Modération',
-    icone: 'shield',
-    touche: 'm',
-    onglets: [
+    pages: [
       {
         cle: 'tickets',
         label: 'Tickets',
+        phrase: 'Répondre aux joueurs.',
         href: '/tickets',
-        capacites: ['tickets.traiter', 'tickets.bug'],
         icone: 'ticket',
+        capacites: ['tickets.traiter', 'tickets.bug'],
+        touche: 'm',
       },
-      // Sanctions : onglet ajouté avec le casier remonté du jeu (lot L8).
       {
         cle: 'securite',
         label: 'Sécurité',
+        phrase: 'Vérifier les connexions suspectes.',
         href: '/anomalies',
-        capacites: ['securite.voir'],
         icone: 'shield',
+        capacites: ['securite.voir'],
+        touche: 's',
       },
       {
         cle: 'journal',
         label: 'Journal',
+        phrase: 'Retrouver qui a fait quoi.',
         href: '/audit',
-        capacites: ['audit.voir'],
         icone: 'history',
+        capacites: ['audit.voir'],
+        touche: 'l',
+      },
+    ],
+  },
+  {
+    cle: 'serveur',
+    label: 'Serveur',
+    pages: [
+      {
+        cle: 'console',
+        label: 'Console',
+        phrase: 'Suivre un serveur, lancer une commande.',
+        href: '/console',
+        icone: 'square-terminal',
+        capacites: ['console.voir'],
+        touche: 'k',
+      },
+      {
+        cle: 'fichiers',
+        label: 'Fichiers',
+        phrase: 'Ouvrir les fichiers du serveur.',
+        href: '/files',
+        icone: 'folder',
+        capacites: [UNE_ZONE_FICHIERS],
+        touche: 'f',
       },
     ],
   },
   {
     cle: 'contenu',
     label: 'Contenu',
-    icone: 'book-open',
-    touche: 'w',
-    onglets: [
+    pages: [
       {
         cle: 'wiki',
         label: 'Wiki',
+        phrase: 'Lire et compléter la documentation du staff.',
         href: '/wiki',
-        capacites: ['wiki.editer'],
         icone: 'book-open',
+        capacites: ['wiki.editer'],
+        touche: 'w',
       },
       {
         cle: 'idees',
         label: 'Idées',
+        phrase: 'Proposer une idée, suivre son avancement.',
         href: '/wiki/ideas',
-        capacites: ['wiki.editer'],
         icone: 'lightbulb',
+        capacites: ['wiki.editer'],
+        touche: 'i',
       },
       {
         cle: 'annonces',
         label: 'Annonces Discord',
+        phrase: 'Rédiger et publier un message.',
         href: '/discord',
-        capacites: ['discord.publier'],
         icone: 'megaphone',
-      },
-      {
-        cle: 'fichiers',
-        label: 'Fichiers',
-        href: '/files',
-        capacites: [UNE_ZONE_FICHIERS],
-        icone: 'server',
-      },
-      {
-        cle: 'techniques',
-        label: 'Techniques',
-        href: '/abilities',
-        capacites: ['techniques.editer'],
-        icone: 'sparkles',
+        // Builder : le salon build-updates seulement (discord.build).
+        capacites: ['discord.publier', 'discord.build'],
+        touche: 'n',
       },
     ],
   },
   {
-    cle: 'pilotage',
-    label: 'Pilotage',
-    icone: 'chart-line',
-    touche: 'p',
-    onglets: [
-      { cle: 'pilotage', label: 'Pilotage', href: '/pilotage', capacites: ['pilotage.voir'] },
+    cle: 'equipe',
+    label: 'Équipe',
+    pages: [
+      {
+        cle: 'equipe',
+        label: 'Équipe et grades',
+        phrase: 'Voir les membres et l’accès des grades.',
+        href: '/equipe',
+        icone: 'user-cog',
+        capacites: ['equipe.voir'],
+        touche: 'e',
+      },
+      {
+        cle: 'statistiques',
+        label: 'Statistiques',
+        phrase: 'Voir l’activité du serveur en chiffres.',
+        href: '/pilotage',
+        icone: 'chart-line',
+        capacites: ['pilotage.voir'],
+        touche: 'p',
+      },
     ],
   },
 ];
 
-/** Réglages : pied de barre, ouverts à tout le staff (onglets filtrés). */
+export interface OngletNav {
+  cle: string;
+  label: string;
+  href: string;
+  capacites: readonly ExigenceCapacite[];
+}
+
+/** Réglages : pied de barre et menu du compte, ouverts à tout le staff (onglets filtrés). */
 export const ONGLETS_REGLAGES: readonly OngletNav[] = [
   { cle: 'compte', label: 'Compte', href: '/settings', capacites: [] },
   {
@@ -182,12 +238,6 @@ export const ONGLETS_REGLAGES: readonly OngletNav[] = [
     label: 'Préférences',
     href: '/settings?onglet=preferences',
     capacites: [],
-  },
-  {
-    cle: 'equipe',
-    label: 'Équipe',
-    href: '/settings?onglet=equipe',
-    capacites: ['grades.changer'],
   },
   {
     cle: 'modeles',
@@ -204,67 +254,27 @@ export function ongletsPermis(
   return onglets.filter((o) => aUneCapacite(capacites, o.capacites));
 }
 
-/** Sections visibles pour ce compte, avec leurs onglets permis. */
-export function sectionsPermises(capacites: readonly string[]) {
-  return SECTIONS.map((s) => ({ ...s, permis: ongletsPermis(s.onglets, capacites) })).filter(
-    (s) => s.permis.length > 0,
-  );
+/** Groupes visibles pour ce compte, avec leurs seules pages permises. */
+export function groupesPermis(capacites: readonly string[]): GroupeNav[] {
+  return GROUPES.map((g) => ({
+    ...g,
+    pages: g.pages.filter((p) => aUneCapacite(capacites, p.capacites)),
+  })).filter((g) => g.pages.length > 0);
 }
 
-function correspondChemin(chemin: string, prefixe: string): boolean {
-  const base = prefixe.split('?')[0]!;
-  return chemin === base || chemin.startsWith(`${base}/`);
+/** Pages visibles pour ce compte, dans l'ordre de la barre. */
+export function pagesPermises(capacites: readonly string[]): PageNav[] {
+  return groupesPermis(capacites).flatMap((g) => g.pages);
 }
 
-/** L'onglet le plus précis qui couvre le chemin (/wiki/ideas avant /wiki). */
-export function ongletActif(
-  onglets: readonly OngletNav[],
-  chemin: string,
-): OngletNav | null {
-  let meilleur: { o: OngletNav; n: number } | null = null;
-  for (const o of onglets) {
-    for (const p of o.prefixes ?? [o.href]) {
-      const base = p.split('?')[0]!;
-      if (correspondChemin(chemin, base) && base.length > (meilleur?.n ?? -1)) {
-        meilleur = { o, n: base.length };
-      }
+/** La page de la barre qui couvre l'adresse : la plus précise gagne (/wiki/ideas avant /wiki). */
+export function pageCourante(chemin: string): { groupe: GroupeNav; page: PageNav } | null {
+  let meilleur: { groupe: GroupeNav; page: PageNav } | null = null;
+  for (const groupe of GROUPES) {
+    for (const page of groupe.pages) {
+      const couvre = chemin === page.href || chemin.startsWith(`${page.href}/`);
+      if (couvre && page.href.length > (meilleur?.page.href.length ?? 0)) meilleur = { groupe, page };
     }
   }
-  return meilleur?.o ?? null;
-}
-
-/** Section qui contient le chemin courant. */
-export function sectionActive(chemin: string): SectionNav | null {
-  let meilleur: { s: SectionNav; n: number } | null = null;
-  for (const s of SECTIONS) {
-    for (const o of s.onglets) {
-      for (const p of o.prefixes ?? [o.href]) {
-        const base = p.split('?')[0]!;
-        if (correspondChemin(chemin, base) && base.length > (meilleur?.n ?? -1)) {
-          meilleur = { s, n: base.length };
-        }
-      }
-    }
-  }
-  return meilleur?.s ?? null;
-}
-
-/**
- * Page d'arrivée après connexion (PANEL_V2 §3.2) : À traiter pour les grades
- * qui ont une file ; les grades techniques arrivent sur Contenu. Le
- * développeur a une file (tickets « Bug ») mais son métier est Contenu : il
- * arrive sur Techniques, le compteur Bug reste dans la barre.
- */
-export function pageArrivee(capacites: readonly string[]): string {
-  const technique =
-    capacites.includes('techniques.editer') &&
-    !capacites.includes('tickets.traiter') &&
-    !capacites.includes('candidatures.relire');
-  if (technique) return '/abilities';
-  const sections = sectionsPermises(capacites);
-  const file = sections.find((s) => s.cle === 'a-traiter');
-  if (file) return file.permis[0]!.href;
-  const contenu = sections.find((s) => s.cle === 'contenu');
-  if (contenu) return contenu.permis[0]!.href;
-  return sections[0]?.permis[0]?.href ?? '/settings';
+  return meilleur;
 }

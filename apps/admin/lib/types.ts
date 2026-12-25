@@ -17,11 +17,19 @@ export type MessageAuthor = 'USER' | 'STAFF' | 'SYSTEM';
 export type Role =
   | 'PLAYER'
   | 'WHITELISTED'
+  | 'TESTEUR'
+  | 'BUILDER'
+  | 'GRAPHISTE'
+  | 'SCENARISTE'
+  | 'COMMUNITY_MANAGER'
+  | 'ANIMATEUR'
+  | 'GAME_DESIGNER'
   | 'HELPER'
   | 'MODELISATEUR'
   | 'DEVELOPPEUR'
   | 'WHITELIST_REVIEWER'
   | 'MODERATOR'
+  | 'RESPONSABLE'
   | 'ADMIN'
   | 'OWNER';
 
@@ -474,7 +482,6 @@ export interface AuditLogItem {
   targetEntity: string | null;
   metadata: unknown;
   source: 'panel' | 'discord' | 'launcher' | 'system' | string;
-  ipAddress: string | null;
   createdAt: string;
 }
 
@@ -575,6 +582,8 @@ export interface WikiIdea {
 export interface FileScope {
   path: string;
   label: string;
+  /** Lecture seule pour ce grade : ni écriture, ni suppression, ni déplacement. */
+  lecture?: true;
 }
 
 export interface FileScopesResponse {
@@ -594,6 +603,8 @@ export interface FileEntry {
 export interface DirListing {
   path: string;
   parent: string | null;
+  /** Le grade peut écrire dans ce dossier. */
+  ecriture: boolean;
   entries: FileEntry[];
 }
 
@@ -604,6 +615,8 @@ export interface FileContent {
   content: string;
   editable: boolean;
   kind: 'text' | 'image' | 'binary';
+  /** Le grade peut écrire ce fichier. */
+  ecriture: boolean;
 }
 
 export interface PlayerDetail {
@@ -672,31 +685,6 @@ export interface LoginAnomaly {
   createdAt: string;
 }
 
-/** Réponse de GET /abilities/deploy/recapitulatif (capacité techniques.deployer). */
-export interface RecapitulatifDeploiement {
-  serveur: string;
-  dernierDeploiement: string | null;
-  total: number;
-  modifiees: number;
-  techniques: Array<{
-    id: string;
-    slug: string;
-    name: string;
-    category: string;
-    updatedAt: string;
-    modifiee: boolean;
-  }>;
-  /**
-   * Déployées la dernière fois, plus publiées : le déploiement les retire du
-   * serveur. `status` null = technique supprimée.
-   */
-  retirees: Array<{
-    slug: string;
-    name: string;
-    status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | null;
-  }>;
-}
-
 /** Réponse de GET /admin/anomalies/:id/ip (capacité joueurs.ip, journalisé). */
 export interface IpAnomalie {
   ip: string | null;
@@ -739,4 +727,41 @@ export interface PersonnagesJoueur {
   /** Serveurs montrés dans « Mes personnages » du launcher. */
   serveursLauncher: string[];
   characters: PersonnageJoueur[];
+}
+
+// ── Équipe et grades (PANEL_V3 §5) ──
+// Mirror de apps/api/src/admin/equipe.service.ts et de auth/grades.ts.
+
+/** Famille d'un grade : une teinte de pastille par famille. */
+export type FamilleGrade =
+  | 'direction'
+  | 'moderation'
+  | 'animation'
+  | 'creation'
+  | 'technique'
+  | 'essai';
+
+/** GET /admin/equipe (capacité equipe.voir) : un membre de l'équipe. Jamais d'IP. */
+export interface MembreEquipe {
+  id: string;
+  minecraftUsername: string;
+  minecraftUuid: string;
+  role: Role;
+  /** Double authentification active sur le compte. */
+  doubleAuth: boolean;
+  /** Dernière connexion au launcher ou au panel (ISO), null : jamais. */
+  derniereActivite: string | null;
+}
+
+/** GET /admin/grades (capacité equipe.voir) : un grade de l'équipe et ses accès. */
+export interface GradeEquipe {
+  code: Role;
+  nom: string;
+  famille: FamilleGrade;
+  /** Ce que le grade peut faire, une phrase par accès. */
+  description: string[];
+  /** Capacités exactes du grade ; le libellé vient de l'API, jamais du panel. */
+  capacites: Array<{ code: string; libelle: string }>;
+  /** Comptes actifs (non bannis) à ce grade. */
+  membres: number;
 }

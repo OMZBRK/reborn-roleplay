@@ -20,8 +20,11 @@ import { BoutonIcone, Button, Mot } from '@/components/ui/Button';
 import { Card, ListeKV } from '@/components/ui/Card';
 import { DataTable, type Colonne } from '@/components/ui/DataTable';
 import { useConfirm } from '@/components/ui/Dialog';
+import { GradeBadge } from '@/components/ui/GradeBadge';
 import { Icone, type NomIcone } from '@/components/ui/Icone';
 import { MenuPlus } from '@/components/ui/Menu';
+import { LienRetour } from '@/components/ui/PageHeader';
+import { FicheEnAttente, FicheErreur } from '@/components/listes/Fiche';
 import { EmptyState, ErrorState, Chargement, Callout, messageErreur } from '@/components/ui/States';
 import { Tabs } from '@/components/ui/Tabs';
 import { api } from '@/lib/api';
@@ -32,7 +35,6 @@ import {
   estStaff,
   libelleAction,
   libelleCategorie,
-  libelleGrade,
   libelleGradeRp,
   libelleServeur,
   libelleSource,
@@ -97,12 +99,13 @@ function Fiche({ id }: { id: string }) {
     enabled: candidatureOral !== null,
   });
 
-  const onglets: Array<{ cle: Onglet; label: string; n?: number; icone?: NomIcone }> = [
-    { cle: 'apercu', label: 'Aperçu' },
-    { cle: 'candidature', label: 'Candidature' },
-    { cle: 'personnages', label: 'Personnages', n: persos.data?.characters.length },
-    { cle: 'tickets', label: 'Tickets', n: j?.tickets.length },
-  ];
+  // Candidature et tickets : l'API ne les envoie qu'aux grades qui traitent les
+  // tickets. Un onglet vide ferait croire que le joueur n'en a pas.
+  const dossiers = peut('tickets.traiter');
+  const onglets: Array<{ cle: Onglet; label: string; n?: number; icone?: NomIcone }> = [{ cle: 'apercu', label: 'Aperçu' }];
+  if (dossiers) onglets.push({ cle: 'candidature', label: 'Candidature' });
+  onglets.push({ cle: 'personnages', label: 'Personnages', n: persos.data?.characters.length });
+  if (dossiers) onglets.push({ cle: 'tickets', label: 'Tickets', n: j?.tickets.length });
   if (peut('audit.voir')) onglets.push({ cle: 'historique', label: 'Historique' });
   if (peut('joueurs.ip')) onglets.push({ cle: 'securite', label: 'Sécurité', icone: 'lock' });
 
@@ -126,18 +129,16 @@ function Fiche({ id }: { id: string }) {
     onError: (e) => toast.error('Remise à zéro impossible', { description: messageErreur(e) }),
   });
 
-  if (isLoading) {
+  const retour = { href: '/players', label: 'Joueurs' };
+  if (isLoading) return <FicheEnAttente retour={retour} />;
+  if (!j) {
     return (
-      <div className="page">
-        <Chargement lignes={4} />
-      </div>
-    );
-  }
-  if (error || !j) {
-    return (
-      <div className="page">
-        <ErrorState erreur={error ?? new Error('Joueur introuvable.')} onReessayer={() => void refetch()} />
-      </div>
+      <FicheErreur
+        retour={retour}
+        introuvable="Joueur introuvable."
+        erreur={error}
+        onReessayer={() => void refetch()}
+      />
     );
   }
 
@@ -194,30 +195,26 @@ function Fiche({ id }: { id: string }) {
 
   return (
     <div className="page">
+      <LienRetour href="/players">Joueurs</LienRetour>
       {/* Carte d'identité fixe */}
       <Card corps={false} className="mb-5">
         <div className="flex flex-wrap items-center gap-5 px-6 py-5">
           <MCAvatar uuid={j.minecraftUuid} size={64} />
           {/* Base de 220 px : sur téléphone, les actions passent dessous au lieu d'écraser le nom. */}
           <div className="min-w-0 grow basis-[220px]">
-            <nav className="crumbs" aria-label="Fil d’Ariane">
-              <Link href="/players">Joueurs</Link>
-              <Icone nom="chevron-right" taille={12} />
-              <span>{j.minecraftUsername}</span>
-            </nav>
-            <div className="flex flex-wrap items-baseline gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <h1 className="ph-title">{j.minecraftUsername}</h1>
-              <span className="text-[15px] text-fg-2">{libelleGrade(j.role)}</span>
+              <GradeBadge role={j.role} />
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-fg-2">
               <BadgeStatut statut={statut} />
-              <span className="vsep" aria-hidden />
+              <span className="vsep max-md:hidden" aria-hidden />
               <span title={j.lastLoginAt ? dateHeure(j.lastLoginAt) : undefined}>
                 {j.lastLoginAt ? `Dernière connexion ${ilYa(j.lastLoginAt)}` : 'Jamais connecté'}
               </span>
               {j.discordUsername && (
                 <>
-                  <span className="vsep" aria-hidden />
+                  <span className="vsep max-md:hidden" aria-hidden />
                   <span className="text-fg-3">@{j.discordUsername}</span>
                 </>
               )}
@@ -225,7 +222,7 @@ function Fiche({ id }: { id: string }) {
           </div>
           <div className="flex items-center gap-2">
             {changer && (
-              <Button variante="ghost" onClick={() => setGrade(true)}>
+              <Button onClick={() => setGrade(true)}>
                 Changer de grade
               </Button>
             )}
@@ -314,7 +311,8 @@ function Apercu({ j }: { j: PlayerDetail }) {
   const { peut } = useDroits();
   const ouverts = j.tickets.filter((t) => t.status === 'OPEN' || t.status === 'IN_PROGRESS').length;
   const base = `/players/${j.id}`;
-  const lignes: Array<{ cle: string; icone: NomIcone; titre: string; texte: string; href?: string }> = [
+  type Ligne = { cle: string; icone: NomIcone; titre: string; texte: string; href?: string };
+  const dossiers: Ligne[] = [
     {
       cle: 'candidature',
       icone: 'scroll-text',
@@ -335,6 +333,9 @@ function Apercu({ j }: { j: PlayerDetail }) {
           : `${pluriel(j.tickets.length, 'ticket')}, ${ouverts === 0 ? 'aucun ouvert' : pluriel(ouverts, 'ouvert')}`,
       href: `${base}?onglet=tickets`,
     },
+  ];
+  const lignes: Ligne[] = [
+    ...(peut('tickets.traiter') ? dossiers : []),
     {
       cle: 'ban',
       icone: 'gavel',
@@ -356,7 +357,7 @@ function Apercu({ j }: { j: PlayerDetail }) {
 
   return (
     <div className="split">
-      <Card titre="Résumé" meta="Une ligne par onglet">
+      <Card titre="Résumé">
         <div className="-mt-1">
           {lignes.map((l) => {
             const contenu = (
@@ -408,7 +409,7 @@ function Apercu({ j }: { j: PlayerDetail }) {
                 'jamais'
               ),
             },
-            { cle: 'grade', label: 'Grade', valeur: libelleGrade(j.role) },
+            { cle: 'grade', label: 'Grade', valeur: <GradeBadge role={j.role} /> },
           ]}
         />
       </Card>
@@ -425,7 +426,7 @@ function Copiable({ valeur, affiche }: { valeur: string; affiche: string }) {
       <BoutonIcone
         icone="copy"
         taille={14}
-        className="!h-6 !w-6 !min-h-0"
+        className="cible !h-6 !min-h-0 !w-6 !min-w-0"
         label="Copier l’UUID"
         onClick={() => {
           void navigator.clipboard?.writeText(valeur).then(
@@ -733,7 +734,7 @@ function OngletSecurite({ j }: { j: PlayerDetail }) {
           )}
           <div className="mt-4">
             <Callout ton="neutre">
-              Détail et « Marquer vue » dans <Link href="/anomalies" className="lien">Modération › Sécurité</Link>.
+              Détail et « Marquer vue » dans <Link href="/anomalies" className="lien">Sécurité</Link>.
             </Callout>
           </div>
         </Card>

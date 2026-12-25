@@ -7,12 +7,13 @@ import {
   gradesAyant,
   LIBELLES_GRADES,
   messageRefus,
+  ORDRE_GRADES,
   peutTraiterTicket,
 } from './capacites';
 import type { Capacite } from './capacites';
 
-// Matrice des capacités du panel v2 (PANEL_V2 §3.3, validée le 25/10). Ce test
-// fige la table grade par grade : toute ouverture ou fermeture d'un accès doit
+// Matrice des capacités du panel (PANEL_V2 §3.3, validée le 25/10 ; grades de
+// l'équipe et console : PANEL_V3 §5 et §6.3). Ce test fige la table grade par grade : toute ouverture ou fermeture d'un accès doit
 // passer par ici, en connaissance de cause.
 
 const STAFF_COMMUN: Capacite[] = [
@@ -20,6 +21,7 @@ const STAFF_COMMUN: Capacite[] = [
   'pilotage.voir',
   'wiki.editer',
 ];
+const CONSOLE: Capacite[] = ['console.voir', 'console.executer'];
 const RECRUTEUR: Capacite[] = [
   ...STAFF_COMMUN,
   'joueurs.voir',
@@ -36,6 +38,14 @@ const MODERATEUR: Capacite[] = [
   'sanctions.poser',
   'wiki.supprimer',
   'reponses-types.gerer',
+  'equipe.voir',
+  ...CONSOLE,
+];
+const RESPONSABLE: Capacite[] = [
+  ...MODERATEUR,
+  'prises.forcer',
+  'audit.voir',
+  'discord.publier',
 ];
 const ZONES_DEV: Capacite[] = [
   'fichiers.nexo',
@@ -47,18 +57,13 @@ const ZONES_DEV: Capacite[] = [
   'fichiers.abilities',
 ];
 const ADMIN: Capacite[] = [
-  ...MODERATEUR,
+  ...RESPONSABLE,
   'pilotage.demographie',
   'joueurs.ip',
   'grades.changer',
   'candidatures.reinitialiser',
-  'prises.forcer',
   'securite.voir',
-  'audit.voir',
-  'discord.publier',
-  'techniques.editer',
-  'techniques.deployer',
-  'techniques.supprimer',
+  'publications.gerer',
   ...ZONES_DEV,
   'fichiers.plugins',
   'fichiers.ecrire',
@@ -67,6 +72,31 @@ const ADMIN: Capacite[] = [
 const ATTENDU: Record<Role, Capacite[]> = {
   [Role.PLAYER]: [],
   [Role.WHITELISTED]: [],
+  [Role.TESTEUR]: [...STAFF_COMMUN, 'tickets.bug'],
+  [Role.BUILDER]: [
+    ...STAFF_COMMUN,
+    ...CONSOLE,
+    'discord.build',
+    'fichiers.nexo',
+  ],
+  [Role.GRAPHISTE]: [
+    ...STAFF_COMMUN,
+    'fichiers.nexo',
+    'fichiers.creator',
+    'fichiers.ecrire',
+  ],
+  [Role.SCENARISTE]: [...STAFF_COMMUN, 'wiki.supprimer'],
+  [Role.COMMUNITY_MANAGER]: [
+    ...STAFF_COMMUN,
+    'discord.publier',
+    'pilotage.analyses',
+  ],
+  [Role.ANIMATEUR]: [...STAFF_COMMUN, 'joueurs.voir', 'sanctions.voir'],
+  [Role.GAME_DESIGNER]: [
+    ...STAFF_COMMUN,
+    'tickets.bug',
+    'pilotage.analyses',
+  ],
   [Role.HELPER]: [
     ...STAFF_COMMUN,
     'joueurs.voir',
@@ -84,13 +114,13 @@ const ATTENDU: Record<Role, Capacite[]> = {
   [Role.DEVELOPPEUR]: [
     ...STAFF_COMMUN,
     'tickets.bug',
-    'techniques.editer',
-    'techniques.deployer',
+    ...CONSOLE,
     ...ZONES_DEV,
     'fichiers.ecrire',
   ],
   [Role.WHITELIST_REVIEWER]: RECRUTEUR,
   [Role.MODERATOR]: MODERATEUR,
+  [Role.RESPONSABLE]: RESPONSABLE,
   [Role.ADMIN]: ADMIN,
   [Role.OWNER]: [...ADMIN, 'pilotage.revenus', 'fichiers.racine'],
 };
@@ -129,8 +159,87 @@ describe('capacités — matrice par grade', () => {
 
   it('chaque grade a un libellé français', () => {
     for (const role of Object.values(Role)) {
-      expect(LIBELLES_GRADES[role]).toMatch(/^[A-ZÉ][a-zéè]+$/);
+      expect(LIBELLES_GRADES[role]).toMatch(/^[A-ZÉ][a-zéè]+( [a-z]+)?$/);
     }
+  });
+
+  it('l’ordre des grades contient chaque grade une seule fois', () => {
+    expect(tri(ORDRE_GRADES)).toEqual(tri(Object.values(Role)));
+  });
+});
+
+describe('capacités — un grade de l’équipe n’a que ce que dit la fiche (PANEL_V3 §5)', () => {
+  const NOUVEAUX = [
+    Role.TESTEUR,
+    Role.BUILDER,
+    Role.GRAPHISTE,
+    Role.SCENARISTE,
+    Role.COMMUNITY_MANAGER,
+    Role.ANIMATEUR,
+    Role.GAME_DESIGNER,
+    Role.RESPONSABLE,
+  ];
+
+  it.each(NOUVEAUX)(
+    '%s : ni IP, ni connexions suspectes, ni grades, ni remise à zéro, ni publication',
+    (role) => {
+      for (const c of [
+        'joueurs.ip',
+        'securite.voir',
+        'grades.changer',
+        'candidatures.reinitialiser',
+        'pilotage.demographie',
+        'pilotage.revenus',
+        'publications.gerer',
+      ] as const) {
+        expect(aCapacite(role, c)).toBe(false);
+      }
+    },
+  );
+
+  it.each(NOUVEAUX.filter((r) => r !== Role.RESPONSABLE))(
+    '%s : ni candidatures, ni douane, ni tickets des joueurs, ni sanctions, ni journal',
+    (role) => {
+      for (const c of [
+        'candidatures.relire',
+        'douane.organiser',
+        'douane.examiner',
+        'tickets.traiter',
+        'sanctions.poser',
+        'prises.forcer',
+        'audit.voir',
+        'equipe.voir',
+      ] as const) {
+        expect(aCapacite(role, c)).toBe(false);
+      }
+    },
+  );
+
+  it('fiches joueurs : parmi eux, l’animateur et le responsable seulement', () => {
+    expect(NOUVEAUX.filter((r) => aCapacite(r, 'joueurs.voir'))).toEqual([
+      Role.ANIMATEUR,
+      Role.RESPONSABLE,
+    ]);
+  });
+
+  it('fichiers : builder en lecture, graphiste en écriture, personne d’autre', () => {
+    expect(
+      NOUVEAUX.filter((r) =>
+        capacitesDe(r).some((c) => c.startsWith('fichiers.')),
+      ),
+    ).toEqual([Role.BUILDER, Role.GRAPHISTE]);
+    expect(aCapacite(Role.BUILDER, 'fichiers.ecrire')).toBe(false);
+  });
+
+  it('console : builder, développeur, modérateur et au-dessus', () => {
+    expect(gradesAyant(['console.voir', 'console.executer'])).toEqual([
+      Role.BUILDER,
+      Role.DEVELOPPEUR,
+      Role.MODERATOR,
+      Role.RESPONSABLE,
+      Role.ADMIN,
+      Role.OWNER,
+    ]);
   });
 });
 
@@ -139,7 +248,7 @@ describe('capacités — exigence du 25/10 : rien n’est retiré aux grades tec
     '%s garde une capacité par racine de fichiers et l’écriture',
     (role) => {
       const caps = capacitesDe(role);
-      for (const racine of SCOPES[role]!.roots) {
+      for (const racine of SCOPES[role]!) {
         const zone = ZONES_FICHIERS.find((z) => z.chemin === racine.path);
         expect(zone).toBeDefined();
         expect(caps).toContain(`fichiers.${zone!.zone}`);
@@ -158,27 +267,12 @@ describe('capacités — exigence du 25/10 : rien n’est retiré aux grades tec
     );
   });
 
-  it('le développeur garde les techniques : éditer, aperçu, déployer', () => {
-    expect(aCapacite(Role.DEVELOPPEUR, 'techniques.editer')).toBe(true);
-    expect(aCapacite(Role.DEVELOPPEUR, 'techniques.deployer')).toBe(true);
-  });
-
   it('le développeur garde les tickets « Bug »', () => {
     expect(peutTraiterTicket(Role.DEVELOPPEUR, TicketCategory.BUG)).toBe(true);
   });
 });
 
 describe('capacités — incohérences corrigées', () => {
-  it.each([
-    Role.WHITELIST_REVIEWER,
-    Role.MODERATOR,
-    Role.HELPER,
-    Role.MODELISATEUR,
-  ])('%s ne déploie ni n’édite les techniques', (role) => {
-    expect(aCapacite(role, 'techniques.editer')).toBe(false);
-    expect(aCapacite(role, 'techniques.deployer')).toBe(false);
-  });
-
   it('seuls l’administrateur et le propriétaire voient l’IP', () => {
     expect(gradesAyant(['joueurs.ip'])).toEqual([Role.ADMIN, Role.OWNER]);
   });
@@ -232,14 +326,14 @@ describe('capacités — message de refus', () => {
   });
 
   it('nomme les grades en français, sans code brut', () => {
-    expect(messageRefus(['techniques.deployer'])).toBe(
+    expect(messageRefus(['fichiers.abilities'])).toBe(
       'Réservé à : Développeur, Administrateur, Propriétaire.',
     );
   });
 
   it('prend l’union des capacités demandées', () => {
     expect(messageRefus(['tickets.traiter', 'tickets.bug'])).toBe(
-      'Réservé à : Helper, Développeur, Recruteur, Modérateur, Administrateur, Propriétaire.',
+      'Réservé à : Testeur, Game designer, Helper, Développeur, Recruteur, Modérateur, Responsable, Administrateur, Propriétaire.',
     );
   });
 

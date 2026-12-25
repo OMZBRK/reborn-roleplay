@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Statut, TonBadge } from '@/lib/statuts';
 
 /**
- * Pastille (PANEL_V2 §5.4) : par défaut « point + mot », sans fond. Teintée
+ * Pastille de statut (PANEL_V2 §5.4) : par défaut « point + mot », sans fond. Teintée
  * seulement pour une information par ligne, quand le staff doit agir (info)
  * ou que c'est tranché (succès, danger). Pas d'or : l'or est l'interaction.
  * Le mot porte toujours l'information, la couleur ne fait que la doubler.
@@ -44,7 +44,7 @@ export function BadgeStatut({ statut, title }: { statut: Statut; title?: string 
   );
 }
 
-/** Étiquette discrète en pointillés (« Ancien formulaire », « à brancher »). */
+/** Étiquette discrète en contour (« Ancien formulaire », « à brancher »). */
 export function Tag({ children, title }: { children: ReactNode; title?: string }) {
   return (
     <span className="tag" title={title}>

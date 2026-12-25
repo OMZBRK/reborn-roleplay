@@ -62,6 +62,14 @@ export class AuditService {
     }
   }
 
+  /**
+   * Comme `log`, mais l'echec remonte : pour une action qui ne doit pas avoir
+   * lieu sans trace (console des serveurs).
+   */
+  async logStrict(input: LogInput): Promise<void> {
+    await this.logInner(input);
+  }
+
   private async logInner(input: LogInput, attempt = 0): Promise<void> {
     const previous = await this.prisma.auditLog.findFirst({
       orderBy: { createdAt: 'desc' },

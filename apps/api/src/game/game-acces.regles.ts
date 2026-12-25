@@ -1,4 +1,5 @@
 import { AppStatus, Role } from '@prisma/client';
+import { estStaff } from '../auth/capacites';
 import {
   AVANCE_ENTREE_MIN,
   etatFenetre,
@@ -31,7 +32,7 @@ export type PorteeJeu = 'play' | 'douane' | 'aucune';
 
 /** Codes stables, lus par le plugin (le texte, lui, peut changer). */
 export type RaisonAcces =
-  /** Compte staff (HELPER ou plus, modélisateur, développeur) : sélection, jamais la douane. */
+  /** Compte de l'équipe, quel que soit son grade : sélection, jamais la douane. */
   | 'STAFF'
   /** Compte WHITELISTED : sélection. */
   | 'ACCEPTE'
@@ -54,18 +55,26 @@ export type RaisonAcces =
   | 'DOUANE_FENETRE_PASSEE';
 
 /**
- * Rôles staff : choix libres en jeu, jamais la douane (§3.10). Même liste que
- * le wizard de création (`CandidatureView.staff`).
+ * Grades à la création de personnage libre (clan, âge, taille sans verrou) :
+ * champ `staff` lu par ShinobiCore. Toute l'équipe entre sans candidature
+ * (`estStaff`), mais un grade nouveau n'a pas ce pouvoir en jeu tant qu'il
+ * n'est pas écrit ici : Testeur, Builder, Animateur… créent un personnage
+ * comme un joueur.
  */
-export const ROLES_STAFF: ReadonlySet<Role> = new Set<Role>([
+const GRADES_CREATION_LIBRE: ReadonlySet<Role> = new Set<Role>([
   Role.HELPER,
   Role.MODELISATEUR,
   Role.DEVELOPPEUR,
-  Role.MODERATOR,
   Role.WHITELIST_REVIEWER,
+  Role.MODERATOR,
+  Role.RESPONSABLE,
   Role.ADMIN,
   Role.OWNER,
 ]);
+
+export function creationLibre(role: Role): boolean {
+  return GRADES_CREATION_LIBRE.has(role);
+}
 
 // Textes : les mêmes que le jeton de jeu (play.service.ts), montrés au joueur expulsé.
 export const MSG_CANDIDATURE_REQUISE =
@@ -122,7 +131,7 @@ export interface AccesJeu {
   message: string | null;
   /** Phase du parcours (§1.2), comme le launcher la voit ; null sans compte. */
   phase: PhaseCandidature | null;
-  /** true pour un compte staff. */
+  /** Création de personnage libre en jeu (`creationLibre`), pas « membre de l'équipe ». */
   staff: boolean;
 }
 
@@ -132,7 +141,7 @@ export function evaluerAcces(e: EntreeAcces): AccesJeu {
   if (!compte) {
     return refus('COMPTE_INCONNU', MSG_COMPTE_INCONNU, null, false);
   }
-  const staff = ROLES_STAFF.has(compte.role);
+  const staff = creationLibre(compte.role);
   const phase = calculerSuivi({
     role: compte.role,
     oralPassedAt: compte.oralPassedAt,
@@ -151,7 +160,7 @@ export function evaluerAcces(e: EntreeAcces): AccesJeu {
   if (compte.role !== Role.PLAYER) {
     return {
       portee: 'play',
-      raison: staff ? 'STAFF' : 'ACCEPTE',
+      raison: estStaff(compte.role) ? 'STAFF' : 'ACCEPTE',
       message: null,
       phase,
       staff,

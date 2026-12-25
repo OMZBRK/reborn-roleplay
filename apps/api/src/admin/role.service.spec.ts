@@ -8,12 +8,18 @@ import { RoleService } from './role.service';
 // de décision, sa voix suit la règle d'une décision finale (effacée 30 jours
 // plus tard, Q2) au lieu d'être gardée sans limite.
 
-function monter(cibleRole: Role, { oralARepasser = false } = {}) {
+function monter(
+  cibleRole: Role,
+  {
+    oralARepasser = false,
+    acteurRole = Role.ADMIN,
+  }: { oralARepasser?: boolean; acteurRole?: Role } = {},
+) {
   const users: Record<
     string,
     { id: string; role: Role; minecraftUsername: string }
   > = {
-    admin: { id: 'admin', role: Role.ADMIN, minecraftUsername: 'Admin' },
+    admin: { id: 'admin', role: acteurRole, minecraftUsername: 'Admin' },
     cible: { id: 'cible', role: cibleRole, minecraftUsername: 'Kazuki' },
   };
   const prisma = {
@@ -222,5 +228,51 @@ describe('RoleService — motif au journal', () => {
     await expect(
       service.changeRoleByUserId('admin', 'cible', Role.OWNER, 'Essai'),
     ).rejects.toThrow('(Administrateur)');
+  });
+});
+
+describe('RoleService — grades de l’équipe (PANEL_V3 §5)', () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('un administrateur donne et retire le grade Responsable', async () => {
+    await expect(
+      monter(Role.MODERATOR).service.changeRoleByUserId(
+        'admin',
+        'cible',
+        Role.RESPONSABLE,
+      ),
+    ).resolves.toMatchObject({ role: Role.RESPONSABLE, changed: true });
+    await expect(
+      monter(Role.RESPONSABLE).service.changeRoleByUserId(
+        'admin',
+        'cible',
+        Role.WHITELISTED,
+      ),
+    ).resolves.toMatchObject({ changed: true });
+  });
+
+  it('un administrateur ne touche ni à un autre administrateur ni au propriétaire', async () => {
+    for (const cible of [Role.ADMIN, Role.OWNER]) {
+      await expect(
+        monter(cible).service.changeRoleByUserId(
+          'admin',
+          'cible',
+          Role.BUILDER,
+        ),
+      ).rejects.toThrow('a un grade égal ou supérieur au tien');
+    }
+  });
+
+  it('un responsable ne change aucun grade, même en dessous du sien', async () => {
+    const { service, prisma } = monter(Role.WHITELISTED, {
+      acteurRole: Role.RESPONSABLE,
+    });
+    await expect(
+      service.changeRoleByUserId('admin', 'cible', Role.BUILDER),
+    ).rejects.toThrow('Seuls les administrateurs et le propriétaire');
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 });

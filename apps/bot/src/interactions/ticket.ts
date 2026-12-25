@@ -8,8 +8,8 @@ import {
   type Client,
 } from "discord.js";
 import {
-  ApiError,
   claimAssignment,
+  messageEchec,
   releaseAssignment,
   setTicketStatus,
 } from "../api-client.js";
@@ -219,8 +219,7 @@ async function claimTicket(
       content: `✅ Pris en charge — verifie tes DM.`,
     });
   } catch (err) {
-    const message = err instanceof ApiError ? err.message : String(err);
-    await interaction.editReply({ content: `❌ Echec : ${message}` });
+    await interaction.editReply({ content: `❌ Echec : ${messageEchec(err)}` });
   }
 }
 
@@ -240,8 +239,7 @@ async function releaseTicketDm(
       content: "✅ Libéré.",
     });
   } catch (err) {
-    const message = err instanceof ApiError ? err.message : String(err);
-    await interaction.editReply({ content: `❌ Echec : ${message}` });
+    await interaction.editReply({ content: `❌ Echec : ${messageEchec(err)}` });
   }
 }
 
@@ -272,7 +270,6 @@ async function updateStatus(
       PAYLOAD_CACHE.delete(ticketId);
     }
   } catch (err) {
-    const message = err instanceof ApiError ? err.message : String(err);
-    await interaction.editReply({ content: `❌ Echec : ${message}` });
+    await interaction.editReply({ content: `❌ Echec : ${messageEchec(err)}` });
   }
 }

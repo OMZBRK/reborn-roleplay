@@ -27,8 +27,9 @@ import { TicketsService } from '../tickets/tickets.service';
 
 /**
  * Endpoints appeles par le bot Discord (slash commands staff + relais
- * messages thread). Auth exclusivement par signature HMAC du body — pas
- * de JWT, pas d'OAuth. Le bot signe avec REBORN_WEBHOOK_SECRET.
+ * messages thread). Auth exclusivement par signature HMAC de la requête
+ * (contrat REBORN-GAME-V1, hmac-signature.guard.ts) — pas de JWT, pas
+ * d'OAuth. Le bot signe avec REBORN_WEBHOOK_SECRET.
  */
 @Controller('staff')
 @UseGuards(HmacSignatureGuard)

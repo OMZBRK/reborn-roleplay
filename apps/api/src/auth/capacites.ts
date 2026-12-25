@@ -2,7 +2,8 @@ import { Role, TicketCategory } from '@prisma/client';
 import { ecritureFichiersPour, zonesFichiersPour } from '../files/files.scopes';
 
 /**
- * Capacités du panel staff (PANEL_V2 §3.3, validé le 25/10).
+ * Capacités du panel staff (PANEL_V2 §3.3, validé le 25/10 ; grades de l'équipe
+ * et console : PANEL_V3 §5 et §6.3).
  *
  * Le rang linéaire de `RolesGuard` donnait aux grades de modération des outils
  * de développeur (Recruteur et Modérateur passaient la garde des techniques)
@@ -18,82 +19,141 @@ import { ecritureFichiersPour, zonesFichiersPour } from '../files/files.scopes';
  * techniques pour le développeur). Seuls les accès hors de leur métier sont
  * revus : fiches joueurs, IP, tickets autres que « Bug ».
  *
+ * Un grade nouveau n'a RIEN par défaut : ni son rang ni sa famille n'ouvrent
+ * quoi que ce soit, chaque accès s'écrit dans la table.
+ *
  * Network (Q13) : une capacité pourra porter un `serverId` à l'arrivée d'un
  * deuxième serveur (`tickets.traiter@reborn`) ; rien à coder avant le lot L9.
  */
+
+/**
+ * Ordre des grades, du joueur au propriétaire : la SEULE liste de rangs de
+ * l'API. Le rang ne sert qu'à « on ne touche ni à son niveau ni au-dessus »
+ * (RoleService), à la porte de la beta et à la prise d'un dossier depuis
+ * Discord ; les accès au panel viennent de la table ci-dessous.
+ */
+export const ORDRE_GRADES: readonly Role[] = [
+  Role.PLAYER,
+  Role.WHITELISTED,
+  Role.TESTEUR,
+  Role.BUILDER,
+  Role.GRAPHISTE,
+  Role.SCENARISTE,
+  Role.COMMUNITY_MANAGER,
+  Role.ANIMATEUR,
+  Role.GAME_DESIGNER,
+  Role.HELPER,
+  Role.MODELISATEUR,
+  Role.DEVELOPPEUR,
+  Role.WHITELIST_REVIEWER,
+  Role.MODERATOR,
+  Role.RESPONSABLE,
+  Role.ADMIN,
+  Role.OWNER,
+];
+
+/** Rang d'un grade dans ORDRE_GRADES. */
+export function rangGrade(role: Role): number {
+  return ORDRE_GRADES.indexOf(role);
+}
+
+/** Vrai si le grade est `min` ou au-dessus. */
+export function auMoins(role: Role, min: Role): boolean {
+  return rangGrade(role) >= rangGrade(min);
+}
 
 /** Libellés français des grades, à un seul endroit côté API. */
 export const LIBELLES_GRADES: Record<Role, string> = {
   [Role.PLAYER]: 'Joueur',
   [Role.WHITELISTED]: 'Whitelisté',
+  [Role.TESTEUR]: 'Testeur',
+  [Role.BUILDER]: 'Builder',
+  [Role.GRAPHISTE]: 'Graphiste',
+  [Role.SCENARISTE]: 'Scénariste',
+  [Role.COMMUNITY_MANAGER]: 'Community manager',
+  [Role.ANIMATEUR]: 'Animateur',
+  [Role.GAME_DESIGNER]: 'Game designer',
   [Role.HELPER]: 'Helper',
   [Role.MODELISATEUR]: 'Modélisateur',
   [Role.DEVELOPPEUR]: 'Développeur',
   [Role.WHITELIST_REVIEWER]: 'Recruteur',
   [Role.MODERATOR]: 'Modérateur',
+  [Role.RESPONSABLE]: 'Responsable',
   [Role.ADMIN]: 'Administrateur',
   [Role.OWNER]: 'Propriétaire',
 };
 
 // ── Groupes de grades (lisibilité de la table) ─────────────────────────────
 
-/** Tout le staff, grades techniques compris. */
+/** Toute l'équipe, du testeur au propriétaire. */
 const STAFF: readonly Role[] = [
+  Role.TESTEUR,
+  Role.BUILDER,
+  Role.GRAPHISTE,
+  Role.SCENARISTE,
+  Role.COMMUNITY_MANAGER,
+  Role.ANIMATEUR,
+  Role.GAME_DESIGNER,
   Role.HELPER,
   Role.MODELISATEUR,
   Role.DEVELOPPEUR,
   Role.WHITELIST_REVIEWER,
   Role.MODERATOR,
+  Role.RESPONSABLE,
   Role.ADMIN,
   Role.OWNER,
 ];
-/** Staff au contact des joueurs (sans les grades techniques). */
-const MODERATION: readonly Role[] = [
-  Role.HELPER,
-  Role.WHITELIST_REVIEWER,
-  Role.MODERATOR,
-  Role.ADMIN,
-  Role.OWNER,
-];
-/** Relecture des candidatures et douane (même règle que douane.regles › estExaminateur). */
-const RECRUTEMENT: readonly Role[] = [
-  Role.WHITELIST_REVIEWER,
-  Role.MODERATOR,
-  Role.ADMIN,
-  Role.OWNER,
-];
+const DIRECTION: readonly Role[] = [Role.ADMIN, Role.OWNER];
+const RESPONSABLE_ET_PLUS: readonly Role[] = [Role.RESPONSABLE, ...DIRECTION];
 const MODERATEUR_ET_PLUS: readonly Role[] = [
   Role.MODERATOR,
-  Role.ADMIN,
-  Role.OWNER,
+  ...RESPONSABLE_ET_PLUS,
 ];
-/** Outils de production des techniques : développeur et direction. */
-const TECHNIQUE: readonly Role[] = [Role.DEVELOPPEUR, Role.ADMIN, Role.OWNER];
-const DIRECTION: readonly Role[] = [Role.ADMIN, Role.OWNER];
+/** Relecture des candidatures et douane. */
+const RECRUTEMENT: readonly Role[] = [
+  Role.WHITELIST_REVIEWER,
+  ...MODERATEUR_ET_PLUS,
+];
+/** Staff au contact des joueurs (sans les grades techniques). */
+const MODERATION: readonly Role[] = [Role.HELPER, ...RECRUTEMENT];
+/** Console du serveur : quel serveur et quelles commandes, console.regles.ts (PANEL_V3 §6.3). */
+const CONSOLE: readonly Role[] = [
+  Role.BUILDER,
+  Role.DEVELOPPEUR,
+  ...MODERATEUR_ET_PLUS,
+];
 
 /**
  * Table des capacités fixes. Les capacités `fichiers.*` n'y sont pas : elles
  * sont déduites de la carte des droits fichiers (files.scopes.ts).
  */
 const TABLE = {
-  /** Se connecter au panel staff. */
+  /** Se connecter au panel staff ; vaut aussi « membre de l'équipe » (jeu, launcher). */
   'panel.acceder': STAFF,
 
   // Pilotage (STATISTIQUES Q6)
   /** Pilotage › Maintenant et Staff ; compteurs de l'accueil. */
   'pilotage.voir': STAFF,
   /** Pilotage › Activité, Recrutement, Économie. */
-  'pilotage.analyses': MODERATEUR_ET_PLUS,
+  'pilotage.analyses': [
+    Role.COMMUNITY_MANAGER,
+    Role.GAME_DESIGNER,
+    ...MODERATEUR_ET_PLUS,
+  ],
   'pilotage.demographie': DIRECTION,
   'pilotage.revenus': [Role.OWNER],
 
-  // Joueurs
-  /** Liste et fiche joueur, sans l'onglet Sécurité. */
-  'joueurs.voir': MODERATION,
-  /** IP et pays de connexion d'un joueur : lecture à la demande, journalisée. */
-  'joueurs.ip': DIRECTION,
+  // Équipe
+  /** Page Équipe et grades : membres, double authentification, table des accès. */
+  'equipe.voir': MODERATEUR_ET_PLUS,
   /** Changer le grade d'un compte (garde-fous dans RoleService). */
   'grades.changer': DIRECTION,
+
+  // Joueurs
+  /** Liste et fiche joueur, sans l'onglet Sécurité. */
+  'joueurs.voir': [Role.ANIMATEUR, ...MODERATION],
+  /** IP et pays de connexion d'un joueur : lecture à la demande, journalisée. */
+  'joueurs.ip': DIRECTION,
 
   // Candidatures
   /** Relire les écrits : liste, fiche, voix, décisions, échanges, prise en charge. */
@@ -108,34 +168,44 @@ const TABLE = {
   // Modération
   /** Tickets de toutes catégories. */
   'tickets.traiter': MODERATION,
-  /** Tickets de catégorie « Bug » (le développeur n'a que ceux-là). */
-  'tickets.bug': [...MODERATION, Role.DEVELOPPEUR],
+  /** Tickets de catégorie « Bug » (testeur, game designer, développeur n'ont que ceux-là). */
+  'tickets.bug': [
+    Role.TESTEUR,
+    Role.GAME_DESIGNER,
+    Role.DEVELOPPEUR,
+    ...MODERATION,
+  ],
   /** Reprendre un dossier ou un ticket pris par un autre membre du staff. */
-  'prises.forcer': DIRECTION,
+  'prises.forcer': RESPONSABLE_ET_PLUS,
   /** Casier : lecture (lot L8). */
-  'sanctions.voir': MODERATION,
+  'sanctions.voir': [Role.ANIMATEUR, ...MODERATION],
   /** Casier : poser ou lever une sanction. */
   'sanctions.poser': MODERATEUR_ET_PLUS,
   /** Modération › Sécurité : connexions suspectes. */
   'securite.voir': DIRECTION,
   /** Modération › Journal (audit). */
-  'audit.voir': DIRECTION,
+  'audit.voir': RESPONSABLE_ET_PLUS,
+
+  // Serveur
+  /** Console : lire les lignes et l'état des serveurs de son grade. */
+  'console.voir': CONSOLE,
+  /** Console : envoyer les commandes de son grade (console.regles.ts tranche). */
+  'console.executer': CONSOLE,
 
   // Contenu
   /** Wiki et Idées : lire, écrire. */
   'wiki.editer': STAFF,
-  'wiki.supprimer': MODERATEUR_ET_PLUS,
-  /** Annonces Discord. */
-  'discord.publier': DIRECTION,
-  /** Technique Creator : lister, éditer, importer, valider, aperçu en jeu. */
-  'techniques.editer': TECHNIQUE,
-  /** Déployer les techniques sur le serveur (compilation, SFTP, rechargement). */
-  'techniques.deployer': TECHNIQUE,
-  'techniques.supprimer': DIRECTION,
+  'wiki.supprimer': [Role.SCENARISTE, ...MODERATEUR_ET_PLUS],
+  /** Annonces Discord, tous les salons. */
+  'discord.publier': [Role.COMMUNITY_MANAGER, ...RESPONSABLE_ET_PLUS],
+  /** Annonces Discord, salon « build-updates » seulement (StaffMessagesService tranche). */
+  'discord.build': [Role.BUILDER],
 
   // Réglages
   /** Réglages › Modèles : motifs de candidature et réponses types. */
   'reponses-types.gerer': MODERATEUR_ET_PLUS,
+  /** Publier le manifeste du jeu et les versions du launcher (scripts de publication). */
+  'publications.gerer': DIRECTION,
 } as const satisfies Record<string, readonly Role[]>;
 
 export type CapaciteFixe = keyof typeof TABLE;
@@ -169,6 +239,11 @@ export function aCapacite(role: Role, capacite: Capacite): boolean {
   return grades?.includes(role) ?? false;
 }
 
+/** Membre de l'équipe, quel que soit son grade (ni joueur ni whitelisté). */
+export function estStaff(role: Role): boolean {
+  return aCapacite(role, 'panel.acceder');
+}
+
 /** Vrai si le grade a au moins une capacité `fichiers.<zone>`. */
 export function aAccesFichiers(role: Role): boolean {
   return zonesFichiersPour(role).length > 0;
@@ -188,9 +263,7 @@ export function peutTraiterTicket(
 
 /** Grades qui ont au moins une des capacités, dans l'ordre des grades. */
 export function gradesAyant(capacites: readonly Capacite[]): Role[] {
-  return (Object.keys(LIBELLES_GRADES) as Role[]).filter((r) =>
-    capacites.some((c) => aCapacite(r, c)),
-  );
+  return ORDRE_GRADES.filter((r) => capacites.some((c) => aCapacite(r, c)));
 }
 
 /**

@@ -19,7 +19,10 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { LoginAnomalyService } from '../security/login-anomaly.service';
+import {
+  geoIpAllumee,
+  LoginAnomalyService,
+} from '../security/login-anomaly.service';
 import { OralSlotsService } from '../oral-slots/oral-slots.service';
 import {
   MarkSlotDoneDto,
@@ -33,6 +36,7 @@ import { WhitelistVoixService } from '../whitelist/whitelist-voix.service';
 import { MePersonnagesService } from '../me/me-personnages.service';
 import { AdminService } from './admin.service';
 import { AssignmentService } from './assignment.service';
+import { EquipeService } from './equipe.service';
 import { RoleService } from './role.service';
 import {
   ChangeRoleDto,
@@ -76,6 +80,7 @@ export class AdminController {
     private readonly oralSlots: OralSlotsService,
     private readonly voix: WhitelistVoixService,
     private readonly personnages: MePersonnagesService,
+    private readonly equipe: EquipeService,
   ) {}
 
   /** Pilotage : Comptes et Recrutement à null sans `pilotage.analyses`. */
@@ -347,8 +352,11 @@ export class AdminController {
    */
   @Get('players/:id')
   @ExigeCapacite('joueurs.voir')
-  getPlayer(@Param('id', ParseUUIDPipe) id: string) {
-    return this.admin.getPlayer(id);
+  getPlayer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.admin.getPlayer(id, user.role);
   }
 
   /**
@@ -373,6 +381,22 @@ export class AdminController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.admin.revelerIp(id, user.sub);
+  }
+
+  // ── Équipe et grades ──────────────────────────────────
+
+  /** Membres de l'équipe : grade, double authentification, dernière activité. */
+  @Get('equipe')
+  @ExigeCapacite('equipe.voir')
+  listerEquipe() {
+    return this.equipe.membres();
+  }
+
+  /** Ce que chaque grade de l'équipe peut faire. */
+  @Get('grades')
+  @ExigeCapacite('equipe.voir')
+  listerGrades() {
+    return this.equipe.grades();
   }
 
   /** Change le rôle Reborn d'un joueur. ADMIN+ uniquement ; garde-fous dans
@@ -427,6 +451,13 @@ export class AdminController {
       nonVues: query.unack === 'true' || query.unack === '1',
       userId: query.userId,
     });
+  }
+
+  /** La détection par pays est éteinte par défaut : la page Sécurité le dit. */
+  @Get('anomalies/detection')
+  @ExigeCapacite('securite.voir')
+  detectionAnomalies() {
+    return { parPays: geoIpAllumee() };
   }
 
   /**

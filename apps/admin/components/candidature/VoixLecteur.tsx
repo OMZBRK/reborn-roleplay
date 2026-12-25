@@ -88,7 +88,7 @@ export function VoixLecteur({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-fg-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-fg-3">
         {voix.durationSec !== null && (
           <span className="tabular font-medium text-fg">{dureeAudio(voix.durationSec)} / 1:00</span>
         )}
@@ -99,13 +99,19 @@ export function VoixLecteur({
       {url ? (
         <audio ref={audio} controls autoPlay src={url} className="w-full [color-scheme:dark]" preload="auto" />
       ) : (
-        <Button onClick={() => void charger()} enCours={chargement} icone="play" raccourci="Espace">
+        <Button
+          onClick={() => void charger()}
+          enCours={chargement}
+          icone="play"
+          raccourci="Espace"
+          className="self-start max-lg:[&_.kbd]:hidden"
+        >
           Écouter la voix
         </Button>
       )}
       {erreur ? <ErrorState erreur={erreur} onReessayer={() => void charger()} /> : null}
       <p className="help">
-        Fichier privé, réservé au staff de la whitelist ; chaque écoute est inscrite au journal.
+        Privé · chaque écoute est inscrite au journal.
         {voix.purgeAt && <> Effacement prévu le {jourLong(voix.purgeAt)}.</>}
       </p>
     </div>

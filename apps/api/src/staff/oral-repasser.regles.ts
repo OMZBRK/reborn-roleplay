@@ -1,5 +1,5 @@
 import { AppStatus, Role } from '@prisma/client';
-import { ROLES_STAFF } from '../game/game-acces.regles';
+import { estStaff } from '../auth/capacites';
 import type { PhaseCandidature } from '../whitelist/whitelist.rules';
 
 /**
@@ -48,7 +48,7 @@ export function refusRepasserOral(
   } | null,
 ): string | null {
   // Jamais la douane pour le staff (§3.10) : son grade ne se touche pas ici.
-  if (ROLES_STAFF.has(compte.role)) return REFUS_ORAL_COMPTE_STAFF;
+  if (estStaff(compte.role)) return REFUS_ORAL_COMPTE_STAFF;
   if (!candidature) return REFUS_ORAL_SANS_CANDIDATURE;
   // Refusée (mêmes cas que la phase REFUSE) : le compte n'irait pas à la douane
   // mais vers une candidature complète, et le joueur perdrait son accès.

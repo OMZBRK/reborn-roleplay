@@ -62,7 +62,7 @@ export function ErrorState({
       <Icone nom={refus ? 'lock' : reseau ? 'wifi-off' : 'triangle-alert'} taille={16} />
       <span className="min-w-0 flex-1">{messageErreur(erreur)}</span>
       {onReessayer && !refus && (
-        <button type="button" className="mot" onClick={onReessayer}>
+        <button type="button" className="btn btn-sm" onClick={onReessayer}>
           Réessayer
         </button>
       )}
@@ -71,7 +71,7 @@ export function ErrorState({
 }
 
 /** Page refusée au grade (accès direct par l'adresse). */
-export function RefusAcces({ message }: { message?: string }) {
+export function RefusAcces() {
   return (
     <div className="page-narrow">
       <div className="empty mt-10">
@@ -79,9 +79,7 @@ export function RefusAcces({ message }: { message?: string }) {
           <Icone nom="lock" taille={18} />
         </div>
         <div className="empty-t">Cette page n’est pas ouverte à ton grade.</div>
-        <div className="empty-d">
-          {message ?? 'Si tu en as besoin, demande à un administrateur.'}
-        </div>
+        <div className="empty-d">Si tu en as besoin, demande à un administrateur.</div>
       </div>
     </div>
   );

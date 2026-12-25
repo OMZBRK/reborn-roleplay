@@ -65,6 +65,34 @@ async function tryRefresh(): Promise<boolean> {
   }
 }
 
+/**
+ * Déconnexion : oublie les jetons tout de suite, puis ferme cette session côté
+ * serveur (elle seule, pas celles des autres appareils). Le jeton de
+ * prolongation suffit, même si l'accès est échu. Panne réseau : la session
+ * s'éteindra d'elle-même, la personne est déjà sortie du panel.
+ */
+export async function fermerSession(): Promise<void> {
+  const avant = getRefreshToken();
+  clearTokens();
+  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_PANEL_DEMO === '1') return;
+  // Une prolongation en vol reposerait des jetons neufs : ce sont eux qu'il faut fermer.
+  if (refreshInFlight) await refreshInFlight;
+  const refreshToken = getRefreshToken() ?? avant;
+  clearTokens();
+  if (!refreshToken) return;
+  try {
+    await fetch(`${API_BASE}/auth/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+      cache: 'no-store',
+      keepalive: true,
+    });
+  } catch {
+    // Rien à faire de plus côté navigateur.
+  }
+}
+
 /** Panne du serveur ou du proxy, sans message utile (PANEL_V2 §5.5). */
 export const MESSAGE_SERVEUR_INDISPONIBLE = 'Le serveur ne répond pas. Réessaie dans un instant.';
 

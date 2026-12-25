@@ -11,15 +11,13 @@ import { RefusAcces } from './ui/States';
  */
 export function Garde({
   capacites,
-  message,
   children,
 }: {
   /** Au moins une de ces capacités ouvre la page. */
   capacites: readonly ExigenceCapacite[];
-  message?: string;
   children: ReactNode;
 }) {
   const { peutUne } = useDroits();
-  if (!peutUne(...capacites)) return <RefusAcces message={message} />;
+  if (!peutUne(...capacites)) return <RefusAcces />;
   return <>{children}</>;
 }

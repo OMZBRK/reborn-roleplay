@@ -7,6 +7,7 @@ import { partiesParis } from './candidature';
 import { useDroits } from './droits';
 import { ecouleDepuis } from './format';
 import { libelleCategorie } from './libelles';
+import type { ClePage } from './navigation';
 import { SEUIL_ECRIT_MS, SEUIL_TICKET_MS } from './preferences';
 import type {
   Assignee,
@@ -24,7 +25,7 @@ import type {
  * File « À traiter » (PANEL_V2 §4.1), assemblée à partir des routes
  * existantes (lot L3) : écrits à relire, tickets ouverts ou en cours,
  * connexions suspectes non vues. Les mêmes requêtes nourrissent les
- * compteurs de la barre latérale, rafraîchis toutes les 30 s. Les clés
+ * compteurs de la barre de gauche, rafraîchis toutes les 30 s. Les clés
  * commencent par celles des listes (['admin', 'whitelist'], ['admin',
  * 'tickets']) : toute décision ou prise les invalide.
  */
@@ -225,7 +226,6 @@ export function useFileATraiter() {
       (voitTickets && tickets.isLoading) ||
       (voitAlertes && alertes.isLoading),
     erreur: erreurs[0] ?? null,
-    compteurEcrits: ecrits.data?.compteurs.ECRIT ?? null,
     recharger: () => {
       void ecrits.refetch();
       void tickets.refetch();
@@ -234,24 +234,23 @@ export function useFileATraiter() {
   };
 }
 
-/** Compteurs de la barre latérale. */
-export function useCompteursMenu() {
+/**
+ * Compteurs de la barre de gauche, par page. Une seule règle partout : ce qui
+ * m'attend, donc à moi ou pris par personne. L'accueil en fait la somme.
+ */
+export function useCompteursMenu(): Partial<Record<ClePage, { n: number; retard: boolean }>> {
   const f = useFileATraiter();
-  const aTraiter = f.aMoi.length + f.nonPris.length;
-  const aTraiterRetard = [...f.aMoi, ...f.nonPris].some((e) => e.retard);
-  const ecrits = f.elements.filter((e) => e.type === 'ecrit');
-  const ticketsNonPris = f.nonPris.filter((e) => e.type === 'ticket');
+  const aFaire = [...f.aMoi, ...f.nonPris];
+  const compter = (type?: TypeElement) => {
+    const l = type ? aFaire.filter((e) => e.type === type) : aFaire;
+    return { n: l.length, retard: l.some((e) => e.retard) };
+  };
   return {
-    'a-traiter': { n: aTraiter, retard: aTraiterRetard },
-    candidatures: {
-      n: f.voit.ecrits ? (f.compteurEcrits ?? ecrits.length) : 0,
-      retard: ecrits.some((e) => e.retard),
-    },
-    moderation: {
-      n: ticketsNonPris.length,
-      retard: ticketsNonPris.some((e) => e.retard),
-    },
-  } as Record<string, { n: number; retard: boolean }>;
+    accueil: compter(),
+    candidatures: compter('ecrit'),
+    tickets: compter('ticket'),
+    securite: compter('alerte'),
+  };
 }
 
 /** Même jour à Paris. */
@@ -261,20 +260,34 @@ function memeJourParis(a: Date, b: Date): boolean {
   return x.an === y.an && x.mois === y.mois && x.jour === y.jour;
 }
 
-/** Séances de douane du jour (ouvertes, fermées aux réservations ou closes), rafraîchies toutes les 30 s. */
-export function useSeancesDuJour(actif: boolean) {
+/** Séances de douane d'hier et à venir, de la plus proche à la plus lointaine (l'API les trie). */
+function useSeancesProches<T>(actif: boolean, choisir: (seances: SeanceStaff[]) => T) {
   return useQuery({
-    queryKey: ['admin', 'douane', 'seances', 'jour'],
-    queryFn: async () => {
-      const seances = await api<SeanceStaff[]>('/admin/douane/seances?take=50');
-      const maintenant = new Date();
-      return seances
-        .filter((s) => s.statut !== 'ANNULEE' && memeJourParis(new Date(s.startAt), maintenant))
-        .sort((a, b) => a.startAt.localeCompare(b.startAt));
-    },
+    queryKey: ['admin', 'douane', 'seances', 'proches'],
+    queryFn: () => api<SeanceStaff[]>('/admin/douane/seances?take=50'),
+    select: choisir,
     enabled: actif,
     refetchInterval: RAFRAICHI_MS,
   });
+}
+
+/** Séances du jour (ouvertes, fermées aux réservations ou closes). */
+export function useSeancesDuJour(actif: boolean) {
+  return useSeancesProches(actif, (seances) => {
+    const maintenant = new Date();
+    return seances.filter((s) => s.statut !== 'ANNULEE' && memeJourParis(new Date(s.startAt), maintenant));
+  });
+}
+
+/** Séance en cours ou prochaine séance prévue ; null s'il n'y en a pas. */
+export function useProchaineSeance(actif: boolean) {
+  return useSeancesProches(
+    actif,
+    (seances) =>
+      seances.find(
+        (s) => (s.statut === 'OUVERTE' || s.statut === 'FERMEE') && Date.parse(s.endAt) > Date.now(),
+      ) ?? null,
+  );
 }
 
 /** État du serveur de jeu (route publique), rafraîchi toutes les 30 s. */

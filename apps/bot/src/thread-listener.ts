@@ -1,5 +1,5 @@
-import { createHmac } from "node:crypto";
 import { Client, Events, type Message } from "discord.js";
+import { enTetesSignes } from "./api-client.js";
 import { config } from "./config.js";
 import { extractIdFromMessage } from "./thread-context.js";
 
@@ -77,16 +77,13 @@ async function handleMessage(message: Message) {
 
 async function postSignedToApi(path: string, payload: unknown) {
   const body = JSON.stringify(payload);
-  const signature = createHmac("sha256", config.webhookSecret)
-    .update(body)
-    .digest("hex");
   const url = `${config.apiBaseUrl.replace(/\/$/, "")}${path}`;
   try {
     const res = await fetch(url, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-reborn-signature": signature,
+        ...enTetesSignes(config.webhookSecret, "POST", new URL(url).pathname, body),
       },
       body,
       signal: AbortSignal.timeout(5000),

@@ -10,8 +10,9 @@ import {
   chaineASigner,
   lireEnTetes,
   lireSecretsJeu,
+  secretSignataire,
   secretsDuServeur,
-  signatureValide,
+  signerReponse,
   type RequeteJeu,
   type SecretsJeu,
 } from './game-signature';
@@ -22,8 +23,16 @@ export interface LimiteJeu {
   parMinute: number;
 }
 
+/** Signe un corps de réponse pour le serveur qui a envoyé la requête. */
+export type SignerReponse = (corps: Buffer) => string;
+
 export type VerificationJeu =
-  | { ok: true; serveur: string }
+  | {
+      ok: true;
+      serveur: string;
+      /** Avec le secret qui a signé la requête : il ne sort jamais du service. */
+      signerReponse: SignerReponse;
+    }
   | {
       ok: false;
       /** 401 signature, 429 débit, 503 routes coupées ou base indisponible. */
@@ -77,7 +86,7 @@ export class GameSignatureService {
       );
     } else {
       this.logger.warn(
-        'Routes signées du jeu COUPÉES (aucun secret valide dans REBORN_GAME_SECRET ou REBORN_GAME_SECRETS) : /v1/game/acces, /v1/game/douane/* et /v1/game/characters/sync répondent 503.',
+        'Routes signées du jeu COUPÉES (aucun secret valide dans REBORN_GAME_SECRET ou REBORN_GAME_SECRETS) : /v1/game/acces, /v1/game/douane/*, /v1/game/characters/sync et /v1/game/console/echange répondent 503.',
       );
     }
   }
@@ -85,6 +94,13 @@ export class GameSignatureService {
   /** true si au moins un secret est configuré. */
   get actif(): boolean {
     return this.secrets.mode !== 'aucun';
+  }
+
+  /** Serveurs connus par la configuration ; vide avec un secret unique sans liste de serveurs. */
+  get serveursConnus(): string[] {
+    return this.secrets.mode === 'par-serveur'
+      ? [...this.secrets.parServeur.keys()]
+      : [...this.secrets.serveursUnique];
   }
 
   async verifier(req: RequeteJeu, limite: LimiteJeu): Promise<VerificationJeu> {
@@ -127,7 +143,8 @@ export class GameSignatureService {
       lus.nonce,
       req.corps,
     );
-    if (!signatureValide(secrets, chaine, lus.signature)) {
+    const secret = secretSignataire(secrets, chaine, lus.signature);
+    if (secret === null) {
       return this.refus('signature', 'Signature invalide.');
     }
 
@@ -168,7 +185,11 @@ export class GameSignatureService {
         message: 'Base indisponible : réessaie dans un instant.',
       };
     }
-    return { ok: true, serveur: lus.serveur };
+    return {
+      ok: true,
+      serveur: lus.serveur,
+      signerReponse: (corps) => signerReponse(secret, lus.nonce, corps),
+    };
   }
 
   /** Supprime les nonces plus vieux que leur durée de garde. Retourne le nombre effacé. */

@@ -11,7 +11,11 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
-import { GameSignatureService, type LimiteJeu } from './game-signature.service';
+import {
+  GameSignatureService,
+  type LimiteJeu,
+  type SignerReponse,
+} from './game-signature.service';
 
 /**
  * Garde des routes appelées par le serveur de jeu (CANDIDATURE_ET_DOUANE.md
@@ -33,12 +37,22 @@ const LIMITE_PAR_DEFAUT: LimiteJeu = { nom: 'defaut', parMinute: 120 };
 export const LimiteJeuRoute = (nom: string, parMinute: number) =>
   SetMetadata(CLE_LIMITE_JEU, { nom, parMinute } satisfies LimiteJeu);
 
-type RequeteSignee = Request & { rawBody?: Buffer; serveurJeu?: string };
+type RequeteSignee = Request & {
+  rawBody?: Buffer;
+  serveurJeu?: string;
+  signerReponseJeu?: SignerReponse;
+};
 
 /** Identifiant du serveur de jeu authentifié par le garde (pour l'audit). */
 export const ServeurJeu = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): string =>
     ctx.switchToHttp().getRequest<RequeteSignee>().serveurJeu ?? '',
+);
+
+/** Fonction qui signe la réponse à cette requête (contrat : game-signature.ts, « Réponse signée »). */
+export const SignerReponseJeu = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): SignerReponse | undefined =>
+    ctx.switchToHttp().getRequest<RequeteSignee>().signerReponseJeu,
 );
 
 @Injectable()
@@ -68,6 +82,7 @@ export class GameSignatureGuard implements CanActivate {
     );
     if (res.ok) {
       req.serveurJeu = res.serveur;
+      req.signerReponseJeu = res.signerReponse;
       return true;
     }
     if (res.statut === 429) {

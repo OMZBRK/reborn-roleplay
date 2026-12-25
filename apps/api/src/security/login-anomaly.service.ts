@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { adresseLocale } from '../auth/debit-connexion';
 import { PrismaService } from '../prisma/prisma.service';
 import { WebhooksService } from '../webhooks/webhooks.service';
 
@@ -12,13 +13,24 @@ import { WebhooksService } from '../webhooks/webhooks.service';
  * MVP : on compare juste contre le dernier pays connu (un seul). En
  * v1.1 on remontera l'historique des N derniers logins via Session.
  *
- * GeoIP : ip-api.com gratuit, 45 req/min sans cle. Cache RAM TTL 24h
- * pour limiter les hits (l'IP est plus stable que ca).
+ * GeoIP : ip-api.com gratuit, 45 req/min sans cle, en http seulement.
+ * L'adresse de la personne part donc en clair vers un tiers : éteint par
+ * défaut, allumé par REBORN_GEO_IP=1. Cache RAM TTL 24h pour limiter les
+ * hits (l'IP est plus stable que ca).
  */
+
+/** La recherche du pays d'une connexion est-elle allumée ? */
+export const geoIpAllumee = (): boolean =>
+  process.env.REBORN_GEO_IP?.trim() === '1';
+
+const PAYS = new Intl.DisplayNames(['fr'], { type: 'region' });
+
+/** « DE » → « Allemagne » ; autre chose qu'un code à deux lettres reste tel quel. */
+export const nomPays = (code: string): string =>
+  /^[A-Z]{2}$/.test(code) ? (PAYS.of(code) ?? code) : code;
 
 interface GeoCacheEntry {
   countryCode: string | null;
-  country: string | null;
   expiresAt: number;
 }
 
@@ -37,13 +49,12 @@ export class LoginAnomalyService {
   /**
    * Appele apres chaque login (Microsoft launcher OU Discord staff)
    * une fois les tokens emis. Best-effort : un fail geo / webhook ne
-   * bloque PAS le login.
+   * bloque PAS le login. La dernière adresse connue est écrite par
+   * AuthService, que la recherche du pays soit allumée ou non.
    */
   async check(userId: string, ip?: string, userAgent?: string): Promise<void> {
-    if (!ip || ip === '::1' || ip === '127.0.0.1' || ip.startsWith('192.168.')) {
-      // IP locale / loopback : pas de geo possible. On no-op.
-      return;
-    }
+    // Une adresse privée ou locale n'a pas de pays et ne sort jamais d'ici.
+    if (!geoIpAllumee() || !ip || adresseLocale(ip)) return;
     try {
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
@@ -55,36 +66,25 @@ export class LoginAnomalyService {
       });
       if (!user) return;
 
-      const geo = await this.lookupCountry(ip);
-      if (!geo.countryCode) return;
+      const pays = await this.lookupCountry(ip);
+      if (!pays || pays === user.lastKnownCountry) return;
 
       // Premier login → pas d'anomalie, on log juste le pays.
       if (!user.lastKnownCountry) {
         await this.prisma.user.update({
           where: { id: userId },
-          data: { lastKnownCountry: geo.countryCode, lastKnownIp: ip },
+          data: { lastKnownCountry: pays },
         });
         return;
       }
 
-      if (user.lastKnownCountry === geo.countryCode) {
-        // Meme pays : juste maj de l'IP (peut avoir change).
-        if (ip !== user.lastKnownCountry) {
-          await this.prisma.user.update({
-            where: { id: userId },
-            data: { lastKnownIp: ip },
-          });
-        }
-        return;
-      }
-
       // Anomalie : nouveau pays detecte.
-      const reason = `Login depuis ${geo.country ?? geo.countryCode} (anciennement ${user.lastKnownCountry}).`;
+      const reason = `Nouveau pays : ${nomPays(pays)} (d’habitude : ${nomPays(user.lastKnownCountry)})`;
       await this.prisma.loginAnomaly.create({
         data: {
           userId,
           ipAddress: ip,
-          country: geo.countryCode,
+          country: pays,
           reason,
           notifiedVia: [],
         },
@@ -99,11 +99,11 @@ export class LoginAnomalyService {
           kind: 'login.new-country',
           reason,
           ip,
-          country: geo.country ?? geo.countryCode,
+          country: nomPays(pays),
           userAgent,
         });
         await this.prisma.loginAnomaly.updateMany({
-          where: { userId, country: geo.countryCode, acknowledged: false },
+          where: { userId, country: pays, acknowledged: false },
           data: { notifiedVia: ['discord'] },
         });
       } catch (err) {
@@ -117,7 +117,7 @@ export class LoginAnomalyService {
       // ack l'anomalie ensuite.
       await this.prisma.user.update({
         where: { id: userId },
-        data: { lastKnownCountry: geo.countryCode, lastKnownIp: ip },
+        data: { lastKnownCountry: pays },
       });
     } catch (err) {
       this.logger.warn(`LoginAnomaly check crash : ${(err as Error).message}`);
@@ -139,42 +139,34 @@ export class LoginAnomalyService {
     });
   }
 
-  private async lookupCountry(
-    ip: string,
-  ): Promise<{ countryCode: string | null; country: string | null }> {
+  /** Code du pays (« FR »), null s'il reste inconnu. */
+  private async lookupCountry(ip: string): Promise<string | null> {
     const now = Date.now();
     const cached = GEO_CACHE.get(ip);
     if (cached && cached.expiresAt > now) {
-      return { countryCode: cached.countryCode, country: cached.country };
+      return cached.countryCode;
     }
     try {
       const res = await fetch(
-        `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,countryCode`,
+        `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,countryCode`,
         { signal: AbortSignal.timeout(3000) },
       );
       if (!res.ok) throw new Error(`ip-api ${res.status}`);
       const data = (await res.json()) as {
         status?: string;
-        country?: string;
         countryCode?: string;
       };
-      const result =
-        data.status === 'success'
-          ? {
-              countryCode: data.countryCode ?? null,
-              country: data.country ?? null,
-            }
-          : { countryCode: null, country: null };
-      GEO_CACHE.set(ip, { ...result, expiresAt: now + GEO_TTL_MS });
-      return result;
+      const countryCode =
+        data.status === 'success' ? (data.countryCode ?? null) : null;
+      GEO_CACHE.set(ip, { countryCode, expiresAt: now + GEO_TTL_MS });
+      return countryCode;
     } catch (err) {
       this.logger.warn(`geo lookup echec ip=${ip} : ${(err as Error).message}`);
       GEO_CACHE.set(ip, {
         countryCode: null,
-        country: null,
         expiresAt: now + 5 * 60_000, // cache court sur fail pour pas re-spammer
       });
-      return { countryCode: null, country: null };
+      return null;
     }
   }
 }

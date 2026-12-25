@@ -5,9 +5,9 @@ import type { ReactNode } from 'react';
 import { Icone, type NomIcone } from './Icone';
 
 /**
- * Onglets soulignés d'or, avec compteur (PANEL_V2 §5.4). Un onglet est un
- * lien vers une adresse (navigation normale) ou, à l'intérieur d'une page,
- * un bouton.
+ * Onglets d'une page (Réglages, fiche joueur, Équipe), avec compteur. Un
+ * onglet est un lien vers une adresse ou, à l'intérieur d'une page, un bouton.
+ * D'une page à l'autre, c'est la barre de gauche qui sert, jamais des onglets.
  */
 export interface Onglet {
   cle: string;

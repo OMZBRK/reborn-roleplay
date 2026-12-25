@@ -8,6 +8,7 @@ import { WhitelistModule } from '../whitelist/whitelist.module';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { AssignmentModule } from './assignment.module';
+import { EquipeService } from './equipe.service';
 import { RoleModule } from './role.module';
 
 @Module({
@@ -22,6 +23,6 @@ import { RoleModule } from './role.module';
     WhitelistModule,
   ],
   controllers: [AdminController],
-  providers: [AdminService],
+  providers: [AdminService, EquipeService],
 })
 export class AdminModule {}

@@ -89,19 +89,19 @@ function ContenuDouane({
     <>
       {!data.writtenApprovedAt && (
         <p className="text-[13px] text-fg-2">
-          Une fois l’écrit validé (HRP et RP), le candidat réserve sa séance depuis le launcher.
+          Une fois l’écrit validé, le candidat réserve sa séance depuis le launcher.
         </p>
       )}
 
       {enCours && (
         <>
-          <div className="rounded-[8px] border border-[var(--color-border)] bg-surface-2 px-4 py-3">
-            <div className="font-display text-[24px] leading-tight tracking-[0.03em] text-fg first-letter:uppercase">
+          <div>
+            <div className="text-[18px] font-semibold leading-snug text-fg first-letter:uppercase">
               {jourProche(enCours.convocationAt)} · {heureCourte(enCours.convocationAt)}
             </div>
-            <div className="text-[12px] text-fg-3">
-              Séance de {heureCourte(enCours.seance.startAt)} à {heureCourte(enCours.seance.endAt)} ·
-              entrée de {heureCourte(enCours.fenetre.ouvreAt)} à {heureCourte(enCours.fenetre.fermeAt)}
+            <div className="mt-0.5 text-[13px] text-fg-3">
+              Entrée de {heureCourte(enCours.fenetre.ouvreAt)} à {heureCourte(enCours.fenetre.fermeAt)} ·
+              séance de {heureCourte(enCours.seance.startAt)} à {heureCourte(enCours.seance.endAt)}
             </div>
           </div>
           <ListeKV
@@ -136,7 +136,7 @@ function ContenuDouane({
               ? { cle: 'ecrit', label: 'Écrit accepté', valeur: dateHeure(data.writtenApprovedAt) }
               : null,
             oralReussi
-              ? { cle: 'oral', label: 'Oral réussi', valeur: `${dateHeure(oralReussi)} · pas d’autre oral, sauf s’il est exigé` }
+              ? { cle: 'oral', label: 'Oral réussi', valeur: dateHeure(oralReussi) }
               : null,
             suivi.phase === 'DOUANE_A_REVOIR' && suivi.reservableDes
               ? { cle: 'nouvelle', label: 'Nouvelle séance', valeur: `dès le ${jourLong(suivi.reservableDes)}` }
@@ -147,9 +147,9 @@ function ContenuDouane({
       )}
 
       {oralTranche && (
-        <div className="flex flex-col gap-2 border-t border-[var(--color-line)] pt-3">
+        <div className="flex flex-col gap-2.5 border-t border-line pt-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-fg-2">Résultat de l’oral</span>
+            <h3 className="text-[14px] font-medium text-fg">Résultat de l’oral</h3>
             <BadgeStatut statut={STATUT_RESULTAT_ORAL[oral.status]} />
           </div>
           <ListeKV
@@ -157,7 +157,7 @@ function ContenuDouane({
             lignes={[
               {
                 cle: 'quand',
-                label: 'Tranché',
+                label: 'Décidé',
                 valeur: `${oral.decidedAt ? dateHeure(oral.decidedAt) : '—'}${oral.via ? ` · ${LIBELLE_VIA[oral.via]}` : ''}`,
               },
               {
@@ -183,11 +183,9 @@ function ContenuDouane({
       )}
 
       {data.reservations.length > 0 && (
-        <div className="border-t border-[var(--color-line)] pt-3">
-          <div className="mb-2 text-[13px] font-semibold text-fg-2">
-            Places ({data.reservations.length})
-          </div>
-          <ul className="flex flex-col gap-1.5 text-[12px]">
+        <div className="border-t border-line pt-3">
+          <h3 className="mb-2 text-[14px] font-medium text-fg">Places réservées ({data.reservations.length})</h3>
+          <ul className="flex flex-col gap-2 text-[13px]">
             {data.reservations.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <Link href={`/douane/${r.seanceId}`} className="tabular text-fg lien-discret">
@@ -196,7 +194,9 @@ function ContenuDouane({
                 <BadgeStatut statut={STATUT_RESERVATION_DOUANE[r.statut]} />
                 {r.resultat && <BadgeStatut statut={STATUT_RESULTAT_ORAL[r.resultat]} />}
                 {r.examinateur && <span className="text-fg-3">par {nomCompte(r.examinateur)}</span>}
-                {r.motifAnnulation && <span className="text-fg-3">· {r.motifAnnulation}</span>}
+                {r.motifAnnulation && (
+                  <span className="min-w-0 text-fg-3 [overflow-wrap:anywhere]">{r.motifAnnulation}</span>
+                )}
               </li>
             ))}
           </ul>

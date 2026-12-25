@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { CadreConnexion } from '@/components/CadreConnexion';
 import { CodeSixCases } from '@/components/CodeSixCases';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/States';
@@ -46,7 +47,7 @@ export default function DoubleAuthPage() {
       });
       setTokens(jetons.accessToken, jetons.refreshToken);
       window.sessionStorage.removeItem('reborn-admin.2fa.challenge');
-      router.replace('/dashboard?arrivee=1');
+      router.replace('/dashboard');
     } catch (e) {
       setErreur(e);
       setCode('');
@@ -58,18 +59,14 @@ export default function DoubleAuthPage() {
   if (!defi) return null;
 
   return (
-    <main className="reborn-auth-bg flex min-h-screen items-center justify-center px-4">
+    <CadreConnexion titre="Double authentification">
       <form
-        className="card w-full max-w-[420px] px-8 py-9 text-center"
         onSubmit={(e) => {
           e.preventDefault();
           void verifier(code);
         }}
       >
-        <h1 className="font-display text-[28px] leading-none tracking-[0.04em] text-fg">Double authentification</h1>
-        <p className="mt-3 text-[13px] text-fg-2">
-          Saisis le code à six chiffres affiché par ton application d’authentification.
-        </p>
+        <p className="mt-2 text-fg-2">Saisis le code à six chiffres de ton application d’authentification.</p>
         <div className="mt-6">
           <CodeSixCases valeur={code} onChange={setCode} onComplet={(v) => void verifier(v)} autoFocus desactive={envoi} />
         </div>
@@ -78,7 +75,7 @@ export default function DoubleAuthPage() {
             <ErrorState erreur={erreur} />
           </div>
         ) : null}
-        <Button type="submit" variante="primary" bloc className="mt-6" disabled={code.length < 6} enCours={envoi}>
+        <Button type="submit" variante="primary" bloc className="mt-6 h-11" disabled={code.length < 6} enCours={envoi}>
           Vérifier
         </Button>
         <Button
@@ -93,6 +90,6 @@ export default function DoubleAuthPage() {
           Annuler
         </Button>
       </form>
-    </main>
+    </CadreConnexion>
   );
 }

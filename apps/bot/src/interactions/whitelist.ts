@@ -12,7 +12,6 @@ import {
   type Client,
 } from "discord.js";
 import {
-  ApiError,
   claimAssignment,
   decideWhitelistPart,
   messageEchec,
@@ -720,8 +719,7 @@ async function claimWhitelist(
       content: "✅ Pris en charge — vérifie tes MP.",
     });
   } catch (err) {
-    const message = err instanceof ApiError ? err.message : String(err);
-    await interaction.editReply({ content: `❌ Échec : ${message}` });
+    await interaction.editReply({ content: `❌ Échec : ${messageEchec(err)}` });
   }
 }
 
@@ -743,8 +741,7 @@ async function releaseWhitelistDm(
     });
     // Le message public retrouve son bouton par /webhooks/assignment-update (API).
   } catch (err) {
-    const message = err instanceof ApiError ? err.message : String(err);
-    await interaction.editReply({ content: `❌ Échec : ${message}` });
+    await interaction.editReply({ content: `❌ Échec : ${messageEchec(err)}` });
   }
 }
 

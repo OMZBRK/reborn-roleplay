@@ -17,12 +17,11 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Role } from '@prisma/client';
 import type { Response } from 'express';
+import { ExigeCapacite } from '../auth/capacite.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { MinRole } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import type { UploadedImageFile } from '../upload/upload.service';
 import {
@@ -42,13 +41,13 @@ import { StaffMessagesService } from './staff-messages.service';
  * dans le panel (page « Discord »), postées par le bot via le webhook signé
  * `/webhooks/staff-message`.
  *
- * Accès : ADMIN et plus (rang le plus proche de « Direction / Lead » dans la
- * hiérarchie Reborn : PLAYER < … < MODERATOR < ADMIN < OWNER). Chaque action
- * est journalisée (module audit, actions `discord.message.*`).
+ * Accès : `discord.publier` pour tous les salons ; `discord.build` pour
+ * « build-updates » seulement, vérifié par le service. Chaque action est
+ * journalisée (module audit, actions `discord.message.*`).
  */
 @Controller('admin/discord')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@MinRole(Role.ADMIN)
+@ExigeCapacite('discord.publier', 'discord.build')
 export class StaffMessagesController {
   constructor(
     private readonly messages: StaffMessagesService,
@@ -56,13 +55,19 @@ export class StaffMessagesController {
   ) {}
 
   @Get('messages')
-  list(@Query() q: ListStaffMessagesQueryDto) {
-    return this.messages.list(q.canal);
+  list(
+    @Query() q: ListStaffMessagesQueryDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.messages.list(user, q.canal);
   }
 
   @Get('messages/:id')
-  get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.messages.get(id);
+  get(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.messages.get(id, user);
   }
 
   /** Crée un brouillon ; `action` = apercu | publier l'enchaîne. */

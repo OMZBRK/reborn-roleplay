@@ -6,9 +6,14 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Role, TicketCategory } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
-import { aCapacite, LIBELLES_GRADES } from '../auth/capacites';
+import {
+  aCapacite,
+  auMoins,
+  LIBELLES_GRADES,
+  peutTraiterTicket,
+} from '../auth/capacites';
 import { PrismaService } from '../prisma/prisma.service';
 import { WebhooksService } from '../webhooks/webhooks.service';
 
@@ -21,27 +26,23 @@ export type AssignKind = 'whitelist' | 'ticket';
 export interface ActorRef {
   userId?: string;
   discordUserId?: string;
-  /** Reprise forcée du cas d'un autre staff : capacité `prises.forcer` (ADMIN, OWNER). */
+  /** Reprise forcée du cas d'un autre staff : capacité `prises.forcer`. */
   force?: boolean;
 }
 
 /** Apres 4h sans suite, le joueur peut reclamer la liberation du cas. */
 const RECLAIM_AFTER_MS = 4 * 60 * 60 * 1000;
 
-const STAFF_ROLE_RANKS: Role[] = [
-  Role.PLAYER,
-  Role.WHITELISTED,
-  Role.HELPER,
-  Role.MODELISATEUR,
-  Role.DEVELOPPEUR,
-  Role.WHITELIST_REVIEWER,
-  Role.MODERATOR,
-  Role.ADMIN,
-  Role.OWNER,
-];
-
-function roleAtLeast(role: Role, min: Role): boolean {
-  return STAFF_ROLE_RANKS.indexOf(role) >= STAFF_ROLE_RANKS.indexOf(min);
+/**
+ * Grades qui prennent un dossier depuis Discord : Helper et au-dessus, comme
+ * avant les grades de l'équipe ; un ticket « Bug » s'ouvre aussi aux grades
+ * qui le traitent au panel (testeur, game designer).
+ */
+function peutPrendre(role: Role, categorieTicket?: TicketCategory): boolean {
+  return (
+    auMoins(role, Role.HELPER) ||
+    (categorieTicket !== undefined && peutTraiterTicket(role, categorieTicket))
+  );
 }
 
 /**
@@ -155,7 +156,7 @@ export class AssignmentService {
     const isAdmin = aCapacite(staff.role, 'prises.forcer');
     if (!isSelf && !isAdmin) {
       throw new ForbiddenException(
-        `Cette candidature est prise par ${app.assignedTo?.minecraftUsername ?? 'un autre membre du staff'} : seul un administrateur peut la reprendre.`,
+        `Cette candidature est prise par ${app.assignedTo?.minecraftUsername ?? 'un autre membre du staff'} : seul un responsable ou un administrateur peut la reprendre.`,
       );
     }
     const updated = await this.prisma.whitelistApplication.update({
@@ -215,7 +216,7 @@ export class AssignmentService {
         'Ce ticket est déjà résolu ou fermé : il ne peut plus être pris.',
       );
     }
-    const staff = await this.resolveActor(actor);
+    const staff = await this.resolveActor(actor, ticket.category);
     if (ticket.assignedToUserId && ticket.assignedToUserId !== staff.id) {
       if (!actor.force || !aCapacite(staff.role, 'prises.forcer')) {
         throw new ConflictException(
@@ -258,12 +259,12 @@ export class AssignmentService {
     if (!ticket.assignedToUserId) {
       return this.toAssignmentDto('ticket', ticket);
     }
-    const staff = await this.resolveActor(actor);
+    const staff = await this.resolveActor(actor, ticket.category);
     const isSelf = ticket.assignedToUserId === staff.id;
     const isAdmin = aCapacite(staff.role, 'prises.forcer');
     if (!isSelf && !isAdmin) {
       throw new ForbiddenException(
-        `Ce ticket est pris par ${ticket.assignedTo?.minecraftUsername ?? 'un autre membre du staff'} : seul un administrateur peut le reprendre.`,
+        `Ce ticket est pris par ${ticket.assignedTo?.minecraftUsername ?? 'un autre membre du staff'} : seul un responsable ou un administrateur peut le reprendre.`,
       );
     }
     const updated = await this.prisma.ticket.update({
@@ -378,7 +379,10 @@ export class AssignmentService {
     return this.toAssignmentDto(kind, updated);
   }
 
-  private async resolveActor(actor: ActorRef) {
+  private async resolveActor(
+    actor: ActorRef,
+    categorieTicket?: TicketCategory,
+  ) {
     if (actor.userId) {
       const user = await this.prisma.user.findUnique({
         where: { id: actor.userId },
@@ -409,7 +413,7 @@ export class AssignmentService {
           'Aucun compte Reborn n’est lié à ce Discord : lie-le depuis le launcher.',
         );
       }
-      if (!roleAtLeast(user.role, Role.HELPER)) {
+      if (!peutPrendre(user.role, categorieTicket)) {
         throw new ForbiddenException(
           `Ton grade (${LIBELLES_GRADES[user.role]}) ne permet pas de prendre un dossier.`,
         );

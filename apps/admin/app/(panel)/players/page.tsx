@@ -5,17 +5,18 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Garde } from '@/components/Garde';
 import { MCAvatar } from '@/components/MCAvatar';
+import { OptionsGrades } from '@/components/equipe/OptionsGrades';
 import { BadgeStatut } from '@/components/ui/Badge';
 import { DataTable, type Colonne } from '@/components/ui/DataTable';
 import { InputRecherche, Select } from '@/components/ui/Field';
-import { Icone } from '@/components/ui/Icone';
+import { GradeBadge } from '@/components/ui/GradeBadge';
+import { Kbd } from '@/components/ui/Kbd';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/States';
 import { Segmented } from '@/components/ui/Tabs';
 import { api } from '@/lib/api';
 import { useDroits } from '@/lib/droits';
 import { dateHeure, ilYa, pluriel } from '@/lib/format';
-import { LIBELLES_GRADES, ORDRE_GRADES, libelleGrade } from '@/lib/libelles';
 import { statutCompte } from '@/lib/statuts';
 import type { PlayerListItem, Role } from '@/lib/types';
 
@@ -93,12 +94,13 @@ function Liste() {
         </span>
       ),
     },
-    { cle: 'grade', titre: 'Grade', serre: true, rendu: (j) => libelleGrade(j.role) },
+    { cle: 'grade', titre: 'Grade', serre: true, rendu: (j) => <GradeBadge role={j.role} /> },
     {
       cle: 'statut',
       titre: 'Statut',
       serre: true,
-      rendu: (j) => <BadgeStatut statut={statutCompte(j)} />,
+      // « Whitelisté » se lit déjà dans le grade.
+      rendu: (j) => (j.banned || j.role === 'PLAYER' ? <BadgeStatut statut={statutCompte(j)} /> : null),
     },
     {
       cle: 'connexion',
@@ -106,17 +108,15 @@ function Liste() {
       serre: true,
       rendu: (j) =>
         j.lastLoginAt ? (
-          <span title={dateHeure(j.lastLoginAt)}>{ilYa(j.lastLoginAt)}</span>
+          <span title={dateHeure(j.lastLoginAt)}>
+            <span className="md:hidden">vu </span>
+            {ilYa(j.lastLoginAt)}
+          </span>
         ) : (
-          <span className="text-fg-3">jamais</span>
+          <span className="text-fg-3">
+            <span className="md:hidden">vu </span>jamais
+          </span>
         ),
-    },
-    {
-      cle: 'ouvrir',
-      titre: <span className="sr-only">Ouvrir</span>,
-      align: 'droite',
-      cacherEtroit: true,
-      rendu: () => <Icone nom="chevron-right" taille={16} className="text-fg-3" />,
     },
   ];
 
@@ -158,11 +158,7 @@ function Liste() {
           className="w-auto min-w-[160px]"
         >
           <option value="">Tous les grades</option>
-          {ORDRE_GRADES.map((r) => (
-            <option key={r} value={r}>
-              {LIBELLES_GRADES[r]}
-            </option>
-          ))}
+          <OptionsGrades />
         </Select>
         <Segmented<FiltreStatut>
           label="Filtrer par statut"
@@ -177,7 +173,11 @@ function Liste() {
         />
         {isFetching && data && <span className="spin text-fg-3" aria-label="Mise à jour" />}
         {/* La palette ne cherche les personnages qu'avec candidatures.relire. */}
-        {peut('candidatures.relire') && <span className="help ml-auto">Nom de personnage : Ctrl K</span>}
+        {peut('candidatures.relire') && (
+          <span className="hints clavier ml-auto max-lg:hidden">
+            Nom de personnage <Kbd>Ctrl K</Kbd>
+          </span>
+        )}
       </div>
 
       <DataTable<PlayerListItem>

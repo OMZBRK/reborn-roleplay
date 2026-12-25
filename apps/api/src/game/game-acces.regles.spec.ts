@@ -5,6 +5,7 @@ import {
   evaluerAcces,
   type EntreeAcces,
 } from './game-acces.regles';
+import { construireVueCandidature } from './game.service';
 
 // Aiguillage du serveur de jeu (CANDIDATURE_ET_DOUANE.md §3.3, §3.10) : même
 // règle que le jeton de jeu, refus par défaut.
@@ -153,6 +154,53 @@ describe('evaluerAcces', () => {
     );
     expect(a).toMatchObject({ portee: 'play', raison: 'STAFF', staff: true });
   });
+
+  it.each([
+    [Role.TESTEUR, false],
+    [Role.BUILDER, false],
+    [Role.GRAPHISTE, false],
+    [Role.SCENARISTE, false],
+    [Role.COMMUNITY_MANAGER, false],
+    [Role.ANIMATEUR, false],
+    [Role.GAME_DESIGNER, false],
+    [Role.HELPER, true],
+    [Role.MODELISATEUR, true],
+    [Role.DEVELOPPEUR, true],
+    [Role.WHITELIST_REVIEWER, true],
+    [Role.MODERATOR, true],
+    [Role.RESPONSABLE, true],
+    [Role.ADMIN, true],
+    [Role.OWNER, true],
+  ])(
+    '%s sans candidature : entre comme le staff ; création libre : %s',
+    (role, libre) => {
+      const a = evaluerAcces(
+        entree({
+          compte: {
+            role,
+            banned: false,
+            oralPassedAt: null,
+            whitelistRejectedAt: null,
+          },
+          candidature: null,
+          reservation: null,
+        }),
+      );
+      expect(a).toMatchObject({
+        portee: 'play',
+        raison: 'STAFF',
+        message: null,
+        staff: libre,
+      });
+      // Même réponse pour l'écran de création (GET /game/candidature).
+      expect(
+        construireVueCandidature(
+          { role, oralPassedAt: null, whitelistRejectedAt: null },
+          null,
+        ),
+      ).toEqual({ found: false, staff: libre });
+    },
+  );
 
   it('whitelisté : play', () => {
     const a = evaluerAcces(

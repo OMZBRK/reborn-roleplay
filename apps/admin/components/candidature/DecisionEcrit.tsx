@@ -18,15 +18,15 @@ import { STATUT_PARTIE_ECRIT } from '@/lib/statuts';
 import type { AppStatus, WhitelistDetail } from '@/lib/types';
 
 /**
- * Panneau de décision de la fiche candidature (PANEL_V2 §4.3) :
- *  - deux lignes Écrit HRP · Écrit RP, chacune avec trois mots Valider ·
- *    À revoir · Refuser (décision par partie : PATCH whitelist/:id/decision) ;
+ * Panneau de décision de la fiche candidature :
+ *  - « Valider l'écrit », seule action en or, valide HRP et RP d'un coup
+ *    quand les deux attendent ;
+ *  - deux lignes Écrit HRP · Écrit RP, chacune avec Valider · À revoir ·
+ *    Refuser (décision par partie : PATCH whitelist/:id/decision) ;
  *  - le motif n'apparaît que sous la ligne choisie, avec les modèles,
  *    modifiable avant envoi, VISIBLE du candidat ;
  *  - l'oral en lecture seule (il se décide au Poste de garde ; secours hors
- *    jeu dans le bloc Douane) ;
- *  - « Valider l'écrit », seule action en or, valide HRP et RP d'un coup
- *    quand les deux attendent.
+ *    jeu dans le bloc Douane).
  * Une décision prend le dossier s'il n'est à personne (préférence « Prendre
  * automatiquement »).
  */
@@ -161,7 +161,7 @@ export const PanneauDecision = forwardRef<
   });
 
   return (
-    <section className="card" aria-labelledby="titre-decision">
+    <section id="decision" className="card scroll-mt-[calc(var(--h-barre)+12px)]" aria-labelledby="titre-decision">
       <div className="card-h">
         <h2 id="titre-decision" className="card-t">
           Décision
@@ -174,6 +174,19 @@ export const PanneauDecision = forwardRef<
         />
       </div>
       <div className="card-b">
+        {validationOuverte && (
+          <Button
+            variante="primary"
+            bloc
+            raccourci="V"
+            className="mb-4 max-lg:[&_.kbd]:hidden"
+            enCours={decider.isPending && !ouverte}
+            onClick={() => void validerEcrit()}
+            disabled={data.hrpStatus === 'APPROVED' && data.rpStatus === 'APPROVED'}
+          >
+            Valider l’écrit
+          </Button>
+        )}
         <LignePartie
           titre="Écrit HRP"
           partie="HRP"
@@ -203,11 +216,11 @@ export const PanneauDecision = forwardRef<
         {/* Une seule ligne pour l'écrit : l'API garde le dernier relecteur et
             sa date, pas un auteur par partie. */}
         {data.reviewedBy && data.reviewedAt && (data.hrpStatus !== 'PENDING' || data.rpStatus !== 'PENDING') && (
-          <p className="dl-m px-0.5 pb-1">
-            Dernière décision sur l’écrit : {data.reviewedBy.minecraftUsername} · {dateHeure(data.reviewedAt)}
+          <p className="dl-m border-b border-line pb-3 pt-2">
+            Écrit relu par {data.reviewedBy.minecraftUsername} · {dateHeure(data.reviewedAt)}
           </p>
         )}
-        <div className="dline">
+        <div className="dline last:border-b-0 last:pb-0">
           <div className="flex items-center justify-between gap-3">
             <span className="dl-l">Oral</span>
             <Badge
@@ -236,35 +249,16 @@ export const PanneauDecision = forwardRef<
           </div>
         </div>
 
-        {validationOuverte && (
-          <div className="mt-4">
-            <Button
-              variante="primary"
-              bloc
-              raccourci="V"
-              enCours={decider.isPending && !ouverte}
-              onClick={() => void validerEcrit()}
-              disabled={data.hrpStatus === 'APPROVED' && data.rpStatus === 'APPROVED'}
-            >
-              Valider l’écrit
-            </Button>
-            <p className="help mt-2">
-              « À revoir » ou « Refuser » sur une partie ouvre le motif (modèles), visible du
-              candidat.
-            </p>
-          </div>
-        )}
         {verrouillee && (
           <p className="help mt-3">
             {ecritFige ? (
               <>
-                Oral à repasser : l’écrit reste accepté, seul l’oral se décide (douane, ou « Lever »
-                dans le bloc Douane). Pour rouvrir l’écrit : remise à zéro (menu ⋯).
+                Oral à repasser : l’écrit reste accepté. Pour le rouvrir&nbsp;: menu ⋯ › Remettre à zéro.
               </>
             ) : (
               <>
-                Candidature acceptée, oral compris. Pour la rouvrir : remise à zéro (menu ⋯).
-                {data.peutExigerOral && <> Pour lui faire repasser l’oral : menu ⋯ › Faire repasser l’oral.</>}
+                Candidature acceptée, oral compris. Pour la rouvrir&nbsp;: menu ⋯ › Remettre à zéro
+                {data.peutExigerOral && ', ou Faire repasser l’oral'}.
               </>
             )}
           </p>
@@ -314,7 +308,7 @@ function LignePartie({
         <BadgeStatut statut={STATUT_PARTIE_ECRIT[statut]} />
       </div>
       {!verrouillee && !ouverte && (
-        <div className="dl-w">
+        <div className="mt-2.5 flex gap-2 [&>*]:flex-1">
           {statut !== 'APPROVED' && (
             <Mot onClick={() => onOuvrir('APPROVED')} disabled={enCours} title="Valider · V">
               Valider
@@ -366,10 +360,10 @@ function LignePartie({
           <Field
             label={
               ouverte === 'APPROVED'
-                ? 'Un mot pour le candidat (facultatif)'
+                ? 'Un mot (facultatif)'
                 : ouverte === 'REJECTED'
-                  ? `Pourquoi l’écrit ${partie} est refusé`
-                  : `Ce que le candidat doit reprendre (${partie})`
+                  ? `Motif du refus ${partie}`
+                  : `À reprendre (${partie})`
             }
             compteur="Visible du candidat"
             aide={
@@ -399,7 +393,7 @@ function LignePartie({
               />
             )}
           </Field>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="submit"
               variante={ouverte === 'REJECTED' ? 'danger-outline' : 'secondary'}
@@ -410,12 +404,12 @@ function LignePartie({
                 ? `Valider ${partie}`
                 : ouverte === 'REJECTED'
                   ? `Refuser ${partie}`
-                  : `Renvoyer ${partie} à revoir`}
+                  : `Renvoyer ${partie}`}
             </Button>
             <Button variante="ghost" onClick={() => onOuvrir(null)}>
               Annuler
             </Button>
-            <span className="help ml-auto hidden sm:inline">Ctrl + Entrée</span>
+            <span className="help ml-auto max-xl:hidden">Ctrl + Entrée</span>
           </div>
         </form>
       )}
@@ -484,8 +478,8 @@ export const NotePriveeEcrit = forwardRef<NotePriveeRef, { id: string; note: str
           <span className="min-w-0 flex-1">
             <span className="block text-[14px] font-medium text-fg">Note privée de l’écrit</span>
             {!ouvert && (
-              <span className="block truncate text-[12px] text-fg-3">
-                {apercu ? `« ${apercu} »` : 'aucune'}
+              <span className="block truncate text-[13px] text-fg-3">
+                {apercu || 'Points à creuser à l’oral'}
               </span>
             )}
           </span>

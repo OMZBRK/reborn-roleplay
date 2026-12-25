@@ -12,7 +12,7 @@ import { Icone, type NomIcone } from './Icone';
 import { Kbd } from './Kbd';
 
 /**
- * Champ du kit (PANEL_V2 §5.4) : libellé, aide, erreur, compteur ; hauteur
+ * Champ du kit : libellé, aide, erreur, compteur ; hauteur
  * 36 px, focus or. `Field` relie le libellé au contrôle passé en enfant par
  * une fonction (`{(id) => <Input id={id} />}`) ou par `htmlFor`.
  */

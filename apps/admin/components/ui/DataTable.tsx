@@ -6,11 +6,11 @@ import { ErrorState } from './States';
 import { Icone } from './Icone';
 
 /**
- * Tableau dense du kit (PANEL_V2 §5.4) : en-têtes collants, lignes de 44 px
- * (36 en densité compacte) cliquables, colonnes déclarées, chargement en
- * squelette et état vide intégrés, navigation au clavier (↓ ↑ pour changer
- * de ligne, Entrée pour ouvrir). Sous 768 px, les lignes passent sur deux
- * lignes (`empilable`).
+ * Tableau du kit : lignes de 48 px (40 en densité compacte) cliquables,
+ * colonnes déclarées, chargement en squelette et état vide intégrés,
+ * navigation au clavier (↓ ↑ pour changer de ligne, Entrée pour ouvrir).
+ * Avec `onOuvrir`, un chevron en bout de ligne dit qu'elle s'ouvre : pas de
+ * bouton « Ouvrir ». Sous 768 px, chaque ligne devient un bloc (`empilable`).
  */
 export interface Colonne<T> {
   cle: string;
@@ -21,6 +21,8 @@ export interface Colonne<T> {
   principal?: boolean;
   /** Pas de retour à la ligne. */
   serre?: boolean;
+  /** Prend la place restante ; son contenu doit pouvoir se couper (`truncate`). */
+  souple?: boolean;
   /** Masquée sur téléphone. */
   cacherEtroit?: boolean;
   largeur?: string;
@@ -79,6 +81,8 @@ export function DataTable<T>({
     ? groupes.map((g) => ({ groupe: g, lignes: g.lignes }))
     : [{ lignes: lignes ?? [] }];
   const total = toutes.reduce((n, g) => n + g.lignes.length, 0);
+  const nbColonnes = colonnes.length + (onOuvrir ? 1 : 0);
+  const derniere = colonnes[colonnes.length - 1]?.cle;
 
   function deplacer(depuis: HTMLElement, sens: 1 | -1) {
     const rangs = Array.from(
@@ -132,6 +136,11 @@ export function DataTable<T>({
                 {c.titre}
               </th>
             ))}
+            {onOuvrir && (
+              <th scope="col" className="chev">
+                <span className="sr-only">Ouvrir</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody ref={corps}>
@@ -143,11 +152,12 @@ export function DataTable<T>({
                     <span className="sk" style={{ width: `${45 + ((i + j) % 4) * 12}%` }} />
                   </td>
                 ))}
+                {onOuvrir && <td className="chev" />}
               </tr>
             ))
           ) : total === 0 && !groupes ? (
             <tr>
-              <td colSpan={colonnes.length} style={{ height: "auto", padding: 16 }}>
+              <td colSpan={nbColonnes} style={{ height: "auto", padding: 16 }}>
                 {vide}
               </td>
             </tr>
@@ -166,7 +176,7 @@ export function DataTable<T>({
                     groupe &&
                     setOuverts((o) => ({ ...o, [groupe.cle]: replie }))
                   }
-                  nbColonnes={colonnes.length}
+                  nbColonnes={nbColonnes}
                 >
                   {!replie &&
                     ls.map((l) => {
@@ -190,12 +200,19 @@ export function DataTable<T>({
                                 c.align === 'droite' ? 'r' : '',
                                 c.principal ? 'm' : '',
                                 c.serre ? 'nw' : '',
+                                c.souple ? 'souple' : '',
                                 c.cacherEtroit ? 'cacher-etroit' : '',
+                                c.cle === derniere ? 'fin' : '',
                               ].join(' ')}
                             >
                               {c.rendu(l)}
                             </td>
                           ))}
+                          {onOuvrir && (
+                            <td className="chev" aria-hidden>
+                              <Icone nom="chevron-right" taille={16} />
+                            </td>
+                          )}
                         </tr>
                       );
                     })}
@@ -205,7 +222,7 @@ export function DataTable<T>({
           )}
           {groupes && total === 0 && !chargement && (
             <tr>
-              <td colSpan={colonnes.length} style={{ height: "auto", padding: 16 }}>
+              <td colSpan={nbColonnes} style={{ height: "auto", padding: 16 }}>
                 {vide}
               </td>
             </tr>
@@ -240,25 +257,21 @@ function GroupeRangs<T>({
               type="button"
               onClick={onBasculer}
               aria-expanded={!replie}
-              className="inline-flex items-center gap-2 uppercase tracking-[0.08em]"
+              className="grp-b"
             >
               <Icone
                 nom={replie ? 'chevron-right' : 'chevron-down'}
                 taille={14}
               />
               {groupe.titre}
-              {groupe.n != null && <span className="grp-n">{groupe.n}</span>}
-              {replie && groupe.resume && (
-                <span className="grp-n normal-case tracking-normal">
-                  · {groupe.resume}
-                </span>
-              )}
+              {groupe.n != null && <span className="compteur">{groupe.n}</span>}
+              {replie && groupe.resume && <span className="grp-r">{groupe.resume}</span>}
             </button>
           ) : (
-            <>
+            <span className="grp-b">
               {groupe.titre}
-              {groupe.n != null && <span className="grp-n">{groupe.n}</span>}
-            </>
+              {groupe.n != null && <span className="compteur">{groupe.n}</span>}
+            </span>
           )}
         </td>
       </tr>

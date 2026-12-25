@@ -11,7 +11,8 @@ import { randomUUID, randomBytes, createHash } from 'crypto';
 import { Role, User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginAnomalyService } from '../security/login-anomaly.service';
-import { LIBELLES_GRADES } from './capacites';
+import { auMoins, estStaff, LIBELLES_GRADES, rangGrade } from './capacites';
+import { preuveValable } from './double-auth';
 import { MojangService } from './mojang.service';
 
 export interface JwtPayload {
@@ -19,6 +20,12 @@ export interface JwtPayload {
   uuid: string;           // minecraftUuid (stable identifier)
   role: Role;
   ban?: boolean;
+  /** Session ouverte au panel avec un code à six chiffres ; absent partout ailleurs. */
+  mfa?: true;
+  /** Famille de la session (`Session.familyId`) : dit si elle est encore ouverte. */
+  fam?: string;
+  /** Heure de la connexion au panel par Discord (ms) ; jamais recopiée par une prolongation. */
+  panelLe?: number;
 }
 
 export interface AuthResult {
@@ -193,22 +200,43 @@ export class AuthService {
       data: { revokedAt: new Date() },
     });
 
-    return this.issueTokens(session.user, meta, session.familyId ?? session.id);
+    return this.issueTokens(
+      session.user,
+      meta,
+      session.familyId ?? session.id,
+      session.doubleAuthLe,
+    );
   }
 
-  async logout(userId: string, refreshToken?: string): Promise<void> {
-    if (refreshToken) {
-      await this.prisma.session.updateMany({
-        where: { userId, refreshToken, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-    } else {
-      // Pas de refresh fourni → on ne revoque que les sessions actives.
-      await this.prisma.session.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-    }
+  /** Ferme toutes les sessions du compte (déconnexion du launcher). */
+  async logout(userId: string): Promise<void> {
+    await this.prisma.session.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  /**
+   * Ferme la session de ce jeton de prolongation, et elle seule (déconnexion du
+   * panel) : toute sa famille, donc aussi une copie déjà prolongée ailleurs.
+   * Jeton inconnu : rien à fermer.
+   */
+  async fermerSession(refreshToken: string): Promise<void> {
+    const session = await this.prisma.session.findUnique({
+      where: { refreshToken },
+      select: { id: true, userId: true, familyId: true },
+    });
+    if (!session) return;
+    const { id, userId, familyId } = session;
+    await this.prisma.session.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+        // Sans famille (avant le 15/10) : la prolongation a pris son id pour famille.
+        ...(familyId ? { familyId } : { OR: [{ id }, { familyId: id }] }),
+      },
+      data: { revokedAt: new Date() },
+    });
   }
 
   async getCurrentUser(userId: string): Promise<PublicUser> {
@@ -220,50 +248,48 @@ export class AuthService {
   /**
    * Issue a token pair for an existing user (no MS/MC validation).
    * Used by the staff Discord-login flow once we've matched a Discord
-   * identity to a Reborn user. Refuses banned users and, when
-   * `requireMinRole` is provided, refuses anyone below that role.
+   * identity to a Reborn user. Refuses banned users and grades without
+   * `panel.acceder`. `doubleAuth` : un code à six chiffres vient d'être
+   * vérifié, la session en garde la preuve (elle seule ouvre la console).
    */
   async issueTokensForUserId(
     userId: string,
     meta: { userAgent?: string; ip?: string },
-    opts?: { requireMinRole?: Role },
+    opts: { doubleAuth?: boolean } = {},
   ): Promise<AuthResult> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || user.banned) {
       throw new UnauthorizedException();
     }
-    if (opts?.requireMinRole) {
-      const ranks: Role[] = [
-        Role.PLAYER,
-        Role.WHITELISTED,
-        Role.HELPER,
-        Role.MODELISATEUR,
-        Role.DEVELOPPEUR,
-        Role.WHITELIST_REVIEWER,
-        Role.MODERATOR,
-        Role.ADMIN,
-        Role.OWNER,
-      ];
-      if (ranks.indexOf(user.role) < ranks.indexOf(opts.requireMinRole)) {
-        // Seul appelant : la connexion au panel staff (Discord, 2FA). Message
-        // affiché tel quel sur la page « Connexion refusée » : libellé du
-        // grade, jamais son code.
-        throw new HttpException(
-          `Ton grade (${LIBELLES_GRADES[user.role]}) ne donne pas accès au panel staff.`,
-          HttpStatus.FORBIDDEN,
-        );
-      }
-    }
+    this.verifierAccesPanel(user.role);
     await this.prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date(), lastKnownIp: meta.ip ?? user.lastKnownIp },
     });
-    const tokens = await this.issueTokens(user, meta);
+    const tokens = await this.issueTokens(
+      user,
+      meta,
+      randomUUID(),
+      opts.doubleAuth ? new Date() : null,
+      true,
+    );
     // Detection anomalie login : nouveau pays vs lastKnownCountry.
     // Best-effort, fire-and-forget (best ne pas await pour pas
     // ralentir le login).
     void this.loginAnomaly.check(user.id, meta.ip, meta.userAgent);
     return tokens;
+  }
+
+  /**
+   * Refuse un grade sans accès au panel. Message affiché tel quel sur la page
+   * « Connexion refusée » : libellé du grade, jamais son code.
+   */
+  verifierAccesPanel(role: Role): void {
+    if (estStaff(role)) return;
+    throw new HttpException(
+      `Ton grade (${LIBELLES_GRADES[role]}) ne donne pas accès au panel staff.`,
+      HttpStatus.FORBIDDEN,
+    );
   }
 
   /**
@@ -329,23 +355,18 @@ export class AuthService {
    * malgre la porte, pour tester la candidature v2 et la douane avec de vrais
    * comptes PLAYER (une seule API sert prod, dev et build : la porte ne se coupe
    * pas « sur le dev »). Appliquee a la connexion ET au rafraichissement.
+   * `helper` a toujours voulu dire « l'équipe » : les grades rangés sous Helper
+   * (Testeur, Builder…) passent donc aussi.
    */
   private verifierPorteBeta(user: User): void {
     const gate = (process.env.LAUNCHER_BETA_GATE ?? '').trim().toUpperCase();
     if (!gate || estAdmisMalgreLaPorte(user)) return;
-    const ranks: Role[] = [
-      Role.PLAYER,
-      Role.WHITELISTED,
-      Role.HELPER,
-      Role.MODELISATEUR,
-      Role.DEVELOPPEUR,
-      Role.WHITELIST_REVIEWER,
-      Role.MODERATOR,
-      Role.ADMIN,
-      Role.OWNER,
-    ];
-    const minRoleIdx = ranks.indexOf(gate as Role);
-    if (minRoleIdx >= 0 && ranks.indexOf(user.role) < minRoleIdx) {
+    const porte = gate as Role;
+    if (rangGrade(porte) < 0) return;
+    const admis =
+      auMoins(user.role, porte) ||
+      (porte === Role.HELPER && estStaff(user.role));
+    if (!admis) {
       throw new HttpException(
         `Le launcher est en beta fermee. Acces reserve aux comptes ${gate}+. Patiente l'ouverture publique ou contacte un admin.`,
         HttpStatus.FORBIDDEN,
@@ -357,11 +378,16 @@ export class AuthService {
     user: User,
     meta: { userAgent?: string; ip?: string },
     familyId: string = randomUUID(),
+    doubleAuthLe: Date | null = null,
+    connexionPanel = false,
   ): Promise<AuthResult> {
     const payload: JwtPayload = {
       sub: user.id,
       uuid: user.minecraftUuid,
       role: user.role,
+      fam: familyId,
+      ...(preuveValable(doubleAuthLe) && { mfa: true as const }),
+      ...(connexionPanel && { panelLe: Date.now() }),
     };
 
     const accessToken = await this.jwt.signAsync(payload, {
@@ -380,6 +406,7 @@ export class AuthService {
         ipAddress: meta.ip,
         expiresAt,
         familyId,
+        doubleAuthLe,
       },
     });
 

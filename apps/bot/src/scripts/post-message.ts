@@ -16,6 +16,9 @@
  *  Option `"banniere": "img/x.png"` : bannière posée AU-DESSUS du cadre, hors barre de couleur (façon Ketto
  *  `informations` / `tuto-whitelist`, Discord joueurs : docs/operations/DISCORD_JOUEURS.md §4).
  *
+ *  Option `"sondage": { "question", "reponses": [{ "texte", "emoji"? }], "heures", "plusieurs"? }` : sondage Discord
+ *  posté juste après le cadre, dans un second message (un message composants v2 ne peut pas porter de sondage).
+ *
  *  Garde-fous : SIMULATION par défaut (`--envoyer` pour poster) ; idempotent par `cle` (état dans
  *  Discord\posts\postes.json) ; `--refaire` supprime d'abord le message que CE script a posté pour cette clé.
  *
@@ -30,7 +33,9 @@ import {
   GatewayIntentBits,
   MediaGalleryBuilder,
   MediaGalleryItemBuilder,
+  PermissionFlagsBits,
   type ForumChannel,
+  type PollData,
   type TextBasedChannel,
 } from "discord.js";
 import { config as loadDotenv } from "dotenv";
@@ -63,6 +68,8 @@ interface Spec extends CadreSpec {
   titreForum?: string;
   /** Bannière au-dessus du cadre (hors barre de couleur), chemin relatif au fichier JSON. */
   banniere?: string;
+  /** Sondage posté à la suite du cadre. */
+  sondage?: { question: string; reponses: { texte: string; emoji?: string }[]; heures: number; plusieurs?: boolean };
 }
 
 const argv = process.argv.slice(2);
@@ -91,7 +98,7 @@ const spec = JSON.parse(readFileSync(specPath, "utf8")) as Spec;
 const specDir = dirname(specPath);
 
 const statePath = join(homedir(), "Desktop", "Reborn - Gestion", "Discord", "posts", "postes.json");
-const state: Record<string, { channelId: string; messageId: string; thread?: boolean; at: string }> = existsSync(statePath)
+const state: Record<string, { channelId: string; messageId: string; sondageId?: string; thread?: boolean; at: string }> = existsSync(statePath)
   ? JSON.parse(readFileSync(statePath, "utf8"))
   : {};
 const saveState = (): void => writeFileSync(statePath, JSON.stringify(state, null, 2), "utf8");
@@ -115,6 +122,21 @@ function avecBanniere(p: ReturnType<typeof payloadCadre>, ref: string) {
   };
 }
 
+/** Sondage au format de l'API, après contrôle des limites Discord (question 300, 10 réponses de 55, 32 jours). */
+function construireSondage(s: NonNullable<Spec["sondage"]>): PollData {
+  if (!s.question || s.question.length > 300) throw new Error("sondage : question vide ou de plus de 300 caractères");
+  if (s.reponses.length < 2 || s.reponses.length > 10) throw new Error("sondage : 2 à 10 réponses");
+  const longue = s.reponses.find((r) => !r.texte || r.texte.length > 55);
+  if (longue) throw new Error(`sondage : réponse vide ou de plus de 55 caractères (« ${longue.texte} »)`);
+  if (!Number.isInteger(s.heures) || s.heures < 1 || s.heures > 768) throw new Error("sondage : durée de 1 à 768 heures");
+  return {
+    question: { text: s.question },
+    answers: s.reponses.map((r) => ({ text: r.texte, emoji: r.emoji })),
+    duration: s.heures,
+    allowMultiselect: s.plusieurs ?? false,
+  };
+}
+
 // Délai REST porté à 2 min : les images partent en une requête, et 15 s (défaut) ne suffisent pas sur une
 // connexion montante lente (échec « AbortError » le 26/10).
 const client = new Client({ intents: [GatewayIntentBits.Guilds], rest: { timeout: 120_000 } });
@@ -132,6 +154,12 @@ client.once(Events.ClientReady, async (ready) => {
       texte: (md) => resoudreMentions(guild, md),
     });
     console.log(`${envoyer ? "ENVOI" : "SIMULATION"} — « ${spec.cle} » → « ${ch.name} » (${ChannelType[ch.type]}), ${files.length} image(s)${spec.banniere ? " + bannière" : ""}`);
+    const sondage = spec.sondage ? construireSondage(spec.sondage) : null;
+    if (sondage) {
+      const moi = await guild.members.fetchMe();
+      if (!ch.permissionsFor(moi).has(PermissionFlagsBits.SendPolls)) throw new Error(`le bot n'a pas le droit « Créer des sondages » dans « ${ch.name} »`);
+      console.log(`  + sondage : « ${sondage.question.text} », ${sondage.answers.length} réponses, ${sondage.duration} h`);
+    }
     if (state[spec.cle] && !refaire) {
       console.log(`  = déjà posté (--refaire pour remplacer)`);
       return;
@@ -144,8 +172,10 @@ client.once(Events.ClientReady, async (ready) => {
         if (th && th.isThread() && th.ownerId === ready.user.id) await th.delete("Message refait");
       } else {
         const oc = (await guild.channels.fetch(old.channelId).catch(() => null)) as TextBasedChannel | null;
-        const m = await oc?.messages.fetch(old.messageId).catch(() => null);
-        if (m && m.author.id === ready.user.id) await m.delete();
+        for (const id of [old.messageId, old.sondageId]) {
+          const m = id ? await oc?.messages.fetch(id).catch(() => null) : null;
+          if (m && m.author.id === ready.user.id) await m.delete();
+        }
       }
     }
     const base = payloadCadre(container, files);
@@ -153,9 +183,12 @@ client.once(Events.ClientReady, async (ready) => {
     if (ch.type === ChannelType.GuildForum) {
       const th = await (ch as ForumChannel).threads.create({ name: spec.titreForum ?? spec.cle, message: payload });
       state[spec.cle] = { channelId: ch.id, messageId: th.id, thread: true, at: new Date().toISOString() };
+      if (sondage) await th.send({ poll: sondage });
     } else if (ch.isTextBased()) {
       const msg = await ch.send(payload);
       state[spec.cle] = { channelId: ch.id, messageId: msg.id, at: new Date().toISOString() };
+      saveState(); // le cadre est posté : l'état le sait même si le sondage échoue
+      if (sondage) state[spec.cle] = { ...state[spec.cle]!, sondageId: (await ch.send({ poll: sondage })).id };
     } else throw new Error("salon non textuel");
     saveState();
     console.log("  ✔ posté");

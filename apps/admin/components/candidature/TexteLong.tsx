@@ -32,22 +32,25 @@ const ELEMENTS_AUTORISES = [
 ];
 
 /**
- * Texte long d'une candidature, replié au-delà de quelques lignes, avec le
- * compteur du launcher (caractères comptés comme l'API, mots indicatifs).
+ * Texte long d'une candidature, avec le compteur du launcher (caractères
+ * comptés comme l'API, mots indicatifs). Replié au-delà de quelques lignes,
+ * sauf `deplie` : ce que le recruteur vient lire s'affiche en entier.
  */
 export function TexteLong({
   texte,
   max,
   markdown = false,
   lignesRepliees = 8,
+  deplie = false,
 }: {
   texte: string;
   /** Maximum de la règle (affiché « 1 840 / 12 000 »). */
   max?: number;
   markdown?: boolean;
   lignesRepliees?: number;
+  deplie?: boolean;
 }) {
-  const [ouvert, setOuvert] = useState(false);
+  const [ouvert, setOuvert] = useState(deplie);
   const long = texte.length > 600 || texte.split('\n').length > lignesRepliees;
 
   return (
@@ -77,11 +80,11 @@ export function TexteLong({
           </div>
         )}
         {!ouvert && long && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[var(--color-surface)] to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-surface to-transparent" />
         )}
       </div>
-      <div className="mt-1.5 flex max-w-[72ch] items-center justify-between gap-3 text-[12px] text-fg-3">
-        <span className="tabular-nums">
+      <div className="mt-2 flex max-w-[72ch] items-center justify-between gap-3 text-[13px] text-fg-3">
+        <span className="tabular">
           {nombre(compterMots(texte))} mots · {nombre(texte.length)}
           {max ? ` / ${nombre(max)}` : ''} caractères
         </span>

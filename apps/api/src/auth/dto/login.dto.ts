@@ -20,6 +20,14 @@ export class RefreshDto {
   nouvelleFamille?: boolean;
 }
 
+export class LogoutDto {
+  /** Panel : ne ferme que la session de ce jeton. Absent (launcher) : toutes celles du compte. */
+  @IsOptional()
+  @IsString()
+  @MinLength(20)
+  refreshToken?: string;
+}
+
 export class DevLoginDto {
   @IsString()
   @MinLength(2)

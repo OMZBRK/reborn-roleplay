@@ -136,14 +136,23 @@ model User {
   @@index([steamId])
 }
 
+// L'ordre des rangs et les accès vivent dans src/auth/capacites.ts (ORDRE_GRADES), pas ici.
 enum Role {
   PLAYER
   WHITELISTED
+  TESTEUR
+  BUILDER
+  GRAPHISTE
+  SCENARISTE
+  COMMUNITY_MANAGER
+  ANIMATEUR
+  GAME_DESIGNER
   HELPER
   MODELISATEUR
   DEVELOPPEUR
-  MODERATOR
   WHITELIST_REVIEWER
+  MODERATOR
+  RESPONSABLE
   ADMIN
   OWNER
 }
@@ -162,6 +171,9 @@ model Session {
   /// famille (avant le 15/10 : toutes les sessions du compte, d'où des appareils qui se coupaient entre eux).
   /// Null = session antérieure au 15/10.
   familyId     String?
+  /// Code à six chiffres donné à la connexion de cette session (panel). Recopié à chaque refresh, null pour toute
+  /// autre connexion (launcher). La console l’exige.
+  doubleAuthLe DateTime?
 
   @@index([familyId])
 }
@@ -1062,10 +1074,8 @@ model ServerCommand {
   @@index([status, createdAt])
 }
 
-/// Un graphe de technique édité dans le panel (Technique Creator). Le `graph`
-/// (JSON) est la SOURCE DE VÉRITÉ ; il compile (packages/ability-compiler) vers
-/// abilities.yml + sorts MagicSpells / skills MythicMobs, poussés au serveur par
-/// SFTP au déploiement. Le YAML n'est jamais édité à la main.
+/// Ancien éditeur de techniques du panel, retiré le 25/12/2026. Table gardée pour ne
+/// rien effacer ; plus aucun code ne la lit.
 model TechniqueGraph {
   id          String              @id @default(uuid())
   slug        String              @unique // = id de la technique (lower_snake_case)

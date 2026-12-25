@@ -6,14 +6,16 @@ import { use, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Garde } from '@/components/Garde';
 import { MCAvatar } from '@/components/MCAvatar';
+import { FicheEnAttente, FicheErreur, Infos } from '@/components/listes/Fiche';
 import { Badge, BadgeStatut, Tag } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
+import { Button, Mot } from '@/components/ui/Button';
 import { Card, ListeKV } from '@/components/ui/Card';
+import { DataTable, type Colonne } from '@/components/ui/DataTable';
 import { Dialog } from '@/components/ui/Dialog';
 import { Field, Input, Textarea } from '@/components/ui/Field';
-import { Icone } from '@/components/ui/Icone';
 import { MenuPlus } from '@/components/ui/Menu';
-import { Chargement, EmptyState, ErrorState, messageErreur } from '@/components/ui/States';
+import { LienRetour } from '@/components/ui/PageHeader';
+import { EmptyState, messageErreur } from '@/components/ui/States';
 import { Chip } from '@/components/ui/Tabs';
 import { api } from '@/lib/api';
 import { dateHeure, heureCourte, jourLong, nomCompte } from '@/lib/candidature';
@@ -29,9 +31,10 @@ import type {
 } from '@/lib/types';
 
 /**
- * Fiche d'une séance de douane (PANEL_V2 §4.3, maquette 07) : vagues de
- * convocation, présence en direct, absents, retraits avec motif, réglages,
- * clôture avec notes privées, annulation avec motif transmis aux candidats.
+ * Fiche d'une séance de douane : candidats rangés par vague de convocation,
+ * présence en direct (l'étape suivante est un bouton de la ligne, le reste
+ * au menu), absents, retraits avec motif, réglages, clôture avec notes
+ * privées, annulation avec motif transmis aux candidats.
  * Les décisions se prennent au Poste de garde en jeu ; le panel les affiche.
  * Rafraîchie toutes les 5 s pendant la séance.
  */
@@ -60,18 +63,17 @@ function Seance({ id }: { id: string }) {
     refetchInterval: (q) => (q.state.data && enCoursMaintenant(q.state.data) ? 5_000 : 10_000),
   });
 
-  if (isLoading) {
+  const retour = { href: '/douane', label: 'Douane' };
+  if (isLoading) return <FicheEnAttente retour={retour} />;
+  // Un rafraîchissement raté ne ferme pas la fiche (saisie en cours).
+  if (!data) {
     return (
-      <div className="page">
-        <Chargement lignes={5} />
-      </div>
-    );
-  }
-  if (error || !data) {
-    return (
-      <div className="page">
-        <ErrorState erreur={error ?? new Error('Séance introuvable.')} onReessayer={() => void refetch()} />
-      </div>
+      <FicheErreur
+        retour={retour}
+        introuvable="Séance introuvable."
+        erreur={error}
+        onReessayer={() => void refetch()}
+      />
     );
   }
   return <ContenuSeance s={data} />;
@@ -139,19 +141,50 @@ function ContenuSeance({ s }: { s: SeanceStaffDetail }) {
       ]
     : [];
 
-  const titre = `Séance du ${jourLong(s.startAt)} · ${heureCourte(s.startAt)}`;
+  const colonnes: Colonne<ReservationStaff>[] = [
+    { cle: 'candidat', titre: 'Candidat', principal: true, souple: true, rendu: (r) => <Candidat r={r} /> },
+    {
+      cle: 'etat',
+      titre: 'État',
+      serre: true,
+      rendu: (r) => {
+        const etat = etatPresence(r);
+        return <Badge ton={etat.ton}>{etat.label}</Badge>;
+      },
+    },
+    {
+      cle: 'detail',
+      titre: 'Passage',
+      rendu: (r) => {
+        const d = detailPresence(r);
+        return (
+          <span className="two block md:min-w-36">
+            {d.texte}
+            {d.sous && <span className="sub2">{d.sous}</span>}
+          </span>
+        );
+      },
+    },
+    ...(active
+      ? [
+          {
+            cle: 'action',
+            titre: 'Action',
+            align: 'droite' as const,
+            serre: true,
+            rendu: (r: ReservationStaff) => <ActionsReservation r={r} active={active} direct={direct} />,
+          },
+        ]
+      : []),
+  ];
+
+  const titre = `${jourLong(s.startAt)} · ${heureCourte(s.startAt)}`;
 
   return (
     <div className="page">
       <header className="ph">
         <div className="min-w-0 flex-1">
-          <nav className="crumbs" aria-label="Fil d’Ariane">
-            <Link href="/whitelist">Candidatures</Link>
-            <Icone nom="chevron-right" taille={12} />
-            <Link href="/douane">Séances de douane</Link>
-            <Icone nom="chevron-right" taille={12} />
-            <span className="first-letter:uppercase">{jourLong(s.startAt)}</span>
-          </nav>
+          <LienRetour href="/douane">Douane</LienRetour>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="ph-title first-letter:uppercase">{titre}</h1>
             {direct ? (
@@ -163,14 +196,23 @@ function ContenuSeance({ s }: { s: SeanceStaffDetail }) {
             )}
           </div>
           <div className="ph-sub">
-            {heureCourte(s.startAt)} – {heureCourte(s.endAt)}
-            {s.openedBy && <> · planifiée par {nomCompte(s.openedBy)}</>}
-            {active && <> · rafraîchie toutes les {direct ? '5' : '10'} s</>}
+            <Infos>
+              <span className="tabular">
+                {heureCourte(s.startAt)} – {heureCourte(s.endAt)}
+              </span>
+              {s.openedBy && <span>planifiée par {nomCompte(s.openedBy)}</span>}
+              {active && <span>rafraîchie toutes les {direct ? '5' : '10'} s</span>}
+            </Infos>
           </div>
         </div>
         <div className="ph-act">
           {active && (
-            <Button onClick={() => setClore(true)} icone="check">
+            <Button
+              // L'or n'arrive qu'à l'heure de clore.
+              variante={Date.now() > Date.parse(s.endAt) ? 'primary' : 'secondary'}
+              onClick={() => setClore(true)}
+              icone="check"
+            >
               Clore la séance
             </Button>
           )}
@@ -178,124 +220,137 @@ function ContenuSeance({ s }: { s: SeanceStaffDetail }) {
         </div>
       </header>
 
-      <Card corps={false} className="mb-5">
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-3 px-6 py-4">
-          <Chiffre label="Inscrits" valeur={`${s.placesPrises}`} sur={s.capacite} />
-          <Chiffre label="Arrivés" valeur={String(arrives)} />
-          <Chiffre label="Passés" valeur={String(s.compte.DONE)} />
-          <Chiffre label="Acceptés" valeur={String(acceptes)} />
-          <Chiffre label="Manquées" valeur={String(s.compte.MISSED)} rouge={s.compte.MISSED > 0} />
-          <div className="ml-auto text-[13px] text-fg-2">
-            {s.examinateurs.length > 0 ? (
-              <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
-                {s.examinateurs.map((e) => {
-                  // Au bureau : un candidat appelé par cet examinateur n'est pas encore sorti.
-                  const auBureau =
-                    direct &&
-                    s.reservations.some(
-                      (r) => r.examinateur?.id === e.id && r.calledAt && !r.departAt && !r.resultat,
-                    );
-                  return (
-                    <span key={e.id} className="inline-flex items-center gap-2">
-                      <span
-                        className="badge-dot"
-                        style={
-                          auBureau
-                            ? { background: 'var(--color-success)' }
-                            : { background: 'transparent', boxShadow: 'inset 0 0 0 1px var(--color-fg-3)' }
-                        }
-                        aria-hidden
-                      />
-                      {moi?.id === e.id ? 'Toi' : nomCompte(e)}
-                      {direct && <span className="text-fg-3">· {auBureau ? 'au bureau' : 'libre'}</span>}
-                    </span>
-                  );
-                })}
-              </span>
+      <dl className="card mb-6 grid grid-cols-3 gap-4 px-5 py-4 sm:grid-cols-5">
+        <Chiffre label="Inscrits" valeur={s.placesPrises} sur={s.capacite} />
+        <Chiffre label="Arrivés" valeur={arrives} />
+        <Chiffre label="Passés" valeur={s.compte.DONE} />
+        <Chiffre label="Acceptés" valeur={acceptes} />
+        <Chiffre label="Absents" valeur={s.compte.MISSED} rouge={s.compte.MISSED > 0} />
+      </dl>
+
+      <div className="@container">
+        <div className="split @max-[1020px]:!grid-cols-[minmax(0,1fr)_300px] @max-[880px]:!grid-cols-1">
+          <div className="stack">
+            {s.reservations.length === 0 ? (
+              <EmptyState
+                icone="landmark"
+                titre={active ? 'Aucune réservation pour l’instant.' : 'Aucune réservation.'}
+                aide={active ? 'Les candidats dont l’écrit est validé réservent depuis le launcher.' : undefined}
+              />
             ) : (
-              <span className="inline-flex items-center gap-2">
-                <span className="badge-dot" style={{ background: 'var(--color-warning)' }} aria-hidden />
-                Aucun examinateur
-              </span>
+              <div className={ACTIONS_AU_TITRE}>
+                <DataTable<ReservationStaff>
+                  label="Candidats de la séance"
+                  colonnes={colonnes}
+                  cle={(r) => r.id}
+                  estAttenue={(r) => r.statut === 'CANCELLED' || r.statut === 'MISSED'}
+                  groupes={vagues.map((v, i) => {
+                    const fenetre = v.reservations[0]?.fenetre;
+                    return {
+                      cle: v.heure,
+                      n: v.reservations.length,
+                      lignes: v.reservations,
+                      titre: (
+                        <span className="inline-block max-md:py-2">
+                          {vagues.length > 1 ? `Vague ${i + 1}` : 'Convocation'} · {heureCourte(v.heure)}
+                          {fenetre && (
+                            <span className="ml-2 font-normal text-fg-3 max-md:ml-0 max-md:block">
+                              entrée {heureCourte(fenetre.ouvreAt)} – {heureCourte(fenetre.fermeAt)},{' '}
+                              {ETAT_ENTREE_COURT[fenetre.etat]}
+                            </span>
+                          )}
+                        </span>
+                      ),
+                    };
+                  })}
+                />
+              </div>
+            )}
+            {active && s.reservations.length > 0 && vagues.some((v) => v.reservations.length === 0) && (
+              <p className="help">
+                Vagues encore vides :{' '}
+                {vagues
+                  .filter((v) => v.reservations.length === 0)
+                  .map((v) => heureCourte(v.heure))
+                  .join(' · ')}
+              </p>
             )}
           </div>
+
+          <aside className="stack">
+            <Card titre="Examinateurs">
+              {s.examinateurs.length === 0 ? (
+                <Badge ton="attention">Aucun examinateur</Badge>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {s.examinateurs.map((e) => {
+                    // Au bureau : un candidat appelé par cet examinateur n'est pas encore sorti.
+                    const auBureau =
+                      direct &&
+                      s.reservations.some(
+                        (r) => r.examinateur?.id === e.id && r.calledAt && !r.departAt && !r.resultat,
+                      );
+                    return (
+                      <li key={e.id} className="flex items-center justify-between gap-3 text-[14px] text-fg">
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <MCAvatar uuid={e.minecraftUsername} size={24} />
+                          <span className="truncate">{moi?.id === e.id ? 'Toi' : nomCompte(e)}</span>
+                        </span>
+                        {direct && (
+                          <Badge ton={auBureau ? 'succes' : 'vide'}>{auBureau ? 'Au bureau' : 'Libre'}</Badge>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Card>
+
+            <Card titre="La séance">
+              <ListeKV
+                largeur={96}
+                lignes={[
+                  {
+                    cle: 'vagues',
+                    label: s.vagues.length > 1 ? 'Vagues' : 'Convocation',
+                    valeur: <span className="tabular">{s.vagues.map((v) => heureCourte(v)).join(' · ')}</span>,
+                  },
+                  { cle: 'capacite', label: 'Capacité', valeur: pluriel(s.capacite, 'place') },
+                  s.capaciteConseillee !== null &&
+                    s.capaciteConseillee !== s.capacite && {
+                      cle: 'conseillee',
+                      label: 'Conseillée',
+                      valeur: (
+                        <span title="Capacité conseillée : examinateurs × heures × 4">
+                          {pluriel(s.capaciteConseillee, 'place')}
+                        </span>
+                      ),
+                    },
+                  active && {
+                    cle: 'resa',
+                    label: 'Réservations',
+                    valeur: s.statut === 'OUVERTE' ? 'Ouvertes' : 'Fermées',
+                  },
+                ]}
+              />
+            </Card>
+
+            {s.statut === 'TERMINEE' && (
+              <Card titre="Notes de clôture" meta="Privé · pour l’équipe">
+                <p className="text-[13px] text-fg-3">Close le {s.clotureeAt ? dateHeure(s.clotureeAt) : '—'}</p>
+                <p className="mt-2 whitespace-pre-wrap text-[14px] text-fg-2 [overflow-wrap:anywhere]">
+                  {s.notes ?? 'Aucune note.'}
+                </p>
+              </Card>
+            )}
+            {s.statut === 'ANNULEE' && (
+              <Card titre="Annulation" meta="Visible des candidats">
+                <p className="text-[13px] text-fg-3">Annulée le {s.annuleeAt ? dateHeure(s.annuleeAt) : '—'}</p>
+                <p className="mt-2 whitespace-pre-wrap text-[14px] text-fg-2 [overflow-wrap:anywhere]">{s.motifAnnulation}</p>
+              </Card>
+            )}
+          </aside>
         </div>
-      </Card>
-
-      <div className="split">
-        <div className="stack">
-          {s.reservations.length === 0 ? (
-            <EmptyState
-              icone="landmark"
-              titre="Aucune réservation pour l’instant."
-              aide="Les candidats dont l’écrit est validé réservent depuis le launcher."
-            />
-          ) : (
-            vagues
-              .filter((v) => v.reservations.length > 0)
-              .map((v, i) => (
-                <Vague key={v.heure} numero={i + 1} heure={v.heure} reservations={v.reservations} active={active} />
-              ))
-          )}
-          {active && vagues.some((v) => v.reservations.length === 0) && (
-            <p className="help">
-              Vagues encore vides :{' '}
-              {vagues
-                .filter((v) => v.reservations.length === 0)
-                .map((v) => heureCourte(v.heure))
-                .join(' · ')}
-            </p>
-          )}
-        </div>
-
-        <aside className="stack">
-          <Card titre="La séance">
-            <ListeKV
-              largeur={110}
-              lignes={[
-                {
-                  cle: 'vagues',
-                  label: s.vagues.length > 1 ? 'Vagues' : 'Convocation',
-                  valeur: <span className="tabular">{s.vagues.map((v) => heureCourte(v)).join(' · ')}</span>,
-                },
-                { cle: 'capacite', label: 'Capacité', valeur: pluriel(s.capacite, 'place') },
-                s.capaciteConseillee !== null
-                  ? { cle: 'repere', label: 'Repère', valeur: `${s.capaciteConseillee} (examinateurs × heures × 4)` }
-                  : null,
-                {
-                  cle: 'resa',
-                  label: 'Réservations',
-                  valeur: s.statut === 'OUVERTE' ? 'ouvertes' : s.statut === 'FERMEE' ? 'fermées' : '—',
-                },
-              ]}
-            />
-            {s.statut === 'FERMEE' && <p className="help mt-3">Fermée : la séance a lieu, mais plus personne ne réserve.</p>}
-          </Card>
-
-          {active && (
-            <Card titre="Retraits et incidents">
-              <p className="text-[13px] text-fg-3">
-                Un retrait se fait ici (motif visible du candidat) ou au Poste de garde. Les absents passent en « séance
-                manquée » à la clôture.
-              </p>
-            </Card>
-          )}
-
-          {s.statut === 'TERMINEE' && (
-            <Card titre="Notes de clôture" meta="Privé · pour l’équipe">
-              <p className="text-[12px] text-fg-3">Close le {s.clotureeAt ? dateHeure(s.clotureeAt) : '—'}</p>
-              <p className="mt-2 whitespace-pre-wrap text-[13px] text-fg-2 [overflow-wrap:anywhere]">
-                {s.notes ?? 'Aucune note.'}
-              </p>
-            </Card>
-          )}
-          {s.statut === 'ANNULEE' && (
-            <Card titre="Annulation" meta="Visible des candidats">
-              <p className="text-[12px] text-fg-3">Annulée le {s.annuleeAt ? dateHeure(s.annuleeAt) : '—'}</p>
-              <p className="mt-2 whitespace-pre-wrap text-[13px] text-fg-2 [overflow-wrap:anywhere]">{s.motifAnnulation}</p>
-            </Card>
-          )}
-        </aside>
       </div>
 
       {active && <ModifierSeance s={s} ouvert={modifier} onFermer={() => setModifier(false)} />}
@@ -305,74 +360,23 @@ function ContenuSeance({ s }: { s: SeanceStaffDetail }) {
   );
 }
 
-function Chiffre({ label, valeur, sur, rouge = false }: { label: string; valeur: string; sur?: number; rouge?: boolean }) {
+function Chiffre({ label, valeur, sur, rouge = false }: { label: string; valeur: number; sur?: number; rouge?: boolean }) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-[12px] text-fg-3">{label}</span>
-      <span className={`font-display text-[28px] leading-none tracking-[0.02em] tabular ${rouge ? 'text-danger-text' : 'text-fg'}`}>
+    <div>
+      <dt className="text-[13px] text-fg-3">{label}</dt>
+      <dd className={`tabular mt-0.5 text-[22px] font-semibold leading-tight ${rouge ? 'text-danger-text' : 'text-fg'}`}>
         {valeur}
-        {sur !== undefined && <small className="ml-1 font-sans text-[13px] tracking-normal text-fg-3">/ {sur}</small>}
-      </span>
+        {sur !== undefined && <small className="ml-1.5 text-[13px] font-normal text-fg-3">/ {sur}</small>}
+      </dd>
     </div>
   );
 }
 
-// ──────────────────────────── Vague et réservations ────────────────────────────
+// ──────────────────────────── Réservations ────────────────────────────
 
-function Vague({
-  numero,
-  heure,
-  reservations,
-  active,
-}: {
-  numero: number;
-  heure: string;
-  reservations: ReservationStaff[];
-  active: boolean;
-}) {
-  const fenetre = reservations[0]?.fenetre;
-  return (
-    <div className="dt-wrap">
-      <table className="dt empilable [table-layout:fixed]">
-        <caption className="sr-only">Vague {numero}, convocation à {heureCourte(heure)}</caption>
-        {/* Mêmes colonnes d'une vague à l'autre : les tableaux s'alignent. */}
-        <colgroup>
-          <col style={{ width: '27%' }} />
-          <col style={{ width: '14%' }} />
-          <col />
-          <col style={{ width: '16%' }} />
-          <col style={{ width: '52px' }} />
-        </colgroup>
-        <thead>
-          <tr>
-            <th scope="col">
-              Vague {numero} · {heureCourte(heure)}
-              <span className="ml-2 font-normal">{pluriel(reservations.length, 'candidat')}</span>
-            </th>
-            <th scope="col">État</th>
-            <th scope="col" className="cacher-etroit">
-              Détail
-              {fenetre && (
-                <span className="ml-2 font-normal">
-                  · entrée {heureCourte(fenetre.ouvreAt)}–{heureCourte(fenetre.fermeAt)}, {ETAT_ENTREE_COURT[fenetre.etat]}
-                </span>
-              )}
-            </th>
-            <th scope="col" className="cacher-etroit">Examinateur</th>
-            <th scope="col" className="r">
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {reservations.map((r) => (
-            <LigneReservation key={r.id} r={r} active={active} />
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+/** Téléphone : les deux boutons d'une ligne restent à droite du nom du candidat. */
+const ACTIONS_AU_TITRE =
+  'max-md:[&_tr.grp>td]:!h-auto max-md:[&_tr:has(>td.r:not(:empty))>td.m]:!basis-[calc(100%-186px)] max-md:[&_td.r]:!order-[-1] max-md:[&_td.r]:!ml-auto';
 
 /** État de la fenêtre d'entrée, après « entrée 22 h 15–23 h, … ». */
 const ETAT_ENTREE_COURT: Record<ReservationStaff['fenetre']['etat'], string> = {
@@ -397,12 +401,33 @@ function etatPresence(r: ReservationStaff): { label: string; ton: 'succes' | 'in
   return { label: 'Attendu', ton: 'vide' };
 }
 
-function LigneReservation({ r, active }: { r: ReservationStaff; active: boolean }) {
+function Candidat({ r }: { r: ReservationStaff }) {
+  return (
+    <span className="two block min-w-0">
+      <Link href={`/whitelist/${r.candidature.id}`} className="lien-discret block truncate">
+        {`${r.candidature.firstName} ${r.candidature.lastName}`.trim()}
+      </Link>
+      <span className="sub2 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-normal">
+        {r.candidat.minecraftUsername} · {r.candidature.village}
+        {r.candidature.secondPassage && <Tag>2ᵉ passage</Tag>}
+        {r.candidat.seancesManquees > 0 && (
+          <Tag title="Séances manquées sur ce compte">
+            {r.candidat.seancesManquees} manquée{r.candidat.seancesManquees > 1 ? 's' : ''}
+          </Tag>
+        )}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Présence d'un candidat : pendant la séance, l'étape suivante (marquer
+ * arrivé, appeler, marquer sorti) est un bouton ; le reste est au menu.
+ */
+function ActionsReservation({ r, active, direct }: { r: ReservationStaff; active: boolean; direct: boolean }) {
   const invalider = useInvalider();
   const [retrait, setRetrait] = useState(false);
   const reservee = r.statut === 'BOOKED';
-  const presenceModifiable = active && (reservee || r.statut === 'DONE');
-  const etat = etatPresence(r);
 
   const presence = useMutation({
     mutationFn: (evenement: EvenementPresence) =>
@@ -420,84 +445,84 @@ function LigneReservation({ r, active }: { r: ReservationStaff; active: boolean 
     },
     onError: (e) => toast.error('Échec', { description: messageErreur(e) }),
   });
-  const occupe = presence.isPending || absence.isPending;
 
-  const actions = presenceModifiable && !occupe
-    ? [
-        ...(!r.presentAt ? [{ cle: 'arrivee', label: 'Arrivé au hall', icone: 'landmark' as const, onClick: () => presence.mutate('ARRIVEE') }] : []),
-        ...(!r.calledAt ? [{ cle: 'appel', label: 'Appelé au bureau', icone: 'megaphone' as const, onClick: () => presence.mutate('APPEL') }] : []),
-        ...((r.presentAt || r.calledAt) && !r.departAt
-          ? [{ cle: 'depart', label: 'Sorti de la douane', icone: 'log-out' as const, onClick: () => presence.mutate('DEPART') }]
-          : []),
-        ...(reservee && !r.presentAt
-          ? [{ cle: 'absent', label: 'Marquer absent', icone: 'circle-x' as const, onClick: () => absence.mutate() }]
-          : []),
-        ...(reservee ? [{ cle: 'retrait', label: 'Retirer de la séance…', icone: 'x' as const, danger: true, onClick: () => setRetrait(true) }] : []),
-      ]
-    : [];
+  if (!active || (!reservee && r.statut !== 'DONE')) return null;
+
+  const etapes = [
+    ...(!r.presentAt
+      ? [{ cle: 'ARRIVEE' as const, mot: 'Marquer arrivé', label: 'Marquer arrivé au hall', icone: 'landmark' as const }]
+      : []),
+    ...(!r.calledAt
+      ? [{ cle: 'APPEL' as const, mot: 'Appeler', label: 'Appeler au bureau', icone: 'megaphone' as const }]
+      : []),
+    ...((r.presentAt || r.calledAt) && !r.departAt
+      ? [{ cle: 'DEPART' as const, mot: 'Marquer sorti', label: 'Marquer sorti de la douane', icone: 'log-out' as const }]
+      : []),
+  ];
+  const suivante = direct && reservee ? etapes[0] : undefined;
+  const occupe = presence.isPending || absence.isPending;
+  const menu = [
+    ...etapes
+      .filter((e) => e !== suivante)
+      .map((e) => ({ cle: e.cle, label: e.label, icone: e.icone, onClick: () => presence.mutate(e.cle) })),
+    ...(reservee && !r.presentAt
+      ? [{ cle: 'absent', label: 'Marquer absent', icone: 'circle-x' as const, onClick: () => absence.mutate() }]
+      : []),
+    ...(reservee
+      ? [{ cle: 'retrait', label: 'Retirer de la séance…', icone: 'x' as const, danger: true, onClick: () => setRetrait(true) }]
+      : []),
+  ];
+
+  if (!suivante && menu.length === 0 && !occupe) return null;
 
   return (
-    <tr>
-      <td>
-        <span className="two block min-w-0">
-          <Link href={`/whitelist/${r.candidature.id}`} className="block truncate font-medium text-fg lien-discret">
-            {`${r.candidature.firstName} ${r.candidature.lastName}`.trim()}
-          </Link>
-          <span className="sub2 flex flex-wrap items-center gap-1.5">
-            {r.candidat.minecraftUsername} · {r.candidature.village}
-            {r.candidature.secondPassage && <Tag>2ᵉ passage</Tag>}
-            {r.candidat.seancesManquees > 0 && (
-              <Tag title="Séances manquées sur ce compte">
-                {r.candidat.seancesManquees} manquée{r.candidat.seancesManquees > 1 ? 's' : ''}
-              </Tag>
-            )}
-          </span>
-        </span>
-      </td>
-      <td className="nw">
-        <Badge ton={etat.ton}>{etat.label}</Badge>
-      </td>
-      <td className="cacher-etroit">
-        <span className="text-[13px] text-fg-2">{detailPresence(r)}</span>
-      </td>
-      <td className="cacher-etroit nw">
-        {r.examinateur ? (
-          <span className="who text-fg-2">
-            <MCAvatar uuid={r.examinateur.minecraftUsername} size={22} />
-            {nomCompte(r.examinateur)}
-          </span>
-        ) : (
-          <span className="text-fg-3">—</span>
-        )}
-      </td>
-      <td className="r nw">
-        {actions.length > 0 && <MenuPlus label="Présence et retrait" entrees={actions} discret />}
-        {occupe && <span className="spin text-fg-3" aria-label="Enregistrement" />}
-        {retrait && <RetirerCandidat r={r} onFermer={() => setRetrait(false)} />}
-      </td>
-    </tr>
+    <span className="inline-flex items-center gap-1.5">
+      {suivante && (
+        <Mot
+          enCours={occupe}
+          title={suivante.label}
+          aria-label={`${r.candidat.minecraftUsername} : ${suivante.label}`}
+          onClick={() => presence.mutate(suivante.cle)}
+        >
+          {suivante.mot}
+        </Mot>
+      )}
+      {!suivante && occupe && <span className="spin text-fg-3" aria-label="Enregistrement" />}
+      {menu.length > 0 && !occupe && (
+        <MenuPlus label={`Présence de ${r.candidat.minecraftUsername}`} entrees={menu} discret />
+      )}
+      {retrait && <RetirerCandidat r={r} onFermer={() => setRetrait(false)} />}
+    </span>
   );
 }
 
 /**
- * Une ligne de détail, la plus utile selon l'avancement (maquette
- * « séance en cours ») : passage et durée, appel, attente dans le hall,
- * retard. Le chronologique complet reste au journal.
+ * Le détail utile selon l'avancement : passage et durée, appel, attente dans
+ * le hall, retard. Le chronologique complet reste au journal.
  */
-function detailPresence(r: ReservationStaff): string {
+function detailPresence(r: ReservationStaff): { texte: string; sous?: string } {
   const minutes = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60_000));
-  if (r.statut === 'CANCELLED') return r.motifAnnulation ? `Retiré · motif : ${r.motifAnnulation}` : 'Retiré de la séance';
-  if (r.statut === 'MISSED') return `Absent · entrée fermée à ${heureCourte(r.fenetre.fermeAt)}`;
+  const par = r.examinateur ? `par ${nomCompte(r.examinateur)}` : undefined;
+  if (r.statut === 'CANCELLED') {
+    return r.motifAnnulation ? { texte: 'Retiré', sous: r.motifAnnulation } : { texte: 'Retiré de la séance' };
+  }
+  if (r.statut === 'MISSED') return { texte: 'Entrée fermée', sous: `à ${heureCourte(r.fenetre.fermeAt)}` };
   if (r.resultat && r.calledAt) {
     const fin = r.departAt ?? r.decidedAt;
-    return `Passé à ${heureCourte(r.calledAt)}${fin ? ` · ${minutes(r.calledAt, fin)} min` : ''}`;
+    const duree = fin && `${minutes(r.calledAt, fin)} min`;
+    return { texte: `Passé à ${heureCourte(r.calledAt)}`, sous: [duree, par].filter(Boolean).join(' · ') || undefined };
   }
-  if (r.departAt) return `Sorti à ${heureCourte(r.departAt)}`;
-  if (r.calledAt) return `Appelé à ${heureCourte(r.calledAt)}`;
-  if (r.presentAt) return `Arrivé à ${heureCourte(r.presentAt)} · attend depuis ${minutes(r.presentAt, new Date().toISOString())} min`;
-  if (r.fenetre.etat === 'FERMEE') return `Pas arrivé · entrée fermée à ${heureCourte(r.fenetre.fermeAt)}`;
-  if (r.fenetre.etat === 'OUVERTE') return `Pas arrivé · entrée jusqu’à ${heureCourte(r.fenetre.fermeAt)}`;
-  return `Convoqué à ${heureCourte(r.convocationAt)}`;
+  if (r.departAt) return { texte: `Sorti à ${heureCourte(r.departAt)}`, sous: par };
+  if (r.calledAt) return { texte: `Appelé à ${heureCourte(r.calledAt)}`, sous: par };
+  if (r.presentAt) {
+    return {
+      texte: `Arrivé à ${heureCourte(r.presentAt)}`,
+      sous: `il y a ${minutes(r.presentAt, new Date().toISOString())} min`,
+    };
+  }
+  if (r.fenetre.etat === 'FERMEE') return { texte: 'Entrée fermée', sous: `à ${heureCourte(r.fenetre.fermeAt)}` };
+  if (r.fenetre.etat === 'OUVERTE') return { texte: 'Entrée ouverte', sous: `jusqu’à ${heureCourte(r.fenetre.fermeAt)}` };
+  return { texte: `Convoqué à ${heureCourte(r.convocationAt)}` };
 }
 
 function RetirerCandidat({ r, onFermer }: { r: ReservationStaff; onFermer: () => void }) {
@@ -679,7 +704,7 @@ function CloreSeance({ s, ouvert, onFermer }: { s: SeanceStaffDetail; ouvert: bo
       titre="Clore la séance"
       description={
         restantes > 0
-          ? `${pluriel(restantes, 'place')} encore réservée${restantes > 1 ? 's' : ''} : arrivée enregistrée = annulée sans pénalité, sinon manquée. Les candidats sont prévenus.`
+          ? `${pluriel(restantes, 'place')} encore réservée${restantes > 1 ? 's' : ''}. Les candidats arrivés ne sont pas pénalisés. Les absents sont notés manqués.`
           : 'Toutes les places sont soldées.'
       }
       pied={

@@ -4,6 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { useBrouillon } from '@/lib/brouillons';
+import { defilement } from '@/lib/defilement';
 import { dateHeure, ilYa } from '@/lib/format';
 import { REPONSES_TYPES, type ReponseType } from '@/lib/modeles';
 import { useDroits } from '@/lib/droits';
@@ -58,8 +60,9 @@ export interface ChatPanelRef {
  * Conversation staff ↔ joueur, commune à la candidature (tiroir
  * « Échanges ») et au ticket (PANEL_V2 §4.3, §4.4) : messages en fil,
  * réponse en bas. Ctrl + Entrée envoie ; avec les réponses types, « / » en
- * début de réponse ouvre la liste ; avec `onEnvoyerEtResoudre`,
- * Ctrl + Maj + Entrée envoie et résout.
+ * début de réponse ouvre la liste ; avec `resoudre`, Ctrl + Maj + Entrée
+ * envoie et résout. Une réponse commencée est gardée tant que l'onglet est
+ * ouvert (lib/brouillons.ts).
  */
 export const ChatPanel = forwardRef<
   ChatPanelRef,
@@ -102,7 +105,7 @@ export const ChatPanel = forwardRef<
 ) {
   const qc = useQueryClient();
   const { moi } = useDroits();
-  const [brouillon, setBrouillon] = useState('');
+  const [brouillon, setBrouillon] = useBrouillon(endpoint);
   const [son, setSon] = useState(true);
   const [indexSlash, setIndexSlash] = useState(0);
   const fil = useRef<HTMLDivElement>(null);
@@ -116,7 +119,7 @@ export const ChatPanel = forwardRef<
   useEffect(() => {
     if (messages.length > dernierNombre.current) {
       const premier = dernierNombre.current === 0;
-      fil.current?.scrollTo({ top: fil.current.scrollHeight, behavior: premier ? 'auto' : 'smooth' });
+      fil.current?.scrollTo({ top: fil.current.scrollHeight, behavior: premier ? 'auto' : defilement() });
       if (!premier && son) {
         const dernier = messages[messages.length - 1];
         if (!moi || dernier?.authorId !== moi.id) bip();
@@ -196,7 +199,7 @@ export const ChatPanel = forwardRef<
         )}
       </div>
 
-      <div className="relative border-t border-[var(--color-border)] px-5 pb-4 pt-4">
+      <div className="relative border-t border-border px-5 pb-4 pt-4">
         {slash && choix.length > 0 && (
           <div className="pop slash" role="listbox" aria-label="Réponses types">
             <div className="slash-h">Réponses types</div>
@@ -286,17 +289,8 @@ export const ChatPanel = forwardRef<
                   onClick={basculerSon}
                   className={son ? '' : 'opacity-60'}
                 />
-                <Button
-                  type="submit"
-                  variante={resoudre ? 'secondary' : 'primary'}
-                  enCours={envoi.isPending && !envoi.variables?.etResoudre}
-                  disabled={brouillon.trim().length === 0 || envoi.isPending}
-                >
-                  Envoyer
-                </Button>
                 {resoudre && (
                   <Button
-                    variante="primary"
                     enCours={envoi.isPending && !!envoi.variables?.etResoudre}
                     disabled={brouillon.trim().length === 0 || envoi.isPending}
                     onClick={() => envoyer(true)}
@@ -304,6 +298,14 @@ export const ChatPanel = forwardRef<
                     Envoyer et résoudre
                   </Button>
                 )}
+                <Button
+                  type="submit"
+                  variante="primary"
+                  enCours={envoi.isPending && !envoi.variables?.etResoudre}
+                  disabled={brouillon.trim().length === 0 || envoi.isPending}
+                >
+                  Envoyer
+                </Button>
               </span>
             </div>
           </form>

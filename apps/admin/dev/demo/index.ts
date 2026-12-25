@@ -45,13 +45,12 @@ import type {
   WhitelistDetail,
   WhitelistListItem,
   WhitelistListe,
-  FileScopesResponse,
-  DirListing,
-  FileContent,
   EtatServeur,
-  RecapitulatifDeploiement,
+  GradeEquipe,
+  MembreEquipe,
 } from '@/lib/types';
-import type { TechniqueFull } from '@/lib/abilities';
+import type { MessageInput, StaffDiscordMessage } from '@/lib/discord';
+import { ORDRE_GRADES, estStaff, rangGrade } from '@/lib/libelles';
 import {
   ANOMALIES,
   CANDIDATURES,
@@ -59,21 +58,17 @@ import {
   CRENEAUX,
   DEROULE,
   H,
-  IDEES,
   J,
   JOURNAL,
   MESSAGES_DISCORD,
   MIN,
   MOI_PSEUDO,
   ORAUX_A_REPASSER,
+  SANS_DOUBLE_AUTH,
   SEANCES,
   SEANCE_DU_JOUR,
-  T0,
-  TAGS,
-  TECHNIQUES,
   TICKETS,
   VAGUE_MIN,
-  WIKI,
   avant,
   comptePar,
   compteParId,
@@ -83,89 +78,40 @@ import {
   type SeanceDemo,
   type TicketDemo,
 } from './scene';
+import { consoleDemo } from './console';
+import { contenuDemo, RefusContenu } from './contenu';
+import GRADES_API from './grades.json';
 
 // ── Grade simulé ──────────────────────────────────────────────────────
-
-const GRADES: readonly Role[] = [
-  'PLAYER',
-  'WHITELISTED',
-  'HELPER',
-  'MODELISATEUR',
-  'DEVELOPPEUR',
-  'WHITELIST_REVIEWER',
-  'MODERATOR',
-  'ADMIN',
-  'OWNER',
-];
 
 /** `?grade=HELPER` (retenu pour l'onglet), Administrateur par défaut. */
 function gradeSimule(): Role {
   try {
     const demande = new URLSearchParams(window.location.search).get('grade')?.toUpperCase();
-    if (demande && (GRADES as readonly string[]).includes(demande)) {
+    if (demande && (ORDRE_GRADES as readonly string[]).includes(demande)) {
       window.sessionStorage.setItem('reborn-admin.demo.grade', demande);
       return demande as Role;
     }
     const retenu = window.sessionStorage.getItem('reborn-admin.demo.grade');
-    if (retenu && (GRADES as readonly string[]).includes(retenu)) return retenu as Role;
+    if (retenu && (ORDRE_GRADES as readonly string[]).includes(retenu)) return retenu as Role;
   } catch {
     // Stockage indisponible : grade par défaut.
   }
   return 'ADMIN';
 }
 
-// Copie de la table de l'API (apps/api/src/auth/capacites.ts) : la démo ne
-// peut pas l'importer. Sert seulement à montrer la coquille de chaque grade.
-const STAFF: Role[] = ['HELPER', 'MODELISATEUR', 'DEVELOPPEUR', 'WHITELIST_REVIEWER', 'MODERATOR', 'ADMIN', 'OWNER'];
-const MODERATION: Role[] = ['HELPER', 'WHITELIST_REVIEWER', 'MODERATOR', 'ADMIN', 'OWNER'];
-const RECRUTEMENT: Role[] = ['WHITELIST_REVIEWER', 'MODERATOR', 'ADMIN', 'OWNER'];
-const MODERATEUR_ET_PLUS: Role[] = ['MODERATOR', 'ADMIN', 'OWNER'];
-const TECHNIQUE: Role[] = ['DEVELOPPEUR', 'ADMIN', 'OWNER'];
-const DIRECTION: Role[] = ['ADMIN', 'OWNER'];
-
-const TABLE: Record<string, Role[]> = {
-  'panel.acceder': STAFF,
-  'pilotage.voir': STAFF,
-  'pilotage.analyses': MODERATEUR_ET_PLUS,
-  'pilotage.demographie': DIRECTION,
-  'pilotage.revenus': ['OWNER'],
-  'joueurs.voir': MODERATION,
-  'joueurs.ip': DIRECTION,
-  'grades.changer': DIRECTION,
-  'candidatures.relire': RECRUTEMENT,
-  'candidatures.reinitialiser': DIRECTION,
-  'douane.organiser': RECRUTEMENT,
-  'douane.examiner': RECRUTEMENT,
-  'tickets.traiter': MODERATION,
-  'tickets.bug': [...MODERATION, 'DEVELOPPEUR'],
-  'prises.forcer': DIRECTION,
-  'sanctions.voir': MODERATION,
-  'sanctions.poser': MODERATEUR_ET_PLUS,
-  'securite.voir': DIRECTION,
-  'audit.voir': DIRECTION,
-  'wiki.editer': STAFF,
-  'wiki.supprimer': MODERATEUR_ET_PLUS,
-  'discord.publier': DIRECTION,
-  'techniques.editer': TECHNIQUE,
-  'techniques.deployer': TECHNIQUE,
-  'techniques.supprimer': DIRECTION,
-  'reponses-types.gerer': MODERATEUR_ET_PLUS,
-};
-
-const ZONES: Partial<Record<Role, string[]>> = {
-  MODELISATEUR: ['nexo', 'creator', 'emotes'],
-  DEVELOPPEUR: ['nexo', 'creator', 'magicspells', 'mythicmobs', 'modelengine', 'emotes', 'abilities'],
-  ADMIN: ['nexo', 'creator', 'magicspells', 'mythicmobs', 'modelengine', 'emotes', 'abilities', 'plugins'],
-  OWNER: ['nexo', 'creator', 'magicspells', 'mythicmobs', 'modelengine', 'emotes', 'abilities', 'plugins', 'racine'],
-};
+/**
+ * Grades de l'équipe et leurs accès : copie de la table de l'API, écrite par
+ * son test (apps/api/src/auth/grades.spec.ts) et jamais à la main.
+ */
+const GRADES_EQUIPE = GRADES_API as GradeEquipe[];
 
 function capacitesDe(role: Role): string[] {
-  const fixes = Object.entries(TABLE)
-    .filter(([, grades]) => grades.includes(role))
-    .map(([c]) => c);
-  const zones = (ZONES[role] ?? []).map((z) => `fichiers.${z}`);
-  return zones.length > 0 ? [...fixes, ...zones, 'fichiers.ecrire'] : fixes;
+  return GRADES_EQUIPE.find((g) => g.code === role)?.capacites.map((c) => c.code) ?? [];
 }
+
+/** Capacité du grade simulé. */
+const peut = (capacite: string) => capacitesDe(gradeSimule()).includes(capacite);
 
 // ── État en mémoire ───────────────────────────────────────────────────
 
@@ -353,7 +299,7 @@ function oralARepasserDe(c: CompteDemo): OralARepasser | null {
 
 /** Règle de la démo (l'API a la sienne) : jamais un staff, candidature acceptée, pas d'oral déjà exigé. */
 function peutExigerOralDe(c: CompteDemo, app: CandidatureDemo | undefined): boolean {
-  return !STAFF.includes(roleDe(c)) && app?.phase === 'ACCEPTE' && !etat.oraux.has(c.id);
+  return !estStaff(roleDe(c)) && app?.phase === 'ACCEPTE' && !etat.oraux.has(c.id);
 }
 
 /**
@@ -620,9 +566,8 @@ function detailTicket(t: TicketDemo): TicketDetail {
 }
 
 function ticketsVisibles(): TicketDemo[] {
-  const caps = capacitesDe(gradeSimule());
-  if (caps.includes('tickets.traiter')) return etat.tickets;
-  if (caps.includes('tickets.bug')) return etat.tickets.filter((t) => t.category === 'BUG');
+  if (peut('tickets.traiter')) return etat.tickets;
+  if (peut('tickets.bug')) return etat.tickets.filter((t) => t.category === 'BUG');
   return [];
 }
 
@@ -672,7 +617,9 @@ function chercherJoueurs(p: URLSearchParams): PlayerListItem[] {
 }
 
 function detailJoueur(c: CompteDemo): PlayerDetail {
-  const app = toutesCandidatures().find((x) => x.pseudo === c.pseudo);
+  // Comme l'API : l'animateur ne reçoit ni candidature, ni oral, ni tickets.
+  const dossiers = peut('tickets.traiter');
+  const app = dossiers ? toutesCandidatures().find((x) => x.pseudo === c.pseudo) : undefined;
   return {
     id: c.id,
     minecraftUsername: c.pseudo,
@@ -700,7 +647,7 @@ function detailJoueur(c: CompteDemo): PlayerDetail {
           reviewedAt: app.relueIlYa !== null ? avant(app.relueIlYa) : null,
         }
       : null,
-    tickets: etat.tickets
+    tickets: (dossiers ? etat.tickets : [])
       .filter((t) => t.pseudo === c.pseudo)
       .map((t) => {
         const l = ligneTicket(t);
@@ -715,9 +662,33 @@ function detailJoueur(c: CompteDemo): PlayerDetail {
         };
       }),
     oralPassedAt: oralReussiLe(app),
-    oralARepasser: oralARepasserDe(c),
+    oralARepasser: dossiers ? oralARepasserDe(c) : null,
     peutExigerOral: peutExigerOralDe(c, app),
   };
+}
+
+// ── Équipe et grades ──────────────────────────────────────────────────
+
+function equipe(): MembreEquipe[] {
+  return COMPTES.filter((c) => !c.banni && estStaff(roleDe(c)))
+    .map((c) => ({
+      id: c.id,
+      minecraftUsername: c.pseudo,
+      minecraftUuid: c.uuid,
+      role: roleDe(c),
+      doubleAuth: !SANS_DOUBLE_AUTH.has(c.pseudo),
+      derniereActivite: c.vuIlYa !== null ? avant(c.vuIlYa) : null,
+    }))
+    .sort(
+      (x, y) =>
+        rangGrade(y.role) - rangGrade(x.role) ||
+        x.minecraftUsername.localeCompare(y.minecraftUsername, 'fr'),
+    );
+}
+
+function grades(): GradeEquipe[] {
+  const membres = equipe();
+  return GRADES_EQUIPE.map((g) => ({ ...g, membres: membres.filter((m) => m.role === g.code).length }));
 }
 
 // ── Journal ───────────────────────────────────────────────────────────
@@ -738,7 +709,6 @@ function journal(p: URLSearchParams) {
       targetEntity: l.targetEntity,
       metadata: l.metadata,
       source: l.source,
-      ipAddress: null,
       createdAt: l.createdAt,
     };
   }).filter(
@@ -753,81 +723,13 @@ function journal(p: URLSearchParams) {
   return { total: items.length, items: items.slice(skip, skip + take) };
 }
 
-// ── Fichiers ──────────────────────────────────────────────────────────
-
-function scopes(): FileScopesResponse {
-  const role = gradeSimule();
-  const racines: Partial<Record<Role, FileScopesResponse['roots']>> = {
-    MODELISATEUR: [
-      { path: 'plugins/Nexo', label: 'Nexo — modèles & items' },
-      { path: 'plugins/ShinobiCore/emotes', label: 'Emotes RP' },
-      { path: 'plugins/ShinobiCore/creator-assets', label: 'Character creator — tenues/cheveux/yeux (diffusion live)' },
-    ],
-    DEVELOPPEUR: [
-      { path: 'plugins/Nexo', label: 'Nexo — modèles & items' },
-      { path: 'plugins/MagicSpells', label: 'MagicSpells' },
-      { path: 'plugins/ShinobiAbilities', label: 'Techniques — abilities.yml généré' },
-    ],
-    ADMIN: [{ path: 'plugins', label: 'plugins/' }],
-    OWNER: [{ path: '', label: 'Serveur (racine)' }],
-  };
-  const roots = racines[role] ?? [];
-  return { server: 'Reborn · Développement', canWrite: roots.length > 0, roots };
-}
-
-const ARBRE: Record<string, Array<{ name: string; type: 'dir' | 'file'; size: number; ilYa: number }>> = {
-  '': [
-    { name: 'plugins', type: 'dir', size: 0, ilYa: 2 * H },
-    { name: 'server.properties', type: 'file', size: 1420, ilYa: 9 * J },
-  ],
-  plugins: [
-    { name: 'MagicSpells', type: 'dir', size: 0, ilYa: 28 * H },
-    { name: 'ModelEngine', type: 'dir', size: 0, ilYa: 4 * J },
-    { name: 'MythicMobs', type: 'dir', size: 0, ilYa: 6 * J },
-    { name: 'Nexo', type: 'dir', size: 0, ilYa: 26 * H },
-    { name: 'ShinobiAbilities', type: 'dir', size: 0, ilYa: 28 * H },
-    { name: 'ShinobiCore', type: 'dir', size: 0, ilYa: 2 * H },
-  ],
-  'plugins/Nexo': [
-    { name: 'items', type: 'dir', size: 0, ilYa: 26 * H },
-    { name: 'pack', type: 'dir', size: 0, ilYa: 26 * H },
-    { name: 'config.yml', type: 'file', size: 8_214, ilYa: 12 * J },
-  ],
-  'plugins/Nexo/items': [
-    { name: 'parchemins.yml', type: 'file', size: 4_120, ilYa: 26 * H },
-    { name: 'sacs.yml', type: 'file', size: 2_388, ilYa: 3 * J },
-    { name: 'masques.yml', type: 'file', size: 1_902, ilYa: 2 * J },
-  ],
-};
-
-function listerDossier(chemin: string): DirListing {
-  const entrees = ARBRE[chemin] ?? [];
-  const i = chemin.lastIndexOf('/');
-  return {
-    path: chemin,
-    parent: chemin === '' ? null : i > 0 ? chemin.slice(0, i) : '',
-    entries: entrees.map((e) => ({
-      name: e.name,
-      path: chemin ? `${chemin}/${e.name}` : e.name,
-      type: e.type,
-      size: e.size,
-      modified: avant(e.ilYa),
-    })),
-  };
-}
-
-function lireFichier(chemin: string): FileContent {
-  const contenu = `# Fichier simulé (mode démo)\nparchemin_katon:\n  material: PAPER\n  display_name: "<gold>Parchemin : Katon"\n  model: reborn:parchemin_katon\n`;
-  return { path: chemin, size: contenu.length, encoding: 'utf8', content: contenu, editable: true, kind: 'text' };
-}
-
 // ── Pilotage ──────────────────────────────────────────────────────────
 
 function tableau(): DashboardStats {
   const toutes = toutesCandidatures();
   const n = (s: AppStatus) => toutes.filter((c) => c.status === s).length;
   // Comme l'API : sans pilotage.analyses, ni comptes ni détail du recrutement.
-  const analyses = capacitesDe(gradeSimule()).includes('pilotage.analyses');
+  const analyses = peut('pilotage.analyses');
   return {
     whitelist: {
       pending: n('PENDING'),
@@ -892,11 +794,15 @@ function voixSimulee(): Response {
   return new Response(new Blob([buf], { type: 'audio/wav' }), { status: 200 });
 }
 
-function exiger(capacite: string) {
-  if (!capacitesDe(gradeSimule()).includes(capacite)) {
+/** Refuse (403) si le grade simulé n'a aucune de ces capacités. */
+function exiger(...capacites: string[]) {
+  if (!capacites.some(peut)) {
     throw new Refus(403, 'Réservé à un autre grade (mode démo).');
   }
 }
+
+/** Images envoyées à une annonce pendant la démo. */
+const mediasDemo: Record<string, string> = {};
 
 function trouver<T>(l: T[], pred: (x: T) => boolean, quoi: string): T {
   const x = l.find(pred);
@@ -942,6 +848,7 @@ function router(methode: string, chemin: string, p: URLSearchParams, corps: Corp
   }
 
   if (a === 'admin') {
+    if (b === 'console') return consoleDemo(methode, seg, p, corps, gradeSimule(), MOI_PSEUDO);
     // Candidatures
     if (b === 'whitelist') {
       if (!c && methode === 'GET') return listeCandidatures(p);
@@ -1020,7 +927,7 @@ function router(methode: string, chemin: string, p: URLSearchParams, corps: Corp
     // Douane
     if (b === 'examinateurs') {
       const l: ExaminateurPropose[] = COMPTES.filter((x) =>
-        ['WHITELIST_REVIEWER', 'MODERATOR', 'ADMIN', 'OWNER'].includes(roleDe(x)),
+        capacitesDe(roleDe(x)).includes('douane.examiner'),
       ).map((x) => ({ ...compteDouane(x), minecraftUuid: x.uuid, role: roleDe(x) }));
       return l;
     }
@@ -1162,6 +1069,12 @@ function router(methode: string, chemin: string, p: URLSearchParams, corps: Corp
       }
     }
 
+    // Équipe et grades
+    if (b === 'equipe' || b === 'grades') {
+      exiger('equipe.voir');
+      return b === 'equipe' ? equipe() : grades();
+    }
+
     // Sécurité, journal, tableau
     if (b === 'anomalies') {
       exiger('securite.voir');
@@ -1173,6 +1086,7 @@ function router(methode: string, chemin: string, p: URLSearchParams, corps: Corp
           .filter((x) => !joueur || x.userId === joueur);
         return l;
       }
+      if (c === 'detection') return { parPays: true };
       if (d === 'ip') {
         exiger('joueurs.ip');
         const x = trouver(etat.anomalies, (y) => y.id === c, 'Connexion suspecte');
@@ -1191,94 +1105,61 @@ function router(methode: string, chemin: string, p: URLSearchParams, corps: Corp
     }
     if (b === 'dashboard') return tableau();
     if (b === 'discord' && c === 'messages') {
+      exiger('discord.publier', 'discord.build');
+      // Sans discord.publier (builder) : le salon build-updates seulement.
+      const siens = MESSAGES_DISCORD.filter((m) => peut('discord.publier') || m.canal === 'build-updates');
       if (methode === 'GET') {
         const canal = p.get('canal');
-        return MESSAGES_DISCORD.filter((m) => !canal || m.canal === canal);
+        return siens.filter((m) => !canal || m.canal === canal);
       }
-      return MESSAGES_DISCORD[0];
+      if (methode === 'DELETE') {
+        const m = trouver(siens, (x) => x.id === d, 'Message');
+        if (m.statut === 'publie') {
+          Object.assign(m, { statut: 'retire', discordUrl: null, retireLe: avant(0) });
+          return { removed: true, deleted: false };
+        }
+        MESSAGES_DISCORD.splice(MESSAGES_DISCORD.indexOf(m), 1);
+        return { removed: true, deleted: true };
+      }
+      const saisi = corps as unknown as MessageInput;
+      const connu = methode === 'PATCH' ? trouver(siens, (x) => x.id === d, 'Message') : null;
+      if (saisi.action === 'apercu' && connu?.statut === 'publie') return { ...connu, apercu: { url: null } };
+      const m: StaffDiscordMessage = {
+        ...(connu ?? {
+          id: `demo-message-${Date.now()}`,
+          statut: 'brouillon',
+          discordUrl: null,
+          discordMessageId: null,
+          auteur: MOI_PSEUDO,
+          creeLe: avant(0),
+          publieLe: null,
+          retireLe: null,
+        }),
+        canal: saisi.canal,
+        couleur: saisi.couleur,
+        ping: saisi.ping,
+        blocs: saisi.blocs,
+        titre: (saisi.blocs.find((x) => x.texte)?.texte ?? 'Sans titre').split('\n')[0]!.replace(/^#+ /, ''),
+        modifiePar: connu ? MOI_PSEUDO : null,
+        modifieLe: avant(0),
+        medias: mediasDemo,
+      };
+      if (saisi.action === 'publier') Object.assign(m, { statut: 'publie', publieLe: avant(0), retireLe: null });
+      if (connu) Object.assign(connu, m);
+      else MESSAGES_DISCORD.unshift(m);
+      return saisi.action === 'apercu' ? { ...m, apercu: { url: null } } : m;
+    }
+    if (b === 'discord' && c === 'media') {
+      const fichier = (corps as unknown as FormData).get('file') as File;
+      const id = `demo-media-${Date.now()}`;
+      mediasDemo[id] = URL.createObjectURL(fichier);
+      return { id, url: mediasDemo[id] };
     }
   }
 
-  // Contenu
-  if (a === 'wiki') {
-    if (b === 'tags') return TAGS;
-    if (b === 'ideas') {
-      const statut = p.get('status');
-      return IDEES.filter((i) => !statut || i.status === statut);
-    }
-    if (b === 'entries') {
-      if (!c) {
-        const q = (p.get('q') ?? p.get('search') ?? '').toLowerCase();
-        return WIKI.filter((w) => !q || `${w.title} ${w.summary ?? ''}`.toLowerCase().includes(q)).map(
-          ({ _count: _c, ...w }) => w,
-        );
-      }
-      const w = trouver(WIKI, (x) => x.id === c, 'Article');
-      if (d === 'revisions') {
-        return [
-          { id: `${w.id}-r1`, entryId: w.id, title: w.title, summary: w.summary, body: w.body, editedById: w.createdById, createdAt: w.updatedAt },
-        ];
-      }
-      return w;
-    }
-  }
-  if (a === 'files') {
-    if (b === 'scopes') return scopes();
-    if (b === 'list') return listerDossier(p.get('path') ?? '');
-    if (b === 'read') return lireFichier(p.get('path') ?? '');
-    if (b === 'reload-targets') {
-      return [
-        { key: 'nexo', label: 'Nexo' },
-        { key: 'creator', label: 'Character creator (assets live)' },
-        { key: 'magicspells', label: 'MagicSpells' },
-        { key: 'emotes', label: 'Emotes' },
-        { key: 'abilities', label: 'Techniques (ShinobiAbilities)' },
-      ];
-    }
-    return { ok: true };
-  }
-  if (a === 'abilities') {
-    if (!b && methode === 'GET') {
-      const statut = p.get('status');
-      return TECHNIQUES.filter((t) => !statut || t.status === statut);
-    }
-    if (b === 'deploy' && c === 'recapitulatif') {
-      // Comme l'API : seules les techniques publiées partent ; « Doton : mur de
-      // terre », déployée la dernière fois puis repassée en brouillon, est retirée.
-      const dernier = T0 - 28 * H;
-      const publiees = TECHNIQUES.filter((t) => t.status === 'PUBLISHED');
-      const techniques = publiees.map((t) => ({
-        id: t.id,
-        slug: t.slug,
-        name: t.name,
-        category: t.category,
-        updatedAt: t.updatedAt,
-        modifiee: Date.parse(t.updatedAt) > dernier,
-      }));
-      const r: RecapitulatifDeploiement = {
-        serveur: 'Reborn · Développement',
-        dernierDeploiement: new Date(dernier).toISOString(),
-        total: techniques.length,
-        modifiees: techniques.filter((t) => t.modifiee).length,
-        techniques,
-        retirees: TECHNIQUES.filter((t) => t.slug === 'doton_mur_de_terre').map((t) => ({
-          slug: t.slug,
-          name: t.name,
-          status: t.status,
-        })),
-      };
-      return r;
-    }
-    if (b && methode === 'GET') {
-      const t = trouver(TECHNIQUES, (x) => x.id === b, 'Technique');
-      const full: TechniqueFull = {
-        ...t,
-        createdAt: avant(20 * J),
-        graph: { id: t.slug, name: t.name, category: t.category, rank: 'C', description: '', nodes: [], edges: [] },
-      };
-      return full;
-    }
-    return { ok: true, warnings: [], queued: 'demo' };
+  // Fichiers, Wiki et Idées (contenu.ts)
+  if (a === 'wiki' || a === 'files') {
+    return contenuDemo(methode, seg, p, corps, gradeSimule(), peut);
   }
 
   if (methode === 'GET') throw new Refus(404, `Mode démo : ${chemin} n’est pas simulé.`);
@@ -1344,14 +1225,14 @@ export async function reponseDemo(
 ): Promise<Response> {
   const url = new URL(path, 'http://demo.local');
   const corps =
-    opts.body && typeof opts.body === 'object' && !(opts.body instanceof FormData)
+    opts.body && typeof opts.body === 'object'
       ? (opts.body as Record<string, unknown>)
       : undefined;
   try {
-    const r = router(opts.method, url.pathname, url.searchParams, corps);
+    const r = await router(opts.method, url.pathname, url.searchParams, corps);
     return r instanceof Response ? r : json(r);
   } catch (e) {
-    if (e instanceof Refus) return json({ statusCode: e.status, message: e.message }, e.status);
+    if (e instanceof Refus || e instanceof RefusContenu) return json({ statusCode: e.status, message: e.message }, e.status);
     return json({ statusCode: 500, message: e instanceof Error ? e.message : 'Erreur du mode démo.' }, 500);
   }
 }

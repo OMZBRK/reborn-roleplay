@@ -3,9 +3,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
+import { DetailJournal } from '@/components/DetailJournal';
 import { Garde } from '@/components/Garde';
-import { SectionTabs } from '@/components/shell/SectionTabs';
-import { Mot } from '@/components/ui/Button';
+import { useAdresse } from '@/components/listes/adresse';
+import { OngletsListe } from '@/components/listes/OngletsListe';
+import { Button } from '@/components/ui/Button';
 import { ListeKV } from '@/components/ui/Card';
 import { DataTable, Pagination, type Colonne } from '@/components/ui/DataTable';
 import { Drawer } from '@/components/ui/Dialog';
@@ -13,33 +15,36 @@ import { Select } from '@/components/ui/Field';
 import { Icone } from '@/components/ui/Icone';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/States';
-import { Chip, Segmented } from '@/components/ui/Tabs';
+import { Chip } from '@/components/ui/Tabs';
+import { useNomsJoueurs } from '@/lib/a-traiter';
 import { api } from '@/lib/api';
-import { dateHeure, ilYa, nombre } from '@/lib/format';
-import { FAMILLES_AUDIT, LIBELLE_SOURCE, libelleAction, libelleSource } from '@/lib/libelles';
+import { useDroits } from '@/lib/droits';
+import { dateHeure, ilYa, pluriel } from '@/lib/format';
+import { FAMILLES_AUDIT, LIBELLE_SOURCE, libelleAction, libelleCible, libelleSource } from '@/lib/libelles';
 import type { AuditLogItem, Paginated } from '@/lib/types';
 
 /**
- * Modération › Journal (PANEL_V2 §4.4) : toutes les actions du staff,
- * inscrites avec une chaîne d'empreintes (modifier une entrée casse la chaîne
- * en aval). Libellés français, liens vers les entités, détail mis en forme
- * dans un tiroir. Filtres : personne (clic sur un nom), famille d'action,
- * source. Réservé aux administrateurs.
+ * Modération › Journal : les actions sensibles du staff, inscrites avec une
+ * chaîne d'empreintes (modifier une entrée casse la chaîne en aval). Libellés
+ * français, liens vers les entités, détail mis en forme dans un tiroir.
+ * Filtres gardés dans l'adresse : personne (clic sur un nom), famille
+ * d'action, source.
  */
 
 const PAR_PAGE = 50;
-type Source = 'toutes' | 'panel' | 'discord' | 'launcher' | 'game' | 'system';
+const SOURCES = ['panel', 'discord', 'launcher', 'game', 'system'] as const;
+type Source = 'toutes' | (typeof SOURCES)[number];
 
 export default function JournalPage() {
   return (
-    <Garde capacites={['audit.voir']} message="Réservé aux administrateurs.">
+    <Garde capacites={['audit.voir']}>
       <Journal />
     </Garde>
   );
 }
 
 /** Lien vers l'entité visée (« whitelist:<id> », « ticket:<id> »…). */
-function LienEntite({ entite }: { entite: string | null }) {
+function LienEntite({ entite, discret = false }: { entite: string | null; discret?: boolean }) {
   if (!entite) return null;
   const i = entite.indexOf(':');
   const genre = i > 0 ? entite.slice(0, i) : '';
@@ -54,29 +59,36 @@ function LienEntite({ entite }: { entite: string | null }) {
           : null;
   if (lien) {
     return (
-      <Link href={lien.href} className="lien">
+      <Link href={lien.href} className={discret ? 'cible lien-discret text-fg-2' : 'lien'}>
         {lien.label}
       </Link>
     );
   }
-  if (genre === 'file') return <span className="mono text-fg-3">{id}</span>;
-  return <span className="text-fg-3">{genre || 'Élément'}</span>;
+  if (genre === 'file' || genre === 'dir' || genre === 'nexo')
+    return <span className="mono text-fg-3 [overflow-wrap:anywhere]">{id}</span>;
+  return <span className="text-fg-3">{libelleCible(genre, id)}</span>;
 }
 
 function Journal() {
-  const [famille, setFamille] = useState('');
-  const [source, setSource] = useState<Source>('toutes');
-  const [acteur, setActeur] = useState<{ id: string; nom: string } | null>(null);
+  const { lire, ecrire } = useAdresse();
+  const famille = FAMILLES_AUDIT.find((f) => f.prefixe === lire('famille'))?.prefixe ?? '';
+  const source: Source = SOURCES.find((s) => s === lire('source')) ?? 'toutes';
+  const acteurId = lire('acteur');
   const [page, setPage] = useState(0);
+  const filtrer = (valeurs: Record<string, string | null>) => {
+    ecrire(valeurs);
+    setPage(0);
+  };
   const [detail, setDetail] = useState<AuditLogItem | null>(null);
+  const { peut } = useDroits();
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
-    queryKey: ['admin', 'audit', famille, source, acteur?.id ?? '', page],
+    queryKey: ['admin', 'audit', famille, source, acteurId ?? '', page],
     queryFn: () => {
       const qs = new URLSearchParams();
       if (famille) qs.set('action', `${famille}.`);
       if (source !== 'toutes') qs.set('source', source);
-      if (acteur) qs.set('actor', acteur.id);
+      if (acteurId) qs.set('actor', acteurId);
       qs.set('skip', String(page * PAR_PAGE));
       qs.set('take', String(PAR_PAGE));
       return api<Paginated<AuditLogItem>>(`/admin/audit?${qs}`);
@@ -84,6 +96,11 @@ function Journal() {
     placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
+
+  // Aucune entrée sous ces filtres : le nom vient de la fiche du joueur.
+  const dansLaPage = data?.items.find((a) => a.actor.id === acteurId)?.actor.username;
+  const fiches = useNomsJoueurs(acteurId ? [acteurId] : [], peut('joueurs.voir') && !!data && !dansLaPage);
+  const acteur = dansLaPage ?? (acteurId && fiches.get(acteurId)?.pseudo) ?? '…';
 
   const colonnes: Colonne<AuditLogItem>[] = [
     {
@@ -97,101 +114,86 @@ function Journal() {
       titre: 'Qui',
       serre: true,
       rendu: (a) => (
-        <Mot
-          ton="neutre"
-          onClick={() => {
-            setActeur({ id: a.actor.id, nom: a.actor.username });
-            setPage(0);
-          }}
+        <button
+          type="button"
+          onClick={() => filtrer({ acteur: a.actor.id })}
           title="Voir seulement ses actions"
+          className="cible lien-discret text-fg"
         >
           {a.actor.username}
-        </Mot>
+        </button>
       ),
     },
-    { cle: 'action', titre: 'Action', principal: true, rendu: (a) => <span title={a.action}>{libelleAction(a.action)}</span> },
+    {
+      cle: 'action',
+      titre: 'Action',
+      principal: true,
+      rendu: (a) => (
+        <span className="block md:min-w-52" title={a.action}>
+          {libelleAction(a.action)}
+        </span>
+      ),
+    },
     {
       cle: 'cible',
       titre: 'Cible',
+      souple: true,
       rendu: (a) => (
         <span className="inline-flex flex-wrap items-center gap-x-2">
           {a.targetUser && (
-            <Link href={`/players/${a.targetUser.id}`} className="text-fg lien-discret">
+            <Link href={`/players/${a.targetUser.id}`} className="cible text-fg lien-discret">
               {a.targetUser.username}
             </Link>
           )}
-          <LienEntite entite={a.targetEntity} />
+          <LienEntite entite={a.targetEntity} discret />
         </span>
       ),
     },
     { cle: 'source', titre: 'Source', serre: true, cacherEtroit: true, rendu: (a) => libelleSource(a.source) },
-    {
-      cle: 'detail',
-      titre: <span className="sr-only">Détail</span>,
-      align: 'droite',
-      serre: true,
-      rendu: () => <Icone nom="chevron-right" taille={16} className="text-fg-3" />,
-    },
   ];
 
   return (
     <div className="page">
       <PageHeader
-        fil={[{ label: 'Modération' }]}
-        titre="Modération"
+        titre="Journal"
         sousTitre={
           data ? (
             <>
-              Journal · <b>{nombre(data.total)} entrées</b> · chaque action du staff, chaînée par empreintes
+              <b>{pluriel(data.total, 'entrée')}</b> · actions sensibles du staff, impossibles à modifier
             </>
           ) : (
-            'Journal'
+            'Actions sensibles du staff, impossibles à modifier'
           )
         }
       />
-      <SectionTabs section="moderation" />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Segmented<Source>
+        <OngletsListe<Source>
           label="Source"
+          classeEtroit="!w-[calc(50%-6px)]"
           valeur={source}
-          onChange={(s) => {
-            setSource(s);
-            setPage(0);
-          }}
+          onChange={(s) => filtrer({ source: s === 'toutes' ? null : s })}
           options={[
-            { valeur: 'toutes', label: 'Toutes' },
-            ...(['panel', 'discord', 'launcher', 'game', 'system'] as const).map((s) => ({
-              valeur: s,
-              label: LIBELLE_SOURCE[s]!,
-            })),
+            { valeur: 'toutes', label: 'Toutes', etroit: 'Source : toutes' },
+            ...SOURCES.map((s) => ({ valeur: s, label: LIBELLE_SOURCE[s]! })),
           ]}
         />
         <Select
           aria-label="Famille d’action"
           value={famille}
-          onChange={(e) => {
-            setFamille(e.target.value);
-            setPage(0);
-          }}
-          className="w-auto min-w-[200px]"
+          onChange={(e) => filtrer({ famille: e.target.value })}
+          className="max-md:!w-[calc(50%-6px)] md:!w-52"
         >
-          <option value="">Toutes les actions</option>
+          <option value="">Action : toutes</option>
           {FAMILLES_AUDIT.map((f) => (
             <option key={f.prefixe} value={f.prefixe}>
               {f.label}
             </option>
           ))}
         </Select>
-        {acteur && (
-          <Chip
-            actif
-            onClick={() => {
-              setActeur(null);
-              setPage(0);
-            }}
-          >
-            Par {acteur.nom} <Icone nom="x" taille={13} label="Retirer le filtre" />
+        {acteurId && (
+          <Chip actif onClick={() => filtrer({ acteur: null })}>
+            Par {acteur} <Icone nom="x" taille={13} label="Retirer le filtre" />
           </Chip>
         )}
         {isFetching && data && <span className="spin text-fg-3" aria-label="Mise à jour" />}
@@ -206,7 +208,17 @@ function Journal() {
         erreur={error as Error | null}
         onReessayer={() => void refetch()}
         onOuvrir={setDetail}
-        vide={<EmptyState icone="history" titre="Rien au journal pour ces filtres." />}
+        vide={
+          <EmptyState
+            icone="history"
+            titre={famille || acteurId || source !== 'toutes' ? 'Rien au journal pour ces filtres.' : 'Rien au journal.'}
+            action={
+              famille || acteurId || source !== 'toutes' ? (
+                <Button onClick={() => filtrer({ famille: null, acteur: null, source: null })}>Effacer les filtres</Button>
+              ) : undefined
+            }
+          />
+        }
         pied={
           data && data.total > 0 ? (
             <Pagination page={page} total={data.total} parPage={PAR_PAGE} onPage={setPage} occupe={isFetching} />
@@ -223,7 +235,7 @@ function Journal() {
         {detail && (
           <>
             <ListeKV
-              largeur={100}
+              largeur={140}
               lignes={[
                 { cle: 'qui', label: 'Par', valeur: detail.actor.username },
                 detail.targetUser
@@ -237,51 +249,16 @@ function Journal() {
                       ),
                     }
                   : null,
-                detail.targetEntity
+                detail.targetEntity && !detail.targetEntity.startsWith('user:')
                   ? { cle: 'entite', label: 'Élément', valeur: <LienEntite entite={detail.targetEntity} /> }
                   : null,
                 { cle: 'code', label: 'Code', valeur: <span className="mono text-fg-3">{detail.action}</span> },
               ]}
             />
-            <Details valeur={detail.metadata} />
+            <DetailJournal valeur={detail.metadata} />
           </>
         )}
       </Drawer>
-    </div>
-  );
-}
-
-/** Détail de l'entrée, mis en forme (clé · valeur), au lieu du JSON coupé. */
-function Details({ valeur }: { valeur: unknown }) {
-  if (valeur === null || valeur === undefined) {
-    return <p className="text-[13px] text-fg-3">Pas de détail.</p>;
-  }
-  if (typeof valeur !== 'object' || Array.isArray(valeur)) {
-    return <pre className="mono whitespace-pre-wrap text-fg-2">{JSON.stringify(valeur, null, 2)}</pre>;
-  }
-  const entrees = Object.entries(valeur as Record<string, unknown>);
-  if (entrees.length === 0) return <p className="text-[13px] text-fg-3">Pas de détail.</p>;
-  return (
-    <div>
-      <div className="eyebrow mb-2">Détail</div>
-      <dl className="kv" style={{ gridTemplateColumns: '140px minmax(0, 1fr)' }}>
-        {entrees.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="mono">{k}</dt>
-            <dd>
-              {v === null || v === undefined ? (
-                <span className="text-fg-3">—</span>
-              ) : typeof v === 'object' ? (
-                <pre className="mono m-0 whitespace-pre-wrap text-fg-2">{JSON.stringify(v, null, 2)}</pre>
-              ) : typeof v === 'boolean' ? (
-                v ? 'oui' : 'non'
-              ) : (
-                String(v)
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
     </div>
   );
 }

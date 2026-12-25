@@ -1,14 +1,13 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CLE_TICKETS_OUVERTS } from '@/lib/a-traiter';
 import { api } from '@/lib/api';
 import { useDroits } from '@/lib/droits';
 import { libelleCategorie, libelleGrade } from '@/lib/libelles';
-import { ONGLETS_REGLAGES, ongletsPermis, sectionsPermises } from '@/lib/navigation';
+import { ONGLETS_REGLAGES, ongletsPermis, pagesPermises } from '@/lib/navigation';
 import { STATUT_PHASE } from '@/lib/statuts';
 import type {
   Paginated,
@@ -19,7 +18,9 @@ import type {
 } from '@/lib/types';
 import { listEntries } from '@/lib/wiki';
 import { MCAvatar } from '@/components/MCAvatar';
+import { useNaviguer } from '@/components/contenu/garde-sortie';
 import { Icone, type NomIcone } from '@/components/ui/Icone';
+import { BoutonIcone } from '@/components/ui/Button';
 import { Kbd } from '@/components/ui/Kbd';
 
 /**
@@ -38,6 +39,18 @@ interface Resultat {
   visage?: string;
   droite?: ReactNode;
   aller: () => void;
+}
+
+/** Sans accents ni majuscules : « seance » trouve « séance ». */
+const plat = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** 0 : le titre commence par la saisie ; 1 : un de ses mots ; 2 : le titre la contient ; 3 : la phrase ; 4 : rien. */
+function rang(r: Resultat, q: string): number {
+  const titre = plat(r.titre);
+  if (titre.startsWith(q)) return 0;
+  if (titre.split(/[^a-z0-9]+/).some((mot) => mot.startsWith(q))) return 1;
+  if (titre.includes(q)) return 2;
+  return plat(r.sous ?? '').includes(q) ? 3 : 4;
 }
 
 function surligne(texte: string, q: string): ReactNode {
@@ -65,7 +78,7 @@ export function CommandPalette({
 }
 
 function Palette({ onFermer }: { onFermer: () => void }) {
-  const router = useRouter();
+  const naviguer = useNaviguer();
   const qc = useQueryClient();
   const { peut, peutUne, capacites } = useDroits();
   const [saisie, setSaisie] = useState('');
@@ -121,7 +134,7 @@ function Palette({ onFermer }: { onFermer: () => void }) {
   const resultats = useMemo<Resultat[]>(() => {
     const aller = (href: string) => () => {
       onFermer();
-      router.push(href);
+      void naviguer(href);
     };
     const out: Resultat[] = [];
     const ql = q.toLowerCase();
@@ -179,17 +192,15 @@ function Palette({ onFermer }: { onFermer: () => void }) {
 
     // Pages et actions : toujours proposées, filtrées par la saisie.
     const pages: Resultat[] = [];
-    for (const s of sectionsPermises(capacites)) {
-      for (const o of s.permis) {
-        const titre = o.label === s.label ? s.label : `${s.label} › ${o.label}`;
-        pages.push({
-          cle: `nav:${o.href}`,
-          groupe: 'Pages',
-          titre,
-          icone: o.icone ?? s.icone,
-          aller: aller(o.href),
-        });
-      }
+    for (const p of pagesPermises(capacites)) {
+      pages.push({
+        cle: `nav:${p.href}`,
+        groupe: 'Pages',
+        titre: p.label,
+        sous: p.phrase,
+        icone: p.icone,
+        aller: aller(p.href),
+      });
     }
     for (const o of ongletsPermis(ONGLETS_REGLAGES, capacites)) {
       pages.push({
@@ -209,11 +220,19 @@ function Palette({ onFermer }: { onFermer: () => void }) {
         aller: aller('/douane?planifier=1'),
       });
     }
-    out.push(
-      ...pages.filter((p) => !q || p.titre.toLowerCase().includes(ql)).slice(0, q ? 6 : 12),
+    if (!q) return [...out, ...pages];
+    const proches = pages
+      .map((p) => ({ p, n: rang(p, plat(q)) }))
+      .filter((x) => x.n < 4)
+      .sort((a, b) => a.n - b.n)
+      .slice(0, 6);
+    // Le groupe du meilleur résultat passe devant, d'un seul tenant ; une page
+    // dont le nom commence par la saisie passe aussi devant les dossiers.
+    const groupes = [...new Set(proches.map((x) => x.p.groupe))].flatMap((g) =>
+      proches.filter((x) => x.p.groupe === g).map((x) => x.p),
     );
-    return out;
-  }, [q, assez, personnages.data, joueurs.data, wiki.data, tickets, capacites, peut, peutUne, onFermer, router]);
+    return proches[0]?.n === 0 ? [...groupes, ...out] : [...out, ...groupes];
+  }, [q, assez, personnages.data, joueurs.data, wiki.data, tickets, capacites, peut, peutUne, onFermer, naviguer]);
 
   const enCours =
     assez && (joueurs.isFetching || personnages.isFetching || wiki.isFetching);
@@ -260,7 +279,7 @@ function Palette({ onFermer }: { onFermer: () => void }) {
             ref={champ}
             value={saisie}
             onChange={(e) => setSaisie(e.target.value)}
-            placeholder="Pseudo, Discord, UUID, nom de personnage, page…"
+            placeholder="Pseudo, personnage, Discord, UUID ou page"
             role="combobox"
             aria-expanded="true"
             aria-controls="palette-resultats"
@@ -271,6 +290,7 @@ function Palette({ onFermer }: { onFermer: () => void }) {
           />
           {enCours && <span className="spin text-fg-3" aria-hidden />}
           <Kbd>Échap</Kbd>
+          <BoutonIcone icone="x" label="Fermer" onClick={onFermer} className="md:hidden" />
         </div>
         <div className="pk-l" id="palette-resultats" role="listbox" ref={liste}>
           {resultats.length === 0 ? (
@@ -296,10 +316,10 @@ function Palette({ onFermer }: { onFermer: () => void }) {
                     tabIndex={-1}
                   >
                     {r.visage ? (
-                      <MCAvatar uuid={r.visage} size={26} />
+                      <MCAvatar uuid={r.visage} size={32} />
                     ) : (
                       <span className="pk-ic">
-                        <Icone nom={r.icone ?? 'chevron-right'} taille={15} />
+                        <Icone nom={r.icone ?? 'chevron-right'} taille={16} />
                       </span>
                     )}
                     <span className="min-w-0 flex-1">
@@ -321,7 +341,6 @@ function Palette({ onFermer }: { onFermer: () => void }) {
           <span className="inline-flex items-center gap-1">
             <Kbd>Entrée</Kbd> ouvrir
           </span>
-          <span className="ml-auto">Pseudo, Discord, UUID ou personnage</span>
         </div>
       </div>
     </>

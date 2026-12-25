@@ -340,7 +340,7 @@ export function dureeAudio(sec: number): string {
 /** « il y a 3 h », « il y a 2 j »… */
 export function ilYa(iso: string): string {
   const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (minutes < 1) return "à l'instant";
+  if (minutes < 1) return 'à l’instant';
   if (minutes < 60) return `il y a ${minutes} min`;
   const heures = Math.floor(minutes / 60);
   if (heures < 24) return `il y a ${heures} h`;

@@ -39,6 +39,8 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       <ConfirmProvider>{children}</ConfirmProvider>
       <Toaster
         position="bottom-right"
+        // Téléphone : au-dessus de la barre du bas.
+        mobileOffset={{ bottom: 'calc(72px + env(safe-area-inset-bottom))' }}
         theme="dark"
         toastOptions={{
           style: {
@@ -47,6 +49,7 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
             color: 'var(--color-fg)',
             fontFamily: 'var(--font-sans)',
           },
+          actionButtonStyle: { background: 'var(--color-surface-3)', color: 'var(--color-fg)', fontWeight: 600 },
         }}
       />
     </QueryClientProvider>

@@ -3,8 +3,9 @@ import { SERVER_ID_PATTERN } from '../play/play.service';
 
 /**
  * Signature des routes appelées par le serveur de jeu (CANDIDATURE_ET_DOUANE.md
- * §3.9 et §3.12) : `GET /v1/game/acces/:mcUuid`, `/v1/game/douane/*` et
- * `POST /v1/game/characters/sync` (§4.5).
+ * §3.9 et §3.12) : `GET /v1/game/acces/:mcUuid`, `/v1/game/douane/*`,
+ * `POST /v1/game/characters/sync` (§4.5) et `POST /v1/game/console/echange`
+ * (PANEL_V3 §6.1, seule route dont la réponse est signée aussi).
  *
  * Remplace, pour ces routes, `GameHmacGuard` et `HmacSignatureGuard`, qui ne
  * lient la signature ni à la route ni à l'heure, et qui partagent
@@ -144,22 +145,45 @@ export function signer(secret: string, chaine: Buffer): string {
   return createHmac('sha256', secret).update(chaine).digest('hex');
 }
 
-/** Vrai si la signature fournie correspond à l'un des secrets (comparaison en temps constant). */
-export function signatureValide(
+/** Celui des secrets qui a produit la signature fournie, null si aucun (comparaison en temps constant). */
+export function secretSignataire(
   secrets: readonly string[],
   chaine: Buffer,
   fournie: string,
-): boolean {
+): string | null {
   const recue = Buffer.from(fournie, 'hex');
-  let ok = false;
+  let trouve: string | null = null;
   for (const secret of secrets) {
     const attendue = createHmac('sha256', secret).update(chaine).digest();
     // Pas de sortie anticipée : chaque secret est essayé.
     if (recue.length === attendue.length && timingSafeEqual(recue, attendue)) {
-      ok = true;
+      trouve = secret;
     }
   }
-  return ok;
+  return trouve;
+}
+
+// ──────────────────────────── Réponse signée ────────────────────────────
+
+/**
+ * Réponse signée (PANEL_V3 §6.1) : la console fait exécuter des commandes au
+ * serveur, il doit donc être sûr que la réponse vient de l'API. Le nonce de la
+ * requête la lie à cet échange : une réponse gardée ne se rejoue pas.
+ *
+ *   X-Reborn-Response-Signature = hex(HMAC-SHA256(secret, chaîne))
+ *   chaîne = REBORN-REPONSE-V1\n<X-Reborn-Nonce de la requête>\n<corps brut>
+ */
+export const SCHEMA_REPONSE = 'REBORN-REPONSE-V1';
+export const EN_TETE_SIGNATURE_REPONSE = 'X-Reborn-Response-Signature';
+
+/** Signature d'un corps de réponse : les octets exacts qui seront envoyés. */
+export function signerReponse(
+  secret: string,
+  nonce: string,
+  corps: Buffer,
+): string {
+  const entete = Buffer.from(`${SCHEMA_REPONSE}\n${nonce}\n`, 'utf8');
+  return signer(secret, Buffer.concat([entete, corps]));
 }
 
 // ──────────────────────────── Secrets ────────────────────────────
@@ -312,13 +336,17 @@ export const SEAUX_MAX = 1000;
  * l'API (comme l'état OAuth Discord). Les clés ne viennent que de requêtes déjà
  * authentifiées : serveurs × routes avec un secret par serveur ou une liste de
  * serveurs ; sinon, l'identifiant est au choix du détenteur du secret. Pour
- * rester borné dans tous les cas, un seau inactif depuis une minute (donc plein,
+ * rester borné dans tous les cas, un seau inactif depuis une fenêtre (donc plein,
  * identique à un seau neuf) est effacé dès que la table atteint SEAUX_MAX.
+ * Fenêtre d'une minute par défaut.
  */
 export class LimiteurDebit {
   private readonly seaux = new Map<string, { jetons: number; maj: number }>();
 
-  constructor(private readonly horloge: () => number = Date.now) {}
+  constructor(
+    private readonly horloge: () => number = Date.now,
+    private readonly fenetreMs = 60_000,
+  ) {}
 
   /** Nombre de seaux en mémoire. */
   get taille(): number {
@@ -326,17 +354,17 @@ export class LimiteurDebit {
   }
 
   /** 0 si la requête passe ; sinon, secondes à attendre (Retry-After). */
-  prendre(cle: string, parMinute: number): number {
+  prendre(cle: string, parFenetre: number): number {
     const t = this.horloge();
     if (this.seaux.size >= SEAUX_MAX && !this.seaux.has(cle)) {
       for (const [k, s] of this.seaux) {
-        if (t - s.maj >= 60_000) this.seaux.delete(k);
+        if (t - s.maj >= this.fenetreMs) this.seaux.delete(k);
       }
     }
-    const seau = this.seaux.get(cle) ?? { jetons: parMinute, maj: t };
+    const seau = this.seaux.get(cle) ?? { jetons: parFenetre, maj: t };
     seau.jetons = Math.min(
-      parMinute,
-      seau.jetons + ((t - seau.maj) / 60_000) * parMinute,
+      parFenetre,
+      seau.jetons + ((t - seau.maj) / this.fenetreMs) * parFenetre,
     );
     seau.maj = t;
     this.seaux.set(cle, seau);
@@ -344,6 +372,9 @@ export class LimiteurDebit {
       seau.jetons -= 1;
       return 0;
     }
-    return Math.max(1, Math.ceil(((1 - seau.jetons) * 60) / parMinute));
+    return Math.max(
+      1,
+      Math.ceil(((1 - seau.jetons) * this.fenetreMs) / 1000 / parFenetre),
+    );
   }
 }

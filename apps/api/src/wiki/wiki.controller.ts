@@ -12,11 +12,10 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { ExigeCapacite } from '../auth/capacite.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { MinRole } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import {
   CreateEntryDto,
@@ -32,12 +31,12 @@ import { WikiService } from './wiki.service';
 /**
  * `/v1/wiki/*` — Base de connaissances staff (Naruto) + banque d'idées.
  *
- * Réservée au staff : lecture/écriture gated HELPER, suppression gated
- * MODERATOR. Authentifiée via le même JWT que le panel (`/v1/admin/*`).
+ * Réservée au staff : `wiki.editer` pour lire et écrire, `wiki.supprimer`
+ * pour supprimer un article. Authentifiée via le même JWT que le panel (`/v1/admin/*`).
  */
 @Controller('wiki')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@MinRole(Role.HELPER)
+@ExigeCapacite('wiki.editer')
 export class WikiController {
   constructor(private readonly service: WikiService) {}
 
@@ -69,7 +68,7 @@ export class WikiController {
   }
 
   @Delete('entries/:id')
-  @MinRole(Role.MODERATOR)
+  @ExigeCapacite('wiki.supprimer')
   deleteEntry(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.deleteEntry(id);
   }

@@ -1,0 +1,174 @@
+/* Wiki et idées. Couleurs : jetons du kit seulement (app/globals.css). */
+
+/* ---------- Étiquettes par famille ---------- */
+.familles {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.famille > span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--color-fg-3);
+}
+.famille > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.filtre {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 16px 20px;
+}
+.filtre .familles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px 24px;
+}
+
+/* ---------- Lecture ---------- */
+.lecture {
+  display: grid;
+  grid-template-columns: minmax(0, 72ch) 220px;
+  justify-content: space-between;
+  gap: 48px;
+}
+.chapeau {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.chapeau p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--color-fg-2);
+}
+.sources {
+  margin: 32px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+  font-size: 13px;
+  color: var(--color-fg-3);
+}
+.sources b {
+  margin-right: 6px;
+  font-weight: 600;
+  color: var(--color-fg-2);
+}
+.sommaire {
+  position: sticky;
+  top: calc(var(--h-barre) + 24px);
+  align-self: start;
+  max-height: calc(100dvh - var(--h-barre) - 48px);
+  overflow-y: auto;
+}
+.sommaire > b {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-fg-2);
+}
+.sommaire nav {
+  border-left: 1px solid var(--color-border);
+}
+.sommaire button,
+.sommaireEtroit button {
+  display: block;
+  width: 100%;
+  padding: 5px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--color-fg-3);
+}
+.sommaire button:hover,
+.sommaireEtroit button:hover {
+  color: var(--color-fg);
+}
+.sommaire button[data-niveau='3'],
+.sommaireEtroit button[data-niveau='3'] {
+  padding-left: 26px;
+}
+.sommaireEtroit {
+  display: none;
+  margin-bottom: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.sommaireEtroit summary {
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sommaireEtroit nav {
+  padding: 0 4px 8px;
+}
+.sommaireEtroit button {
+  padding-block: 9px;
+}
+@media (max-width: 1099px) {
+  .lecture {
+    grid-template-columns: minmax(0, 72ch);
+  }
+  .sommaire {
+    display: none;
+  }
+  .sommaireEtroit {
+    display: block;
+  }
+}
+
+/* ---------- Rédaction ---------- */
+.texte {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+.outils {
+  display: flex;
+}
+.texte :global(.textarea),
+.apercu {
+  min-height: max(320px, calc(100dvh - 440px));
+  padding: 16px 20px;
+}
+.texte :global(.textarea) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.7;
+  field-sizing: content;
+}
+.texte :global(.textarea):focus {
+  outline: none;
+  box-shadow: none;
+}
+.revisions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--color-fg-2);
+}
+.revisions b {
+  font-weight: 600;
+  color: var(--color-fg);
+}

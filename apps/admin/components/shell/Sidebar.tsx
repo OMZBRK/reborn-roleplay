@@ -4,126 +4,96 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCompteursMenu } from '@/lib/a-traiter';
 import { useDroits } from '@/lib/droits';
-import { libelleGrade } from '@/lib/libelles';
-import { pageArrivee, sectionActive, sectionsPermises } from '@/lib/navigation';
-import { MCAvatar } from '@/components/MCAvatar';
-import { Icone } from '@/components/ui/Icone';
-import { Kbd } from '@/components/ui/Kbd';
+import { groupesPermis, pageCourante } from '@/lib/navigation';
+import { Icone, type NomIcone } from '@/components/ui/Icone';
 import logo from './logo.png';
 
 /**
- * Barre latérale (PANEL_V2 §3.2) : collante, 232 px ; rail d'icônes de
- * 64 px entre 1 024 et 1 279 px ; tiroir sous 1 024 px. Six sections
- * filtrées par capacités (aucune entrée qui mène à un refus), compteurs
+ * Barre de gauche (PANEL_V3 §2) : toutes les pages du grade, sous des titres
+ * simples. 248 px, repliable en icônes (le nom s'affiche alors au survol et
+ * au focus) ; tiroir sous 1 024 px. Compteurs
  * rafraîchis toutes les 30 s, en rouge seulement au-delà du seuil de retard.
- * Le sélecteur de serveur n'apparaît qu'à partir de deux serveurs (lot L9).
  */
-export function Sidebar({
-  ouvert,
-  onNaviguer,
-  onRechercher,
-  onDeconnecter,
-}: {
-  ouvert: boolean;
-  onNaviguer: () => void;
-  onRechercher: () => void;
-  onDeconnecter: () => void;
-}) {
+export function Sidebar({ ouvert, onNaviguer }: { ouvert: boolean; onNaviguer: () => void }) {
   const chemin = usePathname() ?? '';
-  const { moi, capacites } = useDroits();
+  const { capacites } = useDroits();
   const compteurs = useCompteursMenu();
-  const sections = sectionsPermises(capacites);
-  const active = sectionActive(chemin);
-  const reglagesActif = chemin === '/settings' || chemin.startsWith('/settings/');
+  const courante = pageCourante(chemin)?.page.cle;
 
   return (
     <aside className="side" data-ouvert={ouvert} aria-label="Navigation du panel">
-      <Link href={pageArrivee(capacites)} className="side-brand" onClick={onNaviguer} aria-label="Panel staff Reborn">
+      <Link href="/dashboard" className="side-brand" onClick={onNaviguer} aria-label="Reborn, accueil du panel staff">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={logo.src} alt="" width={30} height={30} />
-        <div className="side-brand-text">
-          <div className="side-brand-t">Reborn</div>
-          <div className="side-brand-s">Panel staff</div>
-        </div>
+        <img src={logo.src} alt="" width={26} height={28} />
+        <span>
+          Reborn <small>Staff</small>
+        </span>
       </Link>
 
-      <nav className="side-nav" aria-label="Sections">
-        {sections.map((s) => {
-          const c = compteurs[s.cle];
-          const n = c && c.n > 0 ? c.n : null;
-          return (
-            <Link
-              key={s.cle}
-              href={s.permis[0]!.href}
-              onClick={onNaviguer}
-              className="side-link"
-              aria-current={active?.cle === s.cle ? 'page' : undefined}
-              aria-label={n !== null ? `${s.label}, ${n} en attente${c!.retard ? ', dont en retard' : ''}` : s.label}
-              title={s.label}
-            >
-              <Icone nom={s.icone} />
-              <span className="side-label">{s.label}</span>
-              {n !== null && (
-                <>
-                  <span className={`side-count ${c!.retard ? 'late' : ''}`} aria-hidden>
-                    {n}
-                  </span>
-                  <span className={`side-count-dot ${c!.retard ? 'late' : ''}`} aria-hidden />
-                </>
-              )}
-            </Link>
-          );
-        })}
+      <nav className="side-nav" aria-label="Pages">
+        {groupesPermis(capacites).map((g) => (
+          <div key={g.cle} className="side-groupe" role="group" aria-label={g.label ?? undefined}>
+            {g.label && <div className="side-titre">{g.label}</div>}
+            {g.pages.map((p) => (
+              <Lien
+                key={p.cle}
+                href={p.href}
+                label={p.label}
+                icone={p.icone}
+                actif={p.cle === courante}
+                compteur={compteurs[p.cle]}
+                onNaviguer={onNaviguer}
+              />
+            ))}
+          </div>
+        ))}
       </nav>
 
-      <div className="side-foot">
-        <button
-          type="button"
-          className="side-search"
-          onClick={onRechercher}
-          title="Rechercher · Ctrl K"
-          aria-label="Rechercher (Ctrl K)"
-        >
-          <Icone nom="search" taille={16} />
-          <span className="side-label">Rechercher…</span>
-          <Kbd>Ctrl K</Kbd>
-        </button>
-        <nav aria-label="Réglages">
-          <Link
-            href="/settings"
-            onClick={onNaviguer}
-            className="side-link"
-            aria-current={reglagesActif ? 'page' : undefined}
-            aria-label="Réglages"
-            title="Réglages"
-          >
-            <Icone nom="settings" />
-            <span className="side-label">Réglages</span>
-          </Link>
-        </nav>
-        <div className="side-me">
-          {moi ? (
-            <MCAvatar uuid={moi.minecraftUuid} size={30} />
-          ) : (
-            <span className="face" style={{ width: 30, height: 30 }} />
-          )}
-          <div className="side-me-text min-w-0">
-            <div className="side-me-n truncate">
-              {moi ? (moi.displayName ?? moi.minecraftUsername) : '…'}
-            </div>
-            <div className="side-me-g">{moi ? libelleGrade(moi.role) : ''}</div>
-          </div>
-          <button
-            type="button"
-            onClick={onDeconnecter}
-            className="btn btn-icon btn-ghost"
-            aria-label="Se déconnecter"
-            title="Se déconnecter"
-          >
-            <Icone nom="log-out" taille={16} />
-          </button>
-        </div>
-      </div>
+      <nav className="side-foot" aria-label="Réglages">
+        <Lien
+          href="/settings"
+          label="Réglages"
+          icone="settings"
+          actif={chemin === '/settings'}
+          onNaviguer={onNaviguer}
+        />
+      </nav>
     </aside>
+  );
+}
+
+function Lien({
+  href,
+  label,
+  icone,
+  actif,
+  compteur,
+  onNaviguer,
+}: {
+  href: string;
+  label: string;
+  icone: NomIcone;
+  actif: boolean;
+  compteur?: { n: number; retard: boolean };
+  onNaviguer: () => void;
+}) {
+  const n = compteur?.n ?? 0;
+  const retard = !!compteur?.retard;
+  return (
+    <Link
+      href={href}
+      onClick={onNaviguer}
+      className="side-link"
+      aria-current={actif ? 'page' : undefined}
+      aria-label={n > 0 ? `${label}, ${n} en attente${retard ? ', dont en retard' : ''}` : label}
+    >
+      <Icone nom={icone} />
+      <span className="side-label">{label}</span>
+      {n > 0 && (
+        <span className={`compteur ${retard ? 'late' : ''}`} aria-hidden>
+          {n > 99 ? '99+' : n}
+        </span>
+      )}
+    </Link>
   );
 }

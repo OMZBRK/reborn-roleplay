@@ -2,9 +2,10 @@ import { Icone, type NomIcone } from '@/components/ui/Icone';
 import type { AppStatus, PhaseCandidature } from '@/lib/types';
 
 /**
- * Symboles de partie (PANEL_V2 §4.3) : chacun a SA forme — coche (validé),
- * horloge (en attente), flèche de reprise (à revoir), croix (refusé), tiret
- * (pas encore). La couleur ne fait que doubler la forme.
+ * Étapes d'une candidature : HRP, RP et Oral, chacune avec son nom et un
+ * symbole qui a SA forme — coche (validé), horloge (en attente), flèche de
+ * reprise (à revoir), croix (refusé), tiret (pas encore). La couleur ne fait
+ * que doubler la forme.
  */
 type Etat = 'ok' | 'attente' | 'revoir' | 'refuse' | 'pas-encore';
 
@@ -35,12 +36,17 @@ function etatOralTrio(e: {
   return 'pas-encore';
 }
 
-function Symbole({ etat, partie }: { etat: Etat; partie: string }) {
+function Etape({ etat, nom, partie }: { etat: Etat; nom: string; partie: string }) {
   const f = FORME[etat];
   const texte = `${partie} : ${f.mot}`;
   return (
-    <span className={f.classe} title={texte}>
-      <Icone nom={f.icone} taille={16} label={texte} />
+    <span className="inline-flex items-center gap-1 text-[13px]" title={texte}>
+      <span className={f.classe}>
+        <Icone nom={f.icone} taille={15} label={texte} />
+      </span>
+      <span className={etat === 'pas-encore' ? 'text-fg-3' : 'text-fg-2'} aria-hidden>
+        {nom}
+      </span>
     </span>
   );
 }
@@ -53,10 +59,10 @@ export function TrioParties(e: {
   phase: PhaseCandidature;
 }) {
   return (
-    <span className="trio">
-      <Symbole etat={etatPartie(e.hrpStatus)} partie="Écrit HRP" />
-      <Symbole etat={etatPartie(e.rpStatus)} partie="Écrit RP" />
-      <Symbole etat={etatOralTrio(e)} partie="Oral" />
+    <span className="trio gap-3 align-middle">
+      <Etape etat={etatPartie(e.hrpStatus)} nom="HRP" partie="Écrit HRP" />
+      <Etape etat={etatPartie(e.rpStatus)} nom="RP" partie="Écrit RP" />
+      <Etape etat={etatOralTrio(e)} nom="Oral" partie="Oral" />
     </span>
   );
 }
@@ -67,7 +73,7 @@ export function LegendeSymboles() {
     <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
       {(['ok', 'attente', 'revoir', 'refuse'] as Etat[]).map((e) => (
         <span key={e} className="inline-flex items-center gap-1.5">
-          <span className={`trio ${''}`}>
+          <span className="trio">
             <span className={FORME[e].classe}>
               <Icone nom={FORME[e].icone} taille={14} />
             </span>

@@ -1,0 +1,941 @@
+[
+  {
+    "code": "OWNER",
+    "nom": "Propriétaire",
+    "famille": "direction",
+    "description": [
+      "Fait tout ce que fait un administrateur.",
+      "Envoie toutes les commandes à la console de tous les serveurs.",
+      "Modifie tous les fichiers du serveur.",
+      "Voit les revenus."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "pilotage.analyses",
+        "libelle": "Voir les statistiques détaillées"
+      },
+      {
+        "code": "pilotage.demographie",
+        "libelle": "Voir la démographie des joueurs"
+      },
+      {
+        "code": "pilotage.revenus",
+        "libelle": "Voir les revenus"
+      },
+      {
+        "code": "equipe.voir",
+        "libelle": "Voir l’équipe et les accès de chaque grade"
+      },
+      {
+        "code": "grades.changer",
+        "libelle": "Changer le grade d’un compte"
+      },
+      {
+        "code": "joueurs.voir",
+        "libelle": "Voir la liste et les fiches des joueurs"
+      },
+      {
+        "code": "joueurs.ip",
+        "libelle": "Afficher l’adresse IP d’un joueur"
+      },
+      {
+        "code": "candidatures.relire",
+        "libelle": "Relire et trancher les candidatures"
+      },
+      {
+        "code": "candidatures.reinitialiser",
+        "libelle": "Remettre une candidature à zéro"
+      },
+      {
+        "code": "douane.organiser",
+        "libelle": "Organiser les séances de douane"
+      },
+      {
+        "code": "douane.examiner",
+        "libelle": "Examiner un candidat à la douane"
+      },
+      {
+        "code": "tickets.traiter",
+        "libelle": "Traiter tous les tickets"
+      },
+      {
+        "code": "tickets.bug",
+        "libelle": "Traiter les tickets « Bug »"
+      },
+      {
+        "code": "prises.forcer",
+        "libelle": "Reprendre un dossier pris par un autre"
+      },
+      {
+        "code": "sanctions.voir",
+        "libelle": "Lire le casier d’un joueur"
+      },
+      {
+        "code": "sanctions.poser",
+        "libelle": "Poser et lever une sanction"
+      },
+      {
+        "code": "securite.voir",
+        "libelle": "Voir les connexions suspectes"
+      },
+      {
+        "code": "audit.voir",
+        "libelle": "Lire le journal"
+      },
+      {
+        "code": "console.voir",
+        "libelle": "Lire la console du serveur"
+      },
+      {
+        "code": "console.executer",
+        "libelle": "Envoyer des commandes à la console"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "wiki.supprimer",
+        "libelle": "Supprimer un article du wiki"
+      },
+      {
+        "code": "discord.publier",
+        "libelle": "Publier des annonces Discord dans tous les salons"
+      },
+      {
+        "code": "reponses-types.gerer",
+        "libelle": "Gérer les modèles de réponses"
+      },
+      {
+        "code": "publications.gerer",
+        "libelle": "Publier les versions du jeu et du launcher"
+      },
+      {
+        "code": "fichiers.nexo",
+        "libelle": "Voir les fichiers : Nexo"
+      },
+      {
+        "code": "fichiers.creator",
+        "libelle": "Voir les fichiers : Création de personnage"
+      },
+      {
+        "code": "fichiers.magicspells",
+        "libelle": "Voir les fichiers : MagicSpells"
+      },
+      {
+        "code": "fichiers.mythicmobs",
+        "libelle": "Voir les fichiers : MythicMobs"
+      },
+      {
+        "code": "fichiers.modelengine",
+        "libelle": "Voir les fichiers : ModelEngine"
+      },
+      {
+        "code": "fichiers.emotes",
+        "libelle": "Voir les fichiers : Emotes"
+      },
+      {
+        "code": "fichiers.abilities",
+        "libelle": "Voir les fichiers : Techniques"
+      },
+      {
+        "code": "fichiers.plugins",
+        "libelle": "Voir les fichiers de tous les plugins"
+      },
+      {
+        "code": "fichiers.racine",
+        "libelle": "Voir tous les fichiers du serveur"
+      },
+      {
+        "code": "fichiers.ecrire",
+        "libelle": "Modifier les fichiers de ses dossiers"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "ADMIN",
+    "nom": "Administrateur",
+    "famille": "direction",
+    "description": [
+      "Fait tout ce que fait un responsable.",
+      "Change les grades en dessous du sien.",
+      "Voit les connexions suspectes et les adresses IP.",
+      "Remet une candidature à zéro.",
+      "Modifie les fichiers de tous les plugins.",
+      "Ouvre la console de tous les serveurs, sauf les commandes réservées au propriétaire.",
+      "Publie les versions du jeu et du launcher."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "pilotage.analyses",
+        "libelle": "Voir les statistiques détaillées"
+      },
+      {
+        "code": "pilotage.demographie",
+        "libelle": "Voir la démographie des joueurs"
+      },
+      {
+        "code": "equipe.voir",
+        "libelle": "Voir l’équipe et les accès de chaque grade"
+      },
+      {
+        "code": "grades.changer",
+        "libelle": "Changer le grade d’un compte"
+      },
+      {
+        "code": "joueurs.voir",
+        "libelle": "Voir la liste et les fiches des joueurs"
+      },
+      {
+        "code": "joueurs.ip",
+        "libelle": "Afficher l’adresse IP d’un joueur"
+      },
+      {
+        "code": "candidatures.relire",
+        "libelle": "Relire et trancher les candidatures"
+      },
+      {
+        "code": "candidatures.reinitialiser",
+        "libelle": "Remettre une candidature à zéro"
+      },
+      {
+        "code": "douane.organiser",
+        "libelle": "Organiser les séances de douane"
+      },
+      {
+        "code": "douane.examiner",
+        "libelle": "Examiner un candidat à la douane"
+      },
+      {
+        "code": "tickets.traiter",
+        "libelle": "Traiter tous les tickets"
+      },
+      {
+        "code": "tickets.bug",
+        "libelle": "Traiter les tickets « Bug »"
+      },
+      {
+        "code": "prises.forcer",
+        "libelle": "Reprendre un dossier pris par un autre"
+      },
+      {
+        "code": "sanctions.voir",
+        "libelle": "Lire le casier d’un joueur"
+      },
+      {
+        "code": "sanctions.poser",
+        "libelle": "Poser et lever une sanction"
+      },
+      {
+        "code": "securite.voir",
+        "libelle": "Voir les connexions suspectes"
+      },
+      {
+        "code": "audit.voir",
+        "libelle": "Lire le journal"
+      },
+      {
+        "code": "console.voir",
+        "libelle": "Lire la console du serveur"
+      },
+      {
+        "code": "console.executer",
+        "libelle": "Envoyer des commandes à la console"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "wiki.supprimer",
+        "libelle": "Supprimer un article du wiki"
+      },
+      {
+        "code": "discord.publier",
+        "libelle": "Publier des annonces Discord dans tous les salons"
+      },
+      {
+        "code": "reponses-types.gerer",
+        "libelle": "Gérer les modèles de réponses"
+      },
+      {
+        "code": "publications.gerer",
+        "libelle": "Publier les versions du jeu et du launcher"
+      },
+      {
+        "code": "fichiers.nexo",
+        "libelle": "Voir les fichiers : Nexo"
+      },
+      {
+        "code": "fichiers.creator",
+        "libelle": "Voir les fichiers : Création de personnage"
+      },
+      {
+        "code": "fichiers.magicspells",
+        "libelle": "Voir les fichiers : MagicSpells"
+      },
+      {
+        "code": "fichiers.mythicmobs",
+        "libelle": "Voir les fichiers : MythicMobs"
+      },
+      {
+        "code": "fichiers.modelengine",
+        "libelle": "Voir les fichiers : ModelEngine"
+      },
+      {
+        "code": "fichiers.emotes",
+        "libelle": "Voir les fichiers : Emotes"
+      },
+      {
+        "code": "fichiers.abilities",
+        "libelle": "Voir les fichiers : Techniques"
+      },
+      {
+        "code": "fichiers.plugins",
+        "libelle": "Voir les fichiers de tous les plugins"
+      },
+      {
+        "code": "fichiers.ecrire",
+        "libelle": "Modifier les fichiers de ses dossiers"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "RESPONSABLE",
+    "nom": "Responsable",
+    "famille": "direction",
+    "description": [
+      "Fait tout ce que fait un modérateur.",
+      "Reprend un dossier pris par un autre membre de l’équipe.",
+      "Publie des annonces Discord dans tous les salons.",
+      "Lit le journal, sans les adresses IP."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "pilotage.analyses",
+        "libelle": "Voir les statistiques détaillées"
+      },
+      {
+        "code": "equipe.voir",
+        "libelle": "Voir l’équipe et les accès de chaque grade"
+      },
+      {
+        "code": "joueurs.voir",
+        "libelle": "Voir la liste et les fiches des joueurs"
+      },
+      {
+        "code": "candidatures.relire",
+        "libelle": "Relire et trancher les candidatures"
+      },
+      {
+        "code": "douane.organiser",
+        "libelle": "Organiser les séances de douane"
+      },
+      {
+        "code": "douane.examiner",
+        "libelle": "Examiner un candidat à la douane"
+      },
+      {
+        "code": "tickets.traiter",
+        "libelle": "Traiter tous les tickets"
+      },
+      {
+        "code": "tickets.bug",
+        "libelle": "Traiter les tickets « Bug »"
+      },
+      {
+        "code": "prises.forcer",
+        "libelle": "Reprendre un dossier pris par un autre"
+      },
+      {
+        "code": "sanctions.voir",
+        "libelle": "Lire le casier d’un joueur"
+      },
+      {
+        "code": "sanctions.poser",
+        "libelle": "Poser et lever une sanction"
+      },
+      {
+        "code": "audit.voir",
+        "libelle": "Lire le journal"
+      },
+      {
+        "code": "console.voir",
+        "libelle": "Lire la console du serveur"
+      },
+      {
+        "code": "console.executer",
+        "libelle": "Envoyer des commandes à la console"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "wiki.supprimer",
+        "libelle": "Supprimer un article du wiki"
+      },
+      {
+        "code": "discord.publier",
+        "libelle": "Publier des annonces Discord dans tous les salons"
+      },
+      {
+        "code": "reponses-types.gerer",
+        "libelle": "Gérer les modèles de réponses"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "MODERATOR",
+    "nom": "Modérateur",
+    "famille": "moderation",
+    "description": [
+      "Fait tout ce que fait un recruteur.",
+      "Pose et lève les sanctions.",
+      "Ouvre la console des serveurs dev et prod et y envoie les commandes de modération.",
+      "Voit l’équipe, les accès de chaque grade et les statistiques détaillées.",
+      "Gère les modèles de réponses et supprime des articles du wiki."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "pilotage.analyses",
+        "libelle": "Voir les statistiques détaillées"
+      },
+      {
+        "code": "equipe.voir",
+        "libelle": "Voir l’équipe et les accès de chaque grade"
+      },
+      {
+        "code": "joueurs.voir",
+        "libelle": "Voir la liste et les fiches des joueurs"
+      },
+      {
+        "code": "candidatures.relire",
+        "libelle": "Relire et trancher les candidatures"
+      },
+      {
+        "code": "douane.organiser",
+        "libelle": "Organiser les séances de douane"
+      },
+      {
+        "code": "douane.examiner",
+        "libelle": "Examiner un candidat à la douane"
+      },
+      {
+        "code": "tickets.traiter",
+        "libelle": "Traiter tous les tickets"
+      },
+      {
+        "code": "tickets.bug",
+        "libelle": "Traiter les tickets « Bug »"
+      },
+      {
+        "code": "sanctions.voir",
+        "libelle": "Lire le casier d’un joueur"
+      },
+      {
+        "code": "sanctions.poser",
+        "libelle": "Poser et lever une sanction"
+      },
+      {
+        "code": "console.voir",
+        "libelle": "Lire la console du serveur"
+      },
+      {
+        "code": "console.executer",
+        "libelle": "Envoyer des commandes à la console"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "wiki.supprimer",
+        "libelle": "Supprimer un article du wiki"
+      },
+      {
+        "code": "reponses-types.gerer",
+        "libelle": "Gérer les modèles de réponses"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "WHITELIST_REVIEWER",
+    "nom": "Recruteur",
+    "famille": "moderation",
+    "description": [
+      "Relit et tranche les candidatures.",
+      "Organise les séances de douane et y examine les candidats.",
+      "Traite tous les tickets.",
+      "Consulte les fiches des joueurs, sans leur IP, et lit le casier.",
+      "Écrit dans le wiki et les idées, voit les statistiques de base."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "joueurs.voir",
+        "libelle": "Voir la liste et les fiches des joueurs"
+      },
+      {
+        "code": "candidatures.relire",
+        "libelle": "Relire et trancher les candidatures"
+      },
+      {
+        "code": "douane.organiser",
+        "libelle": "Organiser les séances de douane"
+      },
+      {
+        "code": "douane.examiner",
+        "libelle": "Examiner un candidat à la douane"
+      },
+      {
+        "code": "tickets.traiter",
+        "libelle": "Traiter tous les tickets"
+      },
+      {
+        "code": "tickets.bug",
+        "libelle": "Traiter les tickets « Bug »"
+      },
+      {
+        "code": "sanctions.voir",
+        "libelle": "Lire le casier d’un joueur"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "DEVELOPPEUR",
+    "nom": "Développeur",
+    "famille": "technique",
+    "description": [
+      "Modifie les fichiers des plugins de jeu.",
+      "Ouvre la console du serveur dev et y envoie les commandes de son métier.",
+      "Traite les tickets « Bug ».",
+      "Écrit dans le wiki et les idées, voit les statistiques de base."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "tickets.bug",
+        "libelle": "Traiter les tickets « Bug »"
+      },
+      {
+        "code": "console.voir",
+        "libelle": "Lire la console du serveur"
+      },
+      {
+        "code": "console.executer",
+        "libelle": "Envoyer des commandes à la console"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "fichiers.nexo",
+        "libelle": "Voir les fichiers : Nexo"
+      },
+      {
+        "code": "fichiers.creator",
+        "libelle": "Voir les fichiers : Création de personnage"
+      },
+      {
+        "code": "fichiers.magicspells",
+        "libelle": "Voir les fichiers : MagicSpells"
+      },
+      {
+        "code": "fichiers.mythicmobs",
+        "libelle": "Voir les fichiers : MythicMobs"
+      },
+      {
+        "code": "fichiers.modelengine",
+        "libelle": "Voir les fichiers : ModelEngine"
+      },
+      {
+        "code": "fichiers.emotes",
+        "libelle": "Voir les fichiers : Emotes"
+      },
+      {
+        "code": "fichiers.abilities",
+        "libelle": "Voir les fichiers : Techniques"
+      },
+      {
+        "code": "fichiers.ecrire",
+        "libelle": "Modifier les fichiers de ses dossiers"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "MODELISATEUR",
+    "nom": "Modélisateur",
+    "famille": "creation",
+    "description": [
+      "Modifie les fichiers Nexo, sauf ses réglages, les emotes et les ressources du créateur de personnage.",
+      "Écrit dans le wiki et les idées.",
+      "Voit les statistiques de base."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "fichiers.nexo",
+        "libelle": "Voir les fichiers : Nexo"
+      },
+      {
+        "code": "fichiers.creator",
+        "libelle": "Voir les fichiers : Création de personnage"
+      },
+      {
+        "code": "fichiers.emotes",
+        "libelle": "Voir les fichiers : Emotes"
+      },
+      {
+        "code": "fichiers.ecrire",
+        "libelle": "Modifier les fichiers de ses dossiers"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "HELPER",
+    "nom": "Helper",
+    "famille": "moderation",
+    "description": [
+      "Traite tous les tickets.",
+      "Consulte les fiches des joueurs, sans leur IP, et lit le casier.",
+      "Écrit dans le wiki et les idées, voit les statistiques de base."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "joueurs.voir",
+        "libelle": "Voir la liste et les fiches des joueurs"
+      },
+      {
+        "code": "tickets.traiter",
+        "libelle": "Traiter tous les tickets"
+      },
+      {
+        "code": "tickets.bug",
+        "libelle": "Traiter les tickets « Bug »"
+      },
+      {
+        "code": "sanctions.voir",
+        "libelle": "Lire le casier d’un joueur"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "GAME_DESIGNER",
+    "nom": "Game designer",
+    "famille": "technique",
+    "description": [
+      "Traite les tickets « Bug ».",
+      "Voit les statistiques détaillées.",
+      "Écrit dans le wiki et les idées."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "pilotage.analyses",
+        "libelle": "Voir les statistiques détaillées"
+      },
+      {
+        "code": "tickets.bug",
+        "libelle": "Traiter les tickets « Bug »"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "ANIMATEUR",
+    "nom": "Animateur",
+    "famille": "animation",
+    "description": [
+      "Consulte les fiches des joueurs, sans leur IP, leurs tickets ni leur candidature.",
+      "Lit le casier.",
+      "Écrit dans le wiki et les idées, voit les statistiques de base."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "joueurs.voir",
+        "libelle": "Voir la liste et les fiches des joueurs"
+      },
+      {
+        "code": "sanctions.voir",
+        "libelle": "Lire le casier d’un joueur"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "COMMUNITY_MANAGER",
+    "nom": "Community manager",
+    "famille": "animation",
+    "description": [
+      "Publie des annonces Discord dans tous les salons.",
+      "Voit les statistiques détaillées.",
+      "Écrit dans le wiki et les idées."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "pilotage.analyses",
+        "libelle": "Voir les statistiques détaillées"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "discord.publier",
+        "libelle": "Publier des annonces Discord dans tous les salons"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "SCENARISTE",
+    "nom": "Scénariste",
+    "famille": "animation",
+    "description": [
+      "Écrit dans le wiki et les idées, et peut supprimer un article.",
+      "Voit les statistiques de base."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "wiki.supprimer",
+        "libelle": "Supprimer un article du wiki"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "GRAPHISTE",
+    "nom": "Graphiste",
+    "famille": "creation",
+    "description": [
+      "Modifie les textures et modèles Nexo et les ressources du créateur de personnage.",
+      "Lit les objets et les glyphes Nexo, sans pouvoir les modifier.",
+      "Écrit dans le wiki et les idées.",
+      "Voit les statistiques de base."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "fichiers.nexo",
+        "libelle": "Voir les fichiers : Nexo"
+      },
+      {
+        "code": "fichiers.creator",
+        "libelle": "Voir les fichiers : Création de personnage"
+      },
+      {
+        "code": "fichiers.ecrire",
+        "libelle": "Modifier les fichiers de ses dossiers"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "BUILDER",
+    "nom": "Builder",
+    "famille": "creation",
+    "description": [
+      "Ouvre la console du serveur build et y envoie les commandes de construction.",
+      "Publie des annonces dans build-updates, sans mention générale.",
+      "Lit les textures, objets, glyphes et recettes Nexo, sans pouvoir les modifier.",
+      "Écrit dans le wiki et les idées, voit les statistiques de base."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "console.voir",
+        "libelle": "Lire la console du serveur"
+      },
+      {
+        "code": "console.executer",
+        "libelle": "Envoyer des commandes à la console"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "discord.build",
+        "libelle": "Publier des annonces dans build-updates"
+      },
+      {
+        "code": "fichiers.nexo",
+        "libelle": "Voir les fichiers : Nexo"
+      }
+    ],
+    "membres": 0
+  },
+  {
+    "code": "TESTEUR",
+    "nom": "Testeur",
+    "famille": "essai",
+    "description": [
+      "Traite les tickets « Bug ».",
+      "Écrit dans le wiki et les idées.",
+      "Voit les statistiques de base."
+    ],
+    "capacites": [
+      {
+        "code": "panel.acceder",
+        "libelle": "Se connecter au panel"
+      },
+      {
+        "code": "pilotage.voir",
+        "libelle": "Voir les statistiques de base"
+      },
+      {
+        "code": "tickets.bug",
+        "libelle": "Traiter les tickets « Bug »"
+      },
+      {
+        "code": "wiki.editer",
+        "libelle": "Lire et écrire dans le wiki et les idées"
+      }
+    ],
+    "membres": 0
+  }
+]

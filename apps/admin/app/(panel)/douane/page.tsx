@@ -1,21 +1,19 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Garde } from '@/components/Garde';
 import { MCAvatar } from '@/components/MCAvatar';
-import { SectionTabs } from '@/components/shell/SectionTabs';
-import { BadgeStatut } from '@/components/ui/Badge';
+import { useAdresse } from '@/components/listes/adresse';
+import { Badge, BadgeStatut } from '@/components/ui/Badge';
 import { Button, ButtonLink, Mot } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { DataTable, type Colonne, type GroupeLignes } from '@/components/ui/DataTable';
 import { Drawer } from '@/components/ui/Dialog';
 import { Field, Input } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { Callout, EmptyState, ErrorState, messageErreur } from '@/components/ui/States';
+import { EmptyState, ErrorState, messageErreur } from '@/components/ui/States';
 import { Chip, Segmented } from '@/components/ui/Tabs';
 import { api } from '@/lib/api';
 import { heureCourte, jourLong, nomCompte, partiesParis } from '@/lib/candidature';
@@ -34,15 +32,20 @@ import { STATUT_SEANCE_DOUANE } from '@/lib/statuts';
 import type { ExaminateurPropose, SeanceStaff, SeanceStaffDetail } from '@/lib/types';
 
 /**
- * Candidatures › Séances de douane (PANEL_V2 §4.3, §6.5) : la séance du jour
- * en tête, dans une carte (pas répétée dans le tableau), puis la liste par
- * semaine. « Planifier une séance » ouvre un tiroir prérempli avec les heures
- * et les examinateurs de la dernière séance ; la capacité suit le repère
- * examinateurs × heures × 4. Un verbe par sens : planifier (créer), voir
- * (ouvrir la fiche).
+ * Joueurs › Douane : la séance du jour en tête, dans une carte (pas répétée
+ * dans « À venir »), puis la liste par semaine. « Planifier une séance » ouvre un tiroir prérempli avec les heures
+ * et les examinateurs de la dernière séance ; la capacité suit la valeur
+ * conseillée, examinateurs × heures × 4.
  */
 
 type Onglet = 'A_VENIR' | 'TERMINEE' | 'ANNULEE' | 'TOUTES';
+
+const ONGLETS: Array<{ valeur: Onglet; label: string }> = [
+  { valeur: 'A_VENIR', label: 'À venir' },
+  { valeur: 'TERMINEE', label: 'Closes' },
+  { valeur: 'ANNULEE', label: 'Annulées' },
+  { valeur: 'TOUTES', label: 'Toutes' },
+];
 
 /** Historique chargé pour les onglets autres que « À venir ». */
 const HISTORIQUE_JOURS = 90;
@@ -57,11 +60,11 @@ export default function SeancesDouanePage() {
 
 function Seances() {
   const router = useRouter();
-  const params = useSearchParams();
+  const { lire, ecrire } = useAdresse();
   const { moi } = useDroits();
-  const [onglet, setOnglet] = useState<Onglet>('A_VENIR');
+  const onglet = ONGLETS.find((o) => o.valeur === lire('onglet'))?.valeur ?? 'A_VENIR';
   const [planifier, setPlanifier] = useState(false);
-  const demandePlanifier = params.get('planifier') === '1';
+  const demandePlanifier = lire('planifier') === '1';
 
   // `?planifier=1` (action « Planifier une séance » de Ctrl K) ouvre le
   // tiroir, au montage comme quand on est déjà sur la page.
@@ -157,24 +160,12 @@ function Seances() {
           <BadgeStatut statut={STATUT_SEANCE_DOUANE[s.statut]} />
         ),
     },
-    {
-      cle: 'voir',
-      titre: <span className="sr-only">Action</span>,
-      align: 'droite',
-      serre: true,
-      rendu: (s) => (
-        <Link href={`/douane/${s.id}`} className="mot">
-          Voir
-        </Link>
-      ),
-    },
   ];
 
   return (
     <div className="page">
       <PageHeader
-        fil={[{ label: 'Candidatures', href: '/whitelist' }]}
-        titre="Candidatures"
+        titre="Douane"
         sousTitre={
           data ? (
             <>
@@ -191,25 +182,17 @@ function Seances() {
           </Button>
         }
       />
-      <SectionTabs section="candidatures" />
-
-      {error && !data && <ErrorState erreur={error} onReessayer={() => void refetch()} />}
 
       {duJour.map((s) => (
         <CarteDuJour key={s.id} s={s} moiId={moi?.id} enCours={maintenant >= Date.parse(s.startAt) && maintenant <= Date.parse(s.endAt)} />
       ))}
 
-      <div className="mb-3 mt-2 flex flex-wrap items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <Segmented<Onglet>
           label="Séances affichées"
           valeur={onglet}
-          onChange={setOnglet}
-          options={[
-            { valeur: 'A_VENIR', label: 'À venir' },
-            { valeur: 'TERMINEE', label: 'Closes' },
-            { valeur: 'ANNULEE', label: 'Annulées' },
-            { valeur: 'TOUTES', label: 'Toutes' },
-          ]}
+          onChange={(v) => ecrire({ onglet: v === 'A_VENIR' ? null : v })}
+          options={ONGLETS}
         />
         {onglet !== 'A_VENIR' && <span className="help">{HISTORIQUE_JOURS} derniers jours</span>}
       </div>
@@ -220,13 +203,20 @@ function Seances() {
         groupes={groupes}
         cle={(s) => s.id}
         chargement={isLoading}
+        erreur={error as Error | null}
+        onReessayer={() => void refetch()}
         onOuvrir={(s) => router.push(`/douane/${s.id}`)}
         estAttenue={(s) => s.statut === 'TERMINEE' || s.statut === 'ANNULEE'}
         vide={
           <EmptyState
             icone="landmark"
-            titre={onglet === 'A_VENIR' ? 'Aucune autre séance à venir.' : 'Aucune séance dans cet onglet.'}
-            aide={onglet === 'A_VENIR' ? 'Planifie la prochaine : le tiroir reprend les heures et les examinateurs de la dernière.' : undefined}
+            titre={
+              onglet !== 'A_VENIR'
+                ? 'Aucune séance dans cet onglet.'
+                : duJour.length > 0
+                  ? 'Aucune autre séance à venir.'
+                  : 'Aucune séance à venir.'
+            }
           />
         }
       />
@@ -235,7 +225,7 @@ function Seances() {
         ouvert={planifier}
         onFermer={() => {
           setPlanifier(false);
-          if (params.get('planifier')) router.replace('/douane');
+          if (demandePlanifier) ecrire({ planifier: null });
         }}
         derniere={[...toutes].filter((s) => s.statut !== 'ANNULEE').sort((a, b) => b.startAt.localeCompare(a.startAt))[0] ?? null}
         historiquePret={!isLoading}
@@ -251,7 +241,9 @@ function Remplissage({ s }: { s: SeanceStaff }) {
       <span className="fb" aria-hidden>
         <i style={{ width: `${ratio * 100}%` }} />
       </span>
-      {s.placesPrises} / {s.capacite}
+      <span className="whitespace-nowrap">
+        {s.placesPrises} / {s.capacite}
+      </span>
     </span>
   );
 }
@@ -269,42 +261,56 @@ function Visages({ comptes }: { comptes: Array<{ id: string; minecraftUsername: 
   );
 }
 
+/** Séance du jour : heure et état en tête, la fiche à un clic. */
 function CarteDuJour({ s, moiId, enCours }: { s: SeanceStaff; moiId?: string; enCours: boolean }) {
   const examinateur = !!moiId && s.examinateurs.some((e) => e.id === moiId);
   return (
-    <Card corps={false} className="mb-4 border-border-strong">
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 px-5 py-4">
-        <div className="min-w-0 flex-1">
-          <div className="eyebrow">{enCours ? 'En cours' : 'Aujourd’hui'}</div>
-          <div className="mt-1 text-[18px] font-semibold text-fg first-letter:uppercase">
-            {jourLong(s.startAt)} · {heureCourte(s.startAt)} – {heureCourte(s.endAt)}
+    <section className="card mb-6" aria-label="Séance du jour">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-5 py-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 className="text-[18px] font-semibold text-fg">
+              {heureCourte(s.startAt)} – {heureCourte(s.endAt)}
+            </h2>
+            <Badge ton={enCours ? 'succes' : 'neutre'} teinte>
+              {enCours ? 'En cours' : 'Aujourd’hui'}
+            </Badge>
           </div>
-          <div className="text-[12px] text-fg-3">
-            {s.vagues.length > 1
-              ? `${s.vagues.length} vagues : ${s.vagues.map((v) => heureCourte(v)).join(', ')}`
-              : `Convocation unique à ${heureCourte(s.startAt)}`}
-          </div>
+          <p className="mt-0.5 text-[13px] text-fg-3 first-letter:uppercase">{jourLong(s.startAt)}</p>
         </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-[12px] text-fg-3">Inscrits</span>
-          <Remplissage s={s} />
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-[12px] text-fg-3">Examinateurs</span>
-          <span className="inline-flex items-center gap-2 text-[13px] text-fg-2">
-            {s.examinateurs.length > 0 && <Visages comptes={s.examinateurs} />}
-            {s.examinateurs.length === 0
-              ? 'aucun'
-              : `${s.examinateurs.length}${examinateur ? ', dont toi' : ''}`}
-          </span>
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-[12px] text-fg-3">État</span>
-          <BadgeStatut statut={STATUT_SEANCE_DOUANE[s.statut]} />
-        </div>
-        <ButtonLink href={`/douane/${s.id}`}>Voir la séance</ButtonLink>
+        <ButtonLink href={`/douane/${s.id}`} icone="landmark" className="max-sm:w-full">
+          Voir la séance
+        </ButtonLink>
       </div>
-    </Card>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line px-5 py-4 lg:grid-cols-4">
+        <Info label="Inscrits">
+          <Remplissage s={s} />
+        </Info>
+        <Info label={s.vagues.length > 1 ? 'Vagues' : 'Convocation'}>
+          <span className="tabular">
+            {s.vagues.length > 1 ? s.vagues.map((v) => heureCourte(v)).join(' · ') : heureCourte(s.startAt)}
+          </span>
+        </Info>
+        <Info label="Examinateurs">
+          <span className="inline-flex items-center gap-2">
+            {s.examinateurs.length > 0 && <Visages comptes={s.examinateurs} />}
+            {s.examinateurs.length === 0 ? 'aucun' : `${s.examinateurs.length}${examinateur ? ', dont toi' : ''}`}
+          </span>
+        </Info>
+        <Info label="État">
+          <BadgeStatut statut={STATUT_SEANCE_DOUANE[s.statut]} />
+        </Info>
+      </dl>
+    </section>
+  );
+}
+
+function Info({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[13px] text-fg-3">{label}</dt>
+      <dd className="mt-1 text-[14px] text-fg">{children}</dd>
+    </div>
   );
 }
 
@@ -385,7 +391,7 @@ function PlanifierSeance({
   const vagues = horaire ? vaguesConvocation(horaire.startAt, horaire.endAt) : [];
   const repere = horaire ? capaciteConseillee(horaire.startAt, horaire.endAt, choisis.length) : null;
 
-  // Tant que la capacité n'est pas saisie à la main, elle suit le repère.
+  // Tant que la capacité n'est pas saisie à la main, elle suit la valeur conseillée.
   useEffect(() => {
     if (!capaciteManuelle && repere !== null) {
       setCapacite(Math.min(CAPACITE_BORNES.max, Math.max(CAPACITE_BORNES.min, repere)));
@@ -494,9 +500,7 @@ function PlanifierSeance({
               ))}
             </div>
           )}
-          <span className="help">
-            En jeu, l’examinateur doit aussi avoir son grade staff et la permission d’examinateur, avec ce compte Minecraft.
-          </span>
+          <span className="help">En jeu, il leur faut aussi le grade staff et la permission d’examinateur.</span>
         </div>
 
         <Field
@@ -508,8 +512,10 @@ function PlanifierSeance({
                 {Math.round((dureeMin / 60) * 10) / 10} h × 4 = {repere}
                 {capaciteManuelle && capacite !== repere && (
                   <>
-                    {' · '}
-                    <Mot onClick={() => setCapaciteManuelle(false)}>Reprendre {repere}</Mot>
+                    {' '}
+                    <Mot className="ml-1" onClick={() => setCapaciteManuelle(false)}>
+                      Reprendre {repere}
+                    </Mot>
                   </>
                 )}
               </>
@@ -550,9 +556,7 @@ function PlanifierSeance({
 
         {erreur && <p className="error-text">{erreur}</p>}
 
-        <Callout>
-          La séance apparaît dans le launcher dès qu’elle est planifiée : les candidats dont l’écrit est validé y réservent leur place.
-        </Callout>
+        <p className="help">Réservable depuis le launcher dès qu’elle est planifiée.</p>
       </form>
     </Drawer>
   );

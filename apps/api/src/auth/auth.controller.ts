@@ -10,8 +10,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { DevLoginDto, LoginDto, RefreshDto } from './dto/login.dto';
-import { JwtAuthGuard } from './jwt-auth.guard';
+import { DevLoginDto, LoginDto, LogoutDto, RefreshDto } from './dto/login.dto';
+import { JwtAuthGuard, JwtOuProlongationGuard } from './jwt-auth.guard';
 import { CurrentUser } from './current-user.decorator';
 import type { RequestUser } from './current-user.decorator';
 import { capacitesDe } from './capacites';
@@ -56,9 +56,13 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @UseGuards(JwtAuthGuard)
-  async logout(@CurrentUser() user: RequestUser) {
-    await this.auth.logout(user.sub);
+  @UseGuards(JwtOuProlongationGuard)
+  async logout(
+    @Body() dto: LogoutDto,
+    @CurrentUser() user: RequestUser | undefined,
+  ) {
+    if (dto.refreshToken) await this.auth.fermerSession(dto.refreshToken);
+    else if (user) await this.auth.logout(user.sub);
   }
 
   /**

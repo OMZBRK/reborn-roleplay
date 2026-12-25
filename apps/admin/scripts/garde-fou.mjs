@@ -12,8 +12,7 @@
  * et, dans app/ comme dans components/, les fenêtres natives
  * `window.confirm` / `window.prompt` (remplacées par useConfirm).
  *
- * Les pages pas encore passées au kit sont en exception ; la liste rétrécit à
- * chaque lot (PANEL_V2 §12). Aucune dépendance : Node seul.
+ * Aucune page n'est en exception. Aucune dépendance : Node seul.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -22,34 +21,22 @@ import { fileURLToPath } from 'node:url';
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Pages pas encore migrées (lot L6 : Fichiers, Annonces, Techniques, Wiki). */
-const EXCEPTIONS_COULEURS = new Set([
-  'app/(panel)/abilities/page.tsx',
-  'app/(panel)/discord/page.tsx',
-  'app/(panel)/files/page.tsx',
-  'app/(panel)/wiki/page.tsx',
-  'app/(panel)/wiki/ideas/page.tsx',
-]);
-
 const REGLES = [
   {
     nom: 'couleur arbitraire [var(--color-…)] : utiliser une classe du kit',
     motif: /\[var\(--color[\w-]*\)\]/g,
     dossiers: ['app'],
-    exceptions: EXCEPTIONS_COULEURS,
   },
   {
     nom: 'couleur #hex écrite en dur : utiliser un token du kit',
     // #rgb, #rrggbb, #rrggbbaa après un guillemet, un espace, « : » ou « ( ».
     motif: /(?<=["'`\s:(])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])/g,
     dossiers: ['app'],
-    exceptions: EXCEPTIONS_COULEURS,
   },
   {
     nom: 'fenêtre native du navigateur : utiliser useConfirm (components/ui/Dialog)',
     motif: /\bwindow\.(?:confirm|prompt)\s*\(/g,
     dossiers: ['app', 'components'],
-    exceptions: new Set(),
   },
 ];
 
@@ -73,7 +60,6 @@ const fautes = [];
 for (const regle of REGLES) {
   for (const dossier of regle.dossiers) {
     for (const f of fichiers(dossier)) {
-      if (regle.exceptions.has(f)) continue;
       const lignes = readFileSync(join(RACINE, f), 'utf8').split(/\r?\n/);
       lignes.forEach((ligne, i) => {
         for (const m of ligne.matchAll(regle.motif)) {
@@ -87,9 +73,6 @@ for (const regle of REGLES) {
 if (fautes.length > 0) {
   console.error(`Garde-fou du panel : ${fautes.length} écart(s) au kit (PANEL_V2 §5.6)\n`);
   for (const f of fautes) console.error(`  ${f}`);
-  console.error(
-    '\nCorrige-les, ou, pour une page pas encore migrée, ajoute-la aux exceptions de scripts/garde-fou.mjs.',
-  );
   process.exit(1);
 }
 console.log('Garde-fou du panel : aucun écart au kit.');

@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
-import { AbilitiesModule } from './abilities/abilities.module';
 import { AdminModule } from './admin/admin.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
+import { ConsoleModule } from './console/console.module';
 import { DiscordAuthModule } from './discord/discord.module';
 import { DouaneModule } from './douane/douane.module';
 import { FilesModule } from './files/files.module';
@@ -40,10 +40,10 @@ import { WikiModule } from './wiki/wiki.module';
     }),
     ScheduleModule.forRoot(),
     PrismaModule,
-    AbilitiesModule,
     AdminModule,
     AuditModule,
     AuthModule,
+    ConsoleModule,
     DiscordAuthModule,
     DouaneModule,
     FilesModule,

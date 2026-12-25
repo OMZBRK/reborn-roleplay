@@ -3,18 +3,21 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
+  Ip,
   Post,
   UseGuards,
 } from '@nestjs/common';
 import { IsString, MaxLength, MinLength } from 'class-validator';
+import { randomBytes } from 'node:crypto';
 import { CurrentUser } from './current-user.decorator';
 import type { RequestUser } from './current-user.decorator';
+import { exigerConnexionRecente } from './double-auth';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { TwoFactorService } from './twofa.service';
 import { AuthService } from './auth.service';
-import { Role } from '@prisma/client';
 
 class ConfirmDto {
   @IsString()
@@ -38,8 +41,9 @@ class VerifyChallengeDto {
 /**
  * Endpoints 2FA TOTP staff.
  *
- *   POST /auth/2fa/enroll     (JWT) → genere secret + QR
- *   POST /auth/2fa/confirm    (JWT) → confirme avec code → active
+ *   POST /auth/2fa/enroll     (JWT, connexion au panel de moins de 10 min)
+ *                                   → genere secret + QR
+ *   POST /auth/2fa/confirm    (JWT, meme session) → confirme avec code → active
  *   POST /auth/2fa/disable    (JWT) → desactive (requiert code)
  *   GET  /auth/2fa/status     (JWT) → {enabled}
  *
@@ -69,14 +73,15 @@ export class TwoFactorController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   enroll(@CurrentUser() user: RequestUser) {
-    return this.twofa.enroll(user.sub);
+    exigerConnexionRecente(user);
+    return this.twofa.enroll(user.sub, user.famille);
   }
 
   @Post('confirm')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   async confirm(@CurrentUser() user: RequestUser, @Body() dto: ConfirmDto) {
-    await this.twofa.confirm(user.sub, dto.code);
+    await this.twofa.confirm(user.sub, dto.code, user.famille);
   }
 
   @Post('disable')
@@ -88,59 +93,88 @@ export class TwoFactorController {
 
   /**
    * Endpoint public — echange un challenge + un code TOTP contre une
-   * paire {access, refresh}. Le challenge a une TTL 5 min.
+   * paire {access, refresh}. Le challenge a une TTL 5 min et juge cinq codes
+   * au plus. Seule route qui marque la session « double authentification ».
    */
   @Post('verify')
   @HttpCode(HttpStatus.OK)
-  async verifyChallenge(@Body() dto: VerifyChallengeDto) {
-    const userId = TwoFactorChallengeStore.consume(dto.challenge);
-    if (!userId) {
-      throw new BadRequestException('Challenge invalide ou expire.');
+  async verifyChallenge(
+    @Body() dto: VerifyChallengeDto,
+    @Headers('user-agent') userAgent?: string,
+    @Ip() ip?: string,
+  ) {
+    const essai = TwoFactorChallengeStore.essayer(dto.challenge);
+    if (!essai) {
+      throw new BadRequestException(
+        'Connexion expirée : reconnecte-toi avec Discord.',
+      );
     }
-    const ok = await this.twofa.verifyForLogin(userId, dto.code);
-    if (!ok) {
-      // On re-stocke le challenge pour permettre une 2e tentative —
-      // sinon une erreur de frappe forcerait a refaire le login Discord
-      // complet. TTL = celui d'origine.
-      TwoFactorChallengeStore.create(userId, dto.challenge);
-      throw new BadRequestException('Code invalide.');
+    try {
+      await this.twofa.verifyForLogin(essai.userId, dto.code);
+    } catch (err) {
+      if (essai.dernier && err instanceof BadRequestException) {
+        throw new BadRequestException(
+          'Trop de codes faux : reconnecte-toi avec Discord.',
+        );
+      }
+      throw err;
     }
-    // Le challenge est consume, on emet les tokens (requireMinRole=HELPER
-    // refait le check role au cas ou le role aurait change pendant le
-    // delai du challenge).
-    return this.auth.issueTokensForUserId(userId, {}, {
-      requireMinRole: Role.HELPER,
-    });
+    TwoFactorChallengeStore.clore(dto.challenge);
+    // L'accès au panel est revérifié ici, au cas ou le role aurait change
+    // pendant le delai du challenge.
+    return this.auth.issueTokensForUserId(
+      essai.userId,
+      { userAgent, ip },
+      { doubleAuth: true },
+    );
   }
 }
 
+/** Codes jugés au plus pour un même défi. */
+export const ESSAIS_PAR_DEFI = 5;
+
 /**
  * Store en RAM des challenges 2FA en attente. Cle = challenge id
- * (random hex), valeur = {userId, expiresAt}. TTL 5 min.
+ * (random hex). TTL 5 min depuis la creation, jamais prolongee.
  */
 export class TwoFactorChallengeStore {
   private static readonly TTL_MS = 5 * 60_000;
   private static store = new Map<
     string,
-    { userId: string; expiresAt: number }
+    { userId: string; expiresAt: number; essais: number }
   >();
 
-  static create(userId: string, challengeId?: string): string {
+  static create(userId: string): string {
     this.gc();
-    const id =
-      challengeId ??
-      require('node:crypto').randomBytes(24).toString('hex');
-    this.store.set(id, { userId, expiresAt: Date.now() + this.TTL_MS });
+    const id = randomBytes(24).toString('hex');
+    this.store.set(id, {
+      userId,
+      expiresAt: Date.now() + this.TTL_MS,
+      essais: 0,
+    });
     return id;
   }
 
-  /** Retourne le userId associe et supprime le challenge. */
-  static consume(challengeId: string): string | null {
+  /**
+   * Compte un essai avant que le code soit jugé (deux requêtes simultanées
+   * comptent donc deux fois). `dernier` : le défi vient d'être effacé. Null :
+   * défi inconnu, échu ou épuisé.
+   */
+  static essayer(
+    challengeId: string,
+  ): { userId: string; dernier: boolean } | null {
     this.gc();
-    const found = this.store.get(challengeId);
-    if (!found) return null;
+    const defi = this.store.get(challengeId);
+    if (!defi) return null;
+    defi.essais += 1;
+    const dernier = defi.essais >= ESSAIS_PAR_DEFI;
+    if (dernier) this.store.delete(challengeId);
+    return { userId: defi.userId, dernier };
+  }
+
+  /** Code bon : le défi a servi. */
+  static clore(challengeId: string): void {
     this.store.delete(challengeId);
-    return found.userId;
   }
 
   private static gc() {

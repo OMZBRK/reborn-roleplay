@@ -4,10 +4,9 @@ import { QueryProvider } from './providers';
 import './globals.css';
 
 /**
- * Polices auto-hébergées, copiées du launcher (PANEL_V2 §5.3) : Inter
- * Variable pour tout le texte, Bebas Neue pour le titre de page et les
- * chiffres clés. next/font les embarque dans le build (.next/static), sans
- * dépendre du dossier public absent de l'image Docker.
+ * Inter Variable pour tout le texte (PANEL_V3 §4), copiée du launcher.
+ * next/font l'embarque dans le build (.next/static) : rien ne part vers un
+ * serveur de polices.
  */
 const inter = localFont({
   src: './fonts/inter-variable.woff2',
@@ -16,17 +15,15 @@ const inter = localFont({
   display: 'swap',
 });
 
-const bebas = localFont({
-  src: './fonts/bebas-neue.ttf',
-  variable: '--font-bebas',
-  weight: '400',
-  display: 'swap',
-});
-
 export const metadata: Metadata = {
   title: 'Panel staff · Reborn',
   description: 'Outils du staff de Reborn : candidatures, tickets, joueurs, contenu.',
+  // Outil interne : jamais dans un moteur de recherche.
+  robots: { index: false, follow: false },
 };
+
+/** Rendu à chaque requête : le nonce de la politique de sécurité change (middleware.ts). */
+export const dynamic = 'force-dynamic';
 
 export default function RootLayout({
   children,
@@ -34,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="fr" className={`${inter.variable} ${bebas.variable}`}>
+    <html lang="fr" className={inter.variable}>
       <body>
         <QueryProvider>{children}</QueryProvider>
       </body>

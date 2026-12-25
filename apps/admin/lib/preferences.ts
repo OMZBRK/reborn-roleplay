@@ -11,7 +11,7 @@ import { useCallback, useSyncExternalStore } from 'react';
  */
 
 export interface Preferences {
-  /** Lignes de tableau de 36 px (compacte) ou 44 px (confortable). */
+  /** Lignes de tableau de 40 px (compacte) ou 48 px (confortable). */
   densite: 'compacte' | 'confortable';
   /** Ouvrir le dossier suivant du même onglet après une décision. */
   enchainer: boolean;

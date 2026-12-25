@@ -20,6 +20,7 @@ function monter(
     user?: Record<string, unknown> | null;
     ticket?: { category: TicketCategory } | null;
     anomalies?: Array<Record<string, unknown>>;
+    journal?: Array<Record<string, unknown>>;
   } = {},
 ) {
   const ordre: string[] = [];
@@ -40,6 +41,10 @@ function monter(
         ordre.push('lecture');
         return Promise.resolve(opts.user ?? null);
       }),
+    },
+    auditLog: {
+      count: jest.fn(() => Promise.resolve(opts.journal?.length ?? 0)),
+      findMany: jest.fn(() => Promise.resolve(opts.journal ?? [])),
     },
     loginAnomaly: {
       findMany: jest.fn(() => Promise.resolve(opts.anomalies ?? [])),
@@ -144,10 +149,95 @@ describe('AdminService — Pilotage selon le grade', () => {
   );
 });
 
+describe('AdminService — fiche joueur de l’animateur', () => {
+  const FICHE = {
+    ...JOUEUR,
+    oralPassedAt: new Date('2026-10-10T10:00:00Z'),
+    whitelistApp: { status: AppStatus.APPROVED, submittedAt: new Date() },
+    tickets: [
+      {
+        id: 't1',
+        subject: 'Remboursement',
+        category: TicketCategory.PURCHASE_ISSUE,
+        status: 'OPEN',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        messages: [{ content: 'message privé du joueur' }],
+      },
+    ],
+  };
+
+  it('ni candidature, ni oral, ni tickets, ni IP', async () => {
+    const { service } = monter({ user: FICHE });
+    const fiche = await service.getPlayer('j1', Role.ANIMATEUR);
+    expect(fiche).toMatchObject({
+      minecraftUsername: 'Kazuki',
+      whitelist: null,
+      oralPassedAt: null,
+      oralARepasser: null,
+      peutExigerOral: false,
+      tickets: [],
+      lastKnownIp: null,
+    });
+    expect(JSON.stringify(fiche)).not.toContain('message privé');
+  });
+
+  it.each([Role.HELPER, Role.RESPONSABLE])(
+    '%s garde candidature et tickets',
+    async (role) => {
+      const { service } = monter({ user: FICHE });
+      const fiche = await service.getPlayer('j1', role);
+      expect(fiche.whitelist?.status).toBe(AppStatus.APPROVED);
+      expect(fiche.tickets).toHaveLength(1);
+      expect(fiche.oralPassedAt).not.toBeNull();
+    },
+  );
+});
+
+describe('AdminService — « À traiter » selon le grade', () => {
+  it.each([
+    [Role.BUILDER, 0, 0],
+    [Role.ANIMATEUR, 0, 0],
+    [Role.TESTEUR, 0, 1],
+    [Role.GAME_DESIGNER, 0, 1],
+    [Role.MODELISATEUR, 1, 1],
+    [Role.HELPER, 1, 1],
+    [Role.RESPONSABLE, 1, 1],
+  ])('%s', async (role, candidatures, tickets) => {
+    const { service, prisma } = monter();
+    await service.myInbox('s1', role);
+    expect(prisma.whitelistApplication.findMany).toHaveBeenCalledTimes(
+      candidatures,
+    );
+    expect(prisma.ticket.findMany).toHaveBeenCalledTimes(tickets);
+  });
+});
+
+describe('AdminService — IP dans le journal', () => {
+  const LIGNE = {
+    id: 'l1',
+    action: 'player.role',
+    actor: { id: 'a1', minecraftUsername: 'Ayame', discordUsername: null },
+    targetUser: null,
+    targetEntity: null,
+    metadata: null,
+    source: 'panel',
+    ipAddress: 'ip-fictive-journal',
+    createdAt: new Date(),
+  };
+
+  it('ne sort pas de l’API : aucune page ne la montre', async () => {
+    const { service } = monter({ journal: [LIGNE] });
+    const { items } = await service.listAudit({});
+    expect(items[0].actor.username).toBe('Ayame');
+    expect(JSON.stringify(items)).not.toContain('ip-fictive-journal');
+  });
+});
+
 describe('AdminService — IP du joueur', () => {
   it('la fiche ne renvoie plus l’IP, seulement qu’elle est connue', async () => {
     const { service, audit } = monter({ user: JOUEUR });
-    const fiche = await service.getPlayer('j1');
+    const fiche = await service.getPlayer('j1', Role.MODERATOR);
     expect(fiche.lastKnownIp).toBeNull();
     expect(fiche.ipConnue).toBe(true);
     expect(JSON.stringify(fiche)).not.toContain('ip-fictive-de-test');
@@ -156,7 +246,7 @@ describe('AdminService — IP du joueur', () => {
 
   it('la fiche ne renvoie pas non plus le pays de connexion (joueurs.ip)', async () => {
     const { service, audit } = monter({ user: JOUEUR });
-    const fiche = await service.getPlayer('j1');
+    const fiche = await service.getPlayer('j1', Role.MODERATOR);
     expect(fiche.lastKnownCountry).toBeNull();
     expect(JSON.stringify(fiche)).not.toContain('"FR"');
     expect(audit.log).not.toHaveBeenCalled();
@@ -165,7 +255,7 @@ describe('AdminService — IP du joueur', () => {
   it('la lecture à la demande est journalisée avant de répondre', async () => {
     const { service, audit, ordre } = monter({ user: JOUEUR });
     const r = await service.revelerIp('j1', 'admin1');
-    expect(r).toEqual({ ip: 'ip-fictive-de-test', pays: 'FR' });
+    expect(r).toEqual({ ip: 'ip-fictive-de-test', pays: 'France' });
     expect(audit.log).toHaveBeenCalledWith(
       expect.objectContaining({
         actorId: 'admin1',
@@ -474,7 +564,7 @@ describe('AdminService — oral à repasser (01/11) dans les fiches joueur et ca
     const fiche = await monterFiche(
       { role: Role.PLAYER, ...exigence('staff1') },
       dossier(AppStatus.PENDING, AppStatus.PENDING),
-    ).getPlayer('j1');
+    ).getPlayer('j1', Role.MODERATOR);
     expect(fiche).toMatchObject({
       oralPassedAt: null,
       oralARepasser: {
@@ -490,7 +580,7 @@ describe('AdminService — oral à repasser (01/11) dans les fiches joueur et ca
     const whiteliste = await monterFiche(
       { role: Role.WHITELISTED, oralPassedAt: ORAL_LE },
       dossier(AppStatus.APPROVED, AppStatus.APPROVED),
-    ).getPlayer('j1');
+    ).getPlayer('j1', Role.MODERATOR);
     expect(whiteliste).toMatchObject({
       oralPassedAt: ORAL_LE.toISOString(),
       oralARepasser: null,
@@ -508,7 +598,7 @@ describe('AdminService — oral à repasser (01/11) dans les fiches joueur et ca
         dossier(AppStatus.REJECTED, AppStatus.PENDING),
       ],
     ] as const) {
-      const f = await monterFiche(compte, app).getPlayer('j1');
+      const f = await monterFiche(compte, app).getPlayer('j1', Role.MODERATOR);
       expect(f.peutExigerOral).toBe(false);
     }
   });
@@ -517,7 +607,7 @@ describe('AdminService — oral à repasser (01/11) dans les fiches joueur et ca
     const fiche = await monterFiche(
       { role: Role.PLAYER, ...exigence('ancien-staff') },
       dossier(AppStatus.PENDING, AppStatus.PENDING),
-    ).getPlayer('j1');
+    ).getPlayer('j1', Role.MODERATOR);
     expect(fiche.oralARepasser?.demandePar).toEqual({
       id: 'ancien-staff',
       minecraftUsername: null,

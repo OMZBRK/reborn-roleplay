@@ -11,11 +11,11 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { OralVia, Role } from '@prisma/client';
+import { OralVia } from '@prisma/client';
+import { ExigeCapacite } from '../auth/capacite.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { MinRole } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import {
   AnnulerReservationDto,
@@ -33,8 +33,8 @@ import { DouaneService } from './douane.service';
 /**
  * Panel staff : séances de douane, réservations, présence, clôture
  * (CANDIDATURE_ET_DOUANE.md §3.3, §3.8) et carte « Oral » hors jeu (§3.11,
- * Q9). Même garde que `AdminController` : JWT du panel, rôle
- * WHITELIST_REVIEWER au minimum.
+ * Q9). Même garde que `AdminController` : JWT du panel et capacité
+ * `douane.organiser`.
  *
  * Préfixe `admin` partagé avec `AdminController` : les routes d'ici sont
  * sous `admin/douane/*`, plus `admin/whitelist/:id/oral` (à côté de
@@ -42,7 +42,7 @@ import { DouaneService } from './douane.service';
  */
 @Controller('admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@MinRole(Role.WHITELIST_REVIEWER)
+@ExigeCapacite('douane.organiser')
 export class DouaneAdminController {
   constructor(
     private readonly douane: DouaneService,

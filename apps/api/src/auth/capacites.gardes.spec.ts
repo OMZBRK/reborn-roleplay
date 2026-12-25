@@ -1,11 +1,13 @@
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';
-import { AbilitiesController } from '../abilities/abilities.controller';
 import { AdminController } from '../admin/admin.controller';
 import { FilesController } from '../files/files.controller';
 import { WikiController } from '../wiki/wiki.controller';
+import { DouaneAdminController } from '../douane/douane-admin.controller';
+import { StaffMessagesController } from '../staff-messages/staff-messages.controller';
 import { CAPACITES_KEY } from './capacite.decorator';
+import { ORDRE_GRADES } from './capacites';
 import { RolesGuard } from './roles.guard';
 
 // Les gardes des routes concernées lisent la table des capacités : on fait
@@ -45,93 +47,41 @@ function passe(role: Role, classe: Classe, methode: string): boolean {
   }
 }
 
-/** Ordre des grades du rang historique (celui des listes attendues ci-dessous). */
-const ORDRE: Role[] = [
-  Role.PLAYER,
-  Role.WHITELISTED,
-  Role.HELPER,
-  Role.MODELISATEUR,
-  Role.DEVELOPPEUR,
-  Role.WHITELIST_REVIEWER,
-  Role.MODERATOR,
-  Role.ADMIN,
-  Role.OWNER,
-];
-
 function gradesQuiPassent(classe: Classe, methode: string): Role[] {
-  return ORDRE.filter((r) => passe(r, classe, methode));
+  return ORDRE_GRADES.filter((r) => passe(r, classe, methode));
 }
 
-const TECHNIQUE = [Role.DEVELOPPEUR, Role.ADMIN, Role.OWNER];
 const DIRECTION = [Role.ADMIN, Role.OWNER];
-const MODERATION = [
-  Role.HELPER,
-  Role.WHITELIST_REVIEWER,
-  Role.MODERATOR,
-  Role.ADMIN,
-  Role.OWNER,
-];
-const RECRUTEMENT = [
-  Role.WHITELIST_REVIEWER,
-  Role.MODERATOR,
-  Role.ADMIN,
-  Role.OWNER,
-];
+const RESPONSABLE_ET_PLUS = [Role.RESPONSABLE, ...DIRECTION];
+const MODERATEUR_ET_PLUS = [Role.MODERATOR, ...RESPONSABLE_ET_PLUS];
+const RECRUTEMENT = [Role.WHITELIST_REVIEWER, ...MODERATEUR_ET_PLUS];
 const STAFF = [
+  Role.TESTEUR,
+  Role.BUILDER,
+  Role.GRAPHISTE,
+  Role.SCENARISTE,
+  Role.COMMUNITY_MANAGER,
+  Role.ANIMATEUR,
+  Role.GAME_DESIGNER,
   Role.HELPER,
   Role.MODELISATEUR,
   Role.DEVELOPPEUR,
-  Role.WHITELIST_REVIEWER,
-  Role.MODERATOR,
-  Role.ADMIN,
-  Role.OWNER,
+  ...RECRUTEMENT,
 ];
 
-describe('gardes — Technique Creator', () => {
-  const ROUTES_EDITION = [
-    'list',
-    'get',
-    'create',
-    'update',
-    'validate',
-    'importParse',
-    'import',
-    'preview',
-  ];
-
-  it.each(ROUTES_EDITION)('%s : développeur, admin, owner', (m) => {
-    expect(gradesQuiPassent(AbilitiesController as Classe, m)).toEqual(
-      TECHNIQUE,
-    );
-  });
-
-  it('déployer et son récapitulatif : développeur, admin, owner — plus Recruteur ni Modérateur', () => {
-    for (const m of ['deploy', 'recapitulatifDeploiement']) {
-      expect(gradesQuiPassent(AbilitiesController as Classe, m)).toEqual(
-        TECHNIQUE,
-      );
-    }
-  });
-
-  it('supprimer une technique : direction seulement', () => {
-    expect(gradesQuiPassent(AbilitiesController as Classe, 'remove')).toEqual(
-      DIRECTION,
-    );
-  });
-
-  it('refus en français', () => {
-    expect(() =>
-      garde.canActivate(
-        contexte(Role.MODERATOR, AbilitiesController as Classe, 'deploy'),
-      ),
-    ).toThrow('Réservé à : Développeur, Administrateur, Propriétaire.');
-  });
-});
-
 describe('gardes — fichiers du serveur', () => {
-  const ROUTES = [
-    'list',
-    'read',
+  it.each(['list', 'read'])('%s : grades qui ont une zone de fichiers', (m) => {
+    expect(gradesQuiPassent(FilesController as Classe, m)).toEqual([
+      Role.BUILDER,
+      Role.GRAPHISTE,
+      Role.MODELISATEUR,
+      Role.DEVELOPPEUR,
+      Role.ADMIN,
+      Role.OWNER,
+    ]);
+  });
+
+  it.each([
     'write',
     'upload',
     'remove',
@@ -139,19 +89,15 @@ describe('gardes — fichiers du serveur', () => {
     'move',
     'reload',
     'createAnimatedItem',
-  ];
-
-  it.each(ROUTES)(
-    '%s : modélisateur, développeur, admin, owner (inchangé)',
-    (m) => {
-      expect(gradesQuiPassent(FilesController as Classe, m)).toEqual([
-        Role.MODELISATEUR,
-        Role.DEVELOPPEUR,
-        Role.ADMIN,
-        Role.OWNER,
-      ]);
-    },
-  );
+  ])('%s : ceux qui écrivent, jamais le builder', (m) => {
+    expect(gradesQuiPassent(FilesController as Classe, m)).toEqual([
+      Role.GRAPHISTE,
+      Role.MODELISATEUR,
+      Role.DEVELOPPEUR,
+      Role.ADMIN,
+      Role.OWNER,
+    ]);
+  });
 
   it('les racines et les cibles de rechargement restent lisibles par tout le staff', () => {
     for (const m of ['scopes', 'reloadTargets']) {
@@ -163,9 +109,19 @@ describe('gardes — fichiers du serveur', () => {
 describe('gardes — panel /admin', () => {
   const A = AdminController as Classe;
 
-  it('fiche et recherche joueur : modération, sans les grades techniques', () => {
-    expect(gradesQuiPassent(A, 'getPlayer')).toEqual(MODERATION);
-    expect(gradesQuiPassent(A, 'searchPlayers')).toEqual(MODERATION);
+  it('fiche et recherche joueur : animateur et modération, sans les grades techniques', () => {
+    for (const m of ['getPlayer', 'searchPlayers', 'personnagesJoueur']) {
+      expect(gradesQuiPassent(A, m)).toEqual([
+        Role.ANIMATEUR,
+        Role.HELPER,
+        ...RECRUTEMENT,
+      ]);
+    }
+  });
+
+  it('équipe et table des grades : modérateur et au-dessus', () => {
+    expect(gradesQuiPassent(A, 'listerEquipe')).toEqual(MODERATEUR_ET_PLUS);
+    expect(gradesQuiPassent(A, 'listerGrades')).toEqual(MODERATEUR_ET_PLUS);
   });
 
   it('IP d’un joueur : direction seulement', () => {
@@ -177,7 +133,7 @@ describe('gardes — panel /admin', () => {
     expect(gradesQuiPassent(A, 'ipAnomalie')).toEqual(DIRECTION);
   });
 
-  it('tickets : modération + développeur (catégorie vérifiée ensuite)', () => {
+  it('tickets : modération, et ceux qui traitent les « Bug » (catégorie vérifiée ensuite)', () => {
     for (const m of [
       'listTickets',
       'getTicket',
@@ -187,12 +143,11 @@ describe('gardes — panel /admin', () => {
       'releaseTicket',
     ]) {
       expect(gradesQuiPassent(A, m)).toEqual([
+        Role.TESTEUR,
+        Role.GAME_DESIGNER,
         Role.HELPER,
         Role.DEVELOPPEUR,
-        Role.WHITELIST_REVIEWER,
-        Role.MODERATOR,
-        Role.ADMIN,
-        Role.OWNER,
+        ...RECRUTEMENT,
       ]);
     }
   });
@@ -226,15 +181,11 @@ describe('gardes — panel /admin', () => {
     }
   });
 
-  it('journal, sécurité, grades : direction', () => {
-    for (const m of [
-      'listAudit',
-      'listAnomalies',
-      'ackAnomaly',
-      'changePlayerRole',
-    ]) {
+  it('sécurité, grades : direction ; journal : responsable aussi', () => {
+    for (const m of ['listAnomalies', 'ackAnomaly', 'changePlayerRole']) {
       expect(gradesQuiPassent(A, m)).toEqual(DIRECTION);
     }
+    expect(gradesQuiPassent(A, 'listAudit')).toEqual(RESPONSABLE_ET_PLUS);
   });
 
   it('accueil et prises : tout le staff, jamais un joueur', () => {
@@ -257,21 +208,33 @@ describe('gardes — panel /admin', () => {
   });
 });
 
-describe('gardes — @MinRole toujours lu (routes pas encore passées aux capacités)', () => {
-  it('wiki : suppression réservée au Modérateur et au-dessus, refus en français', () => {
-    expect(() =>
-      garde.canActivate(
-        contexte(Role.HELPER, WikiController as Classe, 'deleteEntry'),
-      ),
-    ).toThrow('Réservé au grade Modérateur et au-dessus.');
-    expect(passe(Role.MODERATOR, WikiController as Classe, 'deleteEntry')).toBe(
-      true,
-    );
+describe('gardes — wiki, séances de douane, annonces Discord', () => {
+  it('wiki : tout le staff lit et écrit, scénariste et modérateur suppriment', () => {
+    const W = WikiController as Classe;
+    for (const m of ['listEntries', 'updateEntry', 'createIdea']) {
+      expect(gradesQuiPassent(W, m)).toEqual(STAFF);
+    }
+    expect(gradesQuiPassent(W, 'deleteEntry')).toEqual([
+      Role.SCENARISTE,
+      ...MODERATEUR_ET_PLUS,
+    ]);
+  });
+
+  it('séances de douane : recrutement', () => {
+    const D = DouaneAdminController as Classe;
+    expect(gradesQuiPassent(D, 'lister')).toEqual(RECRUTEMENT);
+    expect(gradesQuiPassent(D, 'creer')).toEqual(RECRUTEMENT);
+  });
+
+  it('annonces : builder (son salon, vérifié par le service), community manager, responsable, direction', () => {
+    expect(
+      gradesQuiPassent(StaffMessagesController as Classe, 'create'),
+    ).toEqual([Role.BUILDER, Role.COMMUNITY_MANAGER, ...RESPONSABLE_ET_PLUS]);
   });
 
   it('sans utilisateur : refus', () => {
     expect(() =>
-      garde.canActivate(contexte(null, AbilitiesController as Classe, 'list')),
+      garde.canActivate(contexte(null, FilesController as Classe, 'list')),
     ).toThrow('Authentification requise.');
   });
 });

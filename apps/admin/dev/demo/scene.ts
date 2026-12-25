@@ -33,7 +33,6 @@ import type {
   WikiIdea,
   WikiTag,
 } from '@/lib/types';
-import type { TechniqueSummary } from '@/lib/abilities';
 import type { StaffDiscordMessage } from '@/lib/discord';
 
 // ── Temps ─────────────────────────────────────────────────────────────
@@ -140,6 +139,15 @@ export const COMPTES: CompteDemo[] = [
   compte('Sekko', 'DEVELOPPEUR', 3 * H, { creeIlYa: 100 * J }),
   compte('Mokuren', 'MODELISATEUR', 26 * H, { creeIlYa: 70 * J }),
   compte('Raijin', 'OWNER', 2 * J, { creeIlYa: 150 * J }),
+  compte('Shizune_', 'RESPONSABLE', 35 * MIN, { creeIlYa: 130 * J }),
+  compte('Torii', 'BUILDER', 8 * MIN, { creeIlYa: 60 * J }),
+  compte('Sumire', 'BUILDER', 5 * H, { creeIlYa: 34 * J }),
+  compte('Encre', 'GRAPHISTE', 20 * H, { creeIlYa: 58 * J }),
+  compte('Hanashi', 'SCENARISTE', 9 * H, { creeIlYa: 75 * J }),
+  compte('Kaname', 'COMMUNITY_MANAGER', 50 * MIN, { creeIlYa: 66 * J }),
+  compte('Tsukiko', 'ANIMATEUR', 1 * H, { creeIlYa: 48 * J }),
+  compte('Rokuro', 'GAME_DESIGNER', 4 * H, { creeIlYa: 52 * J }),
+  compte('Mochi', 'TESTEUR', 3 * J, { creeIlYa: 21 * J }),
   // Joueurs whitelistés
   compte('Tobiwan', 'WHITELISTED', 4 * MIN),
   compte('Mizu_No', 'WHITELISTED', 40 * MIN, { discord: 'mizu.no' }),
@@ -177,6 +185,9 @@ export const COMPTES: CompteDemo[] = [
   compte('Iroha', 'PLAYER', 2 * MIN, { creeIlYa: 4 * J }),
   compte('Jade_', 'PLAYER', 1 * MIN, { creeIlYa: 4 * J }),
 ];
+
+/** Membres de l'équipe sans double authentification (page Équipe). */
+export const SANS_DOUBLE_AUTH: ReadonlySet<string> = new Set(['Sumire', 'Mochi', 'Mokuren']);
 
 export function comptePar(pseudo: string): CompteDemo {
   const c = COMPTES.find((x) => x.pseudo === pseudo);
@@ -593,14 +604,14 @@ export const TICKETS: TicketDemo[] = [
 // ── Connexions suspectes ──────────────────────────────────────────────
 
 export const ANOMALIES: Array<Omit<LoginAnomaly, 'userId'> & { pseudo: string }> = [
-  { id: 'a-1', pseudo: 'Kaito_RS', ipConnue: true, country: 'Belgique', reason: 'Nouveau pays : Belgique (habituellement France)', acknowledged: false, notifiedVia: ['discord'], createdAt: avant(40 * MIN) },
+  { id: 'a-1', pseudo: 'Kaito_RS', ipConnue: true, country: 'Belgique', reason: 'Nouveau pays : Belgique (d’habitude : France)', acknowledged: false, notifiedVia: ['discord'], createdAt: avant(40 * MIN) },
   { id: 'a-2', pseudo: 'Lysandre', ipConnue: true, country: 'France', reason: 'Trois comptes depuis la même adresse en 24 h', acknowledged: true, notifiedVia: ['discord'], createdAt: avant(2 * J) },
   { id: 'a-3', pseudo: 'Nekomata', ipConnue: true, country: 'Canada', reason: 'Connexion après un bannissement', acknowledged: true, notifiedVia: ['discord', 'panel'], createdAt: avant(6 * J) },
 ];
 
 // ── Journal ───────────────────────────────────────────────────────────
 
-export const JOURNAL: Array<Omit<AuditLogItem, 'actor' | 'targetUser' | 'ipAddress'> & { acteur: string; cible: string | null }> = [
+export const JOURNAL: Array<Omit<AuditLogItem, 'actor' | 'targetUser'> & { acteur: string; cible: string | null }> = [
   { id: 'l-1', action: 'ticket.claim', acteur: MOI_PSEUDO, cible: 'Mizu_No', targetEntity: 'ticket:t-1046', metadata: { ticket: 1046 }, source: 'panel', createdAt: avant(65 * MIN) },
   { id: 'l-2', action: 'whitelist.claim', acteur: MOI_PSEUDO, cible: 'Hikari_Rose', targetEntity: 'whitelist:c-hikarirose', metadata: null, source: 'panel', createdAt: avant(40 * MIN) },
   { id: 'l-3', action: 'douane.jeu.decision', acteur: MOI_PSEUDO, cible: 'Frostmane', targetEntity: 'douane-seance:s-jour', metadata: { resultat: 'APPROVED' }, source: 'game', createdAt: avant(50 * MIN) },
@@ -730,16 +741,6 @@ export const IDEES: WikiIdea[] = [
   { id: 'i-5', title: 'Courses de chevaux', body: 'Hors univers, écarté.', status: 'REJECTED', category: 'Événement', linkedEntryId: null, linkedEntry: null, createdById: comptePar('Tobiwan').id, createdAt: avant(18 * J), updatedAt: avant(16 * J) },
 ];
 
-// ── Techniques ────────────────────────────────────────────────────────
-
-export const TECHNIQUES: TechniqueSummary[] = [
-  { id: 'k-1', slug: 'katon_goukakyuu', name: 'Katon : boule de feu suprême', category: 'Ninjutsu', status: 'PUBLISHED', updatedAt: avant(28 * H) },
-  { id: 'k-2', slug: 'suiton_mur', name: 'Suiton : mur d’eau', category: 'Ninjutsu', status: 'PUBLISHED', updatedAt: avant(30 * H) },
-  { id: 'k-3', slug: 'doton_mur_de_terre', name: 'Doton : mur de terre', category: 'Ninjutsu', status: 'DRAFT', updatedAt: avant(3 * H) },
-  { id: 'k-4', slug: 'kawarimi', name: 'Permutation', category: 'Base', status: 'PUBLISHED', updatedAt: avant(9 * J) },
-  { id: 'k-5', slug: 'lame_chakra', name: 'Lame de chakra', category: 'Taijutsu', status: 'DRAFT', updatedAt: avant(50 * MIN) },
-];
-
 // ── Annonces Discord ──────────────────────────────────────────────────
 
 export const MESSAGES_DISCORD: StaffDiscordMessage[] = [
@@ -780,6 +781,24 @@ export const MESSAGES_DISCORD: StaffDiscordMessage[] = [
     creeLe: avant(J),
     modifieLe: avant(5 * H),
     publieLe: null,
+    retireLe: null,
+    medias: {},
+  },
+  {
+    id: 'd-3',
+    canal: 'build-updates',
+    statut: 'publie',
+    titre: 'Le pont de Konoha est terminé',
+    couleur: '#6A2177',
+    blocs: [{ texte: '## Le pont de Konoha est terminé\nRambardes, lanternes et accès à la rivière.' }],
+    ping: 'aucun',
+    discordUrl: null,
+    discordMessageId: null,
+    auteur: 'Torii',
+    modifiePar: null,
+    creeLe: avant(9 * H),
+    modifieLe: avant(8 * H),
+    publieLe: avant(8 * H),
     retireLe: null,
     medias: {},
   },

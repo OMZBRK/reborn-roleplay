@@ -111,6 +111,9 @@ services:
       # Chiffrement des secrets 2FA au repos (fail-fast en prod). Générer :
       # openssl rand -hex 32 — puis poser REBORN_2FA_ENC_KEY dans .env.prod.
       REBORN_2FA_ENC_KEY: ${REBORN_2FA_ENC_KEY}
+      # Pays d'une connexion (alerte « nouveau pays ») : 1 envoie l'adresse IP de
+      # la personne à ip-api.com, en http. 0 : rien ne sort, pas d'alerte.
+      REBORN_GEO_IP: ${REBORN_GEO_IP:-0}
       # Base des URLs publiques des fichiers uploadés (screenshots partagés,
       # pièces jointes). Sinon défaut localhost → images cassées dans le feed.
       REBORN_PUBLIC_API_URL: ${REBORN_PUBLIC_API_URL:-https://api.reborn-rp.com}

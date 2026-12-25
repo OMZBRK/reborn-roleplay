@@ -1,4 +1,5 @@
 import { AppStatus, Role } from '@prisma/client';
+import { aCapacite } from '../auth/capacites';
 import {
   calculerSuivi,
   debutLendemainParis,
@@ -264,19 +265,9 @@ export function raisonPhase(phase: PhaseCandidature): string {
 
 // ──────────────────────────── Rôles ────────────────────────────
 
-/**
- * Rôles web qui peuvent trancher un oral : WHITELIST_REVIEWER ou plus, dans
- * l'ordre de `RolesGuard` (MODERATOR y est au-dessus du relecteur).
- */
-const ROLES_EXAMINATEUR: readonly Role[] = [
-  Role.WHITELIST_REVIEWER,
-  Role.MODERATOR,
-  Role.ADMIN,
-  Role.OWNER,
-];
-
+/** Grades qui peuvent trancher un oral : même table que le panel. */
 export function estExaminateur(role: Role): boolean {
-  return ROLES_EXAMINATEUR.includes(role);
+  return aCapacite(role, 'douane.examiner');
 }
 
 // ──────────────────────────── Heure de Paris ────────────────────────────

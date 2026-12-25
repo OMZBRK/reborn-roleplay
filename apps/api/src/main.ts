@@ -1,6 +1,8 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import express, { json } from 'express';
 import { AppModule } from './app.module';
+import { protegerConnexions } from './auth/debit-connexion';
 import { RebornValidationPipe } from './common/pipes/validation.pipe';
 import { resolveUploadDir, UPLOADS_ROUTE } from './upload/upload.config';
 
@@ -14,7 +16,7 @@ async function bootstrap() {
   // En dev local (sans Caddy) on s'appuie sur Nest pour configurer le CORS
   // avec l'origin du launcher Tauri (`tauri://localhost` / `http://localhost:1420`).
   const isProd = process.env.NODE_ENV === 'production';
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     cors: isProd
       ? false
       : {
@@ -23,6 +25,9 @@ async function bootstrap() {
         },
     bodyParser: false,
   });
+
+  // Adresse réelle derrière Caddy, et débit par adresse sur /v1/auth/*.
+  protegerConnexions(app);
 
   // Capture le body brut sur req.rawBody pour les routes /v1/staff/* qui
   // verifient une signature HMAC sur les bytes avant deserialisation

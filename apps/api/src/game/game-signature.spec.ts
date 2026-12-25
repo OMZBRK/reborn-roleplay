@@ -139,7 +139,7 @@ describe('GameSignatureService', () => {
 
   it('GET signé selon le contrat : accepté, serveur renvoyé, nonce inscrit', async () => {
     const res = await service().verifier(requete(), LIMITE);
-    expect(res).toEqual({ ok: true, serveur: 'dev' });
+    expect(res).toMatchObject({ ok: true, serveur: 'dev' });
     expect(prisma.gameRequestNonce.create).toHaveBeenCalledWith({
       data: { nonce: expect.any(String) as string, serverId: 'dev' },
     });
@@ -206,7 +206,7 @@ describe('GameSignatureService', () => {
       requete({ serveur: 'build', secret: SECRET_BUILD }),
       LIMITE,
     );
-    expect(build).toEqual({ ok: true, serveur: 'build' });
+    expect(build).toMatchObject({ ok: true, serveur: 'build' });
   });
 
   it('serveur inconnu de REBORN_GAME_SECRETS : 401', async () => {
@@ -225,9 +225,37 @@ describe('GameSignatureService', () => {
     );
   });
 
+  it('réponse signée selon le contrat, avec le secret qui a signé la requête (même pendant un changement de secret)', async () => {
+    const nouveau = 'nouveau-secret-du-dev-32-caracteres-mini';
+    const s = service({
+      REBORN_GAME_SECRETS: `dev:${SECRET_DEV},dev:${nouveau}`,
+    });
+    const corps = '{"commandes":[{"commande":"say Énoncé"}]}';
+    for (const secret of [SECRET_DEV, nouveau]) {
+      const nonce = nonceNeuf();
+      const res = await s.verifier(requete({ secret, nonce }), LIMITE);
+      expect(res.ok && res.signerReponse(Buffer.from(corps, 'utf8'))).toBe(
+        createHmac('sha256', secret)
+          .update(`REBORN-REPONSE-V1\n${nonce}\n${corps}`, 'utf8')
+          .digest('hex'),
+      );
+    }
+  });
+
+  it('serveurs connus : ceux des secrets, sinon ceux de la liste, sinon aucun', () => {
+    expect(service().serveursConnus).toEqual(['dev', 'build']);
+    const unique = { REBORN_GAME_SECRET: SECRET_DEV };
+    expect(
+      service({ ...unique, REBORN_SERVER_IDS: 'dev' }).serveursConnus,
+    ).toEqual(['dev']);
+    expect(service(unique).serveursConnus).toEqual([]);
+  });
+
   it('un seul secret (REBORN_GAME_SECRET) sans liste de serveurs : tout serveur, avec ce secret, mode signalé', async () => {
     const s = service({ REBORN_GAME_SECRET: SECRET_DEV });
-    expect(await s.verifier(requete({ serveur: 'prod' }), LIMITE)).toEqual({
+    expect(
+      await s.verifier(requete({ serveur: 'prod' }), LIMITE),
+    ).toMatchObject({
       ok: true,
       serveur: 'prod',
     });
@@ -243,7 +271,7 @@ describe('GameSignatureService', () => {
       REBORN_SERVER_ID: 'prod',
     });
     for (const serveur of ['dev', 'build', 'prod']) {
-      expect(await s.verifier(requete({ serveur }), LIMITE)).toEqual({
+      expect(await s.verifier(requete({ serveur }), LIMITE)).toMatchObject({
         ok: true,
         serveur,
       });

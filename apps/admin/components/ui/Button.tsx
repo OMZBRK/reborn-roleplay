@@ -6,10 +6,11 @@ import { Icone, type NomIcone } from './Icone';
 import { Kbd } from './Kbd';
 
 /**
- * Bouton du kit (PANEL_V2 §5.4). Une seule action principale en or par
- * écran (`primary`) ; le reste en bordure (`secondary`) ou en mot (`ghost`) ;
- * `danger` = texte rouge. Le fond rouge plein (`danger-solid`) ne sert que
- * dans une fenêtre de confirmation.
+ * Bouton du kit (PANEL_V3 §4). Une seule action principale par écran, pleine
+ * (`primary`) ; les autres en contour (`secondary`, par défaut) ; `ghost`
+ * pour Annuler, Fermer et les icônes ; `danger` = contour, texte rouge. Le
+ * fond rouge plein (`danger-solid`) ne sert que dans une fenêtre de
+ * confirmation.
  */
 export type VarianteBouton =
   | 'primary'
@@ -138,7 +139,10 @@ export function ButtonLink({
   );
 }
 
-/** Un mot cliquable dans une ligne de tableau ou un panneau (« Prendre »). */
+/**
+ * Petit bouton d'une ligne de tableau ou d'un panneau (« Prendre »). `ton` :
+ * contour par défaut, `neutre` sans bordure (« Relâcher »), `danger` en rouge.
+ */
 export const Mot = forwardRef<
   HTMLButtonElement,
   ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -156,6 +160,7 @@ export const Mot = forwardRef<
       className={`${cls} ${className}`}
       {...reste}
     >
+      {enCours && <span className="spin" aria-hidden />}
       {children}
     </button>
   );
