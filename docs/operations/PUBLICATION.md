@@ -73,6 +73,10 @@ Prérequis : JDK 25, `secrets/manifest_ed25519_private.pem` + `…_public.pem`, 
 > ⚠️ Le script a été réécrit pour la 26.2 le 2026-10-08 mais **n'est pas commité** (chantier d'une autre
 > session). Ne pas le modifier. Après le passage en 26.3 il affiche « attendu 26.2 » : simple avertissement, il continue.
 
+> ⚠️ **Il prend l'étiquette « Latest » du launcher** (il lui manque `--latest=false`) : « Télécharger le launcher » ouvre alors une
+> page de mods. Après lui, la rendre à la version du launcher en ligne :
+> `gh release edit vX.Y.Z --repo OMZBRK/reborn-roleplay --latest`. `publier-jars-manifest.ps1`, même pour un seul jar, ne la prend pas.
+
 **Reborn Combat** (`reborn-combat`, depuis la 26.3) ne se construit pas ici : les deux jars sortent de
 [`tools/combat-adapter`](../../tools/combat-adapter/README.md) et restent **hors du dépôt**. Mod client et plugin se publient
 **ensemble**, ils partagent un protocole sans numéro de version

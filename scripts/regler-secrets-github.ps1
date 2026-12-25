@@ -7,6 +7,10 @@
 #   variables (publiques par nature) : MANIFEST_PUBLIC_KEY_HEX, MS_CLIENT_ID, DISCORD_CLIENT_ID
 #   secrets   (masques dans les journaux) : adresses et ports des deux serveurs
 #
+# Un serveur est toujours pose par son NOM : la valeur finit dans les .dmg, que tout le monde peut
+# telecharger, et un nom survit a un changement d'adresse. Une adresse IP dans le .env est remplacee par
+# le nom s'il mene au meme serveur ; sinon rien n'est envoye.
+#
 # La cle privee de mise a jour et les jetons ne partent JAMAIS d'ici.
 #
 # Usage :
@@ -26,6 +30,8 @@ if (-not (Test-Path (Join-Path $RepoRoot "secrets"))) {
 }
 $Variables = @("MANIFEST_PUBLIC_KEY_HEX", "MS_CLIENT_ID", "DISCORD_CLIENT_ID")
 $Secrets = @("REBORN_SERVER_HOST", "REBORN_SERVER_PORT", "REBORN_SERVER_DEV_HOST", "REBORN_SERVER_DEV_PORT")
+# Nom public connu (docs/ETAT_DES_LIEUX.md). Celui du serveur de dev n'est que dans le .env.
+$Noms = @{ REBORN_SERVER_HOST = "play.reborn-rp.com" }
 
 $valeurs = @{}
 Get-Content (Join-Path $Principal ".env") | ForEach-Object {
@@ -36,6 +42,19 @@ $valeurs["MANIFEST_PUBLIC_KEY_HEX"] = [IO.File]::ReadAllText((Join-Path $Princip
 
 # Tout verifier avant le premier envoi, sans jamais montrer une valeur.
 $souci = @()
+foreach ($n in $Secrets -like "*_HOST") {
+    # Que des chiffres et des points (IPv4), ou un ":" (IPv6, ou port colle a l'adresse).
+    if ($valeurs[$n] -notmatch '^[\d.]+$|:') { continue }
+    $nom = $Noms[$n]
+    if (-not $nom) { $souci += "$n : adresse IP dans le .env, mets le nom du serveur"; continue }
+    try { $adresses = @([Net.Dns]::GetHostAddresses($nom) | ForEach-Object { "$_" }) }
+    catch { $souci += "$n : adresse IP dans le .env, et $nom est introuvable (reseau ?)"; continue }
+    if ($adresses -contains $valeurs[$n]) {
+        $valeurs[$n] = $nom
+        Write-Host "$n : adresse IP dans le .env. $nom mene au meme serveur, c'est ce nom qui part." -ForegroundColor Yellow
+        Write-Host "  Mets-le aussi dans le .env : la version Windows prend sa valeur la-bas." -ForegroundColor Yellow
+    } else { $souci += "$n : adresse IP dans le .env, et $nom mene ailleurs. Mets le bon nom dans le .env" }
+}
 foreach ($n in $Variables + $Secrets) {
     $v = $valeurs[$n]
     if (-not $v) { $souci += "$n : absent du .env" }

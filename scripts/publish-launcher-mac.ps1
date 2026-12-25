@@ -7,6 +7,7 @@
 #
 # Avant : le code est sur origin/main en version X.Y.Z, et la fabrication est verte :
 #   gh workflow run launcher-mac.yml --repo OMZBRK/reborn-roleplay --ref main
+# Rouge parce que GitHub n'avait pas de Mac a preter : gh run rerun <id> --repo ... --failed (3 jours au plus).
 # Pre-requis : gh connecte, secrets/ et .env, manifest-uploader compile, session staff Microsoft dans le
 # launcher.
 #
@@ -15,7 +16,8 @@
 #   .\scripts\publish-launcher-mac.ps1 -Version 0.4.2 -Notes "..."
 #
 # -Apercu : ni signature, ni envoi, ni declaration.
-# Relancable : ce qui est deja en ligne et identique est saute ; un fichier different arrete tout.
+# Relancable : ce qui est deja en ligne et identique est saute ; un fichier different arrete tout. S'il y a eu
+# plusieurs fabrications, celle dont les fichiers sont deja en ligne est reprise.
 
 param(
     [Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
@@ -110,26 +112,30 @@ $empreinte = Get-Empreinte $main
 Write-Host "    $($main.Substring(0,8)), version $Version"
 
 $relance = "gh workflow run launcher-mac.yml --repo $Repo --ref main"
-$runs = Get-GitHub "repos/$Repo/actions/workflows/launcher-mac.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=10"
-$run = $null
-foreach ($r in @($runs.workflow_runs)) {
-    if (-not $r -or $r.conclusion -ne "success" -or $r.event -ne "workflow_dispatch" -or $r.head_branch -ne "main") { continue }
-    # Un commit de docs arrive depuis ne change pas le launcher : la fabrication reste bonne.
-    if ($r.head_sha -eq $main -or (Get-Empreinte $r.head_sha) -eq $empreinte) { $run = $r; break }
+$runs = Get-GitHub "repos/$Repo/actions/workflows/launcher-mac.yml/runs?branch=main&event=workflow_dispatch&per_page=10"
+# Un commit de docs arrive depuis ne change pas le launcher : la fabrication reste bonne.
+$fabrications = @($runs.workflow_runs | Where-Object {
+    $_ -and $_.event -eq "workflow_dispatch" -and $_.head_branch -eq "main" -and
+    ($_.head_sha -eq $main -or (Get-Empreinte $_.head_sha) -eq $empreinte)
+})
+$vertes = @($fabrications | Where-Object { $_.conclusion -eq "success" })
+if (-not $vertes.Count) {
+    $r = $fabrications | Select-Object -First 1
+    if (-not $r) { throw "Aucune fabrication de publication pour ce code. Lance-la, attends le vert, puis recommence :`n  $relance" }
+    if ($r.status -ne "completed") { throw "La fabrication $($r.id) n'est pas finie. Attends le vert, puis recommence :`n  gh run watch $($r.id) --repo $Repo --exit-status" }
+    throw @"
+La fabrication $($r.id) n'est pas verte : $($r.html_url)
+Si GitHub n'avait pas de Mac a preter, refais seulement ce qui manque (3 jours au plus), attends le vert, puis recommence :
+  gh run rerun $($r.id) --repo $Repo --failed
+Sinon, corrige, pousse sur main, puis :
+  $relance
+"@
 }
-if (-not $run) { throw "Aucune fabrication de publication reussie pour ce code. Lance-la, attends le vert, puis recommence :`n  $relance" }
-Step "Fabrication $($run.id) (commit $($run.head_sha.Substring(0,8)))"
-
-# ---- 2. Telechargement et controle
-$Dossier = Join-Path $env:TEMP "reborn-launcher-mac-$Version-$($run.id)"
-$Sommes = Join-Path $Dossier "SHA256.txt"
-if (-not (Test-Path $Sommes)) {
-    if (Test-Path $Dossier) { Remove-Item $Dossier -Recurse -Force }
-    $out = Invoke-Native { gh run download $run.id --repo $Repo --name publication --dir $Dossier }
-    if ($LASTEXITCODE -ne 0) { throw "Telechargement en echec (GitHub ne garde les fichiers que 7 jours ; sinon : $relance) :`n$out" }
+# Relancee depuis, par exemple apres un reglage change : ne pas reprendre l'ancienne sans le dire.
+$derniere = $fabrications[0]
+if ($derniere.id -ne $vertes[0].id) {
+    Write-Host "    Attention : la fabrication $($derniere.id), plus recente, n'est pas verte. Celle d'avant est reprise." -ForegroundColor Yellow
 }
-$attendues = @{}
-Get-Content $Sommes | ForEach-Object { if ($_ -match '^([0-9a-f]{64})\s+\*?(.+)$') { $attendues[$Matches[2].Trim()] = $Matches[1] } }
 
 # Processeur = octet 4 de l'en-tete Mach-O : 12 = Apple Silicon, 7 = Intel.
 $Macs = @(
@@ -137,6 +143,45 @@ $Macs = @(
     [pscustomobject]@{ Arch = "x86_64";  Octet = 7;  Dmg = "RebornLauncher_${Version}_mac-intel.dmg"; Signature = "" }
 )
 foreach ($m in $Macs) { $m | Add-Member Tgz "RebornLauncher_${Version}_$($m.Arch).app.tar.gz" }
+
+# ---- 2. La release deja en ligne (lecture seule)
+Step "Release $Tag"
+$rel = Get-GitHub "repos/$Repo/releases/tags/$Tag"
+$assets = @{}
+if ($rel) {
+    # Meme numero = meme code : ce que Windows a publie sous ce tag doit etre le meme launcher.
+    if ((Get-Empreinte $Tag) -ne $empreinte) { throw "apps/launcher differe entre $Tag et origin/main : monte la version des deux systemes." }
+    $noms = @($Macs | ForEach-Object { $_.Dmg; $_.Tgz; "$($_.Tgz).sig" })
+    # Envoi coupe : GitHub garde un fichier incomplet, sans empreinte, qui bloque son nom.
+    $coupes = @($rel.assets | Where-Object { $_ -and $_.state -ne "uploaded" -and $noms -contains $_.name })
+    if ($coupes.Count) {
+        throw "Un envoi a ete coupe, il reste un fichier incomplet en ligne. Retire-le, puis recommence :`n$(($coupes | ForEach-Object { "  gh release delete-asset $Tag $($_.name) --repo $Repo --yes" }) -join "`n")"
+    }
+    foreach ($a in $rel.assets) { $assets[$a.name] = $a.digest }
+    Write-Host "    $($assets.Count) fichier(s) en ligne"
+} else { Write-Host "    a creer" }
+
+# ---- 3. Telechargement : la fabrication la plus recente, ou celle dont des fichiers sont deja en ligne
+$run = $null
+foreach ($r in $vertes) {
+    Step "Fabrication $($r.id) (commit $($r.head_sha.Substring(0,8)))"
+    $Dossier = Join-Path $env:TEMP "reborn-launcher-mac-$Version-$($r.id)"
+    $Sommes = Join-Path $Dossier "SHA256.txt"
+    if (-not (Test-Path $Sommes)) {
+        if (Test-Path $Dossier) { Remove-Item $Dossier -Recurse -Force }
+        $out = Invoke-Native { gh run download $r.id --repo $Repo --name publication --dir $Dossier }
+        if ($LASTEXITCODE -ne 0) { throw "Telechargement en echec. Reseau : recommence. Plus de 7 jours : GitHub a efface les fichiers, refabrique ($relance), ou monte la version si des fichiers Mac sont deja en ligne.`n$out" }
+    }
+    $attendues = @{}
+    Get-Content $Sommes | ForEach-Object { if ($_ -match '^([0-9a-f]{64})\s+\*?(.+)$') { $attendues[$Matches[2].Trim()] = $Matches[1] } }
+    $autres = @($attendues.Keys | Where-Object { $assets.ContainsKey($_) -and $assets[$_] -ne "sha256:$($attendues[$_])" })
+    if (-not $autres.Count) { $run = $r; break }
+    Write-Host "    pas la bonne : $($autres -join ', ') en ligne vient d'une autre fabrication"
+    Remove-Item $Dossier -Recurse -Force
+}
+if (-not $run) {
+    throw "Les fichiers Mac deja en ligne ne viennent d'aucune fabrication de ce code. Ne pas les ecraser (la signature declaree ne correspondrait plus) : monte la version."
+}
 
 $hex = [IO.File]::ReadAllText($CleManifest).Trim()
 foreach ($m in $Macs) {
@@ -164,22 +209,8 @@ foreach ($m in $Macs) {
     Write-Host ("    ok {0} ({1:N1} Mo) et sa mise a jour ({2:N1} Mo)" -f $m.Dmg, ((Get-Item (Join-Path $Dossier $m.Dmg)).Length / 1MB), ((Get-Item $tgz).Length / 1MB))
 }
 
-# ---- 3. Ce qui est deja en ligne (lecture seule)
-Step "Deja en ligne"
-$rel = Get-GitHub "repos/$Repo/releases/tags/$Tag"
-$assets = @{}
-if ($rel) {
-    # Meme numero = meme code : ce que Windows a publie sous ce tag doit etre le meme launcher.
-    if ((Get-Empreinte $Tag) -ne $empreinte) { throw "apps/launcher differe entre $Tag et origin/main : monte la version des deux systemes." }
-    foreach ($a in $rel.assets) { $assets[$a.name] = $a.digest }
-    Write-Host "    release $Tag : $($assets.Count) fichier(s)"
-} else { Write-Host "    release $Tag : a creer" }
+Step "Mise a jour proposee aujourd'hui par l'API"
 foreach ($m in $Macs) {
-    foreach ($nom in @($m.Dmg, $m.Tgz)) {
-        if ($assets.ContainsKey($nom) -and $assets[$nom] -ne "sha256:$($attendues[$nom])") {
-            throw "$nom est deja en ligne avec un AUTRE contenu. Ne pas l'ecraser (la signature declaree ne correspondrait plus) : monte la version."
-        }
-    }
     $la = Get-Proposee $m.Arch "0.0.0"
     Write-Host "    darwin-$($m.Arch) : $(if ($la) { $la.version } else { 'rien' })"
     if ($la -and [version]$la.version -gt [version]$Version) { throw "darwin-$($m.Arch) propose deja $($la.version), plus recent que $Version." }
@@ -220,7 +251,13 @@ foreach ($m in $Macs) {
     }
     $m.Signature = [IO.File]::ReadAllText($sig).Trim()
     if (-not (Test-Signature $tgz $m.Signature $conf.plugins.updater.pubkey)) {
-        throw "$($m.Tgz) : signature refusee par la cle publique du launcher, les Mac refuseraient la mise a jour."
+        Remove-Item $sig -Force   # sinon le prochain essai la reprendrait
+        $suite = ""
+        # Signature arrivee seule avant une coupure : elle peut venir d'une autre fabrication.
+        if ($assets.ContainsKey("$($m.Tgz).sig") -and -not $assets.ContainsKey($m.Tgz)) {
+            $suite = " Celle en ligne est restee d'un envoi coupe : retire-la, puis recommence :`n  gh release delete-asset $Tag $($m.Tgz).sig --repo $Repo --yes"
+        }
+        throw "$($m.Tgz) : signature refusee par la cle publique du launcher, les Mac refuseraient la mise a jour.$suite"
     }
     Write-Host "    ok $($m.Tgz).sig"
 }

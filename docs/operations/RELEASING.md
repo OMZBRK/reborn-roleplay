@@ -3,9 +3,89 @@
 Ce document décrit le workflow complet pour cut une nouvelle release du
 launcher Reborn et la pousser via l'auto-updater Tauri.
 
-> **Au quotidien, trois scripts font tout** : `scripts/publish-launcher.ps1` pour Windows, puis la fabrication GitHub et
-> `scripts/publish-launcher-mac.ps1` pour Mac (section [Version Mac](#version-mac)). Les étapes à la main ci-dessous
-> restent pour comprendre et dépanner.
+> **Au quotidien, suivre [la suite de commandes](#la-suite-de-commandes)** : les scripts font tout, Windows et Mac. Les
+> étapes à la main, plus bas, restent pour comprendre et dépanner.
+
+## La suite de commandes
+
+Exemple avec la 0.4.2, à lancer dans la copie de travail où est le code. La version est déjà montée dans
+[les 4 fichiers](#1-bump-version) et tout est commité. Une seule fois, vérifier dans le `.env` que les serveurs sont donnés par
+leur nom (`REBORN_SERVER_HOST=play.reborn-rp.com`), jamais par une adresse IP : la valeur finit dans le launcher, et
+`publish-launcher.ps1` s'arrête sinon.
+
+**1. Le code sur `main`** (les scripts refusent un launcher différent de `origin/main`) :
+
+```pwsh
+cd C:\wtr\mac
+$v = '0.4.2'; $r = 'OMZBRK/reborn-roleplay'; $n = 'Le launcher arrive sur Mac.'
+git status --short          # doit être vide
+git push origin HEAD:main
+git -C 'C:\Users\omarb\Desktop\Reborn - Gestion\RBLAUNCHER' pull --ff-only
+```
+
+**2. L'API et le panel**, seulement s'ils ont changé (oui pour la 0.4.2, sans migration). Sur le VPS :
+
+```bash
+cd /opt/reborn
+sudo git pull --ff-only https://github.com/OMZBRK/reborn-roleplay.git main
+sudo docker compose -f infra/docker-compose.prod.yml up -d --build api admin
+```
+
+**3. Un mod**, seulement s'il a changé (pour la 0.4.2 : `reborn-hud` 0.5.5, raccourcis Mac) :
+
+```pwsh
+$env:JAVA_HOME = 'C:\Users\omarb\dev-cache\jdk-25.0.4.1+1'
+Push-Location minecraft\mod-hud; .\gradlew.bat clean build -x test --no-daemon; Pop-Location
+$jar = 'minecraft\mod-hud\build\libs\reborn-hud-0.5.5.jar'
+.\scripts\publier-jars-manifest.ps1 -Jars $jar -Notes 'HUD 0.5.5 : raccourcis Mac' -Apercu
+.\scripts\publier-jars-manifest.ps1 -Jars $jar -Notes 'HUD 0.5.5 : raccourcis Mac'
+```
+
+**4. Fabriquer la version Mac** chez GitHub, puis attendre le vert :
+
+```pwsh
+.\scripts\regler-secrets-github.ps1     # une seule fois, puis si une valeur du .env change
+gh workflow run launcher-mac.yml --repo $r --ref main
+Start-Sleep 10
+$id = gh run list --repo $r --workflow launcher-mac.yml --event workflow_dispatch --branch main --limit 1 --json databaseId --jq '.[0].databaseId'
+gh run watch $id --repo $r --exit-status
+```
+
+**5. Contrôler sans rien publier**, puis essayer le `.dmg` **sur un vrai Mac** (le script affiche le dossier) : première
+ouverture, connexion, micro, partie. L'étape 6 propose aussitôt la mise à jour à tous les launchers installés.
+
+```pwsh
+.\scripts\publish-launcher-mac.ps1 -Version $v -Apercu
+```
+
+**6. Publier**, dans l'ordre qu'on veut :
+
+```pwsh
+.\scripts\publish-launcher.ps1 -Version $v -Notes $n
+.\scripts\publish-launcher-mac.ps1 -Version $v -Notes $n
+```
+
+**7. Vérifier** : trois fois la nouvelle version, puis `v0.4.2`.
+
+```pwsh
+'windows-x86_64', 'darwin-aarch64', 'darwin-x86_64' | ForEach-Object { (Invoke-RestMethod "https://api.reborn-rp.com/v1/launcher/update?current=0.0.0&target=$_").version }
+gh api repos/$r/releases/latest --jq .tag_name
+```
+
+Ensuite seulement : le message Discord depuis le panel, et [`../ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md).
+
+### Si ça s'arrête
+
+| Ce qui se passe | Quoi faire |
+|---|---|
+| Fabrication rouge, « The job was not acquired by Runner » ou tâche annulée au bout de 15 minutes : GitHub n'avait pas de Mac à prêter | Dans les 3 jours, `gh run rerun $id --repo $r --failed` : seul ce qui manque est refait. Plus tard, ou si GitHub refuse, recommencer l'étape 4. `publish-launcher-mac.ps1` redonne la commande avec le bon numéro |
+| Fabrication rouge pour une autre raison | Corriger, pousser sur `main`, recommencer l'étape 4 |
+| Une publication s'arrête (réseau, erreur 401) | Pour une 401, se reconnecter avec Microsoft dans le launcher. Puis **relancer la même commande** : ce qui est en ligne est relu, vérifié et gardé. Windows ne reconstruit pas un `.exe` déjà en ligne |
+| « Un envoi a été coupé » | Coller la commande `gh release delete-asset` affichée, puis relancer |
+| « Monte la version » | Ce numéro est déjà pris par un autre contenu : passer à la version suivante, pour Windows et Mac |
+| « Télécharger le launcher » ouvre une page de mods | `gh release edit v0.4.2 --repo $r --latest` |
+
+---
 
 ## Vue d'ensemble
 
@@ -166,44 +246,36 @@ ouverture. Le guide à donner aux joueurs : [`../guides/INSTALLER_SUR_MAC.md`](.
 .\scripts\regler-secrets-github.ps1
 ```
 
-Trois variables (clé publique du manifest, identifiants publics Microsoft et Discord) et quatre secrets (adresses et ports des
-serveurs), lus dans `.env` et `secrets/`. À relancer si l'une de ces valeurs change. Les secrets sont masqués dans les journaux,
-mais les adresses se retrouvent dans le launcher publié, comme sur Windows.
+Trois variables (clé publique du manifest, identifiants publics Microsoft et Discord) et quatre secrets (noms et ports des
+serveurs), lus dans `.env` et `secrets/`. À relancer si l'une de ces valeurs change.
 
-### À chaque version
+**Un serveur est posé par son nom, jamais par son adresse IP** : les secrets sont masqués dans les journaux, mais ils finissent
+dans le launcher, que tout le monde peut télécharger. Si `REBORN_SERVER_HOST` est une adresse IP dans le `.env`, le script pose
+`play.reborn-rp.com` à la place quand ce nom mène au même serveur, et s'arrête sinon. `publish-launcher.ps1`, lui, prend la valeur du
+`.env` et refuse une adresse IP : y mettre `REBORN_SERVER_HOST=play.reborn-rp.com`.
 
-1. Version montée dans les 4 fichiers, code sur `origin/main`. Si l'API a changé avec le launcher, la mettre en ligne d'abord.
-2. Fabriquer les deux versions (moins de vingt minutes visées), puis attendre le vert :
+### La fabrication
 
-   ```pwsh
-   gh workflow run launcher-mac.yml --repo OMZBRK/reborn-roleplay --ref main
-   ```
+Étapes 4 à 6 de [la suite de commandes](#la-suite-de-commandes), moins de vingt minutes visées. Chaque version se construit sur sa
+famille de Mac (M1 sur `macos-15`, Intel sur `macos-15-intel`), puis s'ouvre pour de vrai sur ces deux machines et sur `macos-26`.
+Il faut les six tâches Mac vertes, tests compris. Les morceaux déjà construits sont gardés 3 jours, le temps de relancer le reste.
 
-3. Contrôler sans rien publier. Le script affiche le dossier où sont les deux `.dmg` :
-
-   ```pwsh
-   .\scripts\publish-launcher-mac.ps1 -Version X.Y.Z -Apercu
-   ```
-
-4. **Essayer le `.dmg` sur un vrai Mac** : première ouverture, connexion, micro, partie. L'étape 5 propose aussitôt la mise à
-   jour à tous les Mac déjà installés.
-5. Publier. Windows d'abord ou Mac d'abord, l'ordre est libre :
-
-   ```pwsh
-   .\scripts\publish-launcher.ps1 -Version X.Y.Z -Notes "..."
-   .\scripts\publish-launcher-mac.ps1 -Version X.Y.Z -Notes "..."
-   ```
-
-En cas d'arrêt (réseau, session Microsoft expirée), relancer la même commande : ce qui est déjà en ligne est repris tel quel.
+Si deux fabrications du même code existent, `publish-launcher-mac.ps1` prend la verte la plus récente, sauf si des fichiers sont déjà
+en ligne : il reprend alors celle dont ils viennent. Après un réglage changé, attendre donc le vert de la nouvelle (il prévient si
+la dernière n'est pas verte).
 
 ### À savoir
 
-- La fabrication part aussi à chaque push qui touche le launcher : c'est un **essai**, gardé 3 jours, jamais publiable. Seule celle
-  lancée à la main sur `main` l'est, pendant 7 jours. Un commit de docs arrivé après ne la périme pas.
+- La fabrication part aussi à chaque push qui touche `apps/launcher` sur une branche **`feature/launcher-*` ou `fix/launcher-*`**
+  (donner ce nom à la branche de la prochaine version) : c'est un **essai**, gardé 3 jours, jamais publiable. Seule celle lancée à la
+  main sur `main` l'est, pendant 7 jours. Un commit de docs arrivé après ne la périme pas.
 - **Ne jamais remplacer un fichier déjà en ligne** : la signature déclarée ne correspondrait plus. On monte la version.
-- **Le même numéro veut dire le même code** : le script refuse si `apps/launcher` diffère entre le tag et `main`.
+- **Le même numéro veut dire le même code** : les deux scripts refusent si `apps/launcher` diffère entre le tag et `main`. Celui de
+  Windows refuse aussi un `apps/launcher` non commité ou pas encore poussé.
 - La release du launcher doit garder l'étiquette **Latest** : le bouton « Télécharger le launcher » de Discord ouvre
-  `releases/latest`. Les scripts la posent ; les releases de mods se créent avec `--latest=false`.
+  `releases/latest`. Les deux scripts du launcher la posent, et `publier-jars-manifest.ps1` ne la prend pas.
+  **`publish-mod-manifest.ps1` la prend encore** (il lui manque `--latest=false`) : après chaque mod publié avec lui, la rendre au
+  launcher en ligne avec `gh release edit vX.Y.Z --repo OMZBRK/reborn-roleplay --latest`.
 - **`minLauncherVersion`** : ne la monter dans le manifest qu'une fois la version déclarée pour `windows-x86_64`, `darwin-aarch64` et
   `darwin-x86_64`. Sinon les Mac sont bloqués sans mise à jour à prendre.
 - Ne pas activer `createUpdaterArtifacts`, ni ajouter `--no-sign` ou un suffixe à la version (`-beta`).

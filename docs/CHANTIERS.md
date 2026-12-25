@@ -22,7 +22,7 @@
   Intel) et son script de publication. **Rien n'est publié, et rien n'a été essayé par un joueur sur un vrai Mac.** Les Mac installés
   en 0.3.40 ne peuvent plus jouer : le manifest exige la 0.4.0. **Attend l'utilisateur** : mettre l'API à jour (voix de la candidature
   sur les Mac plus anciens), poser les réglages GitHub, fabriquer, essayer le `.dmg` sur un Mac, publier
-  ([`operations/RELEASING.md`](./operations/RELEASING.md) « Version Mac », [guide joueur](./guides/INSTALLER_SUR_MAC.md)).
+  ([`operations/RELEASING.md`](./operations/RELEASING.md) « La suite de commandes », [guide joueur](./guides/INSTALLER_SUR_MAC.md)).
 - 🟢 **Emplacements de techniques (24/12)** — huit techniques par personnage, posées dans la fiche hors combat ; les techniques de
   nature du combat s'apprennent par parchemin ou professeur. Publié sur le dev le 24/12 (`reborn-hud` 0.5.2, manifest 3.2.2),
   **livré éteint** (`/emplacements systeme on`). **Suite (25/12)** : emplacements de **tous rangs**, **aucun délai**, un jeton pour
@@ -267,7 +267,7 @@ lieux placés « à l'œil », à corriger en jeu (`/carte set`).
 |---|---|---|
 | `tools/bbforge/` (seuls 9 fichiers sur `main`), `tools/blockbench-handpaint/` (réécriture en cours) | non commités | Avec l'accord de l'utilisateur |
 | `minecraft/shinobi/ShinobiSense/…/ByakuganVision.java` | tourne sur le dev, non commité | Le commiter (session Byakugan) |
-| `scripts/publish-mod-manifest.ps1` (réécrit pour la 26.2) | non commité | `chore(scripts)` séparé ; mettre à jour sa référence à `PUBLISH_PREFLIGHT.md` |
+| `scripts/publish-mod-manifest.ps1` (réécrit pour la 26.2) | non commité | `chore(scripts)` séparé ; mettre à jour sa référence à `PUBLISH_PREFLIGHT.md` ; **ajouter `--latest=false` à son `gh release create`** (il prend l'étiquette Latest du launcher) |
 | `ShinobiCore/plugin.yml` : description de `/staffchat` tronquée (un `#` lu comme commentaire) | corrigée le 12/10 dans le dépôt | Part avec le prochain déploiement de ShinobiCore |
 | Pack Nexo et datapack `reborn_effets` du dev | seulement dans `Downloads` | Les versionner dans `minecraft/server-config/` |
 | `tools/map-render`, `tools/ui-art` | outils de génération utilisés en octobre | Vérifier qu'ils sont commités |
