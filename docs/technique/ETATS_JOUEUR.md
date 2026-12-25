@@ -340,6 +340,16 @@ Légende colonne « Catalogue » : ✅ effet codé · 🧪 entrée d'essai (effe
 | Racine (ANBU) | Sceau de la langue (Zekka) | interdit de parler de la Racine | `BAILLON(sujet)` — RP pur (on ne filtre pas le tchat), visible au staff | levée par le poseur | ❌ (nom dans le banc du mod) | S |
 | Barrières (kekkai) | Shishienjin, barrière de détection | enfermer, détecter | `ENFERME(zone)` ; détection = alerte au poseur | briser la barrière (dégâts) | ❌ | P |
 
+**Ce que le combat 1.74 pose vraiment** (prêt le 25/12, pas encore publié ; [`COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §5) :
+
+| Technique | État posé | Fin |
+|---|---|---|
+| Sharingan (clan Uchiha, ou œil greffé) | aucun état : `CombatService.dojutsu` donne le stade de la fiche (1 à 3) s'il reste un œil qui voit. À part du dōjutsu de ShinobiSense et de l'immunité aux genjutsu, pas encore branchés | style rangé, KO, œil perdu, changement de personnage ou de fiche |
+| Royaume Cauchemardesque (fermé aux joueurs) | `ETOURDI` 5 s, pas `SOUS_ILLUSION` : ni geste, ni technique, ni objet ; le Kai n'y fait rien | le premier dégât, ou 5 s. Un étourdi plus long reçu entre-temps continue |
+| Les 64 Poings | `ETOURDI` le temps de la rafale, pas de `TENKETSU` : les techniques de la cible ne coûtent pas plus cher ensuite | fin de la rafale, ou mise à terre |
+| Tourbillon Divin | aucun état : intouchable 3 s, décidé par le moteur de combat ; aucun étourdi ne se pose sur lui | fin de la rotation |
+| Déplacement en corbeaux (trois tomoe) | invisible quelques instants | fin du déplacement, et dans tous les cas au rangement du style, au KO et au départ |
+
 ### 3.4 Altérations génériques (toutes origines)
 
 | Modificateur | Origines | Effet proposé | Retiré par | Empilement |

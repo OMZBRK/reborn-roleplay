@@ -1,12 +1,13 @@
 # Intégrer le système de combat (Reborn Combat)
 
-> **En ligne depuis le 24/12** (manifest 3.2.0, plugin RebornCombat 1.32.0 sur le serveur dev). Pour le développeur du combat et pour qui prépare une
-> version. Côté jeu : [`../gameplay/COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md). Outil :
-> [`tools/combat-adapter`](../../tools/combat-adapter/README.md).
+> Pour le développeur du combat et pour qui prépare une version. Côté jeu :
+> [`../gameplay/COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md). Outil : [`tools/combat-adapter`](../../tools/combat-adapter/README.md).
+> Pour ajouter une technique : [`AJOUTER_UNE_TECHNIQUE.md`](./AJOUTER_UNE_TECHNIQUE.md).
 >
-> Versions reçues : plugin **1.32.0**, mod client **2.45.0** (avant : 1.29.0 et 2.42.0). Ce qui change : §4.3.
-> Jars en ligne : révision 2. Prochain plugin : **révision 3** (`1.32.0-r3`, emplacements de techniques) ; le mod client, inchangé,
-> reste en `2.45.0+r2` (§6). Pour ajouter une technique : [`AJOUTER_UNE_TECHNIQUE.md`](./AJOUTER_UNE_TECHNIQUE.md).
+> **Reçu le 25/12 : plugin 1.74.0, mod client 2.90.0** (avant : 1.32.0 et 2.45.0). Ce qui change : §4.4.
+> **Prêt, joué sur un serveur local, pas encore publié** : `1.74.0-r3` et `2.90.0+r3`. Ce qui tourne sur le serveur est dans
+> [`ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md).
+> Se publient **en un seul bloc** : ShinobiCore, RebornCombat, `reborn-combat` et `reborn-hud` 0.5.4.
 
 **En une phrase :** le moteur de combat garde ses coups, ses animations et ses effets ; tout ce qui touche au personnage
 (chakra, stats, KO, droit d'agir) passe par une seule porte de ShinobiCore, `CombatService`.
@@ -61,15 +62,15 @@ Le mod client et le plugin se publient **toujours ensemble** : ils partagent un 
 ## 3. L'API à appeler
 
 `CombatService.get()` renvoie `null` si ShinobiCore est absent : dans ce cas, pas de combat. Le pont ferme aussi le combat,
-avec le même message au démarrage, si ShinobiCore est trop ancien pour avoir `regenerer`, `garde`, `geste` et `refusTechnique`. Tout s'appelle
-depuis le thread principal.
+avec le même message au démarrage, si ShinobiCore est trop ancien pour avoir `regenerer`, `garde`, `geste`, `refusTechnique` et
+`dojutsu`. Tout s'appelle depuis le thread principal.
 
 | Moment | Appel |
 |---|---|
 | Prendre un style, frapper, garder, esquiver, sauter, lancer | `refus(joueur, Action.…)` : `null` = permis, sinon la phrase à afficher (vide = rien à dire) |
 | À chaque tick d'un coup, d'une garde ou d'une charge | le même `refus` : l'action s'arrête si le joueur tombe, est ligoté, passe en scène… |
 | Technique de nature | `refusNature(joueur, "katon")` |
-| Au démarrage et après un rechargement | `catalogue(liste)` : la liste vivante des techniques (identifiant, nom, nature ou style, ligne, points, description) et « débloquée dans l'arbre ? » ; `null` à l'arrêt |
+| Au démarrage et après un rechargement | `catalogue(liste)` : la liste vivante des techniques (identifiant, nom, nature ou style, ligne, points, description), « débloquée ? » (payée dans l'arbre **et** permise) et « permise ? » (ni fermée, ni réservée à un autre clan) ; `null` à l'arrêt |
 | Avant de lancer une technique | `refusTechnique(joueur, id)` : connue et posée ([emplacements](../gameplay/EMPLACEMENTS_TECHNIQUES.md)) ? `null` tant que ce système est éteint |
 | Payer une technique | `payer(joueur, coûtDeBase)` : débite tout ou rien |
 | La technique est partie | `lancee(joueur, id)` : sa maîtrise monte |
@@ -82,7 +83,8 @@ depuis le thread principal.
 | Étourdir un joueur | `etourdir(joueur, ms)`, puis `finEtourdi(joueur)` si c'est levé avant |
 | Accroché à un mur | `auMur(joueur)` : le style se range et revient en quittant le mur |
 | Ranger l'arbre, les points, la couleur | par `personnage(joueur)`, jamais par compte Minecraft |
-| Réserver un style à un clan | `clan(joueur)` : le clan du personnage actif, `null` s'il n'en a pas |
+| Réserver un style ou une technique à un clan | `clan(joueur)` : le clan du personnage actif, `null` s'il n'en a pas |
+| Ouvrir un Sharingan, compter ses tomoe | `dojutsu(joueur, "sharingan")` : le stade de la fiche (1 à 3) ; 0 = pas de droit, pas d'œil qui voit, ou pas encore éveillé |
 | Pousser ou soulever | jamais si `estKo(cible)`, sauf le coup qui vient de mettre à terre |
 
 ```java
@@ -128,13 +130,17 @@ par le développeur ». Si le code a changé sans que le défaut soit clairement
 | Client, `EfnAssets.buildPack` | copie toutes les images : l'atlas des particules passe de 0,5 à 128 Mo | ne copier que les images utilisées |
 | Client, `Rapport.envoyer` | envoie liste des mods et lignes de journal sans accord | coupé par défaut (`-Dreborn.combat.rapport=true` pour l'autoriser), ou demander au joueur |
 | Client, `EfSource` | télécharge des jars et fouille le dossier Téléchargements si les données manquent | à supprimer |
+| Client, sol et icônes des 64 Poings | caractères chinois dessinés au sol et sur deux icônes | huit ronds de huit points, icônes redessinées |
+| Client, `feu.png` | 2048 × 6144 (13,5 Mo), chargée au premier effet : l'image se fige (lu, pas mesuré en jeu) | moitié en largeur et en hauteur, chargée au démarrage |
+| Client, style 9 | second Byakugan : éclat plein écran, yeux et son | un seul, celui de Reborn (touche O) |
 | Client, touche de recharge | envoyée dans un seul style | dans tous les styles. **Corrigé par le développeur en 2.45** |
 | Client, touches | 8 sur 11 déjà prises par `reborn-hud` | C garde, G esquive, V recharge, R coup lourd, L mode combat, F8 techniques, F9 arbre, les autres sans touche |
 | Client, phrases « touche L » (`MurasamaClient`, `EcranVue`) | la touche est écrite en dur | celle que le joueur a réglée (`Disponibles.touche`) |
 | Plugin, `Combat.onDamage` | priorité `HIGH`, comme le KO | `NORMAL` |
 | Plugin, `Combat.onDamage` | un style pris annule aussi les techniques de Reborn (même cause de dégâts qu'un clic) | n'annuler que le vrai clic (`CastAttribution.isGenuineMelee`) |
 | Plugin, `Envol.saut` | retomber de son propre double saut blesse | sa hauteur (4 blocs) comptée en moins dans la chute |
-| Plugin, `Combat.onDamage` | courir bloque gratuitement tout coup de face, techniques comprises | règle retirée |
+| Plugin, `Combat.onDamage` | courir bloque gratuitement tout coup de face, techniques comprises | règle retirée. **Corrigé par le développeur en 1.74** |
+| Plugin, `Combat.onDamage` | aucun joueur ne se blesse plus en tombant, même sans style | seulement les PNJ, et son propre double saut |
 | Plugin, `Weapon.createTanto` | le Tantō porte le marqueur des Chaînes : ses coups sont injouables | son propre marqueur. **Corrigé par le développeur en 1.32** |
 | Plugin, `Os.GEANTS` | la place de l'os géant reste en mémoire si le joueur part pendant le geste | l'oublier dans `Combat.cleanup` |
 | Plugin, poussées | un corps inconscient glisse et s'envole | aucune poussée sur un KO |
@@ -146,21 +152,42 @@ par le développeur ». Si le code a changé sans que le défaut soit clairement
 | Plugin, `Utilitaires` | `/heal`, `/keepinventory`, inventaire gardé à la mort | retirés : Reborn s'en charge |
 | Plugin, poussées et attractions | agissent sur un KO, la douane, le staff, une scène | passer par `peutViser` |
 | Plugin, lecture des messages | aucune limite de débit ni de taille | 60 messages par seconde et 256 octets au plus |
-| Plugin, coûts | bornés à 100 | jusqu'à 1 000 000 (points de chakra) |
+| Plugin, coûts | bornés à 100, à quatre endroits | jusqu'à 1 000 000 (points de chakra) |
+| Plugin, réglages | une clé absente du `config.yml` prend une valeur écrite dans le code (45 de chakra au lieu de 12 000) | la valeur du `config.yml` livré |
+| Plugin, `Uchiha` : Copie (prise, envoi), Royaume | payés à part, dans la jauge du mod : presque gratuits | un seul paiement, dans la réserve du personnage |
+| Plugin, `Uchiha` | techniques ouvertes à tous | clan Uchiha (`techniques-reservees`, §5) |
+| Plugin, `Tomoe` | nombre de tomoe rangé sur le compte | stade de la fiche du personnage |
+| Plugin, `Uchiha.copiable` | copie aussi les techniques de lignée (Tourbillon Divin…) | jamais, ni celles d'un style réservé |
+| Plugin, `Uchiha.observe` | la Copie se paie, puis l'envoi est refusé : la nature manque | refusée avant d'être payée (`MoteurReborn.observer`) |
+| Plugin, `teleport(Location)` (Pas de l'ombre, corbeaux, cible du Jūken, zandatsu) | sans cause, c'est une téléportation de plugin : EssentialsX (`teleport-invulnerability`, 4 s) annule ensuite tout dégât donné ou reçu. Le Pas de l'ombre ne blessait personne | cause `UNKNOWN` (`MoteurReborn.replacer`) ; une autre forme de téléportation arrête l'outil |
+| Plugin, Royaume Cauchemardesque | la cible n'est pas étourdie : elle garde ses techniques et ses objets Reborn | étourdie 5 s, libérée au premier dégât |
+| Plugin, `Combat.stun` | l'étourdi se demande avant de savoir si la cible est intouchable | l'intouchable d'abord |
+| Plugin, `Tomoe` | ranger son style ou tomber pendant un déplacement en corbeaux laisse invisible | visible et Sharingan fermé, dans tous les cas |
+| Plugin, `Hakke` | tient et ramène à sa place une cible déjà à terre ; la ruée s'arrête sur un corps | jamais sur un KO ; la rafale s'arrête à la mise à terre |
+| Plugin, techniques longues | souffle, cyclone, éruption : la même technique met à terre puis achève | jamais celui qu'elle vient de coucher |
+| Plugin, PNJ | compare son énergie (0 à 100) à des prix en milliers : il ne lance plus rien | prix ramenés à son échelle |
+| Plugin, boucle des combattants | l'erreur d'un seul arrête tous les suivants, à chaque tick | la sienne seulement : son style se range, une ligne au journal |
+| Plugin, `Combat.cleanup` | se reconnecter vide les temps de recharge des techniques | gardés jusqu'à leur fin |
+| Plugin, `Juken.ONDES`, `Hakke.RECENTS` | jamais vidés | oubliés au départ du joueur |
+| Plugin, `Debug` | accepte les rapports de diagnostic qu'il n'a pas demandés | seulement après un `/combat debug` |
 
 ### 4.2 Pas corrigés : à faire dans les sources
 
 | Priorité | Où | Demande |
 |---|---|---|
-| **Haute** | `Techniques`, `Arbre.possede` | Rien ne passe par l'**apprentissage** Reborn : 6 styles sur 7 sont ouverts à tous, le Shikotsumyaku à son clan. Les 45 techniques de nature ne demandent aucun point d'arbre ; seule l'affinité est exigée. Il faut décider la règle, puis ajouter l'appel. |
-| **Haute** | données embarquées | Refaire ou faire autoriser ce qui vient d'Epic Fight et de Nightfall : listes au §7. |
-| Moyenne | `Combat.cleanup` à la déconnexion | Se reconnecter vide les temps de recharge et remplit la garde. Les garder quelques minutes par personnage. |
-| Moyenne | effets différés (projectiles, zones) | Le moteur ne dit pas de quelle technique vient un effet. On retient la dernière payée : approximatif si deux se croisent. Garder l'identifiant dans chaque effet. |
+| **Haute** | données embarquées | Refaire ou faire autoriser ce qui vient d'Epic Fight et de Nightfall : listes au §7. Confirmer l'origine des sons `clan/*` (cauchemar, corbeaux, réveil, Sharingan). |
+| Moyenne | `Combat.cleanup` à la déconnexion | Se reconnecter remplit la garde et efface l'attente de l'esquive. Les temps de recharge des techniques, eux, sont gardés chez nous. |
+| Moyenne | effets différés (projectiles, zones) | Le moteur ne dit pas de quelle technique vient un effet, sauf les feux Uchiha. On retient la dernière payée : approximatif si deux se croisent. Garder l'identifiant dans chaque effet. |
+| Moyenne | `tickBlade`, `tickSheath`, `sendState`, `release`, `tickStuns` | Une erreur chez un joueur y arrête encore celui des autres. |
+| Moyenne | techniques Kenjutsu et Jūken | Ce sont des coups : 12 000 de chakra pour moins de dégâts qu'un enchaînement gratuit. Compensé chez nous par `degats-techniques-style` (§4.4) ; à régler ensemble dans les forces d'origine. |
+| Moyenne | garde brisée par une technique | Elle n'étourdit pas. À décider. |
 | Moyenne | `Combat.start` | Les coups ne coûtent pas d'**endurance**, alors que nos M1 en coûtaient. À décider. |
 | Moyenne | `Envol` (client) | Le double saut est décidé par le client ; le serveur ne peut que refuser la suite. En douleur, en ATA ou menotté, `reborn-hud` l'empêche (`SautArmesMixin`). |
 | Moyenne | réception client (`MurasamaClient`) | Toute exception autre que `IOException` déconnecte le joueur. L'intercepter, la noter, et borner le style reçu. |
 | Basse | `/combat stacks abc` | Erreur non gérée si ce n'est pas un nombre. |
 | Basse | `Debug` | Journal toujours actif : le couper par défaut. |
+| Basse | message `18` | Il sert deux fois : rapport de diagnostic, et technique tenue ou relâchée. En donner un autre. |
+| Basse | jar client | 46 Mo d'archives embarquées sur 80. |
 | Basse | étourdi des monstres (`setAware(false)`) | Un monstre peut rester inerte après un arrêt brutal (supposé, non observé). |
 | Basse | `EfnAssets` | La conversion des animations est refaite à chaque lancement (environ 3 s en arrière-plan). |
 | Basse | compilation | Le jar mélange deux façons de compiler et son `pom.xml` interne annonce 1.26.0. Livrer un build propre des sources. |
@@ -179,6 +206,50 @@ par le développeur ». Si le code a changé sans que le défaut soit clairement
 Les animations `os_*` sont au **format direct** du mod (un nom d'os, des angles) : pas de squelette Epic Fight, pas de
 conversion.
 
+### 4.4 Ce que change la livraison 1.74 / 2.90
+
+| Nouveauté | Chez nous |
+|---|---|
+| **8e style, Kenjutsu** : six coupes, trois techniques `ken_*` à 0 point d'arbre | coups d'**arme** (stat Kenjutsu) ; ouvert à tous ; son sabre vient de Nightfall, donc fermé sans contenu tiers |
+| **9e style, Jūken** : paumes, onde de chakra, trois techniques `juken_*` à 2, 3 et 5 points | coups à **mains nues** (stat Taïjutsu), réservés au clan Hyūga (`styles-reserves`) |
+| **Techniques Uchiha** `clan_uchiha_*`, lancées depuis **tous les styles** : Sharingan, Copie de Jutsu, Boule de Feu Suprême, Royaume Cauchemardesque | clan Uchiha (`techniques-reservees`) ; le Royaume est fermé aux joueurs (`techniques-fermees`) ; la Boule ne demande pas l'affinité Katon |
+| **Tomoe** (1 à 3) : vitesse des coups et des esquives, corbeaux, double de soi | le stade du Sharingan écrit dans la fiche |
+| « Poings » s'appelle **Taïjutsu** ; ses 13 techniques sont retirées (Tourbillon, Roue, Phénix, Tornade, Poing divergent…) | leurs réglages quittent `config.yml` ; un personnage qui en avait posé une retrouve une touche libre, et un jeton s'il avait payé |
+| Les coups passent par `Combat.coup` et non plus par `doHits` | tissé à part : un coup reste un coup, même s'il touche pendant une technique |
+| Une technique ne se pare plus : elle se **garde**, 30 % en moins, et use la garde | repris ; une technique gardée ne compte plus comme portée |
+| Esquive : 2 s d'attente, contre environ 0,9 s | repris ; montrée dans la rangée de recharges, avec l'icône du dash (même touche) |
+| Le mod joue le coup et l'esquive **avant** la réponse du serveur | refusé, le geste s'arrête ; menotté ou à terre, `reborn-hud` ne le lance pas |
+| Combo en l'air de quatre coups, mobilité pendant les coups | rien à faire |
+| `Styles.NB` et `Weapon.NB` passent de 8 à 10 | roue et arbre suivent |
+
+**Dans `reborn-hud` 0.5.4** : la vue suit le joueur que le serveur retourne (Pas de l'ombre, corbeaux : sans cela la caméra d'épaule
+le remettait aussitôt dos à sa cible, `RebornCamera.replace`), la teinte du Sharingan et du Royaume (dessinée dans le HUD du mod, que nous coupons), la Boule de Feu
+relâchée quand un autre écran prend les touches, le recul de caméra des Lions Jumeaux, les effets du Jūken rangés avec le
+style, et la zone de rendu d'un joueur Jūken élargie de 5 blocs : son dôme et ses lions disparaissaient quand son corps sortait
+de l'écran. Sous la roue des styles, la barre de techniques et la barre d'objets se cachent (`ArmesRegles.roueOuverte`) : l'aide
+« clic : valider » s'écrivait par-dessus.
+
+**« Coup » ou « technique »** : le facteur 2 et la stat Chakra (§5) ne valent que pour les techniques de nature et les feux Uchiha.
+Les `ken_*` et les `juken_*` sont des coups : ils suivent Kenjutsu ou Taïjutsu, et se paient quand même en chakra. Dégâts d'une
+technique sur un joueur sans défense, **mesurés le 25/12** sur le serveur local avec `degats-techniques-style: 2.0` (personnage
+d'essai un peu entraîné : +5 à 10 % sur un personnage neuf, et 3 % de chakra en moins) :
+
+| Technique | Chakra (prix de base) | PV perdus |
+|---|---|---|
+| Six coups gratuits : Taïjutsu, Kenjutsu, Jūken | 0 | 29,3 ; 29,6 ; 30,4 |
+| Kenjutsu : Croissant d'acier, Pas de l'ombre, Ruée des dix lames | 2 000, 5 000, 12 000 | 13,1 ; 19,0 ; 26,3 |
+| Tourbillon Divin | 5 000 | 26,1 |
+| Les 64 Poings | 12 000 | 32,0 |
+| Lions Jumeaux, 20 s : un enchaînement de six coups | 15 000 | 145 quand ils étaient doublés ; force d'origine depuis, à mesurer |
+| Katon : Boule de feu | 5 000 | 23,0 |
+| Boule de Feu Suprême | 12 000 | 50,8 |
+
+**`degats-techniques-style`** (décidé le 25/12) : sans lui, ces techniques faisaient deux fois moins mal que six coups gratuits.
+`MoteurReborn.renforcer` multiplie la force livrée (`Move.mult`) des coups qui commencent par `ken_lune`, `ken_ombre`, `ken_ruee`,
+`juken_kaiten` et `juken_64`, à chaque lecture de la configuration : tous leurs dégâts en partent, même le croissant
+envoyé plus tard, et `/combat reload` ne les multiplie pas deux fois. Vaut aussi pour les PNJ. Une technique payante
+ajoutée à ces deux styles s'inscrit dans `Regles.PAYANTES`. Les Lions Jumeaux n'y sont pas : ils durent 20 s.
+
 ---
 
 ## 5. Les chiffres
@@ -188,21 +259,37 @@ Une seule échelle : celle de Reborn. Un personnage neuf a 300 PV et environ 16 
 | Réglage (`plugins/RebornCombat/config.yml`) | Reçu | Reborn | Pourquoi |
 |---|---|---|---|
 | `degats-base` | 11 | **5.5** | même nombre de coups par KO que les anciens M1 (environ 53 contre un personnage neuf) |
-| `energie.cout-par-grade` genin / chunin / jonin | 15 / 30 / 55 | **2 000 / 5 000 / 12 000** | rangs C / B / A de Reborn |
-| `energie.cout` des techniques divergentes | 25 à 60 | **4 000 à 10 000** | même proportion |
+| `degats-techniques-style` | — | **2.0** | techniques payantes du Kenjutsu et du Jūken (§4.4) |
+| `energie.cout-par-grade` genin / chunin / jonin | 15 / 30 / 55 | **2 000 / 5 000 / 12 000** | rangs C / B / A de Reborn ; vaut aussi pour les trois techniques du Kenjutsu |
+| `energie.cout` : Tourbillon Divin, Copie de Jutsu | 30 et 15 | **5 000** | rang B ; l'envoi d'une copie coûte en plus la technique copiée |
+| `energie.cout` : 64 Poings, Boule de Feu Suprême | 45 | **12 000** | rang A |
+| `energie.cout` : Lions Jumeaux, Royaume Cauchemardesque | 75 et 60 | **15 000** | rang S |
+| `garde.jutsu-reduction` | 0,3 | 0.3 | part des dégâts d'une technique annulée par la garde |
+| `garde.jutsu-usure` | 36 | **18** | suit les dégâts |
+| `esquive.cooldown-secondes` | 2 | 2.0 | choix du développeur |
 | `jauge-par-stack` | 30 | **15** | suit les dégâts |
 | `arbre.reset-libre` | oui | **non** | comme les stats |
-| `styles-reserves` | — | **shikotsumyaku: ["Kaguya"]** | style de lignée ([`ETATS_JOUEUR.md`](./ETATS_JOUEUR.md)) |
+| `styles-reserves` | — | **shikotsumyaku: ["Kaguya"]**, **juken: ["Hyūga"]** | styles de lignée ([`ETATS_JOUEUR.md`](./ETATS_JOUEUR.md)) |
+| `techniques-reservees` | — | **clan_uchiha: ["Uchiha"]** | techniques de lignée, lancées depuis tous les styles |
+| `techniques-fermees` | — | **["clan_uchiha_royaume"]** | genjutsu hors bêta |
 
-**`styles-reserves`** : un style par ligne, avec la liste des clans qui y ont droit.
+**`styles-reserves`** : un style par ligne, avec la liste des clans qui y ont droit. **`techniques-reservees`** : pareil, avec le
+début de l'identifiant. **`techniques-fermees`** : des identifiants que seul le staff lance.
 
 ```yaml
 styles-reserves:
   shikotsumyaku: ["Kaguya"]      # majuscules et accents sans importance
+  juken: ["Hyūga"]
   # griffes: ["Inuzuka"]         # un autre style de lignée s'ajoute pareil
+techniques-reservees:
+  clan_uchiha: ["Uchiha"]        # toutes les techniques clan_uchiha_…
+techniques-fermees: ["clan_uchiha_royaume"]
 ```
 
-- Refus : « Style Shikotsumyaku réservé au clan Kaguya. », et le style disparaît de la roue.
+- Refus : « Style Shikotsumyaku réservé au clan Kaguya. », et le style disparaît de la roue. Pour une technique : « Technique
+  réservée au clan Uchiha. » ou « Technique fermée sur ce serveur. »
+- **Le Sharingan suit la fiche** : clan Uchiha ou œil greffé, au moins un œil qui voit, stade 1 à 3. Au stade 0 : « Ton Sharingan
+  n'est pas encore éveillé. » Un œil greffé n'ouvre que lui, pas les autres techniques du clan.
 - Liste vide (`[]`) : ouvert à tous. Le staff (`reborncombat.admin`) passe outre.
 - Un clan écrit sans crochets (`griffes: Inuzuka`) compte aussi ; il ouvrait le style à tous avant la contre-vérification.
 - Changer de clan ou de personnage range le style aussitôt.
@@ -220,7 +307,7 @@ Dans ShinobiCore (`config.yml`, bloc `combat:`) :
 | `recharge-par-seconde` | `0.38` | part de la réserve rendue par seconde, touche de recharge tenue |
 | `creatif` | `false` | frapper en créatif (essais) |
 
-Et : `ko.a-terre-grace-ms: 1500` (ShinobiCore), `m1.mode: mur | partout | aucun` (ShinobiCombat).
+Bloc `dojutsu:` : `sharingan.clans: [Uchiha]`, les clans dont les yeux ouvrent le Sharingan. Et : `ko.a-terre-grace-ms: 1500` (ShinobiCore), `m1.mode: mur | partout | aucun` (ShinobiCombat).
 
 Course de chakra coupée par un coup (ShinobiAbilities, `mobility.naruto-run`) : `interrupt-lockout-ms: 30000` avant de
 repartir, `interrupt-lockout-style-ms: 5000` avec un style pris. C'est le style au moment de repartir qui compte. Clé absente du
@@ -229,7 +316,7 @@ fichier d'un serveur : 5 s.
 **Dégâts d'un coup** = `degats-base` × force du coup × stat (Taïjutsu à mains nues, Kenjutsu armé : +8 % par point
 effectif). **D'une technique** = la même base × 2 × (+10 % par point effectif de Chakra), puis critique et roue des natures.
 
-Mesuré sur un serveur local, personnages neufs, 5 s de clics tenus sans défense : 40 à 42 PV selon le style, 61 PV avec
+Mesuré sur un serveur local en 1.32 (pas refait en 1.74), personnages neufs, 5 s de clics tenus sans défense : 40 à 42 PV selon le style, 61 PV avec
 les Jambes. Le nombre de coups est celui d'avant, mais le KO vient plus vite : rien ne freine plus la cadence (endurance).
 
 ---
@@ -246,10 +333,10 @@ les Jambes. Le nombre de coups est celui d'avant, mais le KO vient plus vite : r
 
 1. range les jars **hors du dépôt**, qui est public : ni jar, ni ressource extraite, ni code décompilé dedans ;
 2. lance l'outil ([mode d'emploi](../../tools/combat-adapter/README.md)) et lit les `!!` et les `XX` ;
-3. **règle la révision** (`Noms.REVISION` de l'outil), ajoutée au numéro du développeur : `2.45.0+r2` dans le mod, `1.32.0-r2`
-   dans le plugin, `-r2` dans les noms de fichiers. À monter dès que des jars déjà publiés changent sans nouvelle livraison ;
-   mod et plugin gardent la même, sauf quand seul le pont a changé : le jar client sort alors identique et ne se republie pas
-   (révision 3). Rien ne compare ces numéros, ni le moteur, ni le launcher. Sur le serveur, l'ancien jar du
+3. **règle la révision** (`Noms.REVISION` de l'outil), ajoutée au numéro du développeur : `2.90.0+r3` dans le mod, `1.74.0-r3`
+   dans le plugin, `-r3` dans les noms de fichiers. À monter dès que des jars déjà publiés changent sans nouvelle livraison ;
+   mod et plugin gardent la même, sauf quand seul le pont a changé : le jar client sort alors identique et ne se republie pas.
+   Rien ne compare ces numéros, ni le moteur, ni le launcher. Sur le serveur, l'ancien jar du
    plugin doit partir : deux noms de fichier différents, un seul plugin ;
 4. met à jour `Touches.java`, `phrases.txt`, `accents.txt`, `reglages.txt` si des textes ou des réglages sont nouveaux, et
    `Tiers.java` (CombatPont) si un style, un coup ou un son a changé de nom ;
@@ -258,8 +345,15 @@ les Jambes. Le nombre de coups est celui d'avant, mais le KO vient plus vite : r
 5. démarre un serveur local et vérifie dans le journal : `Relié à ShinobiCore`, `matrice chargée : 40 lignes` ;
 6. rejoue la liste d'essais de [`COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §7.
 
-**Un point d'accroche a disparu (`XX`)** : le code du moteur a changé de forme. Rien n'est écrit. Il faut adapter
-`TissagePont.java`, ou mieux, faire appeler `CombatService` par les sources.
+**Un point d'accroche a disparu, ou leur nombre a changé (`XX`)** : le code du moteur a changé de forme. Rien n'est écrit. Il faut
+adapter `TissagePont.java`, ou mieux, faire appeler `CombatService` par les sources.
+
+**Zéro `XX` ne suffit pas.** En 1.74, l'outil réussissait à relier un moteur qui avait changé de forme : tous les coups seraient
+passés pour des techniques. Comparer au journal précédent les nombres de la ligne « coups, frappes, effets » : chaque écart doit
+s'expliquer.
+
+**L'outil suit la dernière livraison** (1.74.0 / 2.90.0). Il refuse le plugin 1.32.0 ; le commit à reprendre pour celui-là est
+dans le mode d'emploi de l'outil.
 
 ---
 
@@ -279,26 +373,27 @@ solution de repli. Les notes de travail sur ces ressources ne sont pas dans le d
 | Sert à | la version à publier (décision du 23/12) | solution de repli |
 | Archives Epic Fight et Nightfall | embarquées | absentes |
 | Téléchargement de secours, fouille du disque | présents | code retiré |
-| Styles | les 7 | **Poings, Jambes et Shikotsumyaku** |
-| Techniques | toutes | les 5 natures, le Poing divergent, Jambes, Poings et os, **sauf** Roue, Phénix et Tornade |
+| Styles | les 9 | **Taïjutsu, Jambes, Shikotsumyaku et Jūken** |
+| Techniques | toutes | les 5 natures, Jambes, Jūken et clan Uchiha |
+| Sons du clan Uchiha | tous | sept retirés, origine à confirmer |
 | Réglage du plugin | `contenu-tiers: true` | `contenu-tiers: false` (défaut) |
 
 - L'option `--sans-tiers` de l'outil sort les deux jars d'un coup. Le plugin est le même pour les deux.
-- **Les styles ouverts sans tiers tiennent en une ligne** : `sans-tiers = poings jambes shikotsumyaku`
+- **Les styles ouverts sans tiers tiennent en une ligne** : `sans-tiers = poings jambes shikotsumyaku juken`
   (`tools/combat-adapter/src/main/resources/styles.txt`). Retirer un nom et relancer l'outil ferme le style dans le mod **et**
   dans le plugin ; ses fichiers quittent le jar.
-- Le serveur décide : fermé, il refuse les styles Katana, Griffes, Tantō et Chaînes, les trois techniques, leurs commandes et
-  les PNJ `griffes` et `katana`. Il n'envoie plus ni animation ni son tiers. `/combat reload` applique le réglage.
+- Le serveur décide : fermé, il refuse les styles Katana, Griffes, Tantō, Chaînes et Kenjutsu, leurs techniques, leurs commandes
+  et tous les PNJ sauf `jambes`. Il n'envoie plus ni animation ni son tiers. `/combat reload` applique le réglage.
 - **Ne pas mélanger.** Jar sans tiers avec `true` : un coup tiers porterait sans se voir. Jar complet avec `false` : sans
   danger, la roue cache les styles que le serveur ferme.
-- « Trois temps » demandait la Roue dans l'arbre ; il demande maintenant le coup précédent (`poing_xy`).
 - L'outil compare chaque fichier du jar sans tiers aux deux archives (empreintes SHA-256), cherche leurs noms et refuse
   d'écrire le jar au moindre point commun.
 
 ### 7.2 Provisoire : à refaire en premier
 
 Ces animations servent à tous les styles. Le jar sans tiers en joue des versions provisoires, tirées des animations propres du
-mod ou calculées. **17 animations et 2 sons** suffisent pour ouvrir Poings, Jambes, Divergent et natures sans perte.
+mod ou calculées. Le Jūken et les Uchiha ont les leurs : rien à refaire. Liste établie en 2.45 ; en 2.90 l'outil remplace 18
+animations tierces par 13 provisoires.
 
 | Moment | À refaire (nom dans le mod) | En attendant |
 |---|---|---|
@@ -306,9 +401,8 @@ mod ou calculées. **17 animations et 2 sons** suffisent pour ouvrir Poings, Jam
 | Double saut avant et arrière | `phantom_ascent_forward`, `phantom_ascent_backward` | salto du Tantō |
 | Saut, chute, en l'air, double saut neutre | `hf_murasama_jump_first`, `_jump_second`, `_fall_first`, `_idle_air` | une pose tenue et une vrille |
 | Coup long reçu | `hit_long` | recul calculé |
-| Poings : garde, garde touchée | `guard_dualsword`, `guard_dualsword_hit` | garde calculée |
-| Poings et Jambes : marche, course | `nf_dual_walk`, `nf_dual_run` | foulée calculée |
-| Poings : Roue, Phénix, Tornade | `dmcyamato_orbit_1` ; `dmcyamato_dodge_up` puis `phantom_ascent_backward` ; `dmcyamato_orbit` | techniques fermées |
+| Taïjutsu : garde, garde touchée | `guard_dualsword`, `guard_dualsword_hit` | garde calculée |
+| Taïjutsu et Jambes : marche, course | `nf_dual_walk`, `nf_dual_run` | foulée calculée |
 | Signes de main, départ des sorts | sons `mudra/signe`, `mudra/jutsu` | signes et sceaux des natures |
 
 Les sons d'impact, de souffle, de parade et d'esquive (27 noms) sont remplacés par ceux du mod ou de Minecraft
@@ -316,15 +410,16 @@ Les sons d'impact, de souffle, de parade et d'esquive (27 noms) sont remplacés 
 
 ### 7.3 Liste par style
 
-Un fichier partagé compte dans chaque style qui l'emploie ; le Shikotsumyaku n'en ajoute aucun. En tout, **196 fichiers
-distincts** : 122 animations, 45 sons, 23 images, 3 modèles, 2 réglages et 1 squelette. EF = Epic Fight, NF = Nightfall.
+Un fichier partagé compte dans chaque style qui l'emploie ; le Shikotsumyaku n'en ajoute aucun. **Compté en 2.45, pas refait en
+2.90** : 196 fichiers distincts (122 animations, 45 sons, 23 images, 3 modèles, 2 réglages et 1 squelette). EF = Epic Fight,
+NF = Nightfall. Kenjutsu et Jūken : deux lignes à la fin.
 
 | Style | Animations | Sons | Modèles, images, réglages |
 |---|---|---|---|
 | Tronc commun | 10 | 15 | 15 images d'étincelle, 1 squelette |
 | Hors combat | 6 | 0 | 0 |
-| Poings | 8 | 3 | 0 |
-| Poing divergent | 0 | 13 | 0 |
+| Taïjutsu (« Poings » en 2.45) | 8 | 3 | 0 |
+| Poing divergent (retiré en 2.90) | 0 | 13 | 0 |
 | Jambes | 2 | 14 | 0 |
 | Katana | 58 | 12 | 2 modèles, 5 images, 1 réglage |
 | Griffes | 22 | 8 | 1 modèle, 3 images, 1 réglage |
@@ -341,11 +436,11 @@ distincts** : 122 animations, 45 sons, 23 images, 3 modèles, 2 réglages et 1 s
 
 **Hors combat** (EF) : `idle`, `walk`, `run`, `sneak`, `jump`, `fall`. **À supprimer, pas à refaire** : Reborn a ses démarches.
 
-**Poings**
-- Animations : garde, garde touchée, marche, course, Roue, Phénix (2), Tornade (§7.2).
+**Taïjutsu** (« Poings » en 2.45)
+- Animations : garde, garde touchée, marche, course (§7.2). Celles de la Roue, du Phénix et de la Tornade ne servent plus.
 - Sons de la recharge : EF `blunt_hit_hard` ; NF `circulate_qi`, `magic1`.
 
-**Poing divergent**
+**Poing divergent** (retiré en 2.90)
 - Sons EF : `blunt_hit1` à `3`, `blunt_hit_hard`, `whoosh_small`, `slam_heavy`. NF : `circulate_qi`, `dmc5_jc1`, `magic1`,
   `whoosh_heavy_1`, `whoosh_heavy_3`, `whoosh_light_1`, `whoosh_light_4`.
 
@@ -412,11 +507,18 @@ distincts** : 122 animations, 45 sons, 23 images, 3 modèles, 2 réglages et 1 s
 | Envolée, trois tours, révérence (os géant) | `os_xy`, `os_xxy`, `os_xxxy` | mêmes noms | `impact_*` ; `phalanges` ; `geant` |
 | Course : léger, lourd | `os_dash`, `os_crit_dash` | `os_dash`, `os_ruee` | `impact_leger` |
 | En l'air : léger 1 et 2, plongeon | `os_air`, `os_air2`, `os_crit_air` | `os_air1`, `os_air2`, `os_plongeon` | `impact_leger`, `impact_lourd` |
-| Contre ; Black Flash | `os_counter` ; `bf_os` | `os_contre` ; `os_bf` | `impact_lourd` ; `black_flash` |
+| Contre ; Éclair noir | `os_counter` ; `bf_os` | `os_contre` ; `os_bf` | `impact_lourd` ; `black_flash` |
 | Repos, garde | — | `os_repos`, `os_garde` | — |
 
 - `os.sortie` accompagne le départ de chaque coup.
-- Sons NF : `whoosh_light_1`, `whoosh_light_4`, `whoosh_heavy_2`, remplacés par les souffles des Poings dans le jar sans tiers.
+- Sons NF : `whoosh_light_1`, `whoosh_light_4`, `whoosh_heavy_2`, remplacés par les souffles du Taïjutsu dans le jar sans tiers.
+
+**Kenjutsu** : son sabre est celui de Nightfall. Le jar sans tiers retire 76 fichiers (objets et modèles `kenjutsu*`, icônes
+`ken_*`…). Le détail de ce qui est tiers parmi eux reste à faire avec le développeur.
+
+**Jūken et techniques Uchiha** : animations `jk_*` et `jk_u_*`, sons `juken/*`, objets et textures livrés avec le mod, au format
+direct ; aucun en commun avec les deux archives. Sept sons `clan/*` (cauchemar, corbeaux, réveil, Sharingan) sont d'une famille
+nouvelle : **origine à confirmer**, le jar sans tiers les laisse dehors.
 
 **Rouvrir un style :** livrer ses animations sous un nom propre (`katana/…`), sans rien reprendre des fichiers ci-dessus ;
 déclarer ce préfixe dans `Tiers.java` (plugin) et dans `Style.java` (outil) ; ajouter son nom dans `styles.txt` ; relancer
@@ -437,6 +539,48 @@ l'outil.
 ---
 
 ## 9. Vérifié, et pas vérifié
+
+**Vérifié le 25/12, plugin 1.74.0 et mod 2.90.0**
+
+Hors jeu :
+- Tests automatiques sans échec : 258 (ShinobiCore), 84 (pont), 59 (outil), 108 (`reborn-hud`).
+- Outil sur les deux jars : aucun `XX`. Jar complet et plugin sans alerte ; jar sans tiers, quatre `!!` (les sons de clan).
+- 35 269 références vérifiées dans le mod et 19 220 dans le plugin, aucune cassée (compté avant les trois corrections du jour).
+- Jar sans tiers : 1 086 fichiers, aucun en commun avec les 1 542 empreintes des deux archives.
+- `plugin.yml`, `config.yml` et `techniques.yml` relus par un vrai analyseur YAML.
+
+En jeu, serveur Purpur 26.3 local et vrai client 26.3 (mods du pack, `reborn-hud` 0.5.4), l'adversaire étant **simulé** ; essais de
+[`COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §7 :
+- Démarrage avec le `config.yml` de la 1.32, puis avec un neuf : aucune erreur, aucun mixin en erreur. Le neuf arrive avec
+  `contenu-tiers: false` : la roue ne montre que Taïjutsu et Jambes (et les styles de clan) tant qu'il n'est pas à `true`.
+- `REBORN_TECHNIQUES_DEBUG` : 57 contrôles, aucun raté.
+- Dégâts et chakra des trois styles et de toutes les techniques nouvelles : tableau du §4.4. Payées une seule fois.
+- Garde, parade, esquive (seconde refusée pendant 2 s), étourdissement, Royaume, Copie, trois stades du Sharingan (lus côté serveur).
+- KO en pleine rafale, corps à terre entre deux joueurs, duel avec un tiers collé, menottes, reconnexion, changement de personnage.
+- Dôme et lions visibles au bord de l'écran, l'auteur hors champ, et derrière un muret.
+- Boule de Feu Suprême : le souffle s'arrête au relâchement et quand la concentration (Y) s'ouvre. La première après le démarrage
+  coûte une image de 66 ms, pas plus.
+- Sans style, rien n'a bougé : course X, recharge V, saut chargé, mur, émote, arc, pose et casse de blocs, sacoche, tchat.
+- Emplacements allumés : huit touches, une technique non posée est refusée, une technique retirée libère sa touche et rend un jeton.
+- Images par seconde (1600 × 900, distance 5), avant puis après la mise à jour : repos 230 puis 265, combat 175 puis 222, Boule de
+  feu 160 à 187 puis 187 à 306.
+
+Trois défauts trouvés en jeu et corrigés : les téléportations du moteur qui rendaient intouchable, la caméra qui défaisait le Pas de
+l'ombre, la Copie payée pour rien (§4.1 et §4.4).
+
+**Relecture du 25/12**, avec les jars finaux, le `config.yml` de la 1.32 et un compte sans droit staff quand l'essai le demande :
+- Essais 20 à 25, 30 et 34 rejoués, 36 joué avant les dernières retouches d'affichage : conformes.
+- Six minutes de jeu varié (coups, gardes, esquives, techniques, clans, adversaires, course, KO), 1005 lignes de scénario : aucune
+  erreur du combat ni du mod, 210 images par seconde en médiane ; 19 secondes sur 518 ont eu une image de plus de 150 ms.
+- Emplacements allumés, comme sur le serveur de dev : une technique posée part et se paie, une touche vide ne fait rien.
+- Arbre : un autre clan voit les techniques Uchiha, un clic lui répond « Technique réservée au clan Uchiha. » sans prendre de point.
+- Voisins : fiche (F8), arbre (F9), concentration (Y), menu du joueur visé, tchat, sacoche, première personne, méditation. Trois
+  défauts d'affichage corrigés : la roue ci-dessus, dix cœurs de monture pendant la méditation, ses phrases en anglais.
+- Le banc n'avait pas Nexo, ModelEngine ni MagicSpells pour cette relecture (mémoire).
+
+**Pas vérifié avec cette livraison** : la touche F10 (réglages de Plasmo Voice, qui n'écoutent qu'un vrai clavier) ; deux vrais joueurs, donc la latence et ce que chacun voit de l'autre ; le son ; la mémoire sur
+un PC de 4 Go ; le mod 2.45 face au plugin 1.74 ; le scénario complet `mod-hud/tools/banc_armes.txt` ; le modpack et le launcher
+réels, le serveur de dev.
 
 **Vérifié le 23/12, plugin 1.32.0 et mod 2.45.0**
 - 299 tests des plugins Shinobi et du pont, 24 tests de l'outil, sans échec. L'outil passe sans alerte sur les deux livraisons ;

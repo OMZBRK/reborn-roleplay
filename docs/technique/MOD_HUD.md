@@ -748,10 +748,11 @@ Le combat d'armes est un mod à part (`reborn-combat`), jamais une dépendance :
 - **Narration** : elle suspend les coups, sauf tenue (`Recit.tenueALEcran`, jusqu'à 10 min).
 - **Corps** (`corpsPris`) : émote, méditation, mur, monture et saut chargé passent devant la pose et l'arme du style.
 - **Caméra** : épaule pendant le style ; le mode d'avant est gardé et rendu. Champ de vision
-  constant en style (70 en garde, en coup et en esquive au banc).
+  constant en style (70 en garde, en coup et en esquive au banc). Quand le serveur replace le joueur en le retournant de plus de
+  60° (Pas de l'ombre, corbeaux, `/tp`), la vue le suit : `mixin/ClientPacketListenerCameraMixin` → `RebornCamera.replace`. Pas au mur.
 - **HUD** : barre, garde et mots sont les nôtres, ceux du mod sont coupés par `mixin/armes/HudArmesMixin`. Le nombre vert au-dessus de
   la barre (niveau d'expérience, où ShinobiCore recopie le chakra) est masqué là où le moteur tourne : une seule jauge.
-  Cœurs et phrase de la monture invisible de la méditation masqués aussi.
+  Cœurs et phrase de la monture invisible (méditation, chaise) masqués aussi (`InGameHudMixin`, tout `ArmorStand`).
 - **Nombre de styles** : `ArmesLien.nombre()`, lu dans le mod au démarrage (« liaison prête, 7 styles » dans le journal). Un
   huitième style ne demande rien ici.
 - **Os et chaînes sortis du corps** (`mixin/armes/OsArmesMixin` + `ArmesRegles.osVisibles`) : le mod les dessinait encore
@@ -759,7 +760,7 @@ Le combat d'armes est un mod à part (`reborn-combat`), jamais une dépendance :
   en méditation, au mur, en portant quelqu'un, invisible, en 1re personne, dos collé à un mur, et quand le joueur part ou s'éloigne.
 - **Double saut du mod** (`mixin/armes/SautArmesMixin`) : refusé comme notre dash quand le serveur refuse la mobilité
   (douleur, ATA, menottes…) ; il est décidé sur le client, le serveur ne pourrait que taire son animation.
-- **Roue** (`mixin/armes/RoueArmesMixin`) : un nom long (« Shikotsumyaku ») s'écarte du carré du centre, et chaque nom a un
+- **Roue** (`mixin/armes/RoueArmesMixin`) : la barre de techniques et la barre d'objets se cachent dessous ; un nom long (« Shikotsumyaku ») s'écarte du carré du centre, et chaque nom a un
   voile léger. Les écrans du combat gardent l'échelle d'interface du joueur, baissée seulement s'ils débordent (`ui/MenuScale`).
 - **Course de chakra** (0.5.1) : seul un appui l'arrête, pas la garde ni le coup lourd relâchés (`ArmesLien.appui` lit le message
   du mod) ; un bouton tenu au départ ne tourne plus le corps ; après un arrêt demandé ici, `NarutoRun` ignore 1 s le « active »

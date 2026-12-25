@@ -3,6 +3,7 @@
 > **Fiche système, 25/12/2026.** Codé et essayé sur un serveur local avec le vrai client (§7), livré **éteint** :
 > `/emplacements systeme on` l'allume. Première version : `reborn-hud` 0.5.2, ShinobiCore, ShinobiAbilities et RebornCombat r3.
 > **Emplacements de tous rangs, sans délai** : `reborn-hud` 0.5.3 et ShinobiCore, **le mod d'abord** (§5).
+> **Avec le combat 1.74** (prêt, pas encore publié ni joué) : techniques de clan, du Kenjutsu et du Jūken, rangs ci-dessous.
 > Décisions : [`DECISIONS.md`](../pilotage/DECISIONS.md), 24/12, planche « Pour l'alpha », puis « tous rangs, sans délai ».
 > Voir aussi [`COMBAT_ARMES.md`](./COMBAT_ARMES.md) (le combat) et [`APPRENTISSAGE.md`](./APPRENTISSAGE.md) (les parchemins).
 
@@ -30,9 +31,13 @@ changer une demande un jeton.
 
 - **Tout se règle hors combat** : ni combat en cours, ni style pris, ni duel, ni à terre. Une phrase dit pourquoi.
 - **Une technique ne prend qu'un emplacement.**
-- **Oubliée ou retirée du jeu** : elle reste affichée, éteinte, et se remplace sans jeton. Changer de rang ne lui fait rien.
+- **Oubliée ou retirée du serveur** : elle reste affichée, éteinte, et se remplace sans jeton. Changer de rang ne lui fait rien.
 - **Technique de style refermée dans l'arbre** (points remis à zéro) : elle garde sa case, éteinte, et repart dès qu'on la
   rouvre. La remplacer coûte le jeton : sinon remettre l'arbre à zéro offrirait un changement.
+- **Technique de clan quand le personnage change de clan**, ou technique que le serveur ferme : elle reste affichée, éteinte, et se
+  remplace sans jeton. Le joueur n'y est pour rien.
+- **Les treize techniques des Poings supprimées par le combat 1.74** : leur case se vide seule, une phrase le dit, et un jeton est
+  rendu à celui qui avait déjà payé un changement.
 - **Technique d'un autre style** : elle garde sa place, pâle, et ne part pas tant que le bon style n'est pas pris.
 - Les jetons appartiennent au **personnage**, pas au compte.
 - **Se déconnecter ne met pas fin au combat** : au retour, le verrou court toujours.
@@ -60,7 +65,8 @@ changement:
 | Technique | Comment |
 |---|---|
 | **De nature** (Katon, Suiton…) | parchemin, séances, professeur ([`APPRENTISSAGE.md`](./APPRENTISSAGE.md)) ou don du staff ; l'affinité reste exigée |
-| **D'un style** (Katana, Poings…) | arbre de compétences (F9) ; celles qui coûtent 0 point sont connues d'office |
+| **D'un style** (Katana, Jambes…) | arbre de compétences (F9) ; celles qui coûtent 0 point sont connues d'office, si le style est ouvert au personnage |
+| **D'un clan** (Uchiha) | être du clan, puis l'arbre. Le Sharingan coûte 1 point et demande un œil éveillé (stade 1 dans la fiche) |
 
 Les enchaînements au clic et à R ne demandent aucun emplacement : ce sont les coups du style, pas des techniques posées.
 
@@ -80,11 +86,17 @@ Les plus fortes de chaque nature sont réglées à la main :
 
 | Nature | D | C | B | A | S |
 |---|---|---|---|---|---|
-| Katon | Souffle de feu, Fleurs du phénix, Traînée ardente | Boule de feu suprême, Couronne ardente, Cendres ardentes | Éruption | Pluie de météores | Astre ardent |
+| Katon | Souffle de feu, Fleurs du phénix, Traînée ardente | Boule de feu, Couronne ardente, Cendres ardentes | Éruption | Pluie de météores | Astre ardent |
 | Raiton | Chaîne d'éclairs, Dards de foudre, Onde foudroyante | Percée foudroyante, Orbe foudroyant, Rayon foudroyant | Cage de foudre | Foudre céleste | Jugement du tonnerre |
 | Fūton | Lame de vent, Paume de vent, Lames croisées | Bourrasque, Souffle du vide, Danse des faux | Trombe | Shuriken du vide | Œil du cyclone |
 | Suiton | Mille aiguilles, Balles d'eau, Fouet d'eau | Ressac, Cloche des abysses, Canon d'eau | Muraille d'eau | Maelstrom | Grande cataracte |
 | Doton | Mâchoire de pierre, Éclats de roche, Rempart | Poing du colosse, Chute des stèles, Forêt de pics | Étau de la montagne | Fracture du monde | Astre de pierre |
+
+| Style ou clan | D | C | B | A | S |
+|---|---|---|---|---|---|
+| Kenjutsu | Croissant d'acier | Pas de l'ombre | Ruée des dix lames | — | — |
+| Jūken (Hyūga) | — | — | Tourbillon Divin | Les 64 Poings | Lions Jumeaux |
+| Uchiha | — | Sharingan | Copie de Jutsu | Boule de Feu Suprême | Royaume Cauchemardesque (fermé) |
 
 Il manque **une technique B et une A par nature** pour atteindre le barème de l'alpha (3 D, 3 C, 2 B, 2 A, 1 S).
 
@@ -202,5 +214,5 @@ combat depuis une ancienne case D ; fiche verrouillée tant qu'un style est pris
 |---|---|---|
 | Répartition par rang et délai | aucune limite (décidé le 24/12, « pour le moment ») | à revoir après l'alpha : rien n'empêche huit rangs S |
 | Jetons | 1 au départ, puis donnés par le staff | en vendre, en gagner ? |
-| Passifs de clan (rang C) | hors des huit emplacements | — |
+| Passifs de clan (rang C) | prévus hors des huit emplacements ; le Sharingan du combat, lui, en prend un | l'en sortir quand il sera sur la touche O ? |
 | Style de départ de chaque voie | pas commencé | à voir avec ceux qui font les styles |

@@ -29,6 +29,15 @@
   esquive et dash réunis) ; course de chakra et saut chakraïque avec un style ; la recharge du combat remplace la méditation,
   qui reste à part dans son menu. `reborn-hud` 0.5.1, `reborn-combat` 2.45.0-r2, RebornCombat 1.32.0-r2, ShinobiCore,
   ShinobiAbilities, ShinobiCombat : **ensemble**, publié sur le dev le 24/12 (manifest 3.2.1), « ça marche bien » le soir même ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §3).
+- 🟢 **Combat 1.74 / 2.90 (25/12)** — la livraison du développeur, tissée avec Reborn : nouveau style **Kenjutsu**, trois
+  techniques **Jūken** (Hyūga), **Sharingan**, Copie et Boule de Feu Suprême (Uchiha), adversaires d'entraînement (staff). Le tout
+  paie notre chakra, suit notre KO, nos états, le duel et les emplacements. **Joué sur un serveur local, un vrai client contre des
+  adversaires simulés ; pas publié.** Part **en un seul bloc** : `reborn-hud` 0.5.4, `reborn-combat` 2.90.0-r3, RebornCombat
+  1.74.0-r3, ShinobiCore. L'ancien `config.yml` du serveur convient : une clé absente prend la valeur du jar.
+  **Reste** : les essais à deux vrais joueurs ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §7, 18 à 36), et à trancher (§8) :
+  Boule de Feu Suprême (51 PV), rang S à 15 000 de chakra, Royaume
+  Cauchemardesque fermé, comment gagner un stade de Sharingan. Points à corriger chez le développeur :
+  [`technique/INTEGRATION_COMBAT.md`](./technique/INTEGRATION_COMBAT.md).
 - 🟢 **Radio, trois défauts corrigés (24/12)** — clic droit pour mettre l'oreillette ; exclure un membre ne coupe plus un
   autre porteur du même numéro ; un exclu voit « aucune escouade » au lieu de « oreillette exclue ». ShinobiRadio seul, publié sur le dev le 24/12 (manifest 3.2.1), à
   essayer à deux ([`gameplay/RADIO.md`](./gameplay/RADIO.md) §3-§4).
@@ -155,11 +164,11 @@ Animations des **exécutions** à créer (§2 RP).
 
 ### ⚔️ Combat
 
-**Système de combat complet** (Tai / Ken / Nin / parade) — 🟡 M1 kenjutsu / taïjutsu + parade + endurance en
-service ; ⏳ les 39 techniques (Sprints 2-3). Outil : Technique Creator (éditeur de graphes, panel `/abilities`,
-`/sa preview`) — [`technique/AUDIT_TECHNIQUES_ET_CREATOR.md`](./technique/AUDIT_TECHNIQUES_ET_CREATOR.md).
+**Système de combat complet** (Tai / Ken / Nin / parade) — 🟡 Reborn Combat en service (§0), 1.74 / 2.90 prête, pas
+publiée ; ⏳ le reste des techniques de l'alpha. L'éditeur de techniques du panel est retiré (25/12) : les techniques se font
+dans Reborn Combat.
 
-**Spécificités par clan** — ⏳ (18 sorts claniques, Sprints 2-3). Byakugan « comme dans l'anime » ✅ (ShinobiSense,
+**Spécificités par clan** — 🟡 Uchiha et Hyūga prêts avec le combat 1.74 (§0) ; ⏳ les autres. Byakugan « comme dans l'anime » ✅ (ShinobiSense,
 0.4.152).
 
 **Déplacement** — ✅ Naruto run, dash, double saut, saut de chakra, voies de mobilité ; ⏳ 3 styles de course
