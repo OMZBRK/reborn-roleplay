@@ -16,10 +16,14 @@
 ## 0. Où en est-on — en une minute
 
 - **Cap : bilan du 15 janvier 2027, puis Alpha 1 à Konoha** (nouveau calendrier, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis).
-- 🟢 **Emplacements de techniques (24/12)** — huit techniques par personnage (rangs D à S), posées dans la fiche hors combat, un
-  jeton et un délai pour en changer ; les techniques de nature du combat s'apprennent par parchemin ou professeur. Codé, essayé
-  avec le vrai client, **livré éteint** (`/emplacements systeme on`). `reborn-hud` 0.5.2, ShinobiCore, ShinobiAbilities et
-  RebornCombat r3 ensemble. ❓ Emplacements par rang, délai, rangs des plus fortes ([`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md) §8).
+- 🟢 **Emplacements de techniques (24/12)** — huit techniques par personnage, posées dans la fiche hors combat ; les techniques de
+  nature du combat s'apprennent par parchemin ou professeur. Publié sur le dev le 24/12 (`reborn-hud` 0.5.2, manifest 3.2.2),
+  **livré éteint** (`/emplacements systeme on`). **Suite (25/12)** : emplacements de **tous rangs**, **aucun délai**, un jeton pour
+  remplacer ; rangs D à S confirmés. Codé, essayé avec le vrai client : `reborn-hud` 0.5.3 puis ShinobiCore, à publier. Reste
+  l'essai à deux joueurs ([`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md) §7-§8).
+- 🟢 **Mascotte (25/12)** — la grenouille en tenue rouge Reborn, dans le launcher **0.4.1** : Règlement et Lore en grand et animée,
+  Boutique, Documentation, Feed, Shaders, carte, tickets, pages vides et erreurs. Images faites par code (`tools/mascotte`,
+  « `python -X utf8 scenes.py` »). À publier. Reste à lui choisir un **nom** (Volute, Brume ou Nuë).
   Côté développeurs du combat : une page, [`technique/AJOUTER_UNE_TECHNIQUE.md`](./technique/AJOUTER_UNE_TECHNIQUE.md).
 - ✅ **Combat : conflits nettoyés (24/12)** — une action par touche (recharge sur V, voix sur F10, garde et parade réunies,
   esquive et dash réunis) ; course de chakra et saut chakraïque avec un style ; la recharge du combat remplace la méditation,

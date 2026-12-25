@@ -1,8 +1,9 @@
 # Emplacements de techniques
 
-> **Fiche système, 24/12/2026.** Codé et essayé sur un serveur local avec le vrai client (§7), livré **éteint** :
-> `/emplacements systeme on` l'allume. `reborn-hud` 0.5.2, ShinobiCore, ShinobiAbilities et RebornCombat r3, **ensemble**.
-> Décision de départ : [`DECISIONS.md`](../pilotage/DECISIONS.md), 24/12, planche « Pour l'alpha ».
+> **Fiche système, 25/12/2026.** Codé et essayé sur un serveur local avec le vrai client (§7), livré **éteint** :
+> `/emplacements systeme on` l'allume. Première version : `reborn-hud` 0.5.2, ShinobiCore, ShinobiAbilities et RebornCombat r3.
+> **Emplacements de tous rangs, sans délai** : `reborn-hud` 0.5.3 et ShinobiCore, **le mod d'abord** (§5).
+> Décisions : [`DECISIONS.md`](../pilotage/DECISIONS.md), 24/12, planche « Pour l'alpha », puis « tous rangs, sans délai ».
 > Voir aussi [`COMBAT_ARMES.md`](./COMBAT_ARMES.md) (le combat) et [`APPRENTISSAGE.md`](./APPRENTISSAGE.md) (les parchemins).
 
 ---
@@ -10,7 +11,7 @@
 ## 1. En une phrase
 
 **Un personnage se bat avec huit techniques, choisies à l'avance parmi celles qu'il connaît.** Il les pose hors combat ; en
-changer une demande un jeton et du temps.
+changer une demande un jeton.
 
 ---
 
@@ -18,24 +19,41 @@ changer une demande un jeton et du temps.
 
 | Règle | Valeur de départ | Réglage (`techniques.yml`) |
 |---|---|---|
-| Emplacements par personnage | 8 : **2 D, 2 C, 2 B, 1 A, 1 S** | `emplacements` |
-| Ce qu'on y pose | une technique **connue**, du **même rang** que l'emplacement | — |
+| Emplacements par personnage | **8, de tous rangs** | `emplacements` |
+| Ce qu'on y pose | n'importe quelle technique **connue**, du rang D au rang S | — |
 | Poser dans un emplacement vide | gratuit | — |
-| Changer une technique posée | **1 jeton**, contre une autre du même rang | — |
-| Délai entre deux changements | 7 jours | `changement.delai-jours` |
+| Changer une technique posée | **1 jeton**, contre n'importe quelle autre | — |
+| Délai entre deux changements | **aucun** pour l'instant | `changement.delai-jours` |
 | Jetons d'un personnage au départ | 1 | `changement.jetons-depart` |
 | Échanger deux touches | gratuit | — |
 | Vider un emplacement | impossible pour le joueur : vider puis reposer contournerait le jeton | — |
 
 - **Tout se règle hors combat** : ni combat en cours, ni style pris, ni duel, ni à terre. Une phrase dit pourquoi.
 - **Une technique ne prend qu'un emplacement.**
-- **Oubliée, retirée du jeu ou passée à un autre rang** : elle reste affichée, éteinte, et se remplace sans jeton ni délai.
+- **Oubliée ou retirée du jeu** : elle reste affichée, éteinte, et se remplace sans jeton. Changer de rang ne lui fait rien.
 - **Technique de style refermée dans l'arbre** (points remis à zéro) : elle garde sa case, éteinte, et repart dès qu'on la
-  rouvre. La remplacer coûte le jeton et le délai : sinon remettre l'arbre à zéro offrirait un changement.
+  rouvre. La remplacer coûte le jeton : sinon remettre l'arbre à zéro offrirait un changement.
 - **Technique d'un autre style** : elle garde sa place, pâle, et ne part pas tant que le bon style n'est pas pris.
-- Le jeton et le délai appartiennent au **personnage**, pas au compte.
+- Les jetons appartiennent au **personnage**, pas au compte.
 - **Se déconnecter ne met pas fin au combat** : au retour, le verrou court toujours.
 - **Huit au plus.** Un serveur peut en régler moins ; les touches en trop ne font rien.
+
+### Remettre une limite plus tard
+
+Deux réglages de `plugins/ShinobiCore/techniques.yml`, puis `/sc reload`, sans mise à jour du mod :
+
+```yaml
+emplacements: {D: 2, C: 2, B: 2, A: 1, S: 1}   # tant par rang, à écrire en entier : un rang absent n'a aucun emplacement
+changement:
+  delai-jours: 7                               # 0 = aucun délai
+```
+
+- `emplacements: 8` (un nombre) revient aux emplacements de tous rangs. Passer de l'un à l'autre ne coûte aucun jeton et les
+  techniques gardent leur touche tant que leur rang a une place. Celles en trop sortent de la barre et reviennent avec les
+  emplacements de tous rangs, sauf si le joueur a changé une case entre-temps.
+- Avec une répartition par rang, on ne remplace une technique que par une autre du même rang, et une technique dont le rang change
+  devient « perdue » : remplacement gratuit.
+- La date du dernier changement payé est toujours gardée : remettre un délai s'applique aussi aux changements récents.
 
 ### Connaître une technique
 
@@ -75,9 +93,10 @@ Il manque **une technique B et une A par nature** pour atteindre le barème de l
 ## 3. En jeu
 
 - **Fiche (K), onglet Techniques**, ou **F8** (qui la referme aussi) : les huit emplacements sous le personnage, avec leur
-  touche et leur rang. Sur un petit écran, la rangée passe sous les panneaux.
-- Clic sur un emplacement : la liste de droite montre les techniques connues de ce rang. Clic sur l'une d'elles : posée.
-- Emplacement déjà pris : une confirmation annonce le jeton et la date du prochain changement.
+  touche et le rang de leur technique. Sur un petit écran, la rangée passe sous les panneaux.
+- Clic sur un emplacement : la liste de droite montre toutes les techniques connues, du rang S au rang D. Clic sur l'une
+  d'elles : posée. Si elle est déjà sur une autre touche, les deux s'échangent, sans jeton.
+- Emplacement déjà pris : une confirmation annonce le jeton (et la date du prochain changement s'il y a un délai).
 - Glisser un emplacement sur un autre échange leurs touches.
 - **En combat**, les touches **1 à 8** lancent les huit techniques, avec n'importe quel style. La 9e case disparaît.
 
@@ -95,8 +114,8 @@ Commande `/emplacements`, permission `shinobicore.emplacements.staff`.
 | `/emplacements oublier <joueur> <technique\|nature\|tout>` | l'inverse |
 | `/emplacements poser <joueur> <1-8> <technique\|vide>` | poser ou vider sans jeton ni délai |
 | `/emplacements jeton <joueur> <+n\|-n>` | donner ou reprendre des jetons |
-| `/emplacements delai <joueur>` | effacer son délai |
-| `/emplacements rang <technique> <D\|C\|B\|A\|S\|auto>` | changer le rang d'une technique |
+| `/emplacements delai <joueur>` | effacer son délai (rien à faire tant qu'aucun délai n'est réglé) |
+| `/emplacements rang <technique> <D\|C\|B\|A\|S\|auto>` | changer le rang d'une technique (affiché au joueur, suivi par les parchemins) |
 | `/emplacements liste [rang\|nature]` | les techniques du serveur et leur rang |
 | `/emplacements libre [joueur]` | **essais des développeurs** : ni emplacement ni apprentissage pour ce joueur, jusqu'à sa déconnexion |
 
@@ -119,12 +138,14 @@ RebornCombat ──catalogue()──► ShinobiCore : EmplacementsService ◄─
   `Techniques.placer`). Si un nom change dans une livraison, la barre libre revient et le serveur refuse toujours.
 - **Une technique ajoutée par un développeur apparaît seule**, avec un rang déduit de sa place. Rien à déclarer ici.
 - **Parchemins** : toute technique de nature du combat entre d'elle-même au catalogue d'apprentissage.
+- **Ordre de mise en ligne** : `reborn-hud` 0.5.3 avant ShinobiCore. Avec le 0.5.2, la liste d'un emplacement libre et vide reste
+  vide. Le 0.5.3 marche avec l'ancien serveur : sans le champ `libre`, il affiche la répartition par rang.
 
 ### Données du personnage
 
 | Clé | Contenu |
 |---|---|
-| `techniques-posees` | huit lignes `RANG` ou `RANG:identifiant`, dans l'ordre des touches |
+| `techniques-posees` | huit lignes `RANG:identifiant`, `VIDE` (emplacement de tous rangs) ou `RANG` (vide, par rang), dans l'ordre des touches |
 | `technique-changee-le` | date du dernier changement payé (ms) |
 | `jetons-technique` | nombre de jetons ; absent = `jetons-depart` |
 
@@ -132,16 +153,17 @@ RebornCombat ──catalogue()──► ShinobiCore : EmplacementsService ◄─
 
 | Sens | Message | Effet |
 |---|---|---|
-| S → C | `{"v":1,"t":"barre","actif":true,"cases":[{"r":"D","id":"katon_souffle"},{"r":"D"},…]}` | ce que lancent les touches ; à l'arrivée, au changement de personnage, après chaque changement |
+| S → C | `{"v":1,"t":"barre","actif":true,"libre":true,"cases":[{"r":"D","id":"katon_souffle"},{},…]}` | ce que lancent les touches ; à l'arrivée, au changement de personnage, après chaque changement |
 | S → C | `{"v":1,"t":"barre","actif":false}` | système éteint, joueur en essai libre, ou aucun moteur de combat : barre du combat d'origine |
-| S → C | `{"v":1,"t":"etat","cases":[…],"jetons":1,"prochain":0,"delai":7,"verrou":"…","techniques":[…]}` | l'écran ; `prochain` = ms avant le prochain changement permis ; `verrou` absent = on peut changer |
+| S → C | `{"v":1,"t":"etat","libre":true,"cases":[…],"jetons":1,"prochain":0,"delai":0,"verrou":"…","techniques":[…]}` | l'écran ; `prochain` = ms avant le prochain changement permis ; `verrou` absent = on peut changer |
 | S → C | `{"v":1,"t":"avis","ok":true,"texte":"…"}` | réponse à une demande |
 | C → S | `{"v":1,"a":"ouvrir"}` | demande l'`etat` |
 | C → S | `{"v":1,"a":"poser","c":2,"id":"katon_boule","jeton":false}` | `c` de 0 à 7 ; `jeton` = le joueur a confirmé la dépense |
 | C → S | `{"v":1,"a":"echanger","c":0,"d":4}` | échange deux touches |
 
-Une entrée de `cases` : `r` (rang), `id` (absent = vide), `nom`, `perdu` (`true` = oubliée, retirée ou d'un autre rang : remplacement
-gratuit). Une entrée de `techniques` (seulement celles que le personnage connaît) : `id`, `nom`, `r`, `nature`, `style`, `desc`.
+`libre` = emplacements de tous rangs ; absent = répartition par rang. Une entrée de `cases` : `r` (rang de la technique ; par rang,
+celui de l'emplacement), `id` (absent = vide ; `{}` = vide et de tous rangs), `nom`, `perdu` (`true` = oubliée, retirée, ou d'un
+autre rang que son emplacement : remplacement gratuit). Une entrée de `techniques` (seulement celles que le personnage connaît) : `id`, `nom`, `r`, `nature`, `style`, `desc`.
 
 ---
 
@@ -165,6 +187,11 @@ gratuit). Une entrée de `techniques` (seulement celles que le personnage conna�
 rang changé en direct, `/combat reload`, `/sa reload`, parchemin lu et séance commencée, redémarrage du serveur, système éteint
 puis rallumé, pose par le staff, étagères avec et sans le plugin du combat, rouleau de rang S indestructible et place rendue.
 
+**Le 25/12, mêmes conditions, tous rangs et sans délai** (`reborn-hud` 0.5.3, ShinobiCore) : un personnage de la 0.5.2 retrouve ses
+techniques sur les mêmes touches ; rang S posé dans l'ancienne case C vide, sans jeton ; rang D remplacé par un rang A avec un
+jeton ; refus sans jeton ; second changement aussitôt après ; échange entre un D et un S ; redémarrage du serveur ; rang S lancé en
+combat depuis une ancienne case D ; fiche verrouillée tant qu'un style est pris.
+
 **Pas encore essayé : à deux joueurs.** Verrou en plein combat, à terre, et déconnexion pendant un affrontement.
 
 ---
@@ -173,8 +200,7 @@ puis rallumé, pose par le staff, étagères avec et sans le plugin du combat, r
 
 | Sujet | Aujourd'hui | Question |
 |---|---|---|
-| Emplacements par rang | 2 D, 2 C, 2 B, 1 A, 1 S | garder ? |
-| Délai | 7 jours | pour une alpha de deux semaines, plus court ? |
+| Répartition par rang et délai | aucune limite (décidé le 24/12, « pour le moment ») | à revoir après l'alpha : rien n'empêche huit rangs S |
 | Jetons | 1 au départ, puis donnés par le staff | en vendre, en gagner ? |
 | Passifs de clan (rang C) | hors des huit emplacements | — |
 | Style de départ de chaque voie | pas commencé | à voir avec ceux qui font les styles |

@@ -28,7 +28,7 @@
 |---|---|
 | [`gameplay/KO_ET_MORT_RP.md`](./gameplay/KO_ET_MORT_RP.md) | KO, ATA, soins, zones d'entraînement, menu des corps, mise à mort RP, exécutions, scène de mort |
 | [`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) | **en ligne depuis le 24/12** : le nouveau combat (7 styles ; 3 seulement ouverts dans la version de secours « sans-tiers » ; garde, parade, esquive, techniques de nature, arbre), commandes du staff, essais, points à trancher |
-| [`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md) | Huit techniques par personnage, rangs D à S, jeton de changement et délai — codé le 24/12, livré éteint |
+| [`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md) | Huit techniques par personnage, de tous rangs (D à S), jeton pour en changer — codé le 24/12, livré éteint |
 | [`gameplay/APPRENTISSAGE.md`](./gameplay/APPRENTISSAGE.md) | Parchemins, bibliothèques à tirage, séances, concentration du chakra, slots du rang S |
 | [`gameplay/MUDRAS.md`](./gameplay/MUDRAS.md) | Mudras au clavier (barre des douze signes), portes scellées, apprentissage guidé — codé le 14/11, livré éteint |
 | [`gameplay/STATS_ET_PROGRESSION.md`](./gameplay/STATS_ET_PROGRESSION.md) | 6 stats, XP invisible, grades, points de Mérite |

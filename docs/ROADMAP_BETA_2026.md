@@ -49,11 +49,12 @@
 | Un clan | — | 1 (passif) | 1 | 1 | 1 | 4 |
 | Une lignée | — | 1 (passif) | 1 | 1 | 1 | 4 |
 
-**8 emplacements** par personnage, fixes en combat. Changer une technique : un jeton, contre une autre du même rang, sous délai.
-**À fixer** : combien d'emplacements par rang, et le délai (en semaines).
+**8 emplacements** par personnage, de **tous rangs**, fixes en combat. Changer une technique : un jeton, sans délai pour l'instant
+(décidé le 24/12 ; une répartition par rang et un délai restent réglables).
 
 **Déjà en jeu** : le nouveau combat a **9 techniques par nature, 45 en tout**, classées en trois paliers (genin, chūnin,
-jōnin) et sans lien avec l'apprentissage. Restent à faire : les rangs D à S, les emplacements, le jeton, l'apprentissage.
+jōnin) et sans lien avec l'apprentissage. Rangs D à S, emplacements, jeton et apprentissage : codés le 24/12
+([`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md)). Reste une technique B et une A par nature.
 
 ---
 
