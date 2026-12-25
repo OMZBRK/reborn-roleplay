@@ -154,6 +154,10 @@ public abstract class CameraThirdPersonMixin {
         }
         Vec3 haut = right.cross(viewDir).normalize();
 
+        // Combat d'armes : le mod recule sa caméra pour cadrer les lions du Jūken ; celle-ci commande, elle recule autant.
+        float[] cadrage = fr.reborn.hud.armes.ArmesLien.cadrage();
+        if (cadrage != null) { recul += cadrage[0]; hauteur += cadrage[1]; }
+
         Vec3 eye = focusedEntity.getEyePosition(tickDelta);
         Vec3 target = eye
             .add(backDir.scale(recul))

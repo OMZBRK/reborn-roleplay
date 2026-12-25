@@ -50,13 +50,13 @@ public abstract class InGameHudMixin {
     // ─────────── HOTBAR ───────────
     @Inject(method = "extractItemHotbar", at = @At("HEAD"), cancellable = true)
     private void reborn$pushHotbar(GuiGraphicsExtractor ctx, DeltaTracker tick, CallbackInfo ci) {
-        if (!HudTransform.isVisible(HudElement.HOTBAR)) { ci.cancel(); return; }
+        if (!HudTransform.isVisible(HudElement.HOTBAR) || fr.reborn.hud.armes.ArmesRegles.roueOuverte()) { ci.cancel(); return; }
         HudTransform.apply(ctx, HudElement.HOTBAR);
     }
 
     @Inject(method = "extractItemHotbar", at = @At("RETURN"))
     private void reborn$popHotbar(GuiGraphicsExtractor ctx, DeltaTracker tick, CallbackInfo ci) {
-        if (!HudTransform.isVisible(HudElement.HOTBAR)) return;
+        if (!HudTransform.isVisible(HudElement.HOTBAR) || fr.reborn.hud.armes.ArmesRegles.roueOuverte()) return;
         HudTransform.revert(ctx);
     }
 
@@ -67,6 +67,14 @@ public abstract class InGameHudMixin {
     private void reborn$hideHealth(GuiGraphicsExtractor ctx, CallbackInfo ci) {
         // Sur un serveur build / non-Reborn, on laisse la vie vanilla (pas de HUD RP).
         if (fr.reborn.hud.runtime.RebornSession.rpFeaturesEnabled()) ci.cancel();
+    }
+
+    // Assis (méditation, chaise) : la monture est un support d'armure invisible, sa vie n'a pas à s'afficher.
+    @Inject(method = "extractVehicleHealth", at = @At("HEAD"), cancellable = true)
+    private void reborn$hideSeatHealth(GuiGraphicsExtractor ctx, CallbackInfo ci) {
+        Player p = net.minecraft.client.Minecraft.getInstance().player;
+        if (p != null && p.getVehicle() instanceof net.minecraft.world.entity.decoration.ArmorStand
+            && fr.reborn.hud.runtime.RebornSession.rpFeaturesEnabled()) ci.cancel();
     }
 
     // ─────────── ARMOR (static) ───────────

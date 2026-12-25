@@ -14,10 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Double saut et contrôle en l'air du mod, décidés sur ce client. Ils se taisent comme notre dash quand le serveur refuse
- * la mobilité (douleur, ATA, menottes : docs/gameplay/KO_ET_MORT_RP.md), et pendant un saut chargé, de la charge à la
- * réception : une poussée en l'air ferait mentir la trajectoire que le serveur a calculée. Un seul double saut par vol, le
- * nôtre ou le sien ({@link ArmesRegles#doubleSautPris}).
+ * Double saut, contrôle en l'air et (mod 2.90) esquive et coup joués d'avance, décidés sur ce client. Ils se taisent comme
+ * notre dash quand le serveur refuse la mobilité (douleur, ATA, menottes : docs/gameplay/KO_ET_MORT_RP.md), et pendant un
+ * saut chargé, de la charge à la réception : une poussée en l'air ferait mentir la trajectoire que le serveur a calculée. Un
+ * seul double saut par vol, le nôtre ou le sien ({@link ArmesRegles#doubleSautPris}).
  */
 @Pseudo
 @Mixin(targets = "fr.reborn.combat.client.Envol", remap = false)

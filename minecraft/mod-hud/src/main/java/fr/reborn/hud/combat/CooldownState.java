@@ -39,7 +39,7 @@ public final class CooldownState {
         COURSE_CHAKRA("Course de chakra", 0xFF62D0FF, "->", false, 4, 100L),
         // Reborn Combat (23/12) : recharges lues dans l'état du moteur (armes/ArmesRegles), jamais déclenchées ici.
         COUP_LOURD("Coup lourd", 0xFFF2D08A, "*", false, 1, 0L),
-        BLACK_FLASH("Black Flash", 0xFFE0414F, "/", false, 1, 0L);
+        BLACK_FLASH("Éclair noir", 0xFFE0414F, "/", false, 1, 0L);
 
         public final String label;
         public final int color;

@@ -31,7 +31,7 @@ etat
 ecran
 attendre 40
 etat
-# --- Poings
+# --- Taijutsu
 prendre 3
 style 3 60
 attendre 12
@@ -234,7 +234,7 @@ capture 23_os_charge
 attendre 12
 capture 24_os_salve
 attendre 60
-# R après 3 clics : phalanges ; après 5 : os géant. 16 ticks d'attente : plus tôt, c'est un Black Flash
+# R après 3 clics : phalanges ; après 5 : os géant. 16 ticks d'attente : plus tôt, c'est un Éclair noir
 serveur tp @s 0.5 -60 0.5 0 5
 regard 0 5
 serveur tp @e[tag=banc] 0.9 -60 5
@@ -297,7 +297,7 @@ clic key.mouse.left
 attendre 6
 capture 31_os_contre
 attendre 60
-# Black Flash : R dans les 4 ticks après l'impact
+# Éclair noir : R dans les 4 ticks après l'impact
 serveur tp @s 0.5 -60 0.5 0 5
 regard 0 5
 serveur tp @e[tag=banc] 0.9 -60 3.6
@@ -351,6 +351,68 @@ tenir key.keyboard.v 60
 attendre 35
 capture 36_jambes_recharge
 attendre 60
+# --- Kenjutsu (style 8) puis Jūken (style 9, clan Hyūga ou joueur opérateur) : mod de combat 2.90 au moins
+prendre 8
+style 8 80
+attendre 30
+capture 41_kenjutsu_repos
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+serveur tp @e[tag=banc] 0.9 -60 3.6
+attendre 12
+clic key.mouse.left
+attendre 6
+capture 42_kenjutsu_coup
+attendre 40
+clic key.keyboard.g
+attendre 4
+capture 43_kenjutsu_esquive
+attendre 60
+tenir key.keyboard.r 14
+attendre 24
+capture 44_kenjutsu_lourd
+attendre 60
+prendre 9
+style 9 80
+attendre 30
+os
+capture 45_juken_repos
+serveur tp @s 0.5 -60 0.5 0 5
+regard 0 5
+serveur tp @e[tag=banc] 0.9 -60 3.6
+attendre 12
+clic key.mouse.left
+attendre 6
+capture 46_juken_coup
+attendre 40
+tenir key.keyboard.c 24
+attendre 12
+capture 47_juken_garde
+attendre 40
+# rien ne flotte au rangement
+prendre 0
+style 0 60
+attendre 2
+capture 48_juken_range
+attendre 14
+os
+# Boule de Feu Suprême (personnage Uchiha qui l'a posée en case 1) : tenue, puis la concentration la relâche. Dans les
+# paquets, le message 18 part deux fois : appui, relâchement.
+prendre 3
+style 3 80
+attendre 20
+paquets
+tenir key.keyboard.1 90
+attendre 50
+capture 49_boule_tenue
+concentration 30
+attendre 10
+capture 50_boule_relachee
+attendre 60
+paquets
+prendre 7
+style 7 80
+attendre 30
 # les os rentrent : première personne, émote, KO, rangement
 prendre 7
 style 7 80

@@ -10,6 +10,7 @@ import fr.reborn.hud.camera.RebornCamera;
 import fr.reborn.hud.combat.ChakraJump;
 import fr.reborn.hud.combat.CombatInput;
 import fr.reborn.hud.cosmetic.CosmeticFeatureRenderer;
+import fr.reborn.hud.interaction.InteractionMode;
 import fr.reborn.hud.meditation.MeditationClient;
 import fr.reborn.hud.menu.inventory.CosmeticSlot;
 import fr.reborn.hud.menu.inventory.SlotItem;
@@ -60,6 +61,7 @@ import java.util.TreeMap;
  * clic key.mouse.left               un appui, par le chemin du jeu : toutes les touches liées au même bouton le reçoivent
  * tenir key.keyboard.c 20           tenue 20 ticks
  * concentration 30                  touche de Concentration tenue (lue au clavier, pas par le jeu)
+ * interagir 0.5 0.4                 concentration tenue : clic à cet endroit (parts de l'écran), ouvre le menu du joueur visé
  * serveur gamemode creative         commande du joueur
  * regard 0 10                       lacet, tangage
  * presser key.keyboard.return       touche donnée à l'écran ouvert
@@ -69,7 +71,7 @@ import java.util.TreeMap;
  * taille 854 480                    fenêtre (l'échelle d'interface suit) ; « echelle 0 » : réglage du joueur, 0 = automatique
  * vue premiere                      caméra Reborn : epaule, premiere, libre (celle de Minecraft) ou devant (de face, sans style : le combat impose le dos)
  * cosmetique DOS reborn:rouleau_vert  cosmétique porté pour soi seul, comme au tailleur (pack de ressources actif) ; « cosmetique » : rien
- * os                                os et chaînes suivis par le mod, et images où il en restait sans corps, depuis la dernière fois
+ * os                                os, chaînes et chakra du Jūken suivis par le mod, et images où il en restait sans corps, depuis la dernière fois
  * paquets                           ce que le client a envoyé depuis la dernière fois (coups, canaux)
  * etat                              qui commande, caméra, champ de vision, garde, course de chakra, touche de recharge
  * touches                           toute la carte des touches, dans run/armes_touches.txt
@@ -170,6 +172,13 @@ public final class ArmesDebug {
             case "ecran" -> mc.gui.setScreen(a.length < 2 ? null : a.length < 3 ? ArmesLien.ecran(a[1])
                 : ArmesLien.ecran(a[1], a[2].matches("true|false") ? (Object) Boolean.valueOf(a[2]) : (Object) Integer.valueOf(a[2])));
             case "concentration" -> { ClavierBanc.tenir(true); concentration = Integer.parseInt(a[1]); }
+            case "interagir" -> {
+                InteractionMode m = InteractionMode.INSTANCE;
+                m.debugCursor(Double.parseDouble(a[1]) * mc.getWindow().getGuiScaledWidth(),
+                    Double.parseDouble(a[2]) * mc.getWindow().getGuiScaledHeight());
+                m.onClick();
+                dire((m.menuOuvert() ? "OK" : "ECHEC") + " menu du joueur visé");
+            }
             case "presser" -> {
                 int k = InputConstants.getKey(a[1]).getValue();
                 if (mc.gui.screen() != null) mc.gui.screen().keyPressed(fr.reborn.hud.keybind.Entrees.evenement(k, 0));
@@ -217,7 +226,7 @@ public final class ArmesDebug {
     private static void relever() {
         if (!ArmesLien.present()) return;
         int n = 0, fantomes = 0;
-        for (String c : new String[] {"OsFx", "ChaineFx"}) {
+        for (String c : new String[] {"OsFx", "ChaineFx", "JukenFx"}) {
             try {
                 Field f = Class.forName("fr.reborn.combat.client." + c).getDeclaredField("ETATS");
                 f.setAccessible(true);

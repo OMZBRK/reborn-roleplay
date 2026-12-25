@@ -27,6 +27,8 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -40,7 +42,8 @@ import java.util.Map;
  *   <li>{@link #actif()} : un style est pris (« mode combat ») : ses touches, sa caméra et sa pose commandent.</li>
  * </ul>
  * Un nom qui change dans une nouvelle livraison ne fait rien planter : c'est écrit au journal une fois, et la partie
- * concernée s'éteint ({@link #complet()} faux : les affichages d'origine du mod restent).
+ * concernée s'éteint ({@link #complet()} faux : les affichages d'origine du mod restent). Ce qui n'existe que depuis une
+ * livraison récente est facultatif : absent, une ligne au journal, et {@link #complet()} reste vrai.
  */
 public final class ArmesLien {
 
@@ -51,6 +54,8 @@ public final class ArmesLien {
     private static final String PAQUET = "fr.reborn.combat.client.";
     /** Message « touche de recharge tenue ou relâchée ». */
     static final int RECHARGER = 17;
+    /** Message « technique de clan tenue ou relâchée » (Boule de Feu, copie), depuis le mod 2.90. */
+    private static final int CLAN = 18;
     /** Pose de la recharge et geste de la réserve pleine : dans le jar du mod, mais absentes de la liste qu'il charge. */
     private static final String[] CLIPS_RECHARGE = {"chakra_charge", "chakra_plein"};
 
@@ -145,10 +150,10 @@ public final class ArmesLien {
     static long[] rechargeLourd() { Acces a = acces(); return a == null ? null : a.recharge(a.lourd, a.lourdMax); }
     static long[] rechargeFlash() { Acces a = acces(); return a == null ? null : a.recharge(a.flash, a.flashMax); }
 
-    /** Recharge du double saut (0) et de la garde (1) : {fin en ms, durée en ms}. */
+    /** Recharge du double saut (0), de la garde (1) et, depuis le mod 2.90, de l'esquive (2) : {fin en ms, durée en ms}. */
     static long[] rechargeGeste(int i) {
         Acces a = acces();
-        if (a == null || a.fins == null || a.durees == null) return null;
+        if (a == null || i >= a.fins.length || i >= a.durees.length) return null;
         return new long[] {a.fins[i], Math.round(a.durees[i] * 1000.0)};
     }
 
@@ -230,6 +235,32 @@ public final class ArmesLien {
         }
     }
 
+    /** Recul et hausse que le mod ajoute à sa caméra pour cadrer les deux lions du Jūken, en blocs ; null s'il n'y en a pas. */
+    public static float[] cadrage() {
+        Acces a = present ? acces() : null;   // style rangé compris : le recul s'efface en douceur
+        if (a == null || a.hausse == null || a.recul == null) return null;
+        try {
+            float h = (float) a.hausse.invoke(0f), r = (float) a.recul.invoke(0f);   // cet ordre : la hausse fait avancer le recul
+            return r == 0f && h == 0f ? null : new float[] {r, h};
+        } catch (Throwable t) {
+            a.recul = null;
+            LOG.warn("{} : cadrage des lions indisponible", MOD, t);
+            return null;
+        }
+    }
+
+    /** Voiles plein écran des clans (Sharingan, Royaume de Tsukuyomi) : le mod les dessine dans son HUD, que nous coupons. */
+    public static void ecranClan(GuiGraphicsExtractor g) {
+        Acces a = acces();
+        if (a == null || a.ecranClan == null) return;
+        try {
+            a.ecranClan.invoke(g, Minecraft.getInstance());
+        } catch (Throwable t) {
+            a.ecranClan = null;
+            LOG.warn("{} : voiles de clan indisponibles", MOD, t);
+        }
+    }
+
     /* ================================================================ demandes (rappels, bancs) */
 
     /** Prend ce style (0 = ranger), comme la touche du mod : le serveur tranche. */
@@ -274,9 +305,23 @@ public final class ArmesLien {
      */
     static void recharger(boolean tenue) {
         Acces a = present ? acces() : null;
-        if (a == null) return;
+        if (a != null) envoyer(a, RECHARGER, tenue);
+    }
+
+    /**
+     * Le mod ne lit plus ses chiffres : une technique de clan encore tenue est relâchée pour lui, une fois, sinon le serveur
+     * la croirait tenue jusqu'au bout.
+     */
+    public static void relacherClan() {
+        Acces a = present ? acces() : null;
+        if (a == null || a.clanTenu == null || !a.vrai(a.clanTenu)) return;
+        a.clanTenu.set(false);
+        envoyer(a, CLAN, false);
+    }
+
+    private static void envoyer(Acces a, int message, boolean tenue) {
         try {
-            ClientPlayNetworking.send((CustomPacketPayload) a.paquet.invoke(new byte[] {RECHARGER, (byte) (tenue ? 1 : 0)}));
+            ClientPlayNetworking.send((CustomPacketPayload) a.paquet.invoke(new byte[] {(byte) message, (byte) (tenue ? 1 : 0)}));
         } catch (Throwable t) {
             perdu("MurasamaPayload", t, null);
         }
@@ -319,6 +364,11 @@ public final class ArmesLien {
         return a != null && (s.getClass() == a.ecranArbre || s.getClass() == a.ecranTechniques);
     }
 
+    static boolean roue(Screen s) {
+        Acces a = s == null ? null : acces();
+        return a != null && s.getClass() == a.ecranStyle;
+    }
+
     /** Écran du mod : « EcranStyle », « EcranTechniques », « EcranArbre » (banc de captures). */
     public static Screen ecran(String nom, Object... args) {
         try {
@@ -349,6 +399,9 @@ public final class ArmesLien {
             try {
                 acces = new Acces();
                 LOG.info("{} : liaison prête, {} styles", MOD, acces.noms.length - 1);
+                if (!acces.absents.isEmpty()) {
+                    LOG.info("{} : absent de cette version, sans gravité : {}", MOD, String.join(", ", acces.absents));
+                }
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 LOG.error("{} : un nom attendu manque dans cette version, son affichage d'origine reste", MOD, e);
             }
@@ -368,7 +421,11 @@ public final class ArmesLien {
         final String[] noms;
         final long[] fins;
         final float[] durees;
-        final Class<?> ecranArbre, ecranTechniques;
+        final Class<?> ecranArbre, ecranTechniques, ecranStyle;
+        /** Apparus avec le mod 2.90 : null s'ils manquent, le reste de la liaison marche sans eux. */
+        MethodHandle ecranClan, hausse, recul;
+        VarHandle clanTenu;
+        final List<String> absents = new ArrayList<>();
 
         @SuppressWarnings("unchecked")
         Acces() throws ReflectiveOperationException {
@@ -410,6 +467,7 @@ public final class ArmesLien {
             retourMs = champ(feedback, "start");
             secousse = methode(feedback, "shake");
             ecranArbre = classe("EcranArbre");
+            ecranStyle = classe("EcranStyle");
             ecranTechniques = classe("EcranTechniques");
             choisir = methode(client, "choisirStyle", int.class);
             styleTenu = champ(client, "combatHeld");
@@ -426,6 +484,29 @@ public final class ArmesLien {
             methode(classe("Envol"), "entrave", LocalPlayer.class);
             methode(techniques, "tick", Minecraft.class);
             methode(classe("Net"), "send", int.class, classe("Net$Writer"));
+            facultatif("voiles de clan",
+                () -> ecranClan = methode(classe("Byakugan"), "ecran", GuiGraphicsExtractor.class, Minecraft.class));
+            facultatif("technique de clan tenue", () -> clanTenu = champ(classe("ClanFx"), "tenu"));
+            facultatif("cadrage des lions", () -> {
+                hausse = methode(classe("JukenPont"), "hausse", float.class);
+                recul = methode(classe("JukenPont"), "recul", float.class);
+            });
+            // visés par nos mixins seulement
+            facultatif("effets du Jūken", () -> valeur(classe("JukenFx"), "ETATS"));
+            facultatif("coup joué d'avance", () -> {
+                methode(classe("CoupLocal"), "tick", LocalPlayer.class);
+                methode(classe("CoupLocal"), "oublie");
+            });
+        }
+
+        @FunctionalInterface private interface Recherche { void faire() throws ReflectiveOperationException; }
+
+        private void facultatif(String quoi, Recherche r) {
+            try {
+                r.faire();
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                absents.add(quoi);
+            }
         }
 
         private static Class<?> classe(String nom) throws ClassNotFoundException {

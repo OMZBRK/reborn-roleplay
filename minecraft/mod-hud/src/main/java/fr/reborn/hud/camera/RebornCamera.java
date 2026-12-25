@@ -165,6 +165,23 @@ public final class RebornCamera {
         this.camPitch = clamp(pitch, -89.0, 89.0);
     }
 
+    /** En dessous, l'écart vient du retard du réseau (le joueur a tourné entre-temps) : la vue ne bouge pas. */
+    static final float DEMI_TOUR = 60f;
+
+    /**
+     * Le serveur vient de replacer le joueur. S'il l'a retourné (Pas de l'ombre, passage en corbeaux : dans le dos de la
+     * cible), la vue le suit : sans cela l'orbite garde l'ancien cap et remet aussitôt le corps dos à l'adversaire. Au mur,
+     * l'orbite est relative à la paroi : on n'y touche pas.
+     */
+    public void replace(float lacetAvant, float lacet, float tangage) {
+        if (!isEnabled() || fr.reborn.hud.mur.MurCamera.actif || !retourne(lacetAvant, lacet)) return;
+        initOrientation(lacet, tangage);
+    }
+
+    static boolean retourne(float avant, float apres) {
+        return Math.abs(net.minecraft.util.Mth.wrapDegrees(apres - avant)) > DEMI_TOUR;
+    }
+
     /**
      * Applique un delta souris (déjà à l'échelle vanilla) à l'orbite caméra.
      *

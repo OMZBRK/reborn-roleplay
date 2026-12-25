@@ -132,7 +132,7 @@ public final class ArmesHud {
     /** À la place de la barre du mod, qui a déjà vérifié qu'un style est pris et que ses techniques sont connues. */
     public static void barre(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (!barrePrete || mc.player == null || mc.gui.hud.isHidden() || ArmesRegles.vueBloquee()
+        if (!barrePrete || mc.player == null || mc.gui.hud.isHidden() || ArmesRegles.vueBloquee() || ArmesRegles.roueOuverte()
             || !HudTransform.isVisible(HudElement.HOTBAR)) return;
         long now = System.currentTimeMillis();
         int x0 = g.guiWidth() / 2 - (nombre * PAS - PAS + COTE) / 2, y = g.guiHeight() - 19;

@@ -127,6 +127,11 @@ public final class ArmesRegles {
         return ArmesLien.present() && ArmesLien.ecranPlein(Minecraft.getInstance().gui.screen());
     }
 
+    /** Roue des styles ouverte : son aide s'écrit là où se dessinent la barre d'objets et celle des techniques. */
+    public static boolean roueOuverte() {
+        return ArmesLien.present() && ArmesLien.roue(Minecraft.getInstance().gui.screen());
+    }
+
     /** La touche du style (et sa roue) attend : scène, concentration ou mudras en cours. */
     public static boolean styleBloque() {
         return vueBloquee() || ModeConcentration.actif() || MudraClient.ouverte();
@@ -134,7 +139,8 @@ public final class ArmesRegles {
 
     /**
      * Le corps de ce joueur est animé par autre chose que son style. Un coup ou une esquive en cours garde la main sur une
-     * émote et sur la course de chakra ; le mur et la monture passent toujours devant.
+     * émote et sur la course de chakra ; le mur et la monture passent toujours devant. Sans style, le seul geste du mod est la
+     * réaction à un coup reçu : elle se voit debout, sans casser une émote ni un corps à terre.
      */
     public static boolean corpsPris(LivingEntity e) {
         if (!(e instanceof AbstractClientPlayer p)) return false;
@@ -143,7 +149,7 @@ public final class ArmesRegles {
         if (p == Minecraft.getInstance().player
             && (MurClient.enBond || ChakraJump.INSTANCE.phase() != ChakraJump.Phase.REPOS)) return true;
         return (p.isVisuallySwimming() || MovementAnimations.isEmotePlaying(p) || MovementAnimations.INSTANCE.enCourse(p))
-            && !ArmesLien.enCoup(p);
+            && !(ArmesLien.enCoup(p) && ArmesLien.styleDe(p) != 0);
     }
 
     /**
@@ -367,10 +373,14 @@ public final class ArmesRegles {
         long now = System.currentTimeMillis();
         poser(CooldownState.Ability.COUP_LOURD, ArmesLien.rechargeLourd());
         poser(CooldownState.Ability.BLACK_FLASH, ArmesLien.rechargeFlash());
-        // le double saut a une seule recharge, celle du geste fait en dernier : la nôtre (10 s) n'est pas effacée par la sienne
-        long[] saut = ArmesLien.rechargeGeste(0);
-        if (saut != null && saut[0] - now > CooldownState.INSTANCE.remainingMs(CooldownState.Ability.DOUBLE_JUMP, now)) {
-            CooldownState.INSTANCE.regler(CooldownState.Ability.DOUBLE_JUMP, saut[0] - now, saut[1]);
+        // une seule recharge par touche, celle du geste fait en dernier : la nôtre (double saut, dash) n'est pas effacée par la sienne
+        poserPlusLongue(CooldownState.Ability.DOUBLE_JUMP, ArmesLien.rechargeGeste(0), now);
+        poserPlusLongue(CooldownState.Ability.DASH, ArmesLien.rechargeGeste(2), now);   // l'esquive : même touche que notre dash
+    }
+
+    private static void poserPlusLongue(CooldownState.Ability a, long[] geste, long now) {
+        if (geste != null && geste[0] - now > CooldownState.INSTANCE.remainingMs(a, now)) {
+            CooldownState.INSTANCE.regler(a, geste[0] - now, geste[1]);
         }
     }
 

@@ -17,12 +17,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Os sortis du corps (Shikotsumyaku) et chaînes : le mod les dessine dans le monde, à part du joueur, et garde les
- * derniers 400 ms après lui. Ils flottaient donc seuls au rangement, au KO, à la déconnexion ou derrière un joueur sorti de
- * l'écran. Ici, ils ne se voient que sur un corps dessiné à cette image et libre ({@link ArmesRegles#osVisibles}).
+ * Os sortis du corps (Shikotsumyaku), chaînes et chakra du Jūken (paumes, dôme, lions) : le mod les dessine dans le monde,
+ * à part du joueur, et garde les derniers 400 ms après lui. Ils flottaient donc seuls au rangement, au KO, à la déconnexion
+ * ou derrière un joueur sorti de l'écran. Ici, ils ne se voient que sur un corps dessiné à cette image et libre
+ * ({@link ArmesRegles#osVisibles}).
  */
 @Pseudo
-@Mixin(targets = {"fr.reborn.combat.client.OsFx", "fr.reborn.combat.client.ChaineFx"}, remap = false)
+@Mixin(targets = {"fr.reborn.combat.client.OsFx", "fr.reborn.combat.client.ChaineFx", "fr.reborn.combat.client.JukenFx"},
+    remap = false)
 public abstract class OsArmesMixin {
 
     @Shadow(remap = false) @Final private static Map<Integer, Object> ETATS;

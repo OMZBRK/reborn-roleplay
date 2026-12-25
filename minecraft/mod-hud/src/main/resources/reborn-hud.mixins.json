@@ -35,6 +35,7 @@
     "AvatarRendererMurMixin",
     "PlayerModelCordeMixin",
     "ClientPacketListenerMurMixin",
+    "ClientPacketListenerCameraMixin",
     "MouseInteractionMixin",
     "KeyboardInteractionMixin",
     "KeyboardCinemaMixin",

@@ -17,8 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Techniques : pas de lancer quand un autre système commande (mudras sur les mêmes chiffres), notre barre, et les huit
- * emplacements du personnage quand le serveur les impose ({@link BarreImposee}).
+ * Techniques : pas de lancer quand un autre système commande (mudras sur les mêmes chiffres), une technique tenue est alors
+ * relâchée ; notre barre, et les huit emplacements du personnage quand le serveur les impose ({@link BarreImposee}).
  */
 @Pseudo
 @Mixin(targets = "fr.reborn.combat.client.Techniques", remap = false)
@@ -32,6 +32,7 @@ public abstract class TechniquesArmesMixin {
         }
         // la barre d'objets n'est pas à l'écran : le chiffre ne change pas l'objet tenu en cachette
         if (mc.options != null && mc.gui.screen() == null) for (KeyMapping km : mc.options.keyHotbarSlots) while (km.consumeClick()) { }
+        ArmesLien.relacherClan();
         ci.cancel();
     }
 
