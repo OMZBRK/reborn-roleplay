@@ -3713,6 +3713,7 @@ select.tk-create-select {
 .tk-drop {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -3745,11 +3746,10 @@ select.tk-create-select {
   flex-shrink: 0;
   color: var(--color-foreground-muted);
 }
+/* Dans la zone, sur sa propre ligne : posés dessous, les noms de fichiers
+   couvraient le message d'un fichier refusé et le haut des boutons. */
 .tk-drop-files {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  top: calc(100% + 8px);
+  flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;

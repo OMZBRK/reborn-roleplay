@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
-import { estMac } from "../../lib/plateforme";
+import { BandeDeplacement } from "./BandeDeplacement";
 import { Portal } from "./Portal";
 
 export type ModalVariant = "info" | "warning" | "danger";
@@ -19,6 +19,8 @@ type Props = {
   variant?: ModalVariant;
   /** "sm" = 340px (UpdateModal style Reborn), "md" = 420px (default). */
   size?: ModalSize;
+  /** Passe devant les voiles plein écran (visionneuse de captures, z 90). */
+  onTop?: boolean;
   children: ReactNode;
 };
 
@@ -33,7 +35,7 @@ type Props = {
 //     <p>Body</p>
 //     <button>Action</button>
 //   </Modal>
-export function Modal({ open, onClose, variant = "info", size = "md", children }: Props) {
+export function Modal({ open, onClose, variant = "info", size = "md", onTop = false, children }: Props) {
   // ESC ferme uniquement si onClose est fourni (modale dismissable).
   useEffect(() => {
     if (!open || !onClose) return;
@@ -52,7 +54,7 @@ export function Modal({ open, onClose, variant = "info", size = "md", children }
         {open && (
           <motion.div
             key="modal-backdrop"
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 backdrop-blur-sm"
+            className={`fixed inset-0 ${onTop ? "z-[95]" : "z-[80]"} flex items-center justify-center bg-black/55 backdrop-blur-sm`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -63,9 +65,7 @@ export function Modal({ open, onClose, variant = "info", size = "md", children }
               if (onClose && e.target === e.currentTarget) onClose();
             }}
           >
-            {/* Mac : le voile couvre la bande de déplacement (App.tsx). Sans
-                celle-ci, impossible d'écarter la fenêtre pour voir le Finder. */}
-            {estMac && <div className="absolute inset-x-0 top-0 h-8" data-tauri-drag-region="" />}
+            <BandeDeplacement />
             <motion.div
               key="modal-card"
               initial={{ scale: 0.94, opacity: 0, y: 8 }}

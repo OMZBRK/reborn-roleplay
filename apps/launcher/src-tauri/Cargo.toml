@@ -83,6 +83,13 @@ discord-rich-presence = "0.2"
 # networks, components) pour reduire le binaire — on ne lit que RAM + CPU.
 sysinfo = { version = "0.32", default-features = false, features = ["system", "disk"] }
 
+# Mac : effacer une entrée du trousseau sans la relire (src/storage/secrets.rs)
+# et reconnaître un disque en lecture seule (src/plateforme.rs). Déjà tirées par
+# keyring et tokio : rien de plus à compiler.
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+security-framework = "3"
+
 # Build release : binaire plus petit et plus rapide (LTO complète, une seule
 # unité de codegen, symboles retirés). panic reste à « unwind » (défaut) :
 # un panic dans une commande Tauri ne doit pas tuer tout le launcher.

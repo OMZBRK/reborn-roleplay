@@ -41,6 +41,7 @@ import { formatIpcError } from "../lib/errors";
 import { TOUCHE } from "../lib/plateforme";
 import { useBadgesStore } from "../stores/badges-store";
 import { Mascotte } from "../components/Mascotte";
+import { Confirmation } from "../components/system/Confirmation";
 import {
   ChatThread,
   FOCUS_RING,
@@ -674,6 +675,7 @@ function ChatPane({
   const feed = useChatFeed(() => fetchTicket(ticketId));
   const ticket = feed.data;
   const messages = useMemo(() => (ticket?.messages ?? []).map(toChatMessage), [ticket?.messages]);
+  const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [reclaiming, setReclaiming] = useState(false);
@@ -718,11 +720,7 @@ function ChatPane({
   }
 
   async function handleDelete() {
-    if (
-      !window.confirm("Supprimer ce ticket ? Cette action est définitive.")
-    ) {
-      return;
-    }
+    setConfirming(false);
     setDeleting(true);
     setDeleteError(null);
     try {
@@ -791,11 +789,13 @@ function ChatPane({
             </span>
           </div>
         </div>
+        {/* mt : sous la bande de déplacement (32px), qui couvrait la moitié
+            haute du bouton, et sous les contrôles de fenêtre de Windows. */}
         {canDelete && (
           <button
             type="button"
-            className={`wl-btn-mini-ghost ${FOCUS_RING}`}
-            onClick={handleDelete}
+            className={`wl-btn-mini-ghost mt-[18px] ${FOCUS_RING}`}
+            onClick={() => setConfirming(true)}
             disabled={deleting}
             style={{
               borderColor: "rgba(239, 68, 68, 0.4)",
@@ -909,6 +909,15 @@ function ChatPane({
           }
         />
       </div>
+
+      <Confirmation
+        open={confirming}
+        title="Supprimer ce ticket ?"
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => void handleDelete()}
+      >
+        «&nbsp;{ticket.subject}&nbsp;» et tous ses messages seront supprimés pour de bon.
+      </Confirmation>
     </>
   );
 }

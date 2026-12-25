@@ -228,6 +228,7 @@ fn read_slot(name: &str, label: &'static str) -> Result<Option<String>, StorageE
 }
 
 /// Idempotent : supprimer une entrée absente n'est pas une erreur.
+#[cfg(not(target_os = "macos"))]
 fn delete_slot(name: &str, label: &'static str) -> Result<(), StorageError> {
     match entry(name, label)?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
@@ -238,7 +239,11 @@ fn delete_slot(name: &str, label: &'static str) -> Result<(), StorageError> {
 /// Mac : mêmes fonctions, servies par l'entrée unique (cf groupe.rs).
 #[cfg(target_os = "macos")]
 mod mac {
-    use super::{delete_slot, read_slot, write_slot, StorageError};
+    use keyring::macos::decode_error;
+    use security_framework::item::{ItemClass, ItemSearchOptions, Reference, SearchResult};
+    use security_framework::os::macos::keychain::{SecKeychain, SecPreferencesDomain};
+
+    use super::{read_slot, write_slot, StorageError, SERVICE};
     use crate::storage::groupe::{Coffre, Groupe};
 
     /// Ce que contient l'entrée, pour les messages du journal.
@@ -258,7 +263,45 @@ mod mac {
         }
 
         fn supprimer(&self, nom: &str) -> Result<(), StorageError> {
-            delete_slot(nom, LABEL)
+            effacer(nom).map_err(|e| StorageError::keyring("de supprimer", LABEL, e))
+        }
+    }
+
+    /// Efface une entrée sans ouvrir son contenu, donc sans nouvelle demande de
+    /// macOS (même chemin que `security delete-generic-password`).
+    ///
+    /// Pas `delete_credential` de keyring : il relit le mot de passe d'abord et
+    /// ignore un échec. Pas `SecItemDelete` non plus : il refuse une entrée
+    /// créée par une application d'un autre nom (errSecInvalidOwnerEdit).
+    pub(super) fn effacer(nom: &str) -> keyring::Result<()> {
+        // Le trousseau où keyring range ses entrées.
+        let trousseau =
+            SecKeychain::default_for_domain(SecPreferencesDomain::User).map_err(decode_error)?;
+        let mut recherche = ItemSearchOptions::new();
+        recherche
+            .keychains(&[trousseau])
+            .class(ItemClass::generic_password())
+            .service(SERVICE)
+            .account(nom)
+            .load_refs(true);
+        let chercher = || match recherche.search().map_err(decode_error) {
+            Err(keyring::Error::NoEntry) => Ok(Vec::new()),
+            resultat => resultat,
+        };
+
+        for trouvee in chercher()? {
+            if let SearchResult::Ref(Reference::KeychainItem(entree)) = trouvee {
+                entree.delete();
+            }
+        }
+        // `delete` ne rend pas le code de macOS : seule la disparition de
+        // l'entrée prouve l'effacement.
+        if chercher()?.is_empty() {
+            Ok(())
+        } else {
+            Err(keyring::Error::PlatformFailure(
+                "macOS a gardé l'entrée".into(),
+            ))
         }
     }
 
@@ -294,5 +337,21 @@ mod tests {
         assert!(msg.starts_with("Impossible de lire le jeton de session Reborn dans le "));
         assert!(msg.contains("illisible"));
         assert!(!msg.contains("secret-ultra-sensible"));
+    }
+
+    /// Dans le vrai trousseau : c'est macOS qui dit si l'entrée a disparu.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn effacer_retire_l_entree_du_trousseau() {
+        let nom = format!("essai:{}", uuid::Uuid::new_v4());
+        write_slot(&nom, "l'essai", "valeur").unwrap();
+        assert_eq!(
+            read_slot(&nom, "l'essai").unwrap().as_deref(),
+            Some("valeur")
+        );
+        mac::effacer(&nom).unwrap();
+        assert_eq!(read_slot(&nom, "l'essai").unwrap(), None);
+        // Déjà absente : pas une erreur.
+        mac::effacer(&nom).unwrap();
     }
 }

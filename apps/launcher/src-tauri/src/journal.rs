@@ -3,8 +3,13 @@
 //! le Finder, une application Mac perd sa sortie standard : sans ce fichier,
 //! aider un joueur à distance demanderait de lui faire ouvrir le Terminal.
 //!
-//! Le fichier repart de zéro à chaque démarrage. Il ne contient aucun jeton :
-//! les messages du launcher n'en citent jamais.
+//! Le fichier repart de zéro à chaque démarrage. Le joueur l'envoie tel quel
+//! quand on l'aide, il ne contient donc :
+//! - aucun jeton, aucune adresse de serveur de jeu (son port, au plus) : les
+//!   messages du launcher n'en citent jamais ;
+//! - pas le nom du compte Mac : le dossier personnel y devient « ~ ».
+//!
+//! Le pseudo Minecraft, public, peut y figurer.
 
 use tracing_subscriber::EnvFilter;
 
@@ -19,7 +24,7 @@ pub fn init() {
         use tracing_subscriber::fmt::writer::MakeWriterExt;
         let _ = journal
             .with_ansi(false)
-            .with_writer(sortie.and(std::io::stdout))
+            .with_writer((move || sortie.clone()).and(std::io::stdout))
             .try_init();
         fichier::noter_les_paniques();
         return;
@@ -45,8 +50,9 @@ pub fn repartir_de_zero() {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod fichier {
     use std::fs::{self, File, OpenOptions};
-    use std::io;
+    use std::io::{self, Write};
     use std::path::{Path, PathBuf};
+    use std::sync::Arc;
 
     use crate::launcher::paths;
 
@@ -54,9 +60,46 @@ mod fichier {
         Some(paths::game_dir().ok()?.join("logs").join("launcher.log"))
     }
 
+    /// Écrit dans le fichier avec « ~ » à la place du dossier personnel, dont
+    /// le chemin porte le nom du compte Mac.
+    #[derive(Clone)]
+    pub struct Sortie {
+        fichier: Arc<File>,
+        maison: Arc<str>,
+    }
+
+    impl Sortie {
+        pub fn new(fichier: File, maison: &str) -> Self {
+            Self {
+                fichier: Arc::new(fichier),
+                maison: maison.trim_end_matches('/').into(),
+            }
+        }
+    }
+
+    impl Write for Sortie {
+        /// `tracing` passe un message entier à chaque appel.
+        fn write(&mut self, message: &[u8]) -> io::Result<usize> {
+            let mut fichier = &*self.fichier;
+            if self.maison.is_empty() {
+                fichier.write_all(message)?;
+            } else {
+                let texte = String::from_utf8_lossy(message).replace(&*self.maison, "~");
+                fichier.write_all(texte.as_bytes())?;
+            }
+            Ok(message.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            (&*self.fichier).flush()
+        }
+    }
+
     /// `None` si le dossier est inaccessible : le launcher marche sans.
-    pub fn ouvrir() -> Option<File> {
-        ouvrir_dans(&chemin()?).ok()
+    pub fn ouvrir() -> Option<Sortie> {
+        let fichier = ouvrir_dans(&chemin()?).ok()?;
+        let maison = std::env::var("HOME").unwrap_or_default();
+        Some(Sortie::new(fichier, &maison))
     }
 
     /// En ajout : après [`vider`], l'écriture reprend au début du fichier au
@@ -90,12 +133,45 @@ mod fichier {
 
 #[cfg(test)]
 mod tests {
-    use super::fichier::{ouvrir_dans, vider_dans};
+    use super::fichier::{ouvrir_dans, vider_dans, Sortie};
     use std::io::Write;
+    use std::path::PathBuf;
+
+    fn dossier_de_test() -> PathBuf {
+        std::env::temp_dir().join(format!("reborn-journal-{}", uuid::Uuid::new_v4()))
+    }
+
+    #[test]
+    fn le_nom_du_compte_n_est_pas_ecrit() {
+        let dossier = dossier_de_test();
+        let chemin = dossier.join("launcher.log");
+        // Passe par tracing, comme en vrai.
+        for (maison, attendu) in [
+            ("/Users/alex/", "lu : ~/Library/a.json\n"),
+            // Variable HOME absente ou étrange : le message reste entier.
+            ("", "lu : /Users/alex/Library/a.json\n"),
+            ("/", "lu : /Users/alex/Library/a.json\n"),
+        ] {
+            let sortie = Sortie::new(ouvrir_dans(&chemin).unwrap(), maison);
+            vider_dans(&chemin).unwrap();
+            let journal = tracing_subscriber::fmt()
+                .without_time()
+                .with_level(false)
+                .with_target(false)
+                .with_ansi(false)
+                .with_writer(move || sortie.clone())
+                .finish();
+            tracing::subscriber::with_default(journal, || {
+                tracing::info!("lu : /Users/alex/Library/a.json");
+            });
+            assert_eq!(std::fs::read_to_string(&chemin).unwrap(), attendu);
+        }
+        std::fs::remove_dir_all(&dossier).unwrap();
+    }
 
     #[test]
     fn le_journal_repart_du_debut_apres_remise_a_zero() {
-        let dossier = std::env::temp_dir().join(format!("reborn-journal-{}", uuid::Uuid::new_v4()));
+        let dossier = dossier_de_test();
         let chemin = dossier.join("logs").join("launcher.log");
         let mut fichier = ouvrir_dans(&chemin).unwrap();
         writeln!(fichier, "session d'avant").unwrap();

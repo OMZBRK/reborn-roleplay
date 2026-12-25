@@ -517,9 +517,9 @@ pub async fn launcher_launch_game<R: Runtime>(
         &auth.api.base_url,
     );
 
-    // Copie de l'argv (jeton masqué) pour pouvoir reproduire la commande à
-    // la main, et stderr teeté en temps réel dans last-stderr.txt (les logs
-    // tracing ratent quand le process meurt en <1s).
+    // Copie de l'argv (jeton et adresses masqués) pour pouvoir reproduire la
+    // commande à la main, et stderr teeté en temps réel dans last-stderr.txt
+    // (les logs tracing ratent quand le process meurt en <1s).
     let logs_dir = dir.join("logs");
     let _ = tokio::fs::create_dir_all(&logs_dir).await;
     let argv_path = logs_dir.join("last-argv.txt");
@@ -1230,11 +1230,16 @@ fn spawn_error(java: &Path, e: &std::io::Error) -> GameError {
     }
 }
 
-/// Copie de l'argv sans secrets, pour `last-argv.txt` : la valeur qui suit
-/// `--accessToken` (jeton Mojang, valable ~24 h) devient « *** ». Le
-/// play-token, lui, n'est jamais dans l'argv (on passe le chemin du fichier).
+/// Copie de l'argv sans secrets, pour `last-argv.txt` : la valeur de
+/// `--accessToken` (jeton Mojang, valable ~24 h) et les adresses des serveurs
+/// deviennent « *** ». Le play-token, lui, n'est jamais dans l'argv (on passe
+/// le chemin du fichier).
 fn redact_argv(argv: &[String]) -> Vec<String> {
-    const SECRET_FLAGS: [&str; 1] = ["--accessToken"];
+    const SECRET_FLAGS: [&str; 3] = [
+        "--accessToken",
+        "-Dreborn.server.host",
+        "-Dreborn.server.dev.host",
+    ];
     let mut out = Vec::with_capacity(argv.len());
     let mut hide_next = false;
     for arg in argv {
@@ -1380,27 +1385,53 @@ fn choisir_auto_connect(
 ) -> Option<jvm::ServerAddress> {
     let choix = forcee.or(api).or(build);
     if let Some(a) = &choix {
-        tracing::info!("serveur de connexion : port {}", a.port);
+        noter_serveur("serveur de connexion", a);
     }
     choix
 }
 
+/// Trace d'un serveur de jeu dans le journal : son port, jamais son adresse.
+/// Le joueur envoie ce fichier quand on l'aide, et l'adresse du serveur de
+/// dev ne doit pas sortir de l'équipe.
+fn noter_serveur(role: &str, adresse: &jvm::ServerAddress) {
+    tracing::info!("{role} : port {}", adresse.port);
+}
+
 fn resolve_auto_connect() -> Option<jvm::ServerAddress> {
-    let host = std::env::var("REBORN_SERVER_HOST")
+    resoudre_serveur(
+        "serveur du launcher",
+        (
+            "REBORN_SERVER_HOST",
+            option_env!("REBORN_SERVER_HOST_BUILD"),
+        ),
+        (
+            "REBORN_SERVER_PORT",
+            option_env!("REBORN_SERVER_PORT_BUILD"),
+        ),
+    )
+}
+
+/// Hôte et port, chacun lu dans sa variable d'environnement, sinon dans la
+/// valeur inscrite au build. `None` sans hôte ; port 25565 par défaut.
+fn resoudre_serveur(
+    role: &str,
+    (variable_hote, hote_du_build): (&str, Option<&str>),
+    (variable_port, port_du_build): (&str, Option<&str>),
+) -> Option<jvm::ServerAddress> {
+    let host = std::env::var(variable_hote)
         .ok()
         .filter(|s| !s.trim().is_empty())
-        .or_else(|| option_env!("REBORN_SERVER_HOST_BUILD").map(|s| s.to_string()))
+        .or_else(|| hote_du_build.map(|s| s.to_string()))
         .filter(|s| !s.trim().is_empty())?;
     let host = host.trim().to_string();
-    let port = std::env::var("REBORN_SERVER_PORT")
+    let port = std::env::var(variable_port)
         .ok()
         .and_then(|s| s.trim().parse::<u16>().ok())
-        .or_else(|| {
-            option_env!("REBORN_SERVER_PORT_BUILD").and_then(|s| s.trim().parse::<u16>().ok())
-        })
+        .or_else(|| port_du_build.and_then(|s| s.trim().parse::<u16>().ok()))
         .unwrap_or(25565);
-    tracing::info!("auto-connect target : {host}:{port}");
-    Some(jvm::ServerAddress { host, port })
+    let adresse = jvm::ServerAddress { host, port };
+    noter_serveur(role, &adresse);
+    Some(adresse)
 }
 
 /// Résout l'adresse du serveur de DEV (build/dev pendant le développement).
@@ -1409,21 +1440,17 @@ fn resolve_auto_connect() -> Option<jvm::ServerAddress> {
 /// None = pas de serveur dev configuré (le mod n'affiche alors que le serveur
 /// principal, aucun toggle). Le port par défaut suit le serveur principal.
 fn resolve_dev_server() -> Option<jvm::ServerAddress> {
-    let host = std::env::var("REBORN_SERVER_DEV_HOST")
-        .ok()
-        .filter(|s| !s.trim().is_empty())
-        .or_else(|| option_env!("REBORN_SERVER_DEV_HOST_BUILD").map(|s| s.to_string()))
-        .filter(|s| !s.trim().is_empty())?;
-    let host = host.trim().to_string();
-    let port = std::env::var("REBORN_SERVER_DEV_PORT")
-        .ok()
-        .and_then(|s| s.trim().parse::<u16>().ok())
-        .or_else(|| {
-            option_env!("REBORN_SERVER_DEV_PORT_BUILD").and_then(|s| s.trim().parse::<u16>().ok())
-        })
-        .unwrap_or(25565);
-    tracing::info!("dev server target : {host}:{port}");
-    Some(jvm::ServerAddress { host, port })
+    resoudre_serveur(
+        "serveur de dev",
+        (
+            "REBORN_SERVER_DEV_HOST",
+            option_env!("REBORN_SERVER_DEV_HOST_BUILD"),
+        ),
+        (
+            "REBORN_SERVER_DEV_PORT",
+            option_env!("REBORN_SERVER_DEV_PORT_BUILD"),
+        ),
+    )
 }
 
 /// Un compte est « staff » s'il a un grade de l'équipe, du testeur au
@@ -1636,6 +1663,25 @@ mod tests {
     }
 
     #[test]
+    fn server_addresses_are_masked_in_argv_dump() {
+        let out = redact_argv(&s(&[
+            "-Dreborn.server.host=principal.exemple",
+            "-Dreborn.server.port=25565",
+            "-Dreborn.server.dev.host=203.0.113.10",
+            "-Dreborn.server.dev.port=26547",
+        ]));
+        assert_eq!(
+            out,
+            s(&[
+                "-Dreborn.server.host=***",
+                "-Dreborn.server.port=25565",
+                "-Dreborn.server.dev.host=***",
+                "-Dreborn.server.dev.port=26547",
+            ])
+        );
+    }
+
+    #[test]
     fn redaction_handles_trailing_flag() {
         let out = redact_argv(&s(&["--accessToken"]));
         assert_eq!(out, s(&["--accessToken"]));
@@ -1776,8 +1822,14 @@ mod tests {
         );
     }
 
+    /// À prendre par tout test qui passe par [`noter_serveur`]. `tracing`
+    /// retient pour tout le programme si une ligne du journal est écoutée : un
+    /// test sans journal lancé au même moment la ferait taire pour l'autre.
+    static LIGNE_SERVEUR: Mutex<()> = Mutex::new(());
+
     #[test]
     fn auto_connect_forcee_puis_api_puis_build() {
+        let _seul = LIGNE_SERVEUR.lock();
         let a = |h: &str, p: u16| {
             Some(jvm::ServerAddress {
                 host: h.into(),
@@ -1798,6 +1850,44 @@ mod tests {
             Some(("build".into(), 3))
         );
         assert_eq!(c(choisir_auto_connect(None, None, None)), None);
+    }
+
+    /// Le port aide à comprendre une panne ; l'adresse ne sort jamais.
+    #[test]
+    fn le_journal_ne_cite_jamais_l_adresse_d_un_serveur() {
+        use std::io::Write;
+
+        #[derive(Clone, Default)]
+        struct Memoire(Arc<Mutex<Vec<u8>>>);
+        impl Write for Memoire {
+            fn write(&mut self, octets: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().write(octets)
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let _seul = LIGNE_SERVEUR.lock();
+        let memoire = Memoire::default();
+        let sortie = memoire.clone();
+        let journal = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(move || sortie.clone())
+            .finish();
+        let adresse = tracing::subscriber::with_default(journal, || {
+            let dev = resoudre_serveur(
+                "serveur de dev",
+                ("REBORN_TEST_HOTE_ABSENT", Some(" 203.0.113.10 ")),
+                ("REBORN_TEST_PORT_ABSENT", Some("26547")),
+            );
+            choisir_auto_connect(None, dev, None).unwrap()
+        });
+        assert_eq!((&*adresse.host, adresse.port), ("203.0.113.10", 26547));
+
+        let texte = String::from_utf8(memoire.0.lock().unwrap().clone()).unwrap();
+        assert_eq!(texte.matches("port 26547").count(), 2, "{texte}");
+        assert!(!texte.contains("203.0.113.10"), "{texte}");
     }
 
     #[test]

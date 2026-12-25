@@ -1,4 +1,5 @@
 import { FolderOpen, RefreshCw } from "lucide-react";
+import { selonOs } from "../../lib/plateforme";
 import { Mascotte } from "../Mascotte";
 
 type Props = {
@@ -79,7 +80,8 @@ export function ScreenshotsEmpty({ variant = "fresh", message, onReset, onRetry,
       </div>
       <div className="reborn-shots-empty-hint">
         <span>Appuie sur</span>
-        <kbd>F2</kbd>
+        {/* Mac : F2 seul règle la luminosité de l'écran. */}
+        <kbd>{selonOs("F2", "Fn + F2")}</kbd>
         <span>en jeu pour capturer</span>
       </div>
       {onOpenFolder && (

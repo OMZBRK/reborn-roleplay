@@ -40,7 +40,9 @@ pub trait Coffre {
     /// `Ok(None)` si l'entrée n'existe pas.
     fn lire(&self, nom: &str) -> Result<Option<String>, Self::Erreur>;
     fn ecrire(&self, nom: &str, valeur: &str) -> Result<(), Self::Erreur>;
-    /// Supprimer une entrée absente n'est pas une erreur.
+    /// Supprimer une entrée absente n'est pas une erreur. Sans relire la
+    /// valeur (macOS redemanderait l'accord du joueur), et `Ok` seulement si
+    /// l'entrée a bien disparu.
     fn supprimer(&self, nom: &str) -> Result<(), Self::Erreur>;
 }
 
@@ -210,17 +212,20 @@ impl<C: Coffre> Groupe<C> {
 
     /// Reprend un jeton rangé dans une entrée séparée par une ancienne version.
     fn reprendre(&self, etat: &mut Etat, nom: &str) -> Option<String> {
-        if !etat.lu || etat.anciennes_refusees || !etat.contenu.repris.insert(nom.into()) {
+        if !etat.lu || etat.anciennes_refusees || etat.contenu.repris.contains(nom) {
             return None;
         }
         let valeur = match self.coffre.lire(nom) {
-            Ok(valeur) => valeur?,
+            Ok(valeur) => valeur,
+            // Pas noté comme repris : on le redemandera au prochain lancement.
             Err(e) => {
                 etat.anciennes_refusees = true;
                 tracing::warn!("trousseau : ancien jeton non repris ({e})");
                 return None;
             }
         };
+        etat.contenu.repris.insert(nom.into());
+        let valeur = valeur?;
         etat.contenu.jetons.insert(nom.into(), valeur.clone());
         // Effacée seulement une fois le jeton à l'abri dans le groupe.
         if self.enregistrer(etat) {
@@ -361,6 +366,27 @@ mod tests {
         let groupe = Groupe::new(&faux, "1");
         assert_eq!(groupe.lire("reborn_refresh_token").as_deref(), Some("rb"));
         assert!(faux.noms().contains(&"reborn_refresh_token".to_string()));
+    }
+
+    #[test]
+    fn ancienne_entree_refusee_redemandee_au_lancement_suivant() {
+        let faux = Faux::ancien();
+        let groupe = Groupe::new(&faux, "1");
+        assert_eq!(groupe.lire("ms_refresh_token").as_deref(), Some("ms"));
+        faux.refuse_lecture.set(true);
+        assert_eq!(groupe.lire("reborn_refresh_token:u1"), None);
+        faux.refuse_lecture.set(false);
+        // Pas redemandée de la session, et l'écriture suivante ne la marque
+        // pas comme reprise.
+        assert_eq!(groupe.lire("reborn_refresh_token:u1"), None);
+        groupe.ecrire("ms_refresh_token", "neuf");
+
+        let groupe = Groupe::new(&faux, "1");
+        assert_eq!(
+            groupe.lire("reborn_refresh_token:u1").as_deref(),
+            Some("rb1")
+        );
+        assert_eq!(groupe.lire("ms_refresh_token").as_deref(), Some("neuf"));
     }
 
     #[test]

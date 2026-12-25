@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Send, X } from "lucide-react";
 import type { ScreenshotRecord } from "../../lib/screenshots-types";
 import { shotBackground } from "../../lib/screenshots";
+import { BandeDeplacement } from "../system/BandeDeplacement";
 import { Portal } from "../system/Portal";
 
 type Props = {
@@ -55,6 +56,7 @@ export function ShareCaptionModal({ shot, busy, onCancel, onConfirm }: Props) {
               if (e.target === e.currentTarget && !busy) onCancel();
             }}
           >
+            <BandeDeplacement />
             <motion.div
               className="reborn-share-modal"
               role="dialog"

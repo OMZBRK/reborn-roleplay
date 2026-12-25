@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import type { ScreenshotRecord } from "../../lib/screenshots-types";
+import { estMac } from "../../lib/plateforme";
 import { shotBackground } from "../../lib/screenshots";
 import { Portal } from "../system/Portal";
 
@@ -27,7 +28,7 @@ type Props = {
   onShare?: (shot: ScreenshotRecord) => void;
   onDelete?: (shot: ScreenshotRecord) => void;
   onToggleFavorite?: (shot: ScreenshotRecord) => void;
-  /** Vrai quand une modale s'ouvre par-dessus (partage) : le clavier est à elle. */
+  /** Vrai quand une modale s'ouvre par-dessus (partage, suppression) : le clavier est à elle. */
   paused?: boolean;
 };
 
@@ -91,7 +92,12 @@ export function ScreenshotLightbox({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
           >
-            <div className="reborn-shots-lightbox-topbar">
+            {/* Mac : la barre couvre toute la largeur, elle sert elle-même de
+                bande de déplacement (cf BandeDeplacement), entre ses boutons. */}
+            <div
+              className="reborn-shots-lightbox-topbar"
+              data-tauri-drag-region={estMac ? "" : undefined}
+            >
               {index >= 0 && (
                 <span className="reborn-shots-lightbox-counter">
                   {index + 1} / {shots.length}

@@ -9,6 +9,9 @@
 //! principal, serveur de dev) toutes les [`REFRESH_INTERVAL`] et réécrit son
 //! fichier ; elle s'arrête avec la partie (drop de [`TokenRefresher`]).
 //!
+//! L'attente suit l'heure réelle : un Mac qui sort de veille en pleine partie
+//! redemande ses jetons tout de suite (cf [`attendre`]).
+//!
 //! Les échecs sont journalisés sans bruit : un avertissement au premier échec
 //! d'une série, une ligne quand le jeton redevient à jour, rien entre les deux
 //! (niveau debug).
@@ -21,6 +24,7 @@ use tokio::task::JoinHandle;
 
 use crate::api::ApiError;
 use crate::auth::AuthState;
+use crate::launcher::clock::Repere;
 use crate::storage::secrets::SecretKey;
 
 /// Intervalle entre deux rafraîchissements. Jeton de 5 min : le fichier lu
@@ -29,6 +33,8 @@ pub(crate) const REFRESH_INTERVAL: Duration = Duration::from_secs(180);
 /// Nouvel essai après un échec passager (réseau, erreur 5xx, disque) : assez
 /// tôt pour remplacer le jeton avant son expiration.
 pub(crate) const RETRY_DELAY: Duration = Duration::from_secs(30);
+/// Plus longue attente d'une traite (cf [`attendre`]).
+const TRANCHE: Duration = Duration::from_secs(5);
 /// Tentatives de remplacement du fichier : un antivirus ou une lecture du mod
 /// peut le tenir ouvert un court instant.
 const RENAME_ATTEMPTS: u32 = 3;
@@ -133,6 +139,23 @@ fn first_delay(targets: &[TokenTarget]) -> Duration {
     }
 }
 
+/// Attend `delai` d'heure réelle. Les minuteries s'arrêtent pendant la veille
+/// d'un Mac : une longue attente reprendrait au réveil là où elle en était,
+/// avec un jeton expiré dans le fichier. D'où des tranches courtes, et l'heure
+/// réelle relue après chacune.
+async fn attendre(delai: Duration) {
+    let debut = Repere::maintenant();
+    while let Some(tranche) = prochaine_tranche(delai, debut.ecoule()) {
+        tokio::time::sleep(tranche).await;
+    }
+}
+
+/// Combien dormir encore, `None` quand le délai est passé.
+fn prochaine_tranche(delai: Duration, ecoule: Duration) -> Option<Duration> {
+    let reste = delai.saturating_sub(ecoule);
+    (!reste.is_zero()).then(|| reste.min(TRANCHE))
+}
+
 /// Après une erreur de l'API : réessayer tôt seulement si elle est passagère
 /// (réseau, 5xx). Un refus (403 hors fenêtre de douane, 400 serveur inconnu…)
 /// ne change pas en 30 s.
@@ -183,7 +206,7 @@ async fn refresh_loop<R: Runtime>(
     let mut delay = first_delay(&targets);
     let mut hors_compte = false;
     loop {
-        tokio::time::sleep(delay).await;
+        attendre(delay).await;
         delay = refresh_round(&app, &mut source, &mut targets, &mut hors_compte).await;
     }
 }
@@ -388,6 +411,29 @@ mod tests {
         // Jeton de 5 min : rafraîchi avant ses 4 min, réessai bien plus tôt.
         assert!(REFRESH_INTERVAL <= Duration::from_secs(240));
         assert!(RETRY_DELAY < REFRESH_INTERVAL);
+    }
+
+    #[test]
+    fn l_attente_s_arrete_au_reveil_du_mac() {
+        // Éveillé : des tranches courtes, qui font bien tout le délai.
+        let mut ecoule = Duration::ZERO;
+        while let Some(tranche) = prochaine_tranche(REFRESH_INTERVAL, ecoule) {
+            assert!(tranche <= TRANCHE);
+            ecoule += tranche;
+        }
+        assert_eq!(ecoule, REFRESH_INTERVAL);
+        assert_eq!(
+            prochaine_tranche(REFRESH_INTERVAL, REFRESH_INTERVAL - Duration::from_secs(2)),
+            Some(Duration::from_secs(2))
+        );
+
+        // 10 min de veille pendant la première tranche : plus rien à attendre.
+        let debut = Repere::maintenant();
+        let reveil = debut.plus_tard(TRANCHE, Duration::from_secs(600));
+        assert_eq!(
+            prochaine_tranche(REFRESH_INTERVAL, debut.ecoule_a(&reveil)),
+            None
+        );
     }
 
     #[test]

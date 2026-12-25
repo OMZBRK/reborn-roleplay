@@ -1,12 +1,12 @@
 //! Petites fonctions de date sans dépendance (ni chrono ni time dans le
 //! binaire) : horodatage courant, conversion calendrier ↔ jours, lecture
 //! RFC 3339 (dates du manifeste signé) et formatage UTC (noms de fichiers de
-//! log, messages d'erreur).
+//! log, messages d'erreur). Et [`Repere`], le temps écoulé veille comprise.
 //!
 //! Conversion calendrier : algorithmes de Howard Hinnant (« chrono-compatible
 //! low-level date algorithms »), exacts sur tout le calendrier grégorien.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Millisecondes Unix courantes (0 si l'horloge système est avant 1970).
 pub fn now_ms() -> i64 {
@@ -14,6 +14,48 @@ pub fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+/// Point de départ d'une durée réelle : la validité d'un jeton court aussi
+/// pendant que l'ordinateur dort.
+///
+/// `Instant` seul ne suffit pas : sur Mac, il s'arrête pendant la veille, et
+/// les minuteries avec lui. L'heure du système seule non plus : elle peut
+/// reculer (réglage à la main, mise à l'heure par internet).
+#[derive(Debug, Clone, Copy)]
+pub struct Repere {
+    instant: Instant,
+    heure: SystemTime,
+}
+
+impl Repere {
+    pub fn maintenant() -> Self {
+        Self {
+            instant: Instant::now(),
+            heure: SystemTime::now(),
+        }
+    }
+
+    pub fn ecoule(&self) -> Duration {
+        self.ecoule_a(&Self::maintenant())
+    }
+
+    /// La plus longue des deux mesures : au pire, un jeton est redemandé trop
+    /// tôt, jamais gardé trop longtemps.
+    pub fn ecoule_a(&self, fin: &Self) -> Duration {
+        let eveille = fin.instant.saturating_duration_since(self.instant);
+        let reel = fin.heure.duration_since(self.heure).unwrap_or_default();
+        eveille.max(reel)
+    }
+
+    /// Le même repère, `eveil` puis `veille` plus tard (tests, sans attendre).
+    #[cfg(test)]
+    pub(crate) fn plus_tard(&self, eveil: Duration, veille: Duration) -> Self {
+        Self {
+            instant: self.instant + eveil,
+            heure: self.heure + eveil + veille,
+        }
+    }
 }
 
 /// Jours écoulés depuis le 1970-01-01 pour une date grégorienne.
@@ -180,6 +222,22 @@ pub fn format_human(ms: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repere_compte_la_veille_et_tient_si_l_heure_recule() {
+        let heure = Duration::from_secs(3600);
+        let debut = Repere::maintenant();
+        assert_eq!(debut.ecoule_a(&debut), Duration::ZERO);
+        // Mac : 2 h éveillé, 23 h en veille.
+        let fin = debut.plus_tard(2 * heure, 23 * heure);
+        assert_eq!(debut.ecoule_a(&fin), 25 * heure);
+        // Heure du système reculée : le temps éveillé compte toujours.
+        let fin = Repere {
+            instant: debut.instant + 2 * heure,
+            heure: debut.heure - 24 * heure,
+        };
+        assert_eq!(debut.ecoule_a(&fin), 2 * heure);
+    }
 
     #[test]
     fn epoch_and_known_dates() {

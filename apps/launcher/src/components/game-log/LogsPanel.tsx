@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { BandeDeplacement } from "../system/BandeDeplacement";
 import { Portal } from "../system/Portal";
 import { formatIpcError } from "../../lib/errors";
 import {
@@ -342,6 +343,7 @@ function LogsDialog() {
         if (e.target === e.currentTarget) closeLogsPanel();
       }}
     >
+      <BandeDeplacement />
       <motion.div
         ref={dialogRef}
         role="dialog"

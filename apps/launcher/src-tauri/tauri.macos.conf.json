@@ -20,6 +20,8 @@
         "center": true,
         "visible": false,
         "fullscreen": false,
+        "dragDropEnabled": false,
+        "backgroundThrottling": "disabled",
         "backgroundColor": "#0a0608"
       }
     ]

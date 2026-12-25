@@ -18,11 +18,12 @@ mod xbox;
 pub use error::{AuthError, AuthResult};
 
 use serde::Serialize;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::api::{ApiClient, ApiUser};
+use crate::launcher::clock::Repere;
 use crate::storage::secrets::{SecretKey, StorageError};
 use crate::storage::SecretStore;
 
@@ -89,8 +90,9 @@ struct CachedMcToken {
     /// UUID Minecraft du propriétaire (sans tirets, minuscules) : un jeton
     /// d'un autre compte (changement de compte) n'est jamais réutilisé.
     owner: String,
+    obtenu: Repere,
     /// Au-delà, le jeton est considéré expiré et regénéré.
-    valid_until: Instant,
+    duree: Duration,
 }
 
 impl CachedMcToken {
@@ -101,16 +103,21 @@ impl CachedMcToken {
             .unwrap_or(MC_TOKEN_DEFAULT_TTL);
         // Marge d'1 h, sans jamais descendre sous la moitié de la durée
         // annoncée (jeton exceptionnellement court).
-        let usable = ttl.saturating_sub(MC_TOKEN_MARGIN).max(ttl / 2);
+        let duree = ttl.saturating_sub(MC_TOKEN_MARGIN).max(ttl / 2);
         Self {
             token,
             owner: normalize_uuid(owner),
-            valid_until: Instant::now() + usable,
+            obtenu: Repere::maintenant(),
+            duree,
         }
     }
 
     fn usable_for(&self, owner: &str) -> bool {
-        self.owner == normalize_uuid(owner) && Instant::now() < self.valid_until
+        self.usable_a(owner, &Repere::maintenant())
+    }
+
+    fn usable_a(&self, owner: &str, moment: &Repere) -> bool {
+        self.owner == normalize_uuid(owner) && self.obtenu.ecoule_a(moment) < self.duree
     }
 }
 
@@ -692,17 +699,22 @@ mod tests {
         assert!(!t.usable_for("00000000000000000000000000000000"));
         assert!(!t.usable_for(""));
         // 24 h annoncées → utilisable ~23 h (marge d'1 h).
-        let left = t.valid_until.saturating_duration_since(Instant::now());
-        assert!(left > Duration::from_secs(22 * 3600) && left <= Duration::from_secs(23 * 3600));
+        assert_eq!(t.duree, Duration::from_secs(23 * 3600));
 
         // Jeton très court : jamais moins de la moitié de sa durée.
         let short = CachedMcToken::new("tok".into(), "a", Some(600));
-        let left = short.valid_until.saturating_duration_since(Instant::now());
-        assert!(left > Duration::from_secs(290) && left <= Duration::from_secs(300));
+        assert_eq!(short.duree, Duration::from_secs(300));
+    }
 
-        // Durée expirée : plus utilisable.
-        let mut old = CachedMcToken::new("tok".into(), "a", None);
-        old.valid_until = Instant::now() - Duration::from_secs(1);
-        assert!(!old.usable_for("a"));
+    #[test]
+    fn jeton_mc_expire_aussi_pendant_la_veille() {
+        let heures = |h: u64| Duration::from_secs(h * 3600);
+        let t = CachedMcToken::new("tok".into(), "a", None);
+        let apres = |eveil, veille| t.usable_a("a", &t.obtenu.plus_tard(eveil, veille));
+        assert!(apres(heures(22), heures(0)));
+        assert!(!apres(heures(23), heures(0)));
+        // Mac rabattu du lundi soir au mardi soir : 3 h éveillé, 22 h en veille.
+        assert!(!apres(heures(3), heures(22)));
+        assert!(apres(heures(3), heures(10)));
     }
 }

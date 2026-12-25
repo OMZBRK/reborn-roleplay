@@ -11,6 +11,7 @@ import { formatIpcError } from "../lib/errors";
 import { Markdown } from "../components/Markdown";
 import { Mascotte } from "../components/Mascotte";
 import { useBadgesStore } from "../stores/badges-store";
+import { BandeDeplacement } from "../components/system/BandeDeplacement";
 import { Portal } from "../components/system/Portal";
 
 // Historique des mises à jour (GET /v1/patchnotes via patchnotes_list /
@@ -252,6 +253,7 @@ function PatchnoteDialog({
             onClick={onClose}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-8 backdrop-blur-sm"
           >
+            <BandeDeplacement />
             <motion.article
               role="dialog"
               aria-modal="true"

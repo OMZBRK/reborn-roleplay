@@ -138,9 +138,11 @@ export function useChatFeed<T>(
 /** Types acceptés par POST /v1/upload (apps/api/src/upload/upload.config.ts). */
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 export const IMAGE_ACCEPT = [...IMAGE_TYPES].join(",");
+/** Plafond de l'API (même fichier, DEFAULT_MAX_UPLOAD_BYTES) : 8 Mo. */
+const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 
 export function isAllowedImage(file: File): boolean {
-  return IMAGE_TYPES.has(file.type);
+  return IMAGE_TYPES.has(file.type) && file.size < IMAGE_MAX_BYTES;
 }
 
 /** « Fichier ignoré : « x.pdf ». Seules les images… » (3 noms au plus). */
@@ -148,7 +150,7 @@ export function rejectedFilesMessage(files: File[]): string {
   const shown = files.slice(0, 3).map((f) => `« ${f.name} »`).join(", ");
   const more = files.length > 3 ? ` et ${files.length - 3} autre${files.length > 4 ? "s" : ""}` : "";
   const head = files.length > 1 ? "Fichiers ignorés" : "Fichier ignoré";
-  return `${head} : ${shown}${more}. Seules les images PNG, JPEG, WebP ou GIF peuvent être jointes.`;
+  return `${head} : ${shown}${more}. Seules les images PNG, JPEG, WebP ou GIF de moins de 8 Mo peuvent être jointes.`;
 }
 
 type LocalAttachment = {

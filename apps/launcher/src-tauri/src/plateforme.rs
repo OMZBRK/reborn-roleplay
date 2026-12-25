@@ -97,23 +97,47 @@ pub const PILOTE_GRAPHIQUE: &str = selon(
 #[serde(rename_all = "camelCase")]
 pub struct Emplacement {
     pub ok: bool,
-    /// `dmg` : lancé depuis l'image disque ouverte. `translocation` : macOS
-    /// l'exécute depuis une copie temporaire (application jamais déplacée
-    /// avec le Finder). Dans les deux cas, le volume est en lecture seule et
-    /// la mise à jour ne peut pas s'installer.
+    /// `dmg` : lancé depuis un volume en lecture seule, donc depuis l'image
+    /// disque d'installation. `translocation` : macOS l'exécute depuis une
+    /// copie temporaire (application jamais déplacée avec le Finder), elle
+    /// aussi en lecture seule. La mise à jour ne peut pas s'y installer. Un
+    /// disque externe où l'on peut écrire convient.
     pub raison: Option<&'static str>,
 }
 
 /// Pourquoi ce chemin d'exécutable n'est pas un bon emplacement sur Mac.
-fn mauvais_emplacement(exe: &Path) -> Option<&'static str> {
-    let exe = exe.to_string_lossy();
-    if exe.contains("/AppTranslocation/") {
+/// `lecture_seule` : le volume qui le porte.
+fn mauvais_emplacement(exe: &Path, lecture_seule: bool) -> Option<&'static str> {
+    if exe.to_string_lossy().contains("/AppTranslocation/") {
         Some("translocation")
-    } else if exe.starts_with("/Volumes/") {
+    } else if lecture_seule {
         Some("dmg")
     } else {
         None
     }
+}
+
+/// Le volume qui porte ce fichier est-il monté en lecture seule ? Non si macOS
+/// ne répond pas (ne rien bloquer).
+#[cfg(target_os = "macos")]
+fn volume_en_lecture_seule(chemin: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+
+    let Ok(chemin) = std::ffi::CString::new(chemin.as_os_str().as_bytes()) else {
+        return false;
+    };
+    let mut volume = std::mem::MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY : chemin terminé par un zéro, et `volume` n'est lu que si statfs
+    // l'a rempli (retour 0).
+    unsafe {
+        libc::statfs(chemin.as_ptr(), volume.as_mut_ptr()) == 0
+            && volume.assume_init().f_flags & libc::MNT_RDONLY as u32 != 0
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn volume_en_lecture_seule(_chemin: &Path) -> bool {
+    false
 }
 
 /// Le launcher tourne-t-il depuis un endroit où il peut se mettre à jour ?
@@ -123,7 +147,7 @@ pub fn launcher_emplacement() -> Emplacement {
     let raison = if MAC {
         std::env::current_exe()
             .ok()
-            .and_then(|exe| mauvais_emplacement(&exe))
+            .and_then(|exe| mauvais_emplacement(&exe, volume_en_lecture_seule(&exe)))
     } else {
         None
     };
@@ -139,23 +163,29 @@ mod tests {
 
     #[test]
     fn reconnait_le_dmg_et_la_copie_temporaire() {
-        let raison = |chemin: &str| mauvais_emplacement(Path::new(chemin));
-        assert_eq!(
-            raison("/Volumes/RebornLauncher/RebornLauncher.app/Contents/MacOS/launcher"),
-            Some("dmg")
-        );
-        assert_eq!(
-            raison("/private/var/folders/x1/T/AppTranslocation/0A1B/d/RebornLauncher.app/Contents/MacOS/launcher"),
-            Some("translocation")
-        );
-        assert_eq!(
-            raison("/Applications/RebornLauncher.app/Contents/MacOS/launcher"),
-            None
-        );
-        assert_eq!(
-            raison("/Users/alex/Applications/RebornLauncher.app/Contents/MacOS/launcher"),
-            None
-        );
+        let raison = |dossier: &str, lecture_seule| {
+            let exe = format!("{dossier}/RebornLauncher.app/Contents/MacOS/launcher");
+            mauvais_emplacement(Path::new(&exe), lecture_seule)
+        };
+        assert_eq!(raison("/Volumes/RebornLauncher", true), Some("dmg"));
+        // Reconnue à son chemin, quoi que dise le volume.
+        let copie = "/private/var/folders/x1/T/AppTranslocation/0A1B/d";
+        assert_eq!(raison(copie, true), Some("translocation"));
+        assert_eq!(raison(copie, false), Some("translocation"));
+        assert_eq!(raison("/Applications", false), None);
+        assert_eq!(raison("/Users/alex/Applications", false), None);
+        // Disque externe où l'on peut écrire : la mise à jour marche.
+        assert_eq!(raison("/Volumes/SSD/Applications", false), None);
+    }
+
+    /// Le volume système d'un Mac est scellé, donc en lecture seule ; le
+    /// dossier temporaire est sur le volume des données.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn lit_l_etat_reel_du_volume() {
+        assert!(volume_en_lecture_seule(Path::new("/")));
+        assert!(!volume_en_lecture_seule(&std::env::temp_dir()));
+        assert!(!volume_en_lecture_seule(Path::new("/chemin/absent")));
     }
 
     #[test]

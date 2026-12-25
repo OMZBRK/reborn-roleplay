@@ -9,6 +9,7 @@ import {
 } from "../lib/screenshots";
 import { formatIpcError } from "../lib/errors";
 import { Mascotte } from "../components/Mascotte";
+import { BandeDeplacement } from "../components/system/BandeDeplacement";
 import { Portal } from "../components/system/Portal";
 
 // Feed communautaire : les screenshots partagés par les joueurs (POST /v1/shots
@@ -297,6 +298,7 @@ export function Feed() {
                 if (e.target === e.currentTarget) setOpenShot(null);
               }}
             >
+              <BandeDeplacement />
               <button
                 ref={closeRef}
                 type="button"

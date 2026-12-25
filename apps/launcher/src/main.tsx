@@ -3,6 +3,20 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import "./styles/globals.css";
 
+// C'est la page qui reçoit les fichiers glissés dans la fenêtre
+// (dragDropEnabled false, src-tauri/tauri.conf.json). Lâché hors d'une zone de
+// dépôt, un fichier ou un lien prendrait la place du launcher : on le refuse.
+// Une zone qui l'accepte a déjà appelé preventDefault quand on arrive ici ; un
+// texte ou un lien glissé dans un champ de saisie reste permis.
+for (const type of ["dragover", "drop"] as const) {
+  window.addEventListener(type, (e) => {
+    const champ = e.target instanceof Element && e.target.closest("input, textarea");
+    if (e.defaultPrevented || (champ && !e.dataTransfer?.types.includes("Files"))) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
+  });
+}
+
 // L'application est importée dynamiquement : en développement, le mode de
 // présentation pour captures d'écran (src/dev/, activé par un paramètre
 // d'adresse puis mémorisé pour l'onglet) installe un faux backend Tauri

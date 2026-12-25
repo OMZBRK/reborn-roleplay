@@ -6,10 +6,12 @@ import {
   listScreenshots,
   openScreenshotsFolder,
   shareScreenshot,
+  shotBackground,
   toRecord,
   toggleScreenshotFavorite,
 } from "../lib/screenshots";
 import { formatIpcError } from "../lib/errors";
+import { ORDI } from "../lib/plateforme";
 import {
   ScreenshotsToolbar,
   type ScreenshotView,
@@ -22,6 +24,7 @@ import { ScreenshotThumb } from "../components/screenshots/ScreenshotThumb";
 import { ScreenshotsEmpty } from "../components/screenshots/ScreenshotsEmpty";
 import { ScreenshotLightbox } from "../components/screenshots/ScreenshotLightbox";
 import { ShareCaptionModal } from "../components/screenshots/ShareCaptionModal";
+import { Confirmation } from "../components/system/Confirmation";
 
 // Page Screenshots — branchée sur le vrai dossier de captures via les
 // commandes Tauri `screenshots_*` (cf lib/screenshots.ts). Les captures et
@@ -58,6 +61,7 @@ export function Screenshots() {
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [openShot, setOpenShot] = useState<ScreenshotRecord | null>(null);
   const [sharingShot, setSharingShot] = useState<ScreenshotRecord | null>(null);
+  const [deletingShot, setDeletingShot] = useState<ScreenshotRecord | null>(null);
 
   const toast = useCallback((text: string, error = false) => {
     setFlash({ text, error });
@@ -168,10 +172,15 @@ export function Screenshots() {
     }
   }
 
-  async function handleDelete(shot: ScreenshotRecord) {
+  function handleDelete(shot: ScreenshotRecord) {
     if (!shot.fileName) return;
-    const ok = window.confirm(`Supprimer définitivement « ${shot.title} » ?`);
-    if (!ok) return;
+    setDeletingShot(shot); // ouvre la confirmation
+  }
+
+  async function confirmDelete() {
+    const shot = deletingShot;
+    if (!shot?.fileName) return;
+    setDeletingShot(null);
     setBusy(shot.id);
     try {
       await deleteScreenshot(shot.fileName);
@@ -382,7 +391,7 @@ export function Screenshots() {
         onShare={handleShare}
         onDelete={handleDelete}
         onToggleFavorite={handleToggleFavorite}
-        paused={sharingShot !== null}
+        paused={sharingShot !== null || deletingShot !== null}
       />
 
       <ShareCaptionModal
@@ -391,6 +400,20 @@ export function Screenshots() {
         onCancel={() => setSharingShot(null)}
         onConfirm={confirmShare}
       />
+
+      <Confirmation
+        open={deletingShot !== null}
+        title="Supprimer cette capture ?"
+        onCancel={() => setDeletingShot(null)}
+        onConfirm={() => void confirmDelete()}
+      >
+        {deletingShot && (
+          <>
+            <div className="reborn-share-preview mb-3" style={shotBackground(deletingShot)} aria-hidden />
+            «&nbsp;{deletingShot.title}&nbsp;» sera supprimée de ton {ORDI} pour de bon.
+          </>
+        )}
+      </Confirmation>
     </div>
   );
 }
