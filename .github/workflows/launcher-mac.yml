@@ -15,7 +15,7 @@ name: launcher-mac
 
 on:
   push:
-    branches: [feature/launcher-mac]
+    branches: ["feature/launcher-*", "fix/launcher-*"]
     paths:
       - "apps/launcher/**"
       - ".github/workflows/launcher-mac.yml"
@@ -34,7 +34,7 @@ defaults:
 
 jobs:
   tests:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,10 +56,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: mac-m1-et-plus, arch: aarch64, lipo: arm64 }
-          - { nom: mac-intel, arch: x86_64, lipo: x86_64 }
-    runs-on: macos-26 # Apple Silicon pour les deux ; pas « latest », qui change de version tout seul
-    timeout-minutes: 35
+          - { nom: mac-m1-et-plus, arch: aarch64, lipo: arm64, machine: macos-15 }
+          - { nom: mac-intel, arch: x86_64, lipo: x86_64, machine: macos-15-intel }
+    # Chacune sur sa famille de Mac : deux files d'attente au lieu d'une (celle de macos-26 est souvent saturée, et
+    # GitHub annule au bout de 15 minutes sans machine). Pas « latest », qui change de version tout seul.
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 45
     env:
       CIBLE: ${{ matrix.arch }}-apple-darwin
     steps:
@@ -202,7 +204,7 @@ jobs:
         with:
           name: partie-${{ matrix.arch }}
           path: sortie
-          retention-days: 1
+          retention-days: 3 # le temps de relancer ce qui a échoué (gh run rerun --failed)
           compression-level: 0
           if-no-files-found: error
 

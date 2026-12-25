@@ -1,0 +1,162 @@
+# Essai réel de la mise à jour automatique : l'ancien launcher installé se remplace-t-il lui-même ?
+#   Mac     : application signée ad hoc, sans compte Apple, avec tauri-plugin-updater 2.14.1 ;
+#   Windows : l'updater après la montée 2.10 → 2.14, y compris depuis la version que les joueurs ont aujourd'hui.
+#
+# Ne publie rien, ne lit aucun secret ni aucune variable du dépôt. La clé de signature est JETABLE : créée pendant
+# la fabrication, effacée aussitôt, jamais mise en artefact. Le serveur de mises à jour tourne sur la machine
+# (127.0.0.1) : ni l'API ni les vrais joueurs ne voient rien.
+#
+# Le détail des contrôles : apps/launcher/essais/maj/. Le résultat : page du run, « Summary », et les captures.
+name: launcher-essai-maj
+
+on:
+  push:
+    branches: [feature/launcher-mac]
+    paths:
+      - ".github/workflows/launcher-essai-maj.yml"
+      - "apps/launcher/essais/maj/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launcher-essai-maj-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PORT_ESSAI: "48123" # hors de 47310-47609, les ports que le launcher prend pour lui
+  REBORN_API_URL_BUILD: http://127.0.0.1:48123/v1
+
+jobs:
+  fabriquer-mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            apps/launcher
+            packages
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (version lue dans package.json)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: rustup target add aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/launcher/src-tauri
+          cache-on-failure: true
+      - run: pnpm install --frozen-lockfile --filter @reborn/launcher
+      - name: Construire l'ancien et le neuf
+        run: /bin/bash apps/launcher/essais/maj/fabriquer.sh rendu
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: essai-maj-interne-mac
+          path: rendu
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  mac:
+    name: ${{ matrix.machine }}
+    needs: fabriquer-mac
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-26, macos-15]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/launcher/essais/maj
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: essai-maj-interne-mac
+          path: rendu
+      - name: Installer, mettre à jour, contrôler
+        run: |
+          cd apps/launcher/essais/maj
+          /bin/bash --version | sed -n 1p
+          /bin/bash -n essai-mac.sh
+          /bin/bash essai-mac.sh "$GITHUB_WORKSPACE/rendu" "$GITHUB_WORKSPACE/sortie"
+      - name: Résumé
+        if: always()
+        run: cat sortie/resume.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: essai-maj-${{ matrix.machine }}
+          path: sortie
+          retention-days: 3
+          if-no-files-found: warn
+
+  windows:
+    name: windows-2025 (depuis ${{ matrix.depuis }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { depuis: cette version }
+          # Launcher 0.4.1, tauri-plugin-updater 2.10.1 : ce que les joueurs ont avant cette montée.
+          - { depuis: la 0.4.1, commit: 62efcec77e9504e1e98d8d3a06e6d62aff40de10 }
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/cible # commun aux deux launchers
+      # Compilation plus rapide que la vraie : même code, optimisé autrement.
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            apps/launcher
+            packages
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.commit
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.commit }}
+          path: depart
+          sparse-checkout: |
+            apps/launcher
+            packages
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/launcher/src-tauri -> ../../../cible
+          key: ${{ matrix.commit || 'courante' }}
+          cache-on-failure: true
+      - run: pnpm install --frozen-lockfile --filter @reborn/launcher
+      - if: matrix.commit
+        working-directory: depart
+        run: pnpm install --frozen-lockfile --filter @reborn/launcher
+      - name: Construire l'ancien et le neuf
+        env:
+          DEPART: ${{ matrix.commit && 'depart/apps/launcher' || 'apps/launcher' }}
+        run: bash apps/launcher/essais/maj/fabriquer.sh rendu "$DEPART"
+      - name: Installer, mettre à jour, contrôler
+        shell: powershell # Windows PowerShell 5.1 : UI Automation y est fournie
+        run: apps/launcher/essais/maj/essai-windows.ps1 -Fichiers rendu -Sortie sortie
+      - name: Résumé
+        if: always()
+        run: cat sortie/resume.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: essai-maj-windows-${{ strategy.job-index }}
+          path: sortie
+          retention-days: 3
+          if-no-files-found: warn

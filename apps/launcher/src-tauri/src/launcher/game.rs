@@ -1597,6 +1597,11 @@ async fn crash_payload(
     }
 }
 
+// Essai réel sur les Mac de GitHub : enfant de ce module pour appeler ses fonctions privées.
+#[cfg(test)]
+#[path = "essai_mac.rs"]
+mod essai_mac;
+
 #[cfg(test)]
 mod tests {
     use super::*;

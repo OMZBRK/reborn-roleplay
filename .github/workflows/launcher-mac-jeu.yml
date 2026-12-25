@@ -1,0 +1,138 @@
+# « Jouer » pour de vrai sur les Mac prêtés par GitHub : Java, Minecraft, Fabric et nos mods installés par le code du
+# launcher, puis le jeu jusqu'au menu principal et dans un monde solo. Sans compte, sans API, sans secret.
+# Le travail est dans apps/launcher/src-tauri/src/launcher/essai_mac.rs ; le résultat dans le résumé de l'exécution.
+#
+# Rouge = défaut à nous (mod, bibliothèque, mémoire, menu muet). Avertissement « Non concluant » = la carte graphique
+# de la machine virtuelle ne suit pas, on ne peut rien en dire.
+#
+# Dépôt public : ni jar, ni fichier du jeu, ni journal brut ne sortent d'ici, seulement des captures et du texte nettoyé.
+name: launcher-mac-jeu
+
+on:
+  push:
+    branches: [feature/launcher-mac]
+    paths:
+      - "apps/launcher/src-tauri/src/launcher/essai_mac.rs"
+      - ".github/workflows/launcher-mac-jeu.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launcher-mac-jeu-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # = bash -eo pipefail ; sur Mac c'est bash 3.2
+
+jobs:
+  jouer:
+    name: jouer (${{ matrix.machine }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { machine: macos-26, xmx: 3072 } # Apple Silicon, 7 Go : comme un Mac de 8 Go
+          - { machine: macos-15, xmx: 3072 }
+          - { machine: macos-15-intel, xmx: "" } # vide = la mémoire que le launcher choisit
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 25
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0 # compile plus vite, rien à déboguer ici
+      REBORN_ESSAI_XMX_MO: ${{ matrix.xmx }}
+    steps:
+      - name: La machine
+        run: |
+          # Tout doit être fini à la 21e minute : il en reste quatre pour nettoyer et rendre.
+          {
+            echo "REBORN_ESSAI_FIN=$(($(date +%s) + 21 * 60))"
+            echo "REBORN_ESSAI_DOSSIER=$RUNNER_TEMP/brut"
+            echo "NETTOYER=$RUNNER_TEMP/nettoyer.pl"
+          } >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/brut"
+          {
+            echo "macOS $(sw_vers -productVersion), $(uname -m), $(sysctl -n machdep.cpu.brand_string)"
+            echo "$(($(sysctl -n hw.memsize) / 1048576)) Mo de mémoire, $(sysctl -n hw.ncpu) cœurs"
+            system_profiler SPDisplaysDataType | sed '/^ *$/d'
+          } | tee "$RUNNER_TEMP/brut/machine.txt"
+
+          # Filtre appliqué à tout ce qui est montré : adresses, jetons, serveurs, courriels.
+          cat > "$RUNNER_TEMP/nettoyer.pl" <<'PERL'
+          $| = 1;
+          while (<STDIN>) {
+            s/(?<!\d)(?<!\d\.)\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)/[adresse]/g;
+            s/(?<![\w:])[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{0,4}){3,7}(?![\w:])/[adresse]/g;
+            s/(?:[\w-]+\.)*reborn-rp\.\w+(?::\d+)?/[serveur]/gi;
+            s/\beyJ[\w-]{8,}(?:\.[\w-]+)*/[jeton]/g;
+            s/\bgh[a-z]_\w{16,}|\bgithub_pat_\w+/[jeton]/g;
+            s/((?:token|secret|bearer|password)["']?[\s:=]+["']?)[\w.+\/=-]{16,}/$1\[jeton]/gi;
+            s/[\w.+-]+\@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/[courriel]/gi;
+            print;
+          }
+          PERL
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            apps/launcher
+            scripts
+      # Compilation seulement : ni le jeu ni les mods ne sont dans ces dossiers.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/launcher/src-tauri
+          cache-on-failure: true
+
+      - name: Compiler le launcher
+        working-directory: apps/launcher
+        run: |
+          mkdir -p dist && echo '<!doctype html>' > dist/index.html
+          cd src-tauri && cargo test --lib --locked --no-run
+
+      - name: Préparer (Java, Minecraft, Fabric, mods)
+        working-directory: apps/launcher/src-tauri
+        run: |
+          cargo test --lib --locked -- --ignored --exact launcher::game::essai_mac::preparer --nocapture 2>&1 | perl "$NETTOYER"
+          [[ -f "$REBORN_ESSAI_DOSSIER/pret" ]] || { echo "::error::la préparation n'a pas eu lieu (nom du test ?)"; exit 1; }
+
+      - name: Jouer
+        working-directory: apps/launcher/src-tauri
+        timeout-minutes: 18
+        run: |
+          cargo test --lib --locked -- --ignored --exact launcher::game::essai_mac::jouer --nocapture 2>&1 | perl "$NETTOYER"
+          [[ -s "$REBORN_ESSAI_DOSSIER/resume.md" ]] || { echo "::error::l'essai n'a pas eu lieu (nom du test ?)"; exit 1; }
+
+      - name: Nettoyer et résumer
+        if: always()
+        env:
+          MACHINE: ${{ matrix.machine }}
+        run: |
+          BRUT="$RUNNER_TEMP/brut"
+          mkdir -p sortie
+          # Liste fermée : une capture ou un texte, sinon rien ne sort.
+          find "$BRUT" -type f -name '*.png' | while IFS= read -r f; do
+            [[ "$(file -b --mime-type "$f")" == image/png ]] || continue
+            cp "$f" sortie/
+          done
+          find "$BRUT" -type f \( -name '*.txt' -o -name '*.md' -o -name '*.log' -o -name '*.ips' \) | while IFS= read -r f; do
+            perl "$RUNNER_TEMP/nettoyer.pl" < "$f" > "sortie/$(basename "$f")"
+          done
+          ls -l sortie
+          autres=$(find sortie -type f ! \( -name '*.png' -o -name '*.txt' -o -name '*.md' -o -name '*.log' -o -name '*.ips' \))
+          [[ -z "$autres" ]] || { echo "::error::fichier inattendu : $autres"; rm -rf sortie; exit 1; }
+          {
+            echo "## Jouer sur $MACHINE"
+            if [[ -s sortie/resume.md ]]; then cat sortie/resume.md; else echo "**Pas de résumé** : l'essai s'est arrêté avant la fin, voir le journal de l'étape en rouge."; fi
+            echo
+            echo '```'
+            cat sortie/machine.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: jeu-${{ matrix.machine }}
+          path: sortie
+          retention-days: 3
+          if-no-files-found: warn
