@@ -129,7 +129,8 @@ try {
 # 4. Release et controle de TOUS les telechargements avant le POST
 Step "Release GitHub $Tag"
 $chemins = @($envoi | ForEach-Object { $_.Path })   # toujours une liste : avec un seul jar, @chemins decoupait la chaine
-$out = Invoke-Native { gh release create $Tag @chemins --repo $Repo --title "Mods $ManifestVersion" --notes $Notes }
+# --latest=false : le bouton "Telecharger le launcher" de Discord ouvre releases/latest, pas une page de mods.
+$out = Invoke-Native { gh release create $Tag @chemins --repo $Repo --title "Mods $ManifestVersion" --notes $Notes --latest=false }
 if ($LASTEXITCODE -ne 0) { throw "gh release create en echec :`n$out" }
 foreach ($j in $envoi) {
     $tmp = Join-Path $env:TEMP "reborn-publier.jar"
