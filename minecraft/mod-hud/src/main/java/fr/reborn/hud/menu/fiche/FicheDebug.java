@@ -34,9 +34,11 @@ public final class FicheDebug {
     private record Shot(String nom, String cas, int echelle, int fw, int fh, boolean ancien) {}
 
     private static final String[] CAS = {"identite", "attributs", "attributs_repartition", "techniques", "etat", "identite_jeu"};
-    private static final String[] CAS_EMPL = {"empl_rangee", "empl_survol", "empl_vide", "empl_liste", "empl_confirmation", "empl_sans_jeton",
-        "empl_delai", "empl_combat", "empl_perdue", "empl_perdue_choix", "empl_aucune", "empl_glisser", "empl_neuf",
-        "empl_posee", "empl_noms", "empl_fermee"};
+    /** Emplacements sans rang ni délai, sauf « empl_rang_ » : répartition par rang, délai de 7 jours. */
+    private static final String[] CAS_EMPL = {"empl_rangee", "empl_survol", "empl_neuf", "empl_vide", "empl_liste", "empl_defile", "empl_fin",
+        "empl_posee", "empl_noms", "empl_confirmation", "empl_sans_jeton", "empl_combat", "empl_perdue", "empl_perdue_choix", "empl_retiree",
+        "empl_fermee", "empl_aucune", "empl_glisser", "empl_rang_neuf", "empl_rang_liste", "empl_rang_confirmation", "empl_rang_delai",
+        "empl_rang_aucune"};
     private static final int STEP = 30;
     private static final int[][] FENETRES = {{1706, 960}, {1280, 720}, {1366, 768}};
     private static final List<Shot> SHOTS = new ArrayList<>();

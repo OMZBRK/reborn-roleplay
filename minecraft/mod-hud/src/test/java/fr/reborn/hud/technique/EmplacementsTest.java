@@ -104,7 +104,7 @@ class EmplacementsTest {
         assertEquals("Katana", e.techniques().get(0).style());
         assertNull(e.techniques().get(0).nature());
         assertEquals("Suiton canon", e.techniques().get(1).nom());
-        assertEquals(1, Emplacements.duRang(e.techniques(), "C").size());
+        assertFalse(e.libre(), "un serveur qui n'en dit rien répartit par rang");
 
         Emplacements.Etat m = Emplacements.etat(json("{\"v\":1,\"t\":\"etat\",\"cases\":[{\"r\":\"D\"}],\"jetons\":-4,\"prochain\":\"tard\",\"verrou\":\" \"}"));
         assertEquals(0, m.jetons());
@@ -112,6 +112,48 @@ class EmplacementsTest {
         assertNull(m.verrou());
         assertTrue(m.techniques().isEmpty());
         assertNull(Emplacements.etat(json("{\"v\":1,\"t\":\"etat\"}")));
+    }
+
+    @Test
+    void casesLibres() {
+        String cases = "\"cases\":[{\"r\":\"S\",\"id\":\"katon_soleil\"},{\"r\":\"S\",\"id\":\"raiton_jugement\"},{},{\"r\":\"D\"},"
+            + "{\"id\":\"suiton_brume\",\"perdu\":true}]";
+        Emplacements.Barre b = Emplacements.barre(json("{\"v\":1,\"t\":\"barre\",\"actif\":true,\"libre\":true," + cases + "}"));
+        assertTrue(b.libre());
+        assertEquals("S", b.cases().get(1).rang(), "le rang de la technique posée, deux S si on veut");
+        assertEquals(new Case("", null, null, false), b.cases().get(2));
+        assertEquals("", b.cases().get(3).rang(), "une case vide n'a pas de rang, même si le serveur en dit un");
+        assertEquals(new Case("", "suiton_brume", "Suiton brume", true), b.cases().get(4), "retirée du jeu : plus de rang");
+
+        Emplacements.Etat e = Emplacements.etat(json("{\"v\":1,\"t\":\"etat\",\"libre\":true,\"jetons\":1,\"prochain\":0,\"delai\":0," + cases + "}"));
+        assertTrue(e.libre());
+        assertEquals(b.cases(), e.cases());
+        assertEquals(0, e.delaiJours());
+    }
+
+    @Test
+    void sansLibreRienNeChange() {
+        for (String libre : new String[] {"", "\"libre\":false,", "\"libre\":\"true\",", "\"libre\":1,", "\"libre\":null,"}) {
+            Emplacements.Barre b = Emplacements.barre(json("{\"v\":1,\"actif\":true," + libre + "\"cases\":[{\"r\":\"D\"}]}"));
+            assertFalse(b.libre(), libre);
+            assertEquals("D", b.cases().get(0).rang(), "la case vide dit le rang attendu " + libre);
+        }
+        assertFalse(Emplacements.barre(json("{\"v\":1,\"actif\":false,\"libre\":true}")).libre(), "éteint : plus d'emplacements du tout");
+    }
+
+    private static Emplacements.Tech tech(String id, String nom, String rang) { return new Emplacements.Tech(id, nom, rang, null, null, null); }
+
+    @Test
+    void choixProposes() {
+        List<Emplacements.Tech> l = List.of(tech("katon_souffle", "Katon : Souffle de feu", "D"), tech("dash_y", "Brise rigide", "B"),
+            tech("inconnue", "Ancienne", ""), tech("suiton_canon", "Suiton : Canon d'eau", "C"), tech("katon_soleil", "Katon : Astre ardent", "S"),
+            tech("doton_etau", "Doton : Étau de la montagne", "B"), tech("raiton_cage", "Raiton : Cage de foudre", "B"),
+            tech("katon_meteores", "Katon : Pluie de météores", "A"), tech("katon_eruption", "Katon : Éruption", "B"));
+        assertEquals(List.of("katon_soleil", "katon_meteores", "dash_y", "raiton_cage", "katon_eruption", "doton_etau", "suiton_canon", "katon_souffle",
+            "inconnue"), Emplacements.choix(l, true, "").stream().map(Emplacements.Tech::id).toList(), "S d'abord, puis le nom sans sa nature ni ses accents");
+        assertEquals(List.of("dash_y", "doton_etau", "raiton_cage", "katon_eruption"), Emplacements.choix(l, false, "B").stream().map(Emplacements.Tech::id).toList(),
+            "par rang : celui de la case, dans l'ordre du serveur");
+        assertTrue(Emplacements.choix(List.of(), true, "").isEmpty());
     }
 
     @Test
@@ -189,7 +231,10 @@ class EmplacementsTest {
         assertEquals("1 jeton — il t'en restera 0.", Emplacements.prix(1));
         assertEquals("Prochain changement dans 7 jours.", Emplacements.suite(7));
         assertEquals("Prochain changement dans 12 h.", Emplacements.suite(0.5));
-        assertNull(Emplacements.suite(0));
+        assertNull(Emplacements.suite(0), "sans délai, la confirmation n'annonce que le jeton");
+        assertEquals("1 jeton de changement", Emplacements.solde(1, 0), "ni de prochain changement");
+        assertEquals("Aucune technique apprise.", Emplacements.aucune(null));
+        assertEquals("Aucune technique de rang A apprise.", Emplacements.aucune("A"));
         assertEquals("Aucun jeton de changement", Emplacements.solde(0, 0));
         assertEquals("2 jetons  ·  prochain changement dans 3 j 4 h", Emplacements.solde(2, 76 * 3_600_000L));
     }

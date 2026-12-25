@@ -22,6 +22,8 @@ public final class TechniquesClient {
     private static final long ATTENTE_MS = 1200L, DEMANDE_MS = 1000L, AVIS_MS = 4000L;
 
     private static boolean actif;
+    /** Une case prend n'importe quel rang ; faux = répartition par rang. */
+    private static boolean sansRang;
     private static List<Case> cases = List.of();
     private static Etat etat;
     /** Reçue après l'écran, une barre (technique apprise, oubliée, changée) ou un refus dit qu'il n'est plus à jour. */
@@ -42,7 +44,7 @@ public final class TechniquesClient {
     }
 
     static void oublier() {
-        actif = false;
+        actif = sansRang = false;
         cases = List.of();
         etat = null;
         avis = null;
@@ -61,6 +63,7 @@ public final class TechniquesClient {
                 Barre b = Emplacements.barre(o);
                 if (b == null) return;
                 actif = b.actif();
+                sansRang = b.libre();
                 cases = b.cases();
                 if (!actif) etat = null;
                 perime = true;
@@ -69,6 +72,7 @@ public final class TechniquesClient {
                 Etat e = Emplacements.etat(o);
                 if (e == null) return;
                 etat = e;
+                sansRang = e.libre();
                 cases = e.cases();
                 perime = false;
                 libreA = e.prochain() > 0 ? System.currentTimeMillis() + e.prochain() : 0L;
@@ -90,6 +94,9 @@ public final class TechniquesClient {
 
     /** Le serveur impose les emplacements de ce personnage. */
     public static boolean actif() { return actif; }
+
+    /** N'importe quel rang va dans n'importe quelle case ; faux = chaque case attend le sien. */
+    public static boolean sansRang() { return sansRang; }
 
     public static List<Case> cases() { return cases; }
 

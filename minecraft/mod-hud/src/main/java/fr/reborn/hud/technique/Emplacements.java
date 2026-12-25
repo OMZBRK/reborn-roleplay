@@ -5,8 +5,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import java.text.Collator;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
@@ -23,6 +25,9 @@ public final class Emplacements {
     /** Les touches 1 à 8 ; la barre du combat en a une neuvième, qui reste vide. */
     public static final int CASES = 8, BARRE = 9;
 
+    /** Du plus haut au plus bas : l'ordre de la liste quand tout se pose partout. */
+    private static final String RANGS = "SABCD";
+
     private static final Pattern ID = Pattern.compile("[a-z0-9_]{1,48}");
     /** Longueur d'un texte reçu ; une description en a plus, autant que le serveur en envoie. */
     private static final int TEXTE_MAX = 160, DESCRIPTION_MAX = 300;
@@ -32,7 +37,10 @@ public final class Emplacements {
 
     /* ================================================================ modèle */
 
-    /** Un emplacement. {@code rang} : D, C, B, A, S, ou vide s'il est illisible ; {@code id} null = rien de posé. */
+    /**
+     * Un emplacement ; {@code id} null = rien de posé. {@code rang} : D, C, B, A, S, ou vide. Répartition par rang : celui que
+     * la case attend. Emplacements libres : celui de la technique posée, vide si la case l'est ou si le combat ne la connaît plus.
+     */
     public record Case(String rang, String id, String nom, boolean perdu) {
         public boolean vide() { return id == null; }
     }
@@ -40,11 +48,11 @@ public final class Emplacements {
     /** Une technique connue du personnage ; {@code nature} ou {@code style} null quand elle n'en a pas. */
     public record Tech(String id, String nom, String rang, String nature, String style, String desc) {}
 
-    /** Ce que lancent les touches. Éteint : la barre libre du combat. */
-    public record Barre(boolean actif, List<Case> cases) {}
+    /** Ce que lancent les touches. Éteint : la barre libre du combat. {@code libre} : une case prend n'importe quel rang. */
+    public record Barre(boolean actif, boolean libre, List<Case> cases) {}
 
-    /** L'écran. {@code prochain} : ms avant le prochain changement permis, à la réception ; {@code verrou} null = libre. */
-    public record Etat(List<Case> cases, int jetons, long prochain, double delaiJours, String verrou, List<Tech> techniques) {}
+    /** L'écran. {@code prochain} : ms avant le prochain changement permis, à la réception ; {@code verrou} null = rien n'empêche. */
+    public record Etat(boolean libre, List<Case> cases, int jetons, long prochain, double delaiJours, String verrou, List<Tech> techniques) {}
 
     public record Avis(boolean ok, String texte) {}
 
@@ -63,9 +71,9 @@ public final class Emplacements {
     /** Null si le message ne dit pas clairement ce que lancent les touches : on garde alors ce qu'on savait. */
     public static Barre barre(JsonObject o) {
         if (!estBool(o, "actif")) return null;
-        if (!o.get("actif").getAsBoolean()) return new Barre(false, List.of());
+        if (!o.get("actif").getAsBoolean()) return new Barre(false, false, List.of());
         List<Case> cases = cases(o);
-        return cases.isEmpty() ? null : new Barre(true, cases);
+        return cases.isEmpty() ? null : new Barre(true, vrai(o, "libre"), cases);
     }
 
     public static Etat etat(JsonObject o) {
@@ -79,25 +87,26 @@ public final class Emplacements {
             techs.add(new Tech(id, nom == null ? nomDe(id) : nom, rang(t), texte(t, "nature"), texte(t, "style"),
                 texte(t, "desc", DESCRIPTION_MAX)));
         }
-        return new Etat(cases, (int) Math.max(0, nombre(o, "jetons", 0)), (long) Math.max(0, nombre(o, "prochain", 0)),
+        return new Etat(vrai(o, "libre"), cases, (int) Math.max(0, nombre(o, "jetons", 0)), (long) Math.max(0, nombre(o, "prochain", 0)),
             Math.max(0, nombre(o, "delai", 0)), texte(o, "verrou"), List.copyOf(techs));
     }
 
     public static Avis avis(JsonObject o) {
         String t = texte(o, "texte");
-        return t == null ? null : new Avis(estBool(o, "ok") && o.get("ok").getAsBoolean(), t);
+        return t == null ? null : new Avis(vrai(o, "ok"), t);
     }
 
     /** Autant de cases que le serveur en donne, huit au plus. Une case illisible reste, vide : les touches ne se décalent pas. */
     private static List<Case> cases(JsonObject o) {
         List<Case> l = new ArrayList<>();
         if (!o.has("cases") || !o.get("cases").isJsonArray()) return l;
+        boolean libre = vrai(o, "libre");
         for (JsonElement e : o.getAsJsonArray("cases")) {
             if (l.size() == CASES) break;
             JsonObject c = e.isJsonObject() ? e.getAsJsonObject() : new JsonObject();
             String id = id(c), nom = id == null ? null : texte(c, "nom");
-            l.add(new Case(rang(c), id, id == null || nom != null ? nom : nomDe(id),
-                id != null && estBool(c, "perdu") && c.get("perdu").getAsBoolean()));
+            l.add(new Case(libre && id == null ? "" : rang(c), id, id == null || nom != null ? nom : nomDe(id),
+                id != null && vrai(c, "perdu")));
         }
         return List.copyOf(l);
     }
@@ -140,6 +149,9 @@ public final class Emplacements {
         return o.has(cle) && o.get(cle).isJsonPrimitive() && o.get(cle).getAsJsonPrimitive().isBoolean();
     }
 
+    /** Absent ou d'un autre type : faux, c'est ce que disait un serveur d'avant. */
+    private static boolean vrai(JsonObject o, String cle) { return estBool(o, cle) && o.get(cle).getAsBoolean(); }
+
     /** « katon_boule » → « Katon boule », faute de mieux. */
     static String nomDe(String id) {
         String s = id.replace('_', ' ').strip();
@@ -177,7 +189,7 @@ public final class Emplacements {
 
     /**
      * @param n  l'emplacement choisi
-     * @param id la technique cliquée, du rang de l'emplacement
+     * @param id la technique cliquée, l'une de {@link #choix}
      */
     public static Geste geste(List<Case> cases, int n, String id) {
         Case c = n < 0 || n >= cases.size() ? null : cases.get(n);
@@ -193,8 +205,22 @@ public final class Emplacements {
         return -1;
     }
 
-    public static List<Tech> duRang(List<Tech> techs, String rang) {
-        return techs.stream().filter(t -> t.rang().equals(rang)).toList();
+    /**
+     * Ce que la liste propose pour un emplacement. Libre : tout, du rang S au rang D puis par nom. Un joueur connaît surtout
+     * des D et des C ; en bas, ses quelques techniques rares, celles qu'il vient d'apprendre, ne se verraient qu'en défilant.
+     * Par rang : celles du rang de la case, dans l'ordre du serveur.
+     */
+    public static List<Tech> choix(List<Tech> techs, boolean libre, String rang) {
+        if (!libre) return techs.stream().filter(t -> t.rang().equals(rang)).toList();
+        Collator noms = Collator.getInstance(Locale.FRENCH);
+        return techs.stream().sorted(Comparator.comparingInt((Tech t) -> ordre(t.rang()))
+            .thenComparing(t -> sansNature(t.nom(), t.id()), noms)).toList();
+    }
+
+    /** Un rang illisible passe en dernier. */
+    private static int ordre(String rang) {
+        int i = rang.isEmpty() ? -1 : RANGS.indexOf(rang);
+        return i < 0 ? RANGS.length() : i;
     }
 
     /* ================================================================ phrases */
@@ -221,8 +247,9 @@ public final class Emplacements {
         return prochain <= 0 ? j + " de changement" : j + "  ·  prochain changement dans " + duree(prochain);
     }
 
+    /** La liste n'a rien à proposer ; {@code rang} null = tous les rangs sont admis. */
     public static String aucune(String rang) {
-        return "Aucune technique de rang " + rang + " apprise.";
+        return rang == null ? "Aucune technique apprise." : "Aucune technique de rang " + rang + " apprise.";
     }
 
     /** « 7 jours », « 3 j 4 h », « 5 h 12 min », « 12 min » : les mots du serveur, arrondis à la minute au-dessus. */

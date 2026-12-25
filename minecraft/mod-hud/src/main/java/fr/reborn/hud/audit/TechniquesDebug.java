@@ -30,9 +30,10 @@ import java.util.function.Consumer;
 /**
  * Banc des emplacements de techniques, <b>inactif en production</b> : {@code REBORN_TECHNIQUES_DEBUG=1}, en solo, avec le
  * vrai mod du combat ({@code -PcombatJar=…}). Le catalogue du mod est rempli par réflexion et le serveur simulé
- * ({@link TechniquesDemo}). Vérifie la barre imposée, les cases pâles, F8, la redirection, les gestes de la fiche, les touches
- * tenues (par le vrai {@code KeyboardHandler}), les relâchements hors image et un état qui change sous l'écran ;
- * lignes « [techniques] » au journal, captures dans run/screenshots/techniques_*.png, puis le jeu se ferme.
+ * ({@link TechniquesDemo}). Emplacements sans rang ni délai, comme en ligne : la barre imposée, les cases pâles, F8, la
+ * redirection, la liste et son défilement, les gestes de la fiche, les touches tenues (par le vrai {@code KeyboardHandler}), les
+ * relâchements hors image et un état qui change sous l'écran ; puis un passage en répartition par rang avec délai. Lignes
+ * « [techniques] » au journal, captures dans run/screenshots/techniques_*.png, puis le jeu se ferme.
  */
 public final class TechniquesDebug {
 
@@ -43,7 +44,7 @@ public final class TechniquesDebug {
     private record Pas(int apres, Consumer<Minecraft> action) {}
 
     private static final List<Pas> PAS = new ArrayList<>();
-    private static int i, t = -200, rates;
+    private static int i, t = -200, rates, controles;
     private static Map<String, List<String>> barres;
 
     private TechniquesDebug() {}
@@ -72,6 +73,7 @@ public final class TechniquesDebug {
     private static void pas(int apres, Consumer<Minecraft> action) { PAS.add(new Pas(apres, action)); }
 
     private static void verifie(boolean ok, String quoi) {
+        controles++;
         if (!ok) rates++;
         System.out.println("[techniques] " + (ok ? "OK    " : "RATÉ  ") + quoi);
     }
@@ -152,30 +154,99 @@ public final class TechniquesDebug {
         pas(5, mc -> mc.gui.setScreen(ecranTechniques()));
         pas(3, mc -> verifie(mc.gui.screen() instanceof FicheScreen, "écran du mod (Tab depuis l'arbre) : la fiche"));
 
-        /* ---- gestes de la fiche */
+        /* ---- la rangée et la liste, sans rang */
         pas(5, mc -> {
-            TechniquesDemo.charger("empl_vide");
+            TechniquesDemo.charger("empl_neuf");
             fiche(mc).debugPasserIntro();
+            verifie(TechniquesClient.sansRang() && TechniquesClient.cases().stream().allMatch(c -> c.vide() && c.rang().isEmpty()),
+                "libre : huit cases vides, sans rang");
         });
-        pas(5, mc -> clic(mc, fiche(mc).debugCase(3)));
-        pas(5, mc -> clic(mc, fiche(mc).debugLigne(1)));
-        pas(3, mc -> verifie(recu("\"c\":3,\"id\":\"suiton_canon\",\"jeton\":false"), "case vide : clic, clic, posée sans jeton " + TechniquesDemo.DEMANDES));
+        capture("6_rangee_vide");
+        pas(2, mc -> {
+            int[] a = fiche(mc).debugCase(0), b = fiche(mc).debugCase(1);
+            int n = TechniquesDemo.DEMANDES.size();
+            Screen s = mc.gui.screen();
+            s.mouseClicked(souris(a), false);
+            s.mouseDragged(souris(b), b[0] - a[0], 0);
+            s.mouseReleased(souris(b));
+            verifie(TechniquesDemo.DEMANDES.size() == n && !fiche(mc).debugChoix(), "deux cases vides : rien à échanger, rien n'est envoyé");
+        });
+        pas(2, mc -> TechniquesDemo.charger("empl_rangee"));
+        capture("7_rangee");
+        pas(2, mc -> {
+            verifie(rangs().equals("CDSSBCCD"), "case prise : le rang de sa technique, dans n'importe quel ordre " + rangs());
+            touche(mc, InputConstants.KEY_3);
+            List<String> l = fiche(mc).debugListe();
+            verifie(l.size() == TechniquesClient.etat().techniques().size() && ordreRangs(l).equals("SABCD"),
+                "la liste montre tout ce qu'il connaît, du rang S au rang D " + l);
+            verifie(l.subList(5, 13).equals(List.of("katon_boule", "suiton_canon", "tanto_brise", "raiton_orbe", "doton_colosse", "claw_prise",
+                "futon_vide", "xxy")), "dans un rang, par nom " + l.subList(5, 13));
+            verifie(fiche(mc).debugDefile()[0] == 0 && fiche(mc).debugDefile()[1] > 0, "ouverte en haut, et elle défile");
+            int[] p = fiche(mc).debugLigne("katon_meteores");
+            fiche(mc).debugSouris(p[0], p[1]);
+        });
+        capture("8_liste");
+        pas(2, mc -> {
+            int[] p = fiche(mc).debugLigne("katon_soleil");
+            for (int k = 0; k < 40; k++) fiche(mc).mouseScrolled(p[0], p[1], 0, -1);
+            float[] d = fiche(mc).debugDefile();
+            verifie(d[0] == d[1], "molette : jusqu'en bas, pas plus loin " + Arrays.toString(d));
+            fiche(mc).debugSouris(-1, -1);
+        });
+        capture("9_liste_fin");
+        pas(2, mc -> {
+            float avant = fiche(mc).debugDefile()[0];
+            touche(mc, InputConstants.KEY_5);
+            verifie(fiche(mc).debugChoix() && fiche(mc).debugDefile()[0] == avant, "autre case : même liste, au même endroit");
+            touche(mc, InputConstants.KEY_ESCAPE);
+            touche(mc, InputConstants.KEY_5);
+            verifie(fiche(mc).debugDefile()[0] == 0, "choix refermé puis rouvert : la liste repart du haut");
+        });
+        pas(5, mc -> clic(mc, fiche(mc).debugLigne("katon_boule")));
+        pas(3, mc -> {
+            verifie(recu("\"a\":\"echanger\",\"c\":4,\"d\":0") && !recu("poser"), "technique déjà posée ailleurs : les touches s'échangent, sans jeton");
+            verifie("B".equals(TechniquesClient.cases().get(0).rang()) && "C".equals(TechniquesClient.cases().get(4).rang()), "échange entre deux rangs : chaque rang suit sa technique");
+        });
+
+        /* ---- gestes de la fiche */
+        pas(30, mc -> TechniquesDemo.charger("empl_vide"));
+        pas(5, mc -> {
+            touche(mc, InputConstants.KEY_ESCAPE);
+            clic(mc, fiche(mc).debugCase(3));
+        });
+        pas(5, mc -> clic(mc, fiche(mc).debugLigne("raiton_jugement")));
+        pas(3, mc -> {
+            verifie(recu("\"c\":3,\"id\":\"raiton_jugement\",\"jeton\":false"), "case vide : une technique de rang S, posée sans jeton " + TechniquesDemo.DEMANDES);
+            verifie("S".equals(TechniquesClient.cases().get(3).rang()) && "S".equals(TechniquesClient.cases().get(2).rang()), "deux rangs S côte à côte");
+        });
         pas(30, mc -> {
             touche(mc, InputConstants.KEY_ESCAPE);
             verifie(mc.gui.screen() instanceof FicheScreen, "Échap quitte le choix, pas la fiche");
+            TechniquesDemo.charger("empl_jetons");
             touche(mc, InputConstants.KEY_3);
         });
-        pas(5, mc -> clic(mc, fiche(mc).debugLigne(3)));
-        pas(3, mc -> verifie(!recu("futon_vide"), "case prise : rien n'est envoyé avant la confirmation"));
-        capture("6_confirmation");
+        pas(5, mc -> clic(mc, fiche(mc).debugLigne("futon_vide")));
+        pas(3, mc -> verifie(!recu("futon_vide") && fiche(mc).debugConfirmation(), "case prise : rien n'est envoyé avant la confirmation"));
+        capture("10_confirmation");
         pas(2, mc -> {
             touche(mc, InputConstants.KEY_ESCAPE);
             verifie(mc.gui.screen() instanceof FicheScreen, "Échap ferme d'abord la confirmation");
         });
-        pas(2, mc -> clic(mc, fiche(mc).debugLigne(3)));
+        pas(2, mc -> clic(mc, fiche(mc).debugLigne("futon_vide")));
         pas(3, mc -> touche(mc, InputConstants.KEY_RETURN));
-        pas(3, mc -> verifie(recu("\"c\":2,\"id\":\"futon_vide\",\"jeton\":true"), "confirmée : posée avec un jeton"));
-        capture("7_remplacee");
+        pas(3, mc -> verifie(recu("\"c\":2,\"id\":\"futon_vide\",\"jeton\":true") && TechniquesClient.etat().jetons() == 1,
+            "confirmée : un rang C prend la place d'un rang S, avec un jeton"));
+        capture("11_remplacee");
+        pas(30, mc -> clic(mc, fiche(mc).debugLigne("katon_meteores")));
+        pas(3, mc -> touche(mc, InputConstants.KEY_RETURN));
+        pas(3, mc -> verifie(recu("\"c\":2,\"id\":\"katon_meteores\",\"jeton\":true") && TechniquesClient.prochain() == 0 && TechniquesClient.etat().jetons() == 0,
+            "sans délai : la même case change de nouveau aussitôt, tant qu'il reste un jeton"));
+        pas(30, mc -> clic(mc, fiche(mc).debugLigne("suiton_canon")));
+        pas(3, mc -> touche(mc, InputConstants.KEY_RETURN));
+        pas(3, mc -> {
+            verifie(!recu("suiton_canon") && fiche(mc).debugConfirmation(), "plus de jeton : la confirmation le dit et rien ne part");
+            touche(mc, InputConstants.KEY_ESCAPE);
+        });
         pas(30, mc -> {
             int[] a = fiche(mc).debugCase(0), b = fiche(mc).debugCase(1);
             Screen s = mc.gui.screen();
@@ -210,6 +281,7 @@ public final class TechniquesDebug {
             verifie(fiche(mc).debugChoix(), "chiffre tenu : le choix s'ouvre une fois, et reste");
             clavier(mc, InputConstants.KEY_DOWN, InputConstants.PRESS);
             clavier(mc, InputConstants.KEY_DOWN, InputConstants.REPEAT);
+            clavier(mc, InputConstants.KEY_DOWN, InputConstants.REPEAT);   // la troisième : les deux rangs S sont déjà posés
             clavier(mc, InputConstants.KEY_DOWN, InputConstants.RELEASE);
             tenir(mc, InputConstants.KEY_RETURN);
             verifie(fiche(mc).debugConfirmation() && !recu("poser"), "Entrée tenue : la confirmation s'ouvre et rien ne part");
@@ -223,7 +295,7 @@ public final class TechniquesDebug {
         });
         pas(3, mc -> {
             tenir(mc, InputConstants.KEY_RETURN);
-            verifie(recu("\"c\":2,\"id\":\"suiton_canon\",\"jeton\":true"), "Entrée, puis Entrée de nouveau : la dépense part");
+            verifie(recu("\"c\":2,\"id\":\"katon_meteores\",\"jeton\":true"), "Entrée, puis Entrée de nouveau : la dépense part");
         });
 
         /* ---- l'état change sous l'écran */
@@ -232,7 +304,7 @@ public final class TechniquesDebug {
             touche(mc, InputConstants.KEY_ESCAPE);
             touche(mc, InputConstants.KEY_3);
         });
-        pas(5, mc -> clic(mc, fiche(mc).debugLigne(3)));
+        pas(5, mc -> clic(mc, fiche(mc).debugLigne("futon_vide")));
         pas(3, mc -> {
             verifie(fiche(mc).debugConfirmation(), "confirmation ouverte");
             TechniquesDemo.vider(2);
@@ -247,11 +319,11 @@ public final class TechniquesDebug {
         pas(30, mc -> {
             TechniquesDemo.verrouiller("On te porte.");
             verifie(fiche(mc).debugOuvert(), "porté sans que l'écran le sache : les cases semblent libres");
-            clic(mc, fiche(mc).debugLigne(1));
+            clic(mc, fiche(mc).debugLigne("suiton_canon"));
         });
         pas(25, mc -> verifie(!fiche(mc).debugOuvert() && "On te porte.".equals(TechniquesClient.etat().verrou()),
             "refus du serveur : l'écran est redemandé, les cases s'éteignent"));
-        capture("8_refus");
+        capture("12_refus");
         pas(90, mc -> TechniquesDemo.verrouiller(null));
         pas(80, mc -> verifie(fiche(mc).debugOuvert(), "relevé : les cases reviennent"));
         pas(25, mc -> {
@@ -265,6 +337,50 @@ public final class TechniquesDebug {
         });
         pas(25, mc -> {
             verifie(fiche(mc).debugOuvert(), "relevé : redemandé aussi");
+            TechniquesDemo.charger("empl_aucune");
+            touche(mc, InputConstants.KEY_1);
+            verifie(fiche(mc).debugChoix() && fiche(mc).debugListe().isEmpty(), "rien d'appris : le choix s'ouvre et le dit");
+        });
+        capture("13_rien_appris");
+
+        /* ---- répartition par rang et délai : ce qu'un serveur peut encore régler */
+        pas(2, mc -> {
+            TechniquesDemo.charger("empl_rang_neuf");
+            verifie(!TechniquesClient.sansRang() && rangs().equals("DDCCBBAS"), "message sans « libre » : chaque case attend son rang " + rangs());
+        });
+        capture("14_rang_vide");
+        pas(2, mc -> {
+            TechniquesDemo.charger("empl_rang_rangee");
+            touche(mc, InputConstants.KEY_ESCAPE);
+            touche(mc, InputConstants.KEY_3);
+            List<String> l = fiche(mc).debugListe();
+            verifie(l.size() == 8 && ordreRangs(l).equals("C") && l.getFirst().equals("katon_boule"), "par rang : seulement le rang C, dans l'ordre du serveur " + l);
+            int[] p = fiche(mc).debugLigne("futon_vide");
+            fiche(mc).debugSouris(p[0], p[1]);
+        });
+        capture("15_rang_liste");
+        pas(2, mc -> clic(mc, fiche(mc).debugLigne("futon_vide")));
+        capture("16_rang_confirmation");
+        pas(3, mc -> touche(mc, InputConstants.KEY_RETURN));
+        pas(3, mc -> verifie(recu("\"c\":2,\"id\":\"futon_vide\",\"jeton\":true") && TechniquesClient.prochain() > 6 * 86_400_000L, "par rang : le délai court après un changement"));
+        pas(30, mc -> {
+            TechniquesDemo.charger("empl_rang_delai");
+            touche(mc, InputConstants.KEY_ESCAPE);
+            touche(mc, InputConstants.KEY_3);
+        });
+        pas(5, mc -> clic(mc, fiche(mc).debugLigne("suiton_canon")));
+        pas(3, mc -> touche(mc, InputConstants.KEY_RETURN));
+        pas(3, mc -> verifie(fiche(mc).debugConfirmation() && !recu("poser"), "sous délai : la confirmation le dit et rien ne part"));
+        capture("17_rang_delai");
+        pas(2, mc -> {
+            touche(mc, InputConstants.KEY_ESCAPE);
+            verifie(fiche(mc).debugListe().size() == 8, "encore par rang");
+            TechniquesDemo.liberer();
+        });
+        pas(3, mc -> verifie(fiche(mc).debugChoix() && fiche(mc).debugListe().size() == TechniquesClient.etat().techniques().size() && TechniquesClient.prochain() == 0,
+            "le serveur passe en libre, fiche ouverte : la liste montre tout, le délai disparaît"));
+        pas(5, mc -> {
+            fiche(mc).debugSouris(-1, -1);
             touche(mc, InputConstants.KEY_ESCAPE);
             if (mc.gui.screen() != null) touche(mc, InputConstants.KEY_ESCAPE);
             verifie(mc.gui.screen() == null, "Échap ferme la fiche une fois revenu à la liste");
@@ -285,7 +401,7 @@ public final class TechniquesDebug {
             mc.setScreenAndShow(null);
         });
         pas(10, mc -> {
-            System.out.println("[techniques] FIN, ratés : " + rates);
+            System.out.println("[techniques] FIN, contrôles : " + controles + ", ratés : " + rates);
             mc.stop();
         });
     }
@@ -300,6 +416,23 @@ public final class TechniquesDebug {
     }
 
     private static boolean recu(String extrait) { return TechniquesDemo.DEMANDES.stream().anyMatch(d -> d.contains(extrait)); }
+
+    /** Le rang de chaque case, dans l'ordre des touches (« - » = aucun). */
+    private static String rangs() {
+        StringBuilder b = new StringBuilder();
+        TechniquesClient.cases().forEach(c -> b.append(c.rang().isEmpty() ? "-" : c.rang()));
+        return b.toString();
+    }
+
+    /** Les rangs d'une liste, dans l'ordre où ils s'ouvrent : un rang coupé en deux y serait deux fois. */
+    private static String ordreRangs(List<String> ids) {
+        StringBuilder b = new StringBuilder();
+        for (String id : ids) {
+            String r = TechniquesClient.connue(id).rang();
+            if (b.isEmpty() || !r.equals(b.substring(b.length() - 1))) b.append(r);
+        }
+        return b.toString();
+    }
 
     private static FicheScreen fiche(Minecraft mc) { return (FicheScreen) mc.gui.screen(); }
 

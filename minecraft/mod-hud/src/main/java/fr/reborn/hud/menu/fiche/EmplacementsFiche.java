@@ -29,9 +29,12 @@ import java.util.Objects;
 
 /**
  * Les huit emplacements dans l'onglet Techniques (docs/gameplay/EMPLACEMENTS_TECHNIQUES.md §3) : une rangée sous le
- * personnage, dans l'ordre des touches. Un clic ouvre le choix : à droite les techniques connues de ce rang, à gauche celle
- * qu'on regarde. Glisser une case sur une autre échange leurs touches. Remplacer une technique se confirme sur un calque,
- * qui annonce le jeton et le délai.
+ * personnage, dans l'ordre des touches. Un clic ouvre le choix : à droite les techniques connues, à gauche celle qu'on
+ * regarde. Glisser une case sur une autre échange leurs touches. Remplacer une technique se confirme sur un calque, qui
+ * annonce le jeton, et le délai s'il y en a un.
+ *
+ * <p>Deux réglages du serveur ({@link TechniquesClient#sansRang()}) : une case prend n'importe quel rang, et la liste montre
+ * tout, groupé par rang ; ou chaque case attend le sien, et la liste ne montre que celui-là.
  *
  * <p>Tout n'est qu'une demande : le serveur répond par un nouvel état ({@link TechniquesClient}). Tant qu'il n'impose rien,
  * {@link #present()} est faux et l'onglet est celui d'avant.
@@ -46,8 +49,8 @@ final class EmplacementsFiche {
     private static final FicheArt.Panneau P_CHOIX = new FicheArt.Panneau(FicheArt.tex("panneau_choix"), FicheArt.PW, 336);
 
     private static final int BLANC = 0xFFFFFFFF, SOMBRE = 0xFF6A6264, FANEE = 0xFF6E5A58, REFUS = 0xFFE07A62;
-    /** Hauteur d'une ligne du choix. */
-    private static final int LIGNE_H = 30;
+    /** Hauteur d'une ligne du choix, et de l'intitulé qui ouvre un rang. */
+    private static final int LIGNE_H = 30, TITRE_H = 16;
     private static final int CALQUE_W = 218, BOUTON_H = 20;
     private static final long REDEMANDE_MS = 3000L, ECLAIR_MS = 700L;
 
@@ -63,6 +66,10 @@ final class EmplacementsFiche {
 
     /* choix */
     private final List<Tech> liste = new ArrayList<>();
+    /** Haut de chaque ligne dans le contenu ; {@code titres} : l'intitulé juste au-dessus de la ligne, null presque partout. */
+    private final List<Integer> hauts = new ArrayList<>();
+    private final List<Component> titres = new ArrayList<>();
+    private int contenuH;
     private int ligneSurvol = -1, ligneClavier = -1;
     private float defile, defileCible;
     private boolean glisseAscenseur, survolRetour;
@@ -105,7 +112,12 @@ final class EmplacementsFiche {
 
     private static List<Case> cases() { return TechniquesClient.cases(); }
 
+    private static boolean sansRang() { return TechniquesClient.sansRang(); }
+
     private Case choisie() { return cases().get(choisi); }
+
+    /** Deux cases vides sans rang sont la même chose : le serveur refuserait. */
+    private static boolean rienAEchanger(int a, int b) { return sansRang() && cases().get(a).vide() && cases().get(b).vide(); }
 
     /** Pourquoi rien ne se change maintenant ; null = libre. Le serveur a le dernier mot, le mod prévient plus vite. */
     private static String verrou() {
@@ -157,14 +169,29 @@ final class EmplacementsFiche {
         hDetail = L.hauteurPanneau(FicheArt.P_DETAIL.h(), false);
         eMaitrise = FicheArt.etiq(s.police(), "MAITRISE");
         if (choisi >= n) fermer();
-        liste.clear();
-        if (choisi >= 0 && TechniquesClient.etat() != null) {
-            liste.addAll(Emplacements.duRang(TechniquesClient.etat().techniques(), choisie().rang()));
-        }
+        lister();
         ligneClavier = Math.min(ligneClavier, liste.size() - 1);
         defileCible = Math.max(0, Math.min(maxDefile(), defileCible));
         defile = defileCible;
         vue = null;
+    }
+
+    private void lister() {
+        liste.clear();
+        hauts.clear();
+        titres.clear();
+        contenuH = 0;
+        if (choisi < 0 || TechniquesClient.etat() == null) return;
+        liste.addAll(Emplacements.choix(TechniquesClient.etat().techniques(), sansRang(), choisie().rang()));
+        String rang = null;
+        for (Tech t : liste) {
+            boolean ouvre = sansRang() && !t.rang().equals(rang);
+            rang = t.rang();
+            if (ouvre) contenuH += TITRE_H;
+            titres.add(ouvre ? intitule(rang.isEmpty() ? "Sans rang" : "Rang " + rang) : null);
+            hauts.add(contenuH);
+            contenuH += LIGNE_H;
+        }
     }
 
     /** À chaque image, avant de dessiner : nouvel état du serveur, verrou, demande à refaire. */
@@ -197,8 +224,13 @@ final class EmplacementsFiche {
     private void choisir(FicheScreen s, int n) {
         if (verrou() != null) { refuser(); return; }
         boolean meme = n == choisi;
+        // sans rang, la liste est la même pour toutes les cases : on la garde où on la lisait
+        float garde = sansRang() && choisi >= 0 ? defileCible : 0;
         fermer();
-        if (!meme) choisi = n;
+        if (!meme) {
+            choisi = n;
+            defileCible = garde;
+        }
         layout(s);
         StatsSounds.tab();
     }
@@ -257,6 +289,15 @@ final class EmplacementsFiche {
                 FicheArt.argb(0xFFFFFF, eteinte ? 0.22f : i == choisi || survol == i ? 0.95f : 0.55f));
         }
         vides.fermer();
+        if (sansRang()) {
+            LotGui croix = LotGui.ouvrir(ctx);
+            for (int i = 0; i < cases.size(); i++) {
+                if (cases.get(i).vide() && !(glisse && i == prise)) {
+                    croix(croix, x0 + i * pas + cote / 2, haut(i) + cote / 2, eteinte ? 0.18f : i == choisi || survol == i ? 0.95f : 0.4f);
+                }
+            }
+            croix.fermer();
+        }
 
         for (int i = 0; i < cases.size(); i++) {
             Case c = cases.get(i);
@@ -290,6 +331,12 @@ final class EmplacementsFiche {
         ligneEtat(ctx, f, s.lay().cx, eteinte);
     }
 
+    /** Au milieu d'une case sans rang et sans technique : rien d'autre ne dirait qu'elle se clique. */
+    private static void croix(LotGui lot, int cx, int cy, float a) {
+        int col = FicheArt.argb(FicheArt.OR, a);
+        lot.fill(cx - 4, cy - 1, cx + 4, cy + 1, col).fill(cx - 1, cy - 4, cx + 1, cy - 1, col).fill(cx - 1, cy + 1, cx + 1, cy + 4, col);
+    }
+
     /** La case choisie se soulève un peu. */
     private int haut(int i) { return y0 - (i == choisi ? 2 : 0); }
 
@@ -305,17 +352,17 @@ final class EmplacementsFiche {
             t = verrou();
             if (System.currentTimeMillis() - eclairA < ECLAIR_MS) col = REFUS;
         } else if (glisse) {
-            t = survol >= 0 && survol != prise ? "Échanger les touches " + touche(prise) + " et " + touche(survol)
+            t = survol >= 0 && survol != prise && !rienAEchanger(prise, survol) ? "Échanger les touches " + touche(prise) + " et " + touche(survol)
                 : "Pose-la sur une autre case pour échanger leurs touches";
             col = FicheArt.CREME;
         } else if (survol >= 0) {
             Case c = cases().get(survol);
-            t = c.vide() ? "Emplacement de rang " + c.rang() + ", libre"
+            t = c.vide() ? sansRang() ? "Emplacement libre, pour n'importe quel rang" : "Emplacement de rang " + c.rang() + ", libre"
                 : TechniquesClient.nom(c) + (c.perdu() ? "  ·  perdue, à remplacer sans jeton" : fermee(c) ? "  ·  pas débloquée" : "");
             col = c.perdu() || fermee(c) ? REFUS : FicheArt.CREME;
         } else if (TechniquesClient.etat() == null) {
             return;
-        } else if (cases().stream().allMatch(Case::vide)) {
+        } else if (cases().stream().allMatch(Case::vide) && !(sansRang() && choisi >= 0)) {
             t = "Choisis un emplacement pour y poser une technique.";
         } else {
             t = Emplacements.solde(TechniquesClient.etat().jetons(), TechniquesClient.prochain());
@@ -332,8 +379,9 @@ final class EmplacementsFiche {
             Case c = cases().get(prise);
             int x = mx - cote / 2, y = my - cote / 2, cell = cote + 4;
             FicheArt.blit(ctx, CASES, x - 1, y - 1, SURVOL * cell, cote == GRANDE ? 0 : 40, cell, cell, CASES_W, CASES_H);
-            if (c.vide()) FicheArt.sceauRang(ctx, c.rang(), x + cote / 2, y + cote / 2);
-            else TechniqueIcone.dessiner(ctx, s.police(), c.id(), TechniquesClient.nom(c), x + 2, y + 2, cote - 4, BLANC);
+            if (c.vide()) {
+                if (!sansRang()) FicheArt.sceauRang(ctx, c.rang(), x + cote / 2, y + cote / 2);
+            } else TechniqueIcone.dessiner(ctx, s.police(), c.id(), TechniquesClient.nom(c), x + 2, y + 2, cote - 4, BLANC);
         }
         if (modale()) calque(s, ctx, mx, my);
     }
@@ -342,7 +390,7 @@ final class EmplacementsFiche {
 
     private int vueH() { return hListe - 50; }
 
-    private float maxDefile() { return Math.max(0, liste.size() * LIGNE_H + 8 - vueH()); }
+    private float maxDefile() { return Math.max(0, contenuH + 8 - vueH()); }
 
     void planches(FicheScreen s, GuiGraphicsExtractor ctx, int mx, int my) {
         defile += (defileCible - defile) * 0.35f;
@@ -357,7 +405,7 @@ final class EmplacementsFiche {
         Font f = s.police();
         int x = L.listeX, y = L.panY, w = FicheArt.PW, X1 = x + w - 16;
         FicheArt.panneau(ctx, P_CHOIX, x, y, hListe);
-        FicheArt.arcadeX1(ctx, f, FicheArt.arcade("TECHNIQUES DE RANG " + choisie().rang()), x + 14, y + 13, FicheArt.OR_CLAIR, true);
+        FicheArt.arcadeX1(ctx, f, FicheArt.arcade(sansRang() ? "TES TECHNIQUES" : "TECHNIQUES DE RANG " + choisie().rang()), x + 14, y + 13, FicheArt.OR_CLAIR, true);
         Component echap = FicheArt.arcade("ECHAP");
         int xe = x + w - 12 - (plein ? f.width(echap) : FicheArt.largeurCabochon(f, echap));
         survolRetour = !modale() && mx >= xe - 3 && mx < x + w - 6 && my >= y + 8 && my < y + 26;
@@ -369,10 +417,10 @@ final class EmplacementsFiche {
         ligneSurvol = -1;
         if (liste.isEmpty()) {
             boolean su = TechniquesClient.etat() != null;
-            FicheArt.inter9(ctx, f, texte(su ? Emplacements.aucune(choisie().rang()) : "Un instant…"), x + w / 2f, y + 80, FicheArt.CREME_VAL, 1);
+            FicheArt.inter9(ctx, f, texte(su ? Emplacements.aucune(sansRang() ? null : choisie().rang()) : "Un instant…"), x + w / 2f, y + 80, FicheArt.CREME_VAL, 1);
             if (!su) return;
             String arbre = TouchesArmes.nom(TouchesArmes.ARBRE);
-            petit(ctx, f, texte("Cherche un parchemin ou un maître,"), x + w / 2f, y + 97, FicheArt.DOUX, 1);
+            petit(ctx, f, texte(sansRang() ? "Un parchemin ou un professeur t'en apprendra une," : "Cherche un parchemin ou un maître,"), x + w / 2f, y + 97, FicheArt.DOUX, 1);
             petit(ctx, f, texte("ou débloque ton style dans l'arbre" + (arbre.isEmpty() ? "." : " [" + arbre + "].")), x + w / 2f, y + 109, FicheArt.DOUX, 1);
             return;
         }
@@ -381,7 +429,8 @@ final class EmplacementsFiche {
         String posee = choisie().id();
         for (int i = 0; i < liste.size(); i++) {
             Tech t = liste.get(i);
-            int yt = oy + i * LIGNE_H;
+            int yt = oy + hauts.get(i);
+            if (titres.get(i) != null && yt > clipTop && yt - TITRE_H < clipBas) intitule(ctx, f, titres.get(i), x + 12, X1, yt - TITRE_H);
             if (yt + LIGNE_H < clipTop || yt > clipBas) continue;
             boolean sv = !modale() && prise < 0 && mx >= x + 6 && mx < X1 && my >= Math.max(yt, clipTop) && my < Math.min(yt + LIGNE_H, clipBas);
             if (sv) {
@@ -397,16 +446,38 @@ final class EmplacementsFiche {
             int deja = Emplacements.place(cases(), t.id());
             if (deja >= 0) petit(ctx, f, texte("touche " + touche(deja)), X1 - 4, yt + 21, FicheArt.OR_CLAIR, 2);
         }
+        if (sansRang()) {
+            // le même petit sceau que dans la rangée : la ligne garde son rang quand l'intitulé a défilé
+            LotBlit sceaux = LotBlit.ouvrir(ctx, CASES, CASES_W, CASES_H);
+            for (int i = 0; i < liste.size(); i++) {
+                int yt = oy + hauts.get(i), r = "DCBAS".indexOf(liste.get(i).rang());
+                if (yt + LIGNE_H < clipTop || yt > clipBas || liste.get(i).rang().isEmpty()) continue;
+                sceaux.blit(x + 12, yt + 2, r * 12, V_SCEAUX, 12, 12);
+            }
+            sceaux.fermer();
+        }
         ctx.disableScissor();
         if (ligneSurvol >= 0 && ligneSurvol != ancienne) ligneClavier = -1;
         FicheArt.blit(ctx, FicheArt.LISTE_BAS, x - 4, y + hListe - 22, 0, 0, 248, 28, 248, 28);
         float max = maxDefile();
         if (max > 0) {
-            int railY = y + 36, railH = hListe - 48, th = Math.max(12, Math.round(railH * vueH() / (float) (liste.size() * LIGNE_H + 8)));
+            int railY = y + 36, railH = hListe - 48, th = Math.max(12, Math.round(railH * vueH() / (float) (contenuH + 8)));
             int ty = railY + 4 + Math.round((railH - 8 - th) * (defile / max));
             LotGui.ouvrir(ctx).fill(X1 + 8, railY, X1 + 9, railY + railH, FicheArt.R_OR[1]).fill(X1 + 7, ty, X1 + 10, ty + th, FicheArt.R_OR[3])
                 .fill(X1 + 7, ty, X1 + 8, ty + th, FicheArt.R_OR[5]).fermer();
         }
+    }
+
+    /** En ArcadePix comme les groupes de l'onglet, sauf en taille pleine : il y serait aussi gros que le titre de la planche. */
+    private Component intitule(String t) { return plein ? FicheArt.inter(t) : FicheArt.arcade(t); }
+
+    /** Un rang s'ouvre. */
+    private void intitule(GuiGraphicsExtractor ctx, Font f, Component t, int x, int X1, int y) {
+        int ym = y + 7;
+        FicheArt.ornementCoin(ctx, FicheArt.ORN_LOSANGE, x, ym - 1);
+        float w = plein ? FicheArt.inter9(ctx, f, t, x + 7, ym, FicheArt.OR_MOYEN, 0)
+            : FicheArt.arcFin(ctx, f, t, x + 7, ym - 1.75f, FicheArt.OR_MOYEN, 0, false);
+        ctx.fill(Math.round(x + 12 + w), ym, X1, ym + 1, FicheArt.R_OR[2]);
     }
 
     /** Le nom sans sa nature, que la planche écrit dessous et que l'image montre. */
@@ -457,10 +528,15 @@ final class EmplacementsFiche {
             // perdue, elle n'est plus décrite : son identifiant dit encore sa nature
             int n = perdue ? FicheTextes.nature(c.id().split("_")[0]) : -1;
             titre = titre(f, c.vide() ? "Touche " + touche(choisi) : court(c));
-            meta = FicheArt.inter("Rang " + c.rang() + (n < 0 ? "" : "  ·  " + FicheTextes.NATURES.get(n).nom()));
+            String rang = !c.rang().isEmpty() || !sansRang() ? "Rang " + c.rang() : c.vide() ? "Tous les rangs" : "Retirée du jeu";
+            meta = FicheArt.inter(rang + (n < 0 ? "" : "  ·  " + FicheTextes.NATURES.get(n).nom()));
             etatVue = FicheArt.inter(perdue ? "Perdue" : fermee ? "Pas débloquée" : "Emplacement libre");
-            desc = FicheArt.paragraphe(f, perdue ? "Cette technique ne tient plus ici. Remplace-la quand tu veux, sans jeton ni délai."
+            boolean delai = TechniquesClient.etat() != null && TechniquesClient.etat().delaiJours() > 0;
+            String remplace = "Remplace-la quand tu veux, sans jeton" + (delai ? " ni délai." : ".");
+            desc = FicheArt.paragraphe(f, perdue ? (!sansRang() ? "Cette technique ne tient plus ici. "
+                    : c.rang().isEmpty() ? "Cette technique n'existe plus. " : "Tu ne connais plus cette technique. ") + remplace
                 : fermee ? "Rouvre-la dans l'arbre de ton style pour la lancer. La remplacer coûte un jeton."
+                : sansRang() ? "Une technique de n'importe quel rang tient ici. La première se pose librement."
                 : "Une technique de rang " + c.rang() + " tient ici. La première se pose librement.", large, false, 13, 4);
             if (!liste.isEmpty()) note(f, "Choisis une technique à droite.");
             return;
@@ -468,7 +544,7 @@ final class EmplacementsFiche {
         int deja = Emplacements.place(cases(), t.id());
         poseeVue = deja >= 0;
         titre = titre(f, court(t));
-        meta = FicheArt.inter(FicheArt.ellipse(f, "Rang " + t.rang() + "  ·  " + origine(t), large - 46));
+        meta = FicheArt.inter(FicheArt.ellipse(f, (t.rang().isEmpty() ? "" : "Rang " + t.rang() + "  ·  ") + origine(t), large - 46));
         etatVue = FicheArt.inter(deja < 0 ? "Pas encore posée" : cases().get(deja).perdu() ? "Perdue" : "Touche " + touche(deja));
         for (StatsData.Tech st : s.snap().techniques()) {
             if (st.id().equals(t.id())) maitrise = FicheArt.inter(FicheTextes.PALIERS_MAITRISE[FicheTextes.palierMaitrise(st.mastery())]);
@@ -516,8 +592,14 @@ final class EmplacementsFiche {
         boolean eteinte = t == null && !c.vide();
         int yy = y + 40;
         FicheArt.blit(ctx, CASES, X - 1, yy - 1, (c.perdu() && eteinte ? PERDUE : REPOS) * 40, 0, 40, 40, CASES_W, CASES_H);
-        if (t == null && c.vide()) FicheArt.sceauRang(ctx, c.rang(), X + 18, yy + 18);
-        else if (t == null) TechniqueIcone.dessiner(ctx, f, c.id(), TechniquesClient.nom(c), X + 2, yy + 2, 32, FANEE);
+        if (t == null && c.vide()) {
+            if (!sansRang()) FicheArt.sceauRang(ctx, c.rang(), X + 18, yy + 18);
+            else {
+                LotGui croix = LotGui.ouvrir(ctx);
+                croix(croix, X + 18, yy + 18, 0.4f);
+                croix.fermer();
+            }
+        } else if (t == null) TechniqueIcone.dessiner(ctx, f, c.id(), TechniquesClient.nom(c), X + 2, yy + 2, 32, FANEE);
         else TechniqueIcone.dessiner(ctx, f, t.id(), t.nom(), X + 2, yy + 2, 32, BLANC);
         FicheArt.inter9(ctx, f, meta, X + 46, yy + 11, FicheArt.CREME, 0);
         FicheArt.inter9(ctx, f, etatVue, X + 46, yy + 26, eteinte ? REFUS : poseeVue ? FicheArt.OR_CLAIR : FicheArt.DOUX, 0);
@@ -684,7 +766,7 @@ final class EmplacementsFiche {
         if (i < 0 || !present() || i >= cases().size()) return;
         if (!deplacee) { choisir(s, i); return; }
         int vers = caseSous(mx, my);
-        if (vers < 0 || vers == i) return;
+        if (vers < 0 || vers == i || rienAEchanger(i, vers)) return;
         TechniquesClient.echanger(i, vers);
         StatsSounds.validate();
     }
@@ -718,13 +800,18 @@ final class EmplacementsFiche {
         if (k == InputConstants.KEY_UP || k == InputConstants.KEY_DOWN) {
             int de = ligneSurvol >= 0 ? ligneSurvol : ligneClavier;
             ligneClavier = Math.max(0, Math.min(liste.size() - 1, de < 0 ? 0 : de + (k == InputConstants.KEY_UP ? -1 : 1)));
-            float haut = ligneClavier * LIGNE_H;
-            defileCible = Math.max(0, Math.min(maxDefile(), Math.max(haut + LIGNE_H + 4 - vueH(), Math.min(haut, defileCible))));
+            montrer(ligneClavier);
             StatsSounds.hover();
             return true;
         }
         if (entree && ligneClavier >= 0) prendre(liste.get(ligneClavier));
         return entree;
+    }
+
+    /** Fait défiler juste assez pour voir la ligne {@code i}, avec l'intitulé de son rang si elle l'ouvre. */
+    private void montrer(int i) {
+        float bas = hauts.get(i) + LIGNE_H + 4 - vueH(), haut = hauts.get(i) - (titres.get(i) == null ? 0 : TITRE_H);
+        defileCible = Math.max(0, Math.min(maxDefile(), Math.max(bas, Math.min(haut, defileCible))));
     }
 
     /* ================================================================ banc */
@@ -734,21 +821,24 @@ final class EmplacementsFiche {
         fermer();
         layout(s);
         int n = switch (cas) {
-            case "empl_vide" -> 3;
-            case "empl_noms" -> 7;
-            case "empl_posee", "empl_perdue_choix", "empl_fermee", "empl_liste", "empl_confirmation", "empl_sans_jeton", "empl_delai", "empl_aucune" -> 2;
+            case "empl_vide", "empl_noms" -> 3;
+            case "empl_posee", "empl_perdue_choix", "empl_retiree", "empl_fermee", "empl_liste", "empl_defile", "empl_fin", "empl_confirmation",
+                 "empl_sans_jeton", "empl_aucune", "empl_rang_liste", "empl_rang_confirmation", "empl_rang_delai", "empl_rang_aucune" -> 2;
             default -> -1;
         };
         choisi = n;
         layout(s);
         return switch (cas) {
-            case "empl_liste" -> debugLigne(s, 3);
-            case "empl_noms" -> debugLigne(s, 1);
-            case "empl_confirmation", "empl_sans_jeton", "empl_delai" -> {
+            case "empl_liste" -> debugLigne(s, "katon_meteores");
+            case "empl_defile", "empl_rang_liste" -> debugLigne(s, "futon_vide");
+            case "empl_fin" -> debugLigne(s, liste.getLast().id());
+            case "empl_noms" -> debugLigne(s, "raiton_jugement");
+            case "empl_confirmation", "empl_sans_jeton", "empl_rang_confirmation", "empl_rang_delai" -> {
                 prendre(TechniquesClient.connue("suiton_canon"));
                 yield new int[] {s.lay().cx + 40, s.lay().h / 2 + 50};
             }
             case "empl_survol" -> debugCase(4);
+            case "empl_neuf" -> debugCase(1);
             case "empl_glisser" -> {
                 prise = 2;
                 glisse = true;
@@ -758,8 +848,19 @@ final class EmplacementsFiche {
         };
     }
 
-    /** Centre de la case {@code n}, et de la ligne {@code i} du choix. */
+    /** Centre de la case {@code n}. */
     int[] debugCase(int n) { return new int[] {x0 + n * pas + cote / 2, y0 + cote / 2}; }
 
-    int[] debugLigne(FicheScreen s, int i) { return new int[] {s.lay().listeX + 100, s.lay().panY + 38 + i * LIGNE_H + LIGNE_H / 2}; }
+    /** Centre de la ligne de cette technique, amenée à l'écran d'un coup. */
+    int[] debugLigne(FicheScreen s, String id) {
+        int i = debugListe().indexOf(id);
+        montrer(i);
+        defile = defileCible;
+        return new int[] {s.lay().listeX + 100, s.lay().panY + 38 + hauts.get(i) + LIGNE_H / 2 - Math.round(defile)};
+    }
+
+    List<String> debugListe() { return liste.stream().map(Tech::id).toList(); }
+
+    /** Défilement visé, et le plus loin possible. */
+    float[] debugDefile() { return new float[] {defileCible, maxDefile()}; }
 }

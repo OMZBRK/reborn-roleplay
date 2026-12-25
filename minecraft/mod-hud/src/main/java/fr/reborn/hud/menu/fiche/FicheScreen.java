@@ -682,7 +682,12 @@ public class FicheScreen extends Screen implements fr.reborn.hud.ui.EcranOpaque 
     /** Centres d'une case et d'une ligne du choix, pour les bancs qui cliquent. */
     public int[] debugCase(int n) { return debugEmplacements().debugCase(n); }
 
-    public int[] debugLigne(int i) { return debugEmplacements().debugLigne(this, i); }
+    public int[] debugLigne(String id) { return debugEmplacements().debugLigne(this, id); }
+
+    /** Les techniques proposées, dans l'ordre ; défilement visé et maximum. */
+    public java.util.List<String> debugListe() { return debugEmplacements().debugListe(); }
+
+    public float[] debugDefile() { return debugEmplacements().debugDefile(); }
 
     public boolean debugConfirmation() { return debugEmplacements().modale(); }
 
