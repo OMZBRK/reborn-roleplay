@@ -17,27 +17,38 @@ import { resolveUploadDir } from '../upload/upload.config';
  * Fonctions pures, testées dans voix.config.spec.ts.
  */
 
-/** Types acceptés : ceux de MediaRecorder en Opus. */
-export const VOIX_TYPES = ['audio/webm', 'audio/ogg'] as const;
+/**
+ * Types acceptés : ceux de MediaRecorder. WebM ou Ogg en Opus (Windows, macOS
+ * 15.4 et plus), MP4 en AAC pour les Mac plus anciens, qui n'écrivent rien
+ * d'autre.
+ */
+export const VOIX_TYPES = ['audio/webm', 'audio/ogg', 'audio/mp4'] as const;
 export type VoixType = (typeof VOIX_TYPES)[number];
 
 const EXTENSION: Record<VoixType, string> = {
   'audio/webm': 'webm',
   'audio/ogg': 'ogg',
+  'audio/mp4': 'm4a',
 };
 const TYPE_DE_EXTENSION: Record<string, VoixType> = {
   webm: 'audio/webm',
   ogg: 'audio/ogg',
+  m4a: 'audio/mp4',
 };
 
-/** Plafond par défaut : 1,5 Mo (Opus, une minute, avec de la marge). Réglable par `WHITELIST_VOICE_MAX_BYTES`. */
+/**
+ * Plafond par défaut : 1,5 Mo. Une minute pèse environ 380 Ko à 48 kbit/s
+ * (débit demandé par le launcher), et 1,46 Mo à 192 kbit/s, le débit que prend
+ * Safari si son encodeur AAC refuse celui demandé : les deux passent. Réglable
+ * par `WHITELIST_VOICE_MAX_BYTES`.
+ */
 export const VOIX_OCTETS_MAX_DEFAUT = 1536 * 1024;
 /** En dessous, l'enregistrement est vide ou coupé. */
 export const VOIX_OCTETS_MIN = 1024;
 
-/** Nom du fichier stocké : `<uuid v4>.<webm|ogg>`. Jamais dérivé d'une donnée du client. */
+/** Nom du fichier stocké : `<uuid v4>.<webm|ogg|m4a>`. Jamais dérivé d'une donnée du client. */
 export const VOIX_CLE_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(webm|ogg)$/;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(webm|ogg|m4a)$/;
 
 export function estCleVoix(cle: string | null | undefined): cle is string {
   return typeof cle === 'string' && VOIX_CLE_RE.test(cle);
@@ -60,6 +71,79 @@ export function typeAnnonce(
     : null;
 }
 
+/**
+ * Marques principales admises pour un MP4. Safari 16 à 18.3 écrit `iso5` ; les
+ * autres sont les marques courantes d'un MP4 audio ou découpé en fragments.
+ * Absentes exprès : `qt  ` (QuickTime), `M4V ` (vidéo), `heic` et `avif` (images).
+ */
+const MP4_MARQUES: readonly string[] = [
+  'M4A ',
+  'isom',
+  'iso2',
+  'iso5',
+  'iso6',
+  'mp41',
+  'mp42',
+  'dash',
+  'cmfc',
+];
+
+/**
+ * Boîtes MP4 rangées à la suite dans `buf` : nom de quatre lettres et contenu.
+ * S'arrête à la première boîte mal formée ou coupée.
+ */
+function* boitesMp4(buf: Buffer): Generator<[nom: string, contenu: Buffer]> {
+  let i = 0;
+  while (i + 8 <= buf.length) {
+    let taille = buf.readUInt32BE(i);
+    let entete = 8;
+    if (taille === 1 && i + 16 <= buf.length) {
+      // Taille sur 64 bits, écrite après le nom.
+      taille = Number(buf.readBigUInt64BE(i + 8));
+      entete = 16;
+    } else if (taille === 0) {
+      // Dernière boîte : jusqu'à la fin du fichier.
+      taille = buf.length - i;
+    }
+    if (taille < entete || i + taille > buf.length) return;
+    yield [
+      buf.toString('latin1', i + 4, i + 8),
+      buf.subarray(i + entete, i + taille),
+    ];
+    i += taille;
+  }
+}
+
+function contenusMp4(parent: Buffer, nom: string): Buffer[] {
+  return [...boitesMp4(parent)].filter(([n]) => n === nom).map(([, c]) => c);
+}
+
+/**
+ * MP4 qui ne contient que du son. Le conteneur sert surtout à la vidéo, avec
+ * les mêmes marques : on lit donc aussi le genre de chaque piste
+ * (moov > trak > mdia > hdlr), qui doit être `soun`.
+ */
+function estMp4Audio(buf: Buffer): boolean {
+  const [premiere] = boitesMp4(buf);
+  if (
+    premiere?.[0] !== 'ftyp' ||
+    !MP4_MARQUES.includes(premiere[1].toString('latin1', 0, 4))
+  )
+    return false;
+  const pistes = contenusMp4(buf, 'moov').flatMap((moov) =>
+    contenusMp4(moov, 'trak'),
+  );
+  return (
+    pistes.length > 0 &&
+    pistes.every((trak) => {
+      const genres = contenusMp4(trak, 'mdia').flatMap((mdia) =>
+        contenusMp4(mdia, 'hdlr').map((h) => h.toString('latin1', 8, 12)),
+      );
+      return genres.length === 1 && genres[0] === 'soun';
+    })
+  );
+}
+
 /** Type réel, d'après la signature d'octets (le Content-Type du client ne suffit pas). */
 export function typeReel(buf: Buffer): VoixType | null {
   // WebM / Matroska : en-tête EBML.
@@ -75,6 +159,8 @@ export function typeReel(buf: Buffer): VoixType | null {
   // Ogg : « OggS ».
   if (buf.length >= 4 && buf.subarray(0, 4).toString('latin1') === 'OggS')
     return 'audio/ogg';
+  // MP4 : « ftyp » aux octets 4 à 7, marque admise, du son seulement.
+  if (estMp4Audio(buf)) return 'audio/mp4';
   return null;
 }
 
@@ -84,6 +170,15 @@ export function genererCleVoix(type: VoixType): string {
 
 export function typeDeCle(cle: string): VoixType {
   return TYPE_DE_EXTENSION[cle.slice(cle.lastIndexOf('.') + 1)] ?? 'audio/webm';
+}
+
+/**
+ * Type renvoyé à l'écoute : celui rangé en base s'il est dans la liste, sinon
+ * celui de l'extension. Jamais autre chose qu'un type audio accepté, même si la
+ * ligne en base a été modifiée à la main.
+ */
+export function typeServi(enBase: string | null, cle: string): VoixType {
+  return typeAnnonce(enBase) ?? typeDeCle(cle);
 }
 
 /**

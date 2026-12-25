@@ -110,8 +110,8 @@ export class WhitelistController {
   }
 
   /**
-   * Enregistrement vocal, en CORPS BRUT (Content-Type audio/webm ou
-   * audio/ogg), durée déclarée en `?dureeSec=`. Rangé dans le brouillon, il
+   * Enregistrement vocal, en CORPS BRUT (Content-Type audio/webm, audio/ogg ou
+   * audio/mp4), durée déclarée en `?dureeSec=`. Rangé dans le brouillon, il
    * rejoint la candidature à l'envoi. `voice` : nom de la fiche, en alias.
    */
   @Post(['me/voix', 'me/voice'])

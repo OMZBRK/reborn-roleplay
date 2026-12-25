@@ -237,7 +237,7 @@ model WhitelistApplication {
   /// Nom du fichier dans le dossier privé des voix (hors /uploads public). Jamais une URL.
   /// null = aucune voix (v1) ou voix effacée (voiceDeletedAt).
   voiceKey         String?
-  /// audio/webm ou audio/ogg (Content-Type renvoyé à l'écoute staff).
+  /// audio/webm, audio/ogg ou audio/mp4 (Content-Type renvoyé à l'écoute staff).
   voiceMimeType    String?
   /// Durée de l'enregistrement, en secondes (15 à 60).
   voiceDurationSec Int?

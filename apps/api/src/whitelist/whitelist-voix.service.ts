@@ -23,8 +23,8 @@ import {
   genererCleVoix,
   resolveVoixDir,
   typeAnnonce,
-  typeDeCle,
   typeReel,
+  typeServi,
   VOIX_OCTETS_MIN,
   VOIX_TYPES,
   VoixType,
@@ -224,7 +224,7 @@ export class WhitelistVoixService
     });
     return {
       flux: createReadStream(chemin),
-      type: app.voiceMimeType ?? typeDeCle(app.voiceKey),
+      type: typeServi(app.voiceMimeType, app.voiceKey),
       taille,
     };
   }
@@ -275,7 +275,7 @@ export class WhitelistVoixService
     const taille = (await stat(chemin)).size;
     return {
       flux: createReadStream(chemin),
-      type: fichier.voiceMimeType ?? typeDeCle(fichier.voiceKey),
+      type: typeServi(fichier.voiceMimeType, fichier.voiceKey),
       taille,
     };
   }
