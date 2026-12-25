@@ -32,7 +32,7 @@
 - 🟢 **Combat 1.74 / 2.90 (25/12)** — la livraison du développeur, tissée avec Reborn : nouveau style **Kenjutsu**, trois
   techniques **Jūken** (Hyūga), **Sharingan**, Copie et Boule de Feu Suprême (Uchiha), adversaires d'entraînement (staff). Le tout
   paie notre chakra, suit notre KO, nos états, le duel et les emplacements. **Joué sur un serveur local, un vrai client contre des
-  adversaires simulés ; pas publié.** Part **en un seul bloc** : `reborn-hud` 0.5.4, `reborn-combat` 2.90.0-r3, RebornCombat
+  adversaires simulés ; publié sur le dev le 25/12.** Part **en un seul bloc** : `reborn-hud` 0.5.4, `reborn-combat` 2.90.0-r3, RebornCombat
   1.74.0-r3, ShinobiCore. L'ancien `config.yml` du serveur convient : une clé absente prend la valeur du jar.
   **Reste** : les essais à deux vrais joueurs ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §7, 18 à 36), et à trancher (§8) :
   Boule de Feu Suprême (51 PV), rang S à 15 000 de chakra, Royaume
@@ -164,8 +164,8 @@ Animations des **exécutions** à créer (§2 RP).
 
 ### ⚔️ Combat
 
-**Système de combat complet** (Tai / Ken / Nin / parade) — 🟡 Reborn Combat en service (§0), 1.74 / 2.90 prête, pas
-publiée ; ⏳ le reste des techniques de l'alpha. L'éditeur de techniques du panel est retiré (25/12) : les techniques se font
+**Système de combat complet** (Tai / Ken / Nin / parade) — 🟡 Reborn Combat en service (§0), 1.74 / 2.90 publié sur le dev le
+25/12 ; ⏳ le reste des techniques de l'alpha. L'éditeur de techniques du panel est retiré (25/12) : les techniques se font
 dans Reborn Combat.
 
 **Spécificités par clan** — 🟡 Uchiha et Hyūga prêts avec le combat 1.74 (§0) ; ⏳ les autres. Byakugan « comme dans l'anime » ✅ (ShinobiSense,
