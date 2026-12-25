@@ -15,6 +15,9 @@ import java.util.regex.Pattern;
  * Les règles des huit emplacements de techniques (docs/gameplay/EMPLACEMENTS_TECHNIQUES.md §2) : rang d'une technique,
  * cases d'un personnage, poser, échanger, délai et jeton. Rien de Bukkit ici ; {@link EmplacementsService} vérifie en plus
  * que le joueur est hors combat.
+ *
+ * <p>Deux façons d'ouvrir les emplacements, au choix du serveur ({@link Places}) : <b>libres</b>, chacun accepte tous les
+ * rangs, ou <b>répartis</b> par rang.
  */
 public final class EmplacementsRegles {
 
@@ -31,7 +34,7 @@ public final class EmplacementsRegles {
     public enum Rang {
         D, C, B, A, S;
 
-        /** Lettre seule, casse libre ; null si ce n'est pas un rang d'emplacement. */
+        /** Lettre seule, casse libre ; null si ce n'est pas un rang. */
         public static Rang lire(String s) {
             if (s == null) return null;
             try { return valueOf(s.trim().toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException e) { return null; }
@@ -66,11 +69,24 @@ public final class EmplacementsRegles {
     /* ================================================================ réglages */
 
     /**
-     * @param nombre      emplacements par rang, {@value #MAX} en tout au plus
+     * Les emplacements d'un personnage, {@value #MAX} au plus.
+     *
+     * @param libres  emplacements sans rang ; 0 = répartis par rang
+     * @param nombre  emplacements par rang ; vide s'ils sont libres
+     */
+    public record Places(int libres, Map<Rang, Integer> nombre) {
+        public boolean libre() { return libres > 0; }
+
+        public List<Case> cases(List<String> lignes) {
+            return libre() ? casesLibres(lignes, libres) : EmplacementsRegles.cases(lignes, nombre);
+        }
+    }
+
+    /**
      * @param delaiJours  jours entre deux changements payés (décimales permises, 0 = aucun délai)
      * @param rangs       techniques dont le rang est réglé ; les autres : {@link #rangDeduit}
      */
-    public record Reglages(boolean actif, Map<Rang, Integer> nombre, double delaiJours, int jetonsDepart, Map<String, Rang> rangs) {
+    public record Reglages(boolean actif, Places places, double delaiJours, int jetonsDepart, Map<String, Rang> rangs) {
         public long delaiMs() { return Math.round(delaiJours * JOUR); }
     }
 
@@ -90,15 +106,30 @@ public final class EmplacementsRegles {
 
     /* ================================================================ cases d'un personnage */
 
-    /** Un emplacement ; {@code id} null = vide. */
+    /**
+     * Marque d'un emplacement libre et vide dans le personnage. Ce n'est pas un rang : une version d'avant les emplacements
+     * libres la lit comme une case vide, et garde les autres.
+     */
+    static final String VIDE = "VIDE";
+
+    /**
+     * Un emplacement ; {@code id} null = vide. {@code rang} : celui de l'emplacement s'ils sont répartis ; s'ils sont libres,
+     * celui de la technique quand elle a été posée, null si la case est vide. Le garder permet de revenir un jour à une
+     * répartition.
+     */
     public record Case(Rang rang, String id) {
+
+        private static final Case LIBRE = new Case(null, null);
 
         public boolean vide() { return id == null; }
 
-        /** Telle qu'elle est rangée dans le personnage : {@code RANG} ou {@code RANG:identifiant}. */
-        public String ligne() { return vide() ? rang.name() : rang.name() + ":" + id; }
+        /** Telle qu'elle est rangée dans le personnage : {@code RANG:identifiant}, {@code RANG} ou {@value #VIDE}. */
+        public String ligne() { return !vide() ? rang + ":" + id : rang == null ? VIDE : rang.name(); }
 
-        /** Null si la ligne n'a pas de rang lisible. L'identifiant n'est jamais jugé : une technique retirée peut revenir. */
+        /**
+         * Null si la ligne n'a pas de rang lisible, donc aussi pour {@value #VIDE}. L'identifiant n'est jamais jugé : une
+         * technique retirée peut revenir.
+         */
         public static Case lire(String ligne) {
             if (ligne == null) return null;
             int i = ligne.indexOf(':');
@@ -147,15 +178,36 @@ public final class EmplacementsRegles {
     }
 
     /**
-     * Technique oubliée, retirée du jeu ou passée à un autre rang : affichée éteinte, remplacée sans jeton ni délai. Une
-     * technique de style n'est jamais « oubliée » : le joueur peut remettre son arbre à zéro puis la débloquer de nouveau, et
-     * changerait ainsi de technique sans jeton.
+     * {@code n} emplacements qui acceptent tous les rangs : chaque technique garde sa touche, qu'elle ait été posée libre ou du
+     * temps d'une répartition. Au-delà de {@code n}, elle prend une touche vide s'il en reste. Rien n'est écrit ici non plus.
+     */
+    static List<Case> casesLibres(List<String> lignes, int n) {
+        Case[] out = new Case[n];
+        List<Case> aCaser = new ArrayList<>();
+        Set<String> vues = new HashSet<>();
+        for (int i = 0; i < lignes.size(); i++) {
+            Case c = Case.lire(lignes.get(i));
+            if (c == null || c.vide() || !vues.add(c.id())) continue;
+            if (i < n) out[i] = c;
+            else aCaser.add(c);
+        }
+        int suivante = 0;
+        for (int i = 0; i < n; i++) if (out[i] == null) out[i] = suivante < aCaser.size() ? aCaser.get(suivante++) : Case.LIBRE;
+        return List.of(out);
+    }
+
+    /**
+     * Technique oubliée ou retirée du jeu : affichée éteinte, remplacée sans jeton ni délai. Passée à un autre rang aussi,
+     * mais seulement si les emplacements sont répartis : libres, ils acceptent tous les rangs. Une technique de style n'est
+     * jamais « oubliée » : le joueur peut remettre son arbre à zéro puis la débloquer de nouveau, et changerait ainsi de
+     * technique sans jeton.
      *
+     * @param libre  les emplacements n'ont pas de rang
      * @param rang   son rang d'aujourd'hui, null si le combat ne la connaît plus
      * @param nature technique de nature : elle s'apprend, et seul le staff la fait oublier
      */
-    public static boolean perdue(Case c, Rang rang, boolean nature, boolean connue) {
-        return !c.vide() && (rang != c.rang() || nature && !connue);
+    public static boolean perdue(boolean libre, Case c, Rang rang, boolean nature, boolean connue) {
+        return !c.vide() && (rang == null || !libre && rang != c.rang() || nature && !connue);
     }
 
     /**
@@ -163,18 +215,24 @@ public final class EmplacementsRegles {
      *
      * @param rang son rang d'aujourd'hui, null si le combat ne la connaît pas
      */
-    public static String refusLancer(List<Case> cases, String id, Rang rang, boolean connue) {
+    public static String refusLancer(Etat e, String id, Rang rang, boolean connue) {
         if (rang == null) return "Cette technique n'est pas disponible.";
         if (!connue) return "Tu ne connais pas cette technique.";
-        int n = place(cases, id);
+        int n = place(e.cases(), id);
         if (n < 0) return "Cette technique n'est pas dans tes emplacements.";
-        return cases.get(n).rang() == rang ? null : "Cette technique a changé de rang : remplace-la dans ta fiche.";
+        return e.libre() || e.cases().get(n).rang() == rang ? null : "Cette technique a changé de rang : remplace-la dans ta fiche.";
     }
 
     /* ================================================================ poser, échanger */
 
-    /** Ce que le personnage garde : ses cases, ses jetons, la date (ms) de son dernier changement payé (0 = jamais). */
-    public record Etat(List<Case> cases, int jetons, long changeeLe) { }
+    /**
+     * Ce que le personnage garde : ses cases, ses jetons, la date (ms) de son dernier changement payé (0 = jamais).
+     *
+     * @param libre les emplacements du serveur n'ont pas de rang ({@link Places#libre})
+     */
+    public record Etat(boolean libre, List<Case> cases, int jetons, long changeeLe) {
+        private Etat avec(List<Case> cases) { return new Etat(libre, cases, jetons, changeeLe); }
+    }
 
     /** Réponse à une demande : {@code etat} null = refusée. {@code texte} est prêt à afficher. */
     public record Resultat(Etat etat, boolean paye, String texte) {
@@ -189,36 +247,34 @@ public final class EmplacementsRegles {
      *
      * @param n      case, de 0 à 7
      * @param rang   rang d'aujourd'hui de la technique
-     * @param perdue dit si la technique d'une case est perdue ({@link #perdue(Case, Rang, boolean, boolean)})
+     * @param perdue dit si la technique d'une case est perdue ({@link #perdue(boolean, Case, Rang, boolean, boolean)})
      */
     public static Resultat poser(Etat e, int n, String id, Rang rang, boolean connue, Predicate<Case> perdue,
                                  boolean jeton, long maintenant, long delaiMs) {
         if (n < 0 || n >= e.cases().size()) return Resultat.refus("Cet emplacement n'existe pas.");
         if (!connue) return Resultat.refus("Tu ne connais pas cette technique.");
         Case voulue = e.cases().get(n);
-        if (voulue.rang() != rang) return Resultat.refus("Emplacement de rang " + voulue.rang() + ", technique de rang " + rang + ".");
+        if (!e.libre() && voulue.rang() != rang) return Resultat.refus("Emplacement de rang " + voulue.rang() + ", technique de rang " + rang + ".");
         int deja = place(e.cases(), id);
         if (deja >= 0 && !perdue.test(e.cases().get(deja))) return Resultat.refus("Déjà posée, touche " + (deja + 1) + ".");
-        List<Case> cases = placer(e.cases(), n, id);
-        if (voulue.vide() || perdue.test(voulue)) {
-            return new Resultat(new Etat(cases, e.jetons(), e.changeeLe()), false, "Technique posée.");
-        }
+        Etat posee = placer(e, n, id, rang);
+        if (voulue.vide() || perdue.test(voulue)) return new Resultat(posee, false, "Technique posée.");
         long attente = attente(e.changeeLe(), maintenant, delaiMs);
         if (attente > 0) return Resultat.refus("Prochain changement dans " + duree(attente) + ".");
         if (e.jetons() <= 0) return Resultat.refus("Il te faut un jeton pour changer cette technique.");
         if (!jeton) return Resultat.refus("Ce changement coûte un jeton.");
-        return new Resultat(new Etat(cases, e.jetons() - 1, maintenant), true,
+        return new Resultat(new Etat(e.libre(), posee.cases(), e.jetons() - 1, maintenant), true,
                 delaiMs > 0 ? "Technique changée. Prochain changement dans " + duree(delaiMs) + "." : "Technique changée.");
     }
 
-    /** Le staff pose ({@code id}) ou vide ({@code id} null) : ni jeton, ni délai ; le rang compte toujours. */
+    /** Le staff pose ({@code id}) ou vide ({@code id} null) : ni jeton, ni délai ; le rang d'un emplacement compte toujours. */
     public static Resultat poserStaff(Etat e, int n, String id, Rang rang) {
         if (n < 0 || n >= e.cases().size()) return Resultat.refus("Cet emplacement n'existe pas.");
         Case voulue = e.cases().get(n);
-        if (id != null && voulue.rang() != rang) {
+        if (id != null && !e.libre() && voulue.rang() != rang) {
             return Resultat.refus("Emplacement " + (n + 1) + " de rang " + voulue.rang() + ", technique de rang " + rang + ".");
         }
-        return new Resultat(new Etat(placer(e.cases(), n, id), e.jetons(), e.changeeLe()), false,
+        return new Resultat(placer(e, n, id, rang), false,
                 id == null ? "Emplacement " + (n + 1) + " vidé." : "Technique posée, touche " + (n + 1) + ".");
     }
 
@@ -226,11 +282,11 @@ public final class EmplacementsRegles {
     public static Resultat echanger(Etat e, int a, int b) {
         int n = e.cases().size();
         if (a < 0 || b < 0 || a >= n || b >= n) return Resultat.refus("Cet emplacement n'existe pas.");
-        if (a == b) return Resultat.refus("Rien à échanger.");
+        if (a == b || e.libre() && e.cases().get(a).vide() && e.cases().get(b).vide()) return Resultat.refus("Rien à échanger.");
         List<Case> cases = new ArrayList<>(e.cases());
         cases.set(a, e.cases().get(b));
         cases.set(b, e.cases().get(a));
-        return new Resultat(new Etat(List.copyOf(cases), e.jetons(), e.changeeLe()), false, "Touches échangées.");
+        return new Resultat(e.avec(List.copyOf(cases)), false, "Touches échangées.");
     }
 
     /** La case de cette technique, ou -1. */
@@ -239,14 +295,17 @@ public final class EmplacementsRegles {
         return -1;
     }
 
-    /** {@code id} dans la case {@code n}, et nulle part ailleurs. */
-    private static List<Case> placer(List<Case> cases, int n, String id) {
-        List<Case> l = new ArrayList<>(cases);
-        int avant = place(cases, id);
-        if (avant >= 0) l.set(avant, new Case(cases.get(avant).rang(), null));
-        l.set(n, new Case(cases.get(n).rang(), id));
-        return List.copyOf(l);
+    /** {@code id} (null = rien) dans la case {@code n}, et nulle part ailleurs. */
+    private static Etat placer(Etat e, int n, String id, Rang rang) {
+        List<Case> l = new ArrayList<>(e.cases());
+        int avant = place(l, id);
+        if (avant >= 0) l.set(avant, videe(e, avant));
+        l.set(n, id == null ? videe(e, n) : new Case(rang, id));
+        return e.avec(List.copyOf(l));
     }
+
+    /** Un emplacement réparti garde son rang quand on le vide ; un emplacement libre n'en a pas. */
+    private static Case videe(Etat e, int n) { return e.libre() ? Case.LIBRE : new Case(e.cases().get(n).rang(), null); }
 
     /* ================================================================ délai et jetons */
 

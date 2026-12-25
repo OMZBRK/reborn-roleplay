@@ -10,6 +10,7 @@ import com.reborn.shinobicore.character.ShinobiCharacter;
 import com.reborn.shinobicore.concentration.plaque.PlaqueRegles;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Case;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Etat;
+import com.reborn.shinobicore.emplacement.EmplacementsRegles.Rang;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Resultat;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -23,6 +24,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Canal {@value #CANAL} (JSON UTF-8 brut, champ {@code v}, champs inconnus ignorés ; messages dans
@@ -110,7 +113,7 @@ final class EmplacementsCanal implements PluginMessageListener, Listener {
         String vu = "";
         if (impose) {
             ShinobiCharacter c = service.perso(p);
-            o.add("cases", cases(c, service.etat(c), techniques));
+            cases(o, c, service.etat(c), techniques);
             vu = c == null ? "" : c.id() + "/" + c.knownAbilities().hashCode();
         }
         String json = gson.toJson(o);
@@ -127,7 +130,7 @@ final class EmplacementsCanal implements PluginMessageListener, Listener {
         Map<String, TechniqueCombat> techniques = service.techniques();
         Etat e = service.etat(c);
         JsonObject o = base("etat");
-        o.add("cases", cases(c, e, techniques));
+        cases(o, c, e, techniques);
         o.addProperty("jetons", e.jetons());
         o.addProperty("prochain", service.attente(c));
         double jours = service.reglages().delaiJours();
@@ -148,20 +151,31 @@ final class EmplacementsCanal implements PluginMessageListener, Listener {
         envoyer(p, gson.toJson(o));
     }
 
-    private JsonArray cases(ShinobiCharacter c, Etat e, Map<String, TechniqueCombat> techniques) {
+    private void cases(JsonObject message, ShinobiCharacter c, Etat e, Map<String, TechniqueCombat> techniques) {
+        cases(message, e, techniques, service::rang, k -> service.perdue(c, k, techniques));
+    }
+
+    /**
+     * {@code cases}, et {@code libre} si les emplacements n'ont pas de rang. Le {@code r} d'une case est alors le rang de la
+     * technique posée, aujourd'hui : une simple information, absente d'une case vide ou d'une technique retirée.
+     */
+    static void cases(JsonObject message, Etat e, Map<String, TechniqueCombat> techniques, Function<TechniqueCombat, Rang> rang,
+                      Predicate<Case> perdue) {
+        if (e.libre()) message.addProperty("libre", true);
         JsonArray l = new JsonArray();
         for (Case k : e.cases()) {
             JsonObject o = new JsonObject();
-            o.addProperty("r", k.rang().name());
+            TechniqueCombat t = k.vide() ? null : techniques.get(k.id());
+            Rang r = !e.libre() ? k.rang() : t == null ? null : rang.apply(t);
+            if (r != null) o.addProperty("r", r.name());
             if (!k.vide()) {
-                TechniqueCombat t = techniques.get(k.id());
                 o.addProperty("id", k.id());
                 o.addProperty("nom", t == null ? EmplacementsService.nom(k.id()) : EmplacementsService.nom(t));
-                if (service.perdue(c, k, techniques)) o.addProperty("perdu", true);
+                if (perdue.test(k)) o.addProperty("perdu", true);
             }
             l.add(o);
         }
-        return l;
+        message.add("cases", l);
     }
 
     private JsonObject technique(TechniqueCombat t) {
@@ -176,7 +190,7 @@ final class EmplacementsCanal implements PluginMessageListener, Listener {
         return o;
     }
 
-    private static JsonObject base(String t) {
+    static JsonObject base(String t) {
         JsonObject o = new JsonObject();
         o.addProperty("v", Demande.VERSION);
         o.addProperty("t", t);

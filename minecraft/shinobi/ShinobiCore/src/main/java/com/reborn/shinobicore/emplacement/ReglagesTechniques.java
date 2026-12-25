@@ -1,6 +1,7 @@
 package com.reborn.shinobicore.emplacement;
 
 import com.reborn.shinobicore.character.repository.FichiersPersonnages;
+import com.reborn.shinobicore.emplacement.EmplacementsRegles.Places;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Rang;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Reglages;
 import org.bukkit.configuration.ConfigurationSection;
@@ -11,6 +12,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +21,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 /**
  * {@code techniques.yml} : les valeurs livrées dans le jar, et par-dessus le fichier du serveur, qui ne contient que ce
@@ -65,6 +68,7 @@ final class ReglagesTechniques {
         if (!relire()) return false;
         if (serveur.options().getHeader().isEmpty()) serveur.options().setHeader(List.of(
                 "Réglages propres à ce serveur. Une clé absente prend la valeur livrée dans ShinobiCore.",
+                "« emplacements » : un nombre (tous rangs), ou une répartition par rang à écrire en entier.",
                 "Commandes : /emplacements systeme <on|off>, /emplacements rang <technique> <rang|auto>."));
         serveur.set(cle, valeur);
         try {
@@ -81,16 +85,17 @@ final class ReglagesTechniques {
 
     /** Le serveur d'abord, clé par clé ; une valeur absurde est signalée et cède à la valeur livrée. */
     static Reglages fusionner(ConfigurationSection livre, ConfigurationSection serveur, Consumer<String> alerte) {
-        Map<Rang, Integer> livres = new EnumMap<>(Rang.class), nombre = new EnumMap<>(Rang.class);
-        for (Rang r : Rang.values()) {
-            String cle = "emplacements." + r;
-            livres.put(r, livre.getInt(cle));
-            Double v = nombre(serveur, cle, alerte);
-            nombre.put(r, v == null ? livres.get(r) : v.intValue());
-        }
-        if (!EmplacementsRegles.nombreValide(nombre)) {
-            alerte.accept("emplacements " + nombre + " refusés (de 1 à " + EmplacementsRegles.MAX + " en tout) : valeurs livrées.");
-            nombre = livres;
+        Object voulus = serveur.get("emplacements");
+        Places places = places(voulus);
+        if (places == null) {
+            if (voulus != null) alerte.accept("emplacements « " + (voulus instanceof ConfigurationSection l ? l.getValues(false) : voulus)
+                    + " » refusés (un nombre de 1 à " + EmplacementsRegles.MAX + ", ou tant par rang et " + EmplacementsRegles.MAX
+                    + " en tout au plus) : valeur livrée.");
+            places = places(livre.get("emplacements"));
+        } else if (voulus instanceof ConfigurationSection l) {
+            String sans = Arrays.stream(Rang.values()).filter(r -> l.getKeys(false).stream().noneMatch(c -> Rang.lire(c) == r))
+                    .map(Rang::name).collect(Collectors.joining(", "));
+            if (!sans.isEmpty()) alerte.accept("emplacements : rien d'écrit pour " + sans + ", donc aucun emplacement de ce rang.");
         }
         Double delai = nombre(serveur, "changement.delai-jours", alerte);
         if (delai != null && !EmplacementsRegles.delaiValide(delai)) {
@@ -105,10 +110,31 @@ final class ReglagesTechniques {
         Map<String, Rang> rangs = new LinkedHashMap<>();
         lireRangs(livre, rangs, alerte);
         lireRangs(serveur, rangs, alerte);
-        return new Reglages(serveur.getBoolean("actif", livre.getBoolean("actif")), Map.copyOf(nombre),
+        return new Reglages(serveur.getBoolean("actif", livre.getBoolean("actif")), places,
                 delai == null ? livre.getDouble("changement.delai-jours") : delai,
                 jetons == null ? livre.getInt("changement.jetons-depart") : jetons.intValue(), Map.copyOf(rangs));
     }
+
+    /**
+     * Un nombre : autant d'emplacements libres. Une section « D: 2, C: 2… » : répartis par rang, un rang absent n'en a aucun.
+     * Null si c'est autre chose, ou si un seul élément est de travers : une répartition à moitié lue surprendrait.
+     */
+    private static Places places(Object v) {
+        if (entier(v)) {
+            int n = ((Number) v).intValue();
+            return n >= 1 && n <= EmplacementsRegles.MAX ? new Places(n, Map.of()) : null;
+        }
+        if (!(v instanceof ConfigurationSection l)) return null;
+        Map<Rang, Integer> nombre = new EnumMap<>(Rang.class);
+        for (String cle : l.getKeys(false)) {
+            Rang r = Rang.lire(cle);
+            if (r == null || !entier(l.get(cle))) return null;
+            nombre.put(r, l.getInt(cle));
+        }
+        return EmplacementsRegles.nombreValide(nombre) ? new Places(0, Map.copyOf(nombre)) : null;
+    }
+
+    private static boolean entier(Object v) { return v instanceof Number n && n.doubleValue() == n.intValue(); }
 
     private static Double nombre(ConfigurationSection s, String cle, Consumer<String> alerte) {
         Object v = s.get(cle);

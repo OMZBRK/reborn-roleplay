@@ -120,7 +120,7 @@ class YamlCharacterRepositoryTest {
         UUID owner = UUID.randomUUID();
         ShinobiCharacter ancien = new ShinobiCharacter(owner, "Kaito"), c = new ShinobiCharacter(owner, "Akane");
         // une technique retirée du jeu et une ligne d'un futur format restent dans le fichier
-        List<String> lignes = List.of("D:katon_souffle", "D", "C:retiree_du_jeu", "Z:plus_tard");
+        List<String> lignes = List.of("D:katon_souffle", "D", "C:retiree_du_jeu", "VIDE", "Z:plus_tard");
         c.setTechniques(lignes, 1_800_000_000_000L, 0);
         assertTrue(repo.enregistrer(ancien));
         assertTrue(repo.enregistrer(c));

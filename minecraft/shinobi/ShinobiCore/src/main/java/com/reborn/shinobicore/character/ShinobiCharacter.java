@@ -246,8 +246,9 @@ public class ShinobiCharacter implements com.reborn.shinobicore.data.CharacterDa
     /** Couleur d'aura de méditation choisie (RGB), ou -1 = celle du serveur (halo du mod, {@code MeditationManager}). */
     private int auraCouleur = -1;
     /**
-     * Emplacements de techniques ({@code emplacement/EmplacementsRegles}) : lignes {@code RANG} ou {@code RANG:identifiant}
-     * dans l'ordre des touches, gardées telles quelles (une technique retirée du jeu peut revenir). Vide = jamais réglées.
+     * Emplacements de techniques ({@code emplacement/EmplacementsRegles}) : lignes {@code RANG:identifiant}, {@code RANG} ou
+     * {@code VIDE} dans l'ordre des touches, gardées telles quelles (une technique retirée du jeu peut revenir). Liste vide =
+     * jamais réglées.
      */
     private List<String> techniquesPosees = List.of();
     /** Dernier changement de technique payé (ms), 0 = jamais. */
@@ -990,7 +991,7 @@ public class ShinobiCharacter implements com.reborn.shinobicore.data.CharacterDa
         touch();
     }
 
-    /** Lignes {@code RANG[:identifiant]} des emplacements de techniques, dans l'ordre des touches ; vide = jamais réglées. */
+    /** Lignes {@code RANG[:identifiant]} ou {@code VIDE} des emplacements de techniques, dans l'ordre des touches ; vide = jamais réglées. */
     public List<String> techniquesPosees() { return techniquesPosees; }
 
     /** Date (ms) du dernier changement de technique payé, 0 = jamais. */

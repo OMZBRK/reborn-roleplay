@@ -8,6 +8,7 @@ import com.reborn.shinobicore.api.JournalService.Categorie;
 import com.reborn.shinobicore.character.ShinobiCharacter;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Case;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Etat;
+import com.reborn.shinobicore.emplacement.EmplacementsRegles.Places;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Rang;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Reglages;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Resultat;
@@ -111,6 +112,7 @@ public final class EmplacementsService {
 
     Reglages reglages() { return reglages; }
 
+    /** En essai libre ({@code /emplacements libre}) ; rien à voir avec {@link Places#libre}, des emplacements sans rang. */
     boolean libre(Player p) { return libres.contains(p.getUniqueId()); }
 
     /** Les emplacements s'appliquent-ils à ce joueur ? Sans moteur de combat rien n'est refusé : aucune barre à imposer. */
@@ -147,7 +149,8 @@ public final class EmplacementsService {
     }
 
     Etat etat(ShinobiCharacter c) {
-        return new Etat(EmplacementsRegles.cases(c == null ? List.of() : c.techniquesPosees(), reglages.nombre()),
+        Places places = reglages.places();
+        return new Etat(places.libre(), places.cases(c == null ? List.of() : c.techniquesPosees()),
                 c == null || c.jetonsTechnique() < 0 ? reglages.jetonsDepart() : c.jetonsTechnique(),
                 c == null ? 0 : c.techniqueChangeeLe());
     }
@@ -156,7 +159,8 @@ public final class EmplacementsService {
     boolean perdue(ShinobiCharacter c, Case k, Map<String, TechniqueCombat> techniques) {
         if (k.vide() || catalogue == null) return false;
         TechniqueCombat t = techniques.get(k.id());
-        return EmplacementsRegles.perdue(k, t == null ? null : rang(t), t != null && t.nature() != null, c.knowsAbility(k.id()));
+        return EmplacementsRegles.perdue(reglages.places().libre(), k, t == null ? null : rang(t),
+                t != null && t.nature() != null, c.knowsAbility(k.id()));
     }
 
     long attente(ShinobiCharacter c) {
@@ -189,7 +193,7 @@ public final class EmplacementsService {
         TechniqueCombat t = techniques().get(id);
         boolean connue = t != null && connue(p, c, t);
         if (t != null && !connue && t.nature() == null) return "Débloque d'abord cette technique dans l'arbre (F9).";
-        return EmplacementsRegles.refusLancer(etat(c).cases(), id, t == null ? null : rang(t), connue);
+        return EmplacementsRegles.refusLancer(etat(c), id, t == null ? null : rang(t), connue);
     }
 
     /** La technique vient de partir. Donner de la maîtrise apprend la technique : il faut donc déjà la connaître. */

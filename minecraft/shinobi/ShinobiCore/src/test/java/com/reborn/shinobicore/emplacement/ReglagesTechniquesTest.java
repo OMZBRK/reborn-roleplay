@@ -1,6 +1,10 @@
 package com.reborn.shinobicore.emplacement;
 
+import com.google.gson.JsonObject;
 import com.reborn.shinobicore.api.CombatService.TechniqueCombat;
+import com.reborn.shinobicore.emplacement.EmplacementsRegles.Case;
+import com.reborn.shinobicore.emplacement.EmplacementsRegles.Etat;
+import com.reborn.shinobicore.emplacement.EmplacementsRegles.Places;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Rang;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Reglages;
 import com.reborn.shinobicore.technique.Ability;
@@ -32,6 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** {@code techniques.yml} : les valeurs livrées, le fichier du serveur par-dessus. */
 class ReglagesTechniquesTest {
 
+    private static final Places HUIT = new Places(8, Map.of());
+
     @TempDir Path tmp;
 
     private static String livre() throws IOException {
@@ -56,12 +62,12 @@ class ReglagesTechniquesTest {
     }
 
     @Test
-    void livre_eteint_huitEmplacements_quinzeRangsRegles() throws Exception {
+    void livre_eteint_huitEmplacementsLibres_sansDelai_quinzeRangsRegles() throws Exception {
         List<String> alertes = new ArrayList<>();
         Reglages r = fusion("", alertes);
         assertFalse(r.actif());
-        assertEquals(Map.of(Rang.D, 2, Rang.C, 2, Rang.B, 2, Rang.A, 1, Rang.S, 1), r.nombre());
-        assertEquals(7 * 86_400_000L, r.delaiMs());
+        assertEquals(HUIT, r.places());
+        assertEquals(0, r.delaiMs());
         assertEquals(1, r.jetonsDepart());
         assertEquals(15, r.rangs().size());
         for (Rang x : List.of(Rang.B, Rang.A, Rang.S)) {
@@ -84,15 +90,57 @@ class ReglagesTechniquesTest {
         assertEquals(Rang.S, r.rangs().get("poing_phenix"));
         assertEquals(Rang.S, r.rangs().get("doton_meteore"));
         assertEquals(List.of(), alertes);
-        // six emplacements : permis
-        assertEquals(1, fusion("emplacements: {D: 1, S: 0}\n", alertes).nombre().get(Rang.D));
+    }
+
+    /** Ce que contient le fichier d'un serveur où l'on a seulement fait {@code /emplacements systeme on}. */
+    @Test
+    void serveurDejaAllume_passeSeulAuxNouvellesValeurs() throws Exception {
+        List<String> alertes = new ArrayList<>();
+        Reglages r = fusion("actif: true\n", alertes);
+        assertTrue(r.actif());
+        assertEquals(HUIT, r.places());
+        assertEquals(0, r.delaiMs());
+        assertEquals(1, r.jetonsDepart());
         assertEquals(List.of(), alertes);
     }
 
     @Test
+    void emplacements_unNombreOuTantParRang() throws Exception {
+        List<String> alertes = new ArrayList<>();
+        assertEquals(new Places(5, Map.of()), fusion("emplacements: 5\n", alertes).places());
+        assertEquals(new Places(0, Map.of(Rang.D, 2, Rang.C, 2, Rang.B, 2, Rang.A, 1, Rang.S, 1)),
+                fusion("emplacements:\n  D: 2\n  C: 2\n  B: 2\n  A: 1\n  S: 1\n", alertes).places());
+        assertEquals(List.of(), alertes);
+        // un rang absent n'a aucun emplacement : rien ne vient du jar, et la console le dit
+        Places p = fusion("emplacements: {D: 1, s: 2}\n", alertes).places();
+        assertEquals(new Places(0, Map.of(Rang.D, 1, Rang.S, 2)), p);
+        assertEquals(List.of("D", "S", "S"), EmplacementsRegles.lignes(p.cases(List.of())));
+        assertEquals(List.of("emplacements : rien d'écrit pour C, B, A, donc aucun emplacement de ce rang."), alertes);
+    }
+
+    /** Répartition et délai reviennent par réglage ; effacés du fichier, les valeurs livrées reprennent. */
+    @Test
+    void repartitionEtDelai_reglesPuisEffaces() throws Exception {
+        Path y = tmp.resolve("techniques.yml");
+        Files.writeString(y, "actif: true\nemplacements: {D: 4, S: 4}\nchangement: {delai-jours: 7}\n");
+        ReglagesTechniques f = fichier();
+        assertFalse(f.reglages().places().libre());
+        assertEquals(7 * 86_400_000L, f.reglages().delaiMs());
+        assertTrue(f.ecrire("rangs.katon_soleil", "A"));
+        assertEquals(Map.of(Rang.D, 4, Rang.S, 4), f.reglages().places().nombre(), "une commande ne touche pas au reste");
+        assertTrue(f.ecrire("emplacements", null));
+        assertTrue(f.ecrire("changement", null));
+        assertEquals(HUIT, fichier().reglages().places());
+        assertEquals(0, fichier().reglages().delaiMs());
+    }
+
+    @Test
     void valeursAbsurdes_signalees_valeursLivrees() throws Exception {
-        for (String s : List.of("emplacements: {D: 3}", "emplacements: {D: -1}", "emplacements: {D: 0, C: 0, B: 0, A: 0, S: 0}",
-                "emplacements: {D: beaucoup}", "changement: {delai-jours: -1}", "changement: {delai-jours: .nan}",
+        for (String s : List.of("emplacements: 0", "emplacements: 9", "emplacements: -1", "emplacements: 2.5", "emplacements: .nan",
+                "emplacements: huit", "emplacements: true", "emplacements: [8]", "emplacements: 4294967304", "emplacements: {}",
+                "emplacements: {D: 9}", "emplacements: {D: 3, C: 2, B: 2, A: 1, S: 1}", "emplacements: {D: -1, C: 4}",
+                "emplacements: {D: 0, C: 0, B: 0, A: 0, S: 0}", "emplacements: {D: beaucoup, C: 2}", "emplacements: {D: 1.5}",
+                "emplacements: {D: 2, E: 2}", "changement: {delai-jours: -1}", "changement: {delai-jours: .nan}",
                 "changement: {jetons-depart: -3}", "changement: {jetons-depart: 100000}", "rangs: {katon_soleil: Z}")) {
             List<String> alertes = new ArrayList<>();
             assertEquals(fusion("", alertes), fusion(s, alertes), s);
@@ -133,6 +181,59 @@ class ReglagesTechniquesTest {
         assertTrue(f.reglages().actif(), "les réglages d'avant restent");
         assertFalse(f.ecrire("actif", false));
         assertEquals("actif: [true\n", Files.readString(y));
+    }
+
+    /* ---------------------------------------------------------------- ce que lit le staff */
+
+    @Test
+    void staff_lesMotsSuiventLesReglages() throws Exception {
+        List<String> alertes = new ArrayList<>();
+        assertEquals("8 emplacement(s) de tout rang, sans délai", EmplacementsCommand.reglage(fusion("", alertes)));
+        assertEquals("emplacements par rang : 2 D, 1 S, 7 jours entre deux changements", EmplacementsCommand.reglage(
+                fusion("emplacements: {S: 1, D: 2, C: 0}\nchangement: {delai-jours: 7}\n", alertes)));
+
+        Case posee = new Case(Rang.C, "katon_boule"), vide = HUIT.cases(List.of()).getFirst();
+        assertEquals("1 katon_boule rang S", brut(EmplacementsCommand.ligne(true, 0, posee, Rang.S, false, false)), "son rang d'aujourd'hui");
+        assertEquals("3 vide", brut(EmplacementsCommand.ligne(true, 2, vide, null, false, false)));
+        assertEquals("1 katon_boule (oubliée ou retirée)", brut(EmplacementsCommand.ligne(true, 0, posee, null, true, false)));
+        assertEquals("1 katon_boule rang C (pas débloquée dans son arbre, F9)",
+                brut(EmplacementsCommand.ligne(true, 0, posee, Rang.C, false, true)));
+        assertEquals("1 rang C · katon_boule (oubliée, retirée ou d'un autre rang)",
+                brut(EmplacementsCommand.ligne(false, 0, posee, Rang.S, true, false)));
+        assertEquals("2 rang C · vide", brut(EmplacementsCommand.ligne(false, 1, new Case(Rang.C, null), null, false, false)));
+    }
+
+    private static String brut(String s) { return s.replaceAll("§.", ""); }
+
+    /* ---------------------------------------------------------------- canal */
+
+    private static String barre(Places places, List<String> lignes) {
+        Map<String, TechniqueCombat> l = Map.of(
+                "katon_boule", new TechniqueCombat("katon_boule", "Katon : Boule de feu suprême", "katon", null, 1, 0, ""),
+                "katon_souffle", new TechniqueCombat("katon_souffle", "Katon : Souffle de feu", "katon", null, 0, 0, ""));
+        JsonObject o = EmplacementsCanal.base("barre");
+        o.addProperty("actif", true);
+        // la boule de feu est passée du rang C au rang B depuis qu'elle a été posée ; le souffle a été oublié
+        EmplacementsCanal.cases(o, new Etat(places.libre(), places.cases(lignes), 1, 0), l, t -> t.id().equals("katon_boule") ? Rang.B : Rang.D,
+                k -> !k.vide() && !k.id().equals("katon_boule"));
+        return o.toString();
+    }
+
+    @Test
+    void canal_emplacementsLibres_leRangEstCeluiDeLaTechnique() {
+        assertEquals("{\"v\":1,\"t\":\"barre\",\"actif\":true,\"libre\":true,\"cases\":["
+                + "{\"r\":\"B\",\"id\":\"katon_boule\",\"nom\":\"Katon : Boule de feu suprême\"},"
+                + "{},"
+                + "{\"r\":\"D\",\"id\":\"katon_souffle\",\"nom\":\"Katon : Souffle de feu\",\"perdu\":true},"
+                + "{\"id\":\"katon_retiree\",\"nom\":\"Katon retiree\",\"perdu\":true}]}",
+                barre(new Places(4, Map.of()), List.of("C:katon_boule", "D", "D:katon_souffle", "S:katon_retiree")));
+    }
+
+    @Test
+    void canal_repartition_commeAvant_sansLibre() {
+        assertEquals("{\"v\":1,\"t\":\"barre\",\"actif\":true,\"cases\":["
+                + "{\"r\":\"C\",\"id\":\"katon_boule\",\"nom\":\"Katon : Boule de feu suprême\"},{\"r\":\"D\"}]}",
+                barre(new Places(0, Map.of(Rang.D, 1, Rang.C, 1)), List.of("C:katon_boule", "VIDE")));
     }
 
     /* ---------------------------------------------------------------- fiche d'apprentissage, messages du mod */

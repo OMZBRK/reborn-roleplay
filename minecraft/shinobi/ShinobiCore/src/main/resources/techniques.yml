@@ -5,20 +5,19 @@
 # Allumé : seules les techniques connues ET posées partent. Éteint : la barre libre du combat.
 actif: false
 
-# Emplacements par rang : 8 en tout au plus.
-emplacements:
-  D: 2
-  C: 2
-  B: 2
-  A: 1
-  S: 1
+# Emplacements d'un personnage, 8 au plus. Deux écritures :
+#   emplacements: 8                                huit emplacements libres, qui acceptent tous les rangs
+#   emplacements: {D: 2, C: 2, B: 2, A: 1, S: 1}   répartis par rang ; un rang absent n'a aucun emplacement
+# Passer de l'une à l'autre ne coûte aucun jeton : une technique garde sa touche tant que son rang a une place.
+emplacements: 8
 
-# Changer une technique déjà posée.
+# Changer une technique déjà posée : un jeton à chaque fois.
 changement:
-  delai-jours: 7        # entre deux changements ; 0.5 = douze heures, 0 = aucun délai
+  delai-jours: 0        # entre deux changements ; 7 = une semaine, 0.5 = douze heures, 0 = aucun délai
   jetons-depart: 1      # pour un personnage qui n'en a encore ni reçu ni dépensé
 
-# Rangs réglés à la main (D, C, B, A, S). Une technique absente prend le rang de sa place dans l'arbre du combat :
+# Rangs réglés à la main (D, C, B, A, S) : affichés au joueur et suivis par les parchemins ; dans des emplacements libres,
+# ils n'empêchent rien. Une technique absente prend le rang de sa place dans l'arbre du combat :
 # par sa ligne pour une nature (D, C, B), par ses points pour un style (0 = D, 1 = C, 2 = B, 3 = A, 4 et plus = S).
 rangs:
   katon_eruption: B

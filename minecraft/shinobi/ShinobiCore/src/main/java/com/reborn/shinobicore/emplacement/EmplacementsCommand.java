@@ -10,6 +10,7 @@ import com.reborn.shinobicore.character.ShinobiCharacter;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Case;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Etat;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Rang;
+import com.reborn.shinobicore.emplacement.EmplacementsRegles.Reglages;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Resultat;
 import com.reborn.shinobicore.journal.Journal;
 import org.bukkit.Bukkit;
@@ -19,6 +20,7 @@ import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -77,7 +79,7 @@ final class EmplacementsCommand implements TabExecutor {
     private void systeme(CommandSender s, String[] a) {
         String v = a.length < 2 ? "" : a[1].toLowerCase(Locale.ROOT);
         if (!v.equals("on") && !v.equals("off")) {
-            s.sendMessage(TITRE + "Système " + (svc.actif() ? "§aallumé" : "§céteint") + "§f · §e/emplacements systeme on|off");
+            s.sendMessage(TITRE + resume() + " · §e/emplacements systeme on|off");
             return;
         }
         if (!svc.allumer(v.equals("on"))) { nonEcrit(s); return; }
@@ -85,6 +87,18 @@ final class EmplacementsCommand implements TabExecutor {
         s.sendMessage(TITRE + (svc.actif() ? "§aAllumés§f pour tout le serveur : seules les techniques connues et posées partent."
                 : "§cÉteints§f pour tout le serveur : la barre libre revient."));
         if (svc.actif() && !svc.combatPresent()) err(s, "Aucun moteur de combat ne s'est présenté : rien à poser pour l'instant.");
+    }
+
+    /** « Système allumé · 8 emplacements de tout rang, sans délai » : les réglages en cours, relus après {@code /sc reload}. */
+    private String resume() {
+        return "Système " + (svc.actif() ? "§aallumé" : "§céteint") + "§f · " + reglage(svc.reglages());
+    }
+
+    static String reglage(Reglages r) {
+        String places = r.places().libre() ? r.places().libres() + " emplacement(s) de tout rang"
+                : "emplacements par rang : " + String.join(", ", Arrays.stream(Rang.values())
+                        .filter(x -> r.places().nombre().getOrDefault(x, 0) > 0).map(x -> r.places().nombre().get(x) + " " + x).toList());
+        return places + (r.delaiMs() > 0 ? ", " + EmplacementsRegles.duree(r.delaiMs()) + " entre deux changements" : ", sans délai");
     }
 
     private void rang(CommandSender s, String[] a) {
@@ -98,7 +112,8 @@ final class EmplacementsCommand implements TabExecutor {
         Rang apres = svc.rang(t);
         Journal.entree(Categorie.STAFF, "EMPLACEMENTS_RANG").acteur(s).detail(t.id() + " · " + avant + " → " + apres).ecrire();
         ok(s, EmplacementsService.nom(t) + " : rang " + apres + (r != null ? "." : regle(t) ? " (réglage livré)." : " (sa place dans l'arbre)."));
-        if (apres != avant) s.sendMessage("§7Ceux qui l'avaient posée la remplacent sans jeton.");
+        if (apres != avant) s.sendMessage(svc.reglages().places().libre() ? "§7Ceux qui l'ont posée la gardent : les emplacements acceptent tous les rangs."
+                : "§7Ceux qui l'avaient posée la remplacent sans jeton.");
     }
 
     private void liste(CommandSender s, String[] a) {
@@ -134,16 +149,26 @@ final class EmplacementsCommand implements TabExecutor {
         Map<String, TechniqueCombat> l = svc.techniques();
         Etat e = svc.etat(c);
         long attente = svc.attente(c);
-        s.sendMessage(TITRE + nom(c) + " · " + e.jetons() + " jeton(s) · prochain changement : "
-                + (attente > 0 ? "dans " + EmplacementsRegles.duree(attente) : "possible"));
+        s.sendMessage(TITRE + nom(c) + " · " + e.jetons() + " jeton(s)" + (svc.reglages().delaiMs() <= 0 ? ""
+                : " · prochain changement : " + (attente > 0 ? "dans " + EmplacementsRegles.duree(attente) : "possible")));
         for (int i = 0; i < e.cases().size(); i++) {
             Case k = e.cases().get(i);
             TechniqueCombat t = l.get(k.id());
-            s.sendMessage("§e" + (i + 1) + " §7rang " + k.rang() + " · " + (k.vide() ? "§8vide" : "§f" + k.id()
-                    + (svc.perdue(c, k, l) ? " §c(oubliée, retirée ou d'un autre rang)"
-                    : t != null && !svc.connue(p, c, t) ? " §7(pas débloquée dans son arbre, F9)" : "")));
+            s.sendMessage(ligne(e.libre(), i, k, t == null ? null : svc.rang(t), svc.perdue(c, k, l), t != null && !svc.connue(p, c, t)));
         }
         if (p == null) s.sendMessage("§7Pas en jeu sur ce personnage : son arbre de compétences n'est pas vérifié.");
+    }
+
+    /**
+     * Une touche dans {@code voir}. Réparti, le rang est celui de l'emplacement ; libre, c'est celui de la technique posée.
+     *
+     * @param rang rang d'aujourd'hui de la technique, null si la case est vide ou la technique retirée
+     */
+    static String ligne(boolean libre, int i, Case k, Rang rang, boolean perdue, boolean fermee) {
+        return "§e" + (i + 1) + (libre ? " " : " §7rang " + k.rang() + " · ") + (k.vide() ? "§8vide" : "§f" + k.id()
+                + (libre && rang != null ? " §7rang " + rang : "")
+                + (perdue ? libre ? " §c(oubliée ou retirée)" : " §c(oubliée, retirée ou d'un autre rang)"
+                : fermee ? " §7(pas débloquée dans son arbre, F9)" : ""));
     }
 
     /** {@code apprendre} et {@code oublier} : une technique, une nature ou toutes. Jamais un style, qui se débloque dans l'arbre. */
@@ -209,6 +234,7 @@ final class EmplacementsCommand implements TabExecutor {
     }
 
     private void delai(CommandSender s, String[] a) {
+        if (svc.reglages().delaiMs() <= 0) { err(s, "Aucun délai entre deux changements sur ce serveur : rien à effacer."); return; }
         ShinobiCharacter c = cible(s, a, 2, "delai <joueur>");
         if (c == null) return;
         svc.effacerDelai(c);
@@ -258,7 +284,7 @@ final class EmplacementsCommand implements TabExecutor {
     private static void err(CommandSender s, String m) { s.sendMessage("§c" + m); }
 
     private void aide(CommandSender s) {
-        s.sendMessage(TITRE + "Système " + (svc.actif() ? "§aallumé" : "§céteint") + "§f.");
+        s.sendMessage(TITRE + resume() + ".");
         for (String l : List.of("systeme <on|off>", "voir <joueur>", "apprendre|oublier <joueur> <technique|nature|tout>",
                 "poser <joueur> <1-8> <technique|vide>", "jeton <joueur> <+n|-n>", "delai <joueur>",
                 "rang <technique> <D|C|B|A|S|auto>", "liste [rang|nature]", "libre [joueur]")) {
