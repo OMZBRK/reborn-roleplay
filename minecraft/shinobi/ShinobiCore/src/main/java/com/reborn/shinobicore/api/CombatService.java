@@ -113,7 +113,7 @@ public interface CombatService {
      * @param nature      « katon », « suiton », « futon », « doton », « raiton » ; null si elle appartient à un style
      * @param style       nom du style qui la lance ; null si tous les styles la lancent
      * @param palier      0, 1, 2… : sa ligne dans l'arbre du moteur
-     * @param points      points d'arbre qu'elle demande (0 = ouverte d'office)
+     * @param points      points d'arbre qu'elle demande (0 = rien à payer : reste le droit, {@link CatalogueCombat#debloquee})
      * @param description une phrase courte
      */
     record TechniqueCombat(String id, String nom, String nature, String style, int palier, int points, String description) { }
@@ -123,8 +123,17 @@ public interface CombatService {
         /** Toutes les techniques ouvertes sur ce serveur, chacune une seule fois. */
         List<TechniqueCombat> techniques();
 
-        /** Le personnage actif de ce joueur a-t-il débloqué cette technique dans l'arbre du moteur ? */
+        /**
+         * Cette technique est-elle ouverte au personnage actif de ce joueur : payée dans l'arbre du moteur si elle coûte des
+         * points, et ni réservée à un clan qu'il n'a pas, ni fermée aux joueurs ? Faux : elle ne lui est jamais proposée.
+         */
         boolean debloquee(Player p, String id);
+
+        /**
+         * La même chose sans l'arbre : ni réservée à un clan qu'il n'a pas, ni fermée aux joueurs. Faux : ce n'est pas au
+         * joueur de la débloquer, et il ne peut pas l'avoir perdue exprès.
+         */
+        default boolean permise(Player p, String id) { return true; }
     }
 
     /** Le moteur de combat se présente, à son démarrage et après chaque rechargement ; null quand il s'arrête. */
@@ -223,6 +232,12 @@ public interface CombatService {
 
     /** Clan du personnage actif tel qu'il est enregistré (« Kaguya », ou un nom de famille libre), ou null. */
     String clan(Player p);
+
+    /**
+     * Le stade qu'un moteur de combat peut ouvrir pour ce dōjutsu (« sharingan »), selon la fiche du personnage : clan ou
+     * œil greffé, œil qui voit, stade écrit dans la fiche. 0 = pas de droit, ou pas encore éveillé.
+     */
+    default int dojutsu(Player joueur, String type) { return 0; }
 
     /** Le service, ou null (ShinobiCore absent ou trop ancien). */
     static CombatService get() {

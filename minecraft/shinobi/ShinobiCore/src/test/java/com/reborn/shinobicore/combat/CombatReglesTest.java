@@ -6,6 +6,7 @@ import com.reborn.shinobicore.api.etat.Capacite;
 import com.reborn.shinobicore.chakra.ChakraPool;
 import com.reborn.shinobicore.character.ChakraAffinity;
 import com.reborn.shinobicore.ko.injury.DamageOrigin;
+import com.reborn.shinobicore.medic.yeux.Oeil;
 import org.junit.jupiter.api.Test;
 
 import java.util.EnumSet;
@@ -47,6 +48,34 @@ class CombatReglesTest {
         assertFalse(CombatRegles.peutPayer(2000, 2000), "une réserve à zéro serait un KO d'épuisement");
         assertFalse(CombatRegles.peutPayer(10, 2000));
         assertTrue(CombatRegles.peutPayer(0, 0));
+    }
+
+    private static boolean sharingan(Oeil oeil, boolean clan, String natif) {
+        return CombatRegles.oeilOuvre(oeil, 25, "sharingan", clan, natif);
+    }
+
+    @Test
+    void leSharinganDemandeUnOeilQuiVoit_duClanOuGreffe() {
+        Oeil sien = Oeil.intact("sharingan"), ordinaire = Oeil.intact("normal");
+        assertTrue(sharingan(sien, true, "sharingan"), "Uchiha");
+        assertTrue(sharingan(sien, false, "normal"), "greffé");
+        assertFalse(sharingan(ordinaire, false, "normal"), "ni clan ni greffe");
+        assertFalse(sharingan(Oeil.intact("byakugan"), false, "byakugan"), "Hyūga");
+        assertFalse(sharingan(sien.retire(), true, "sharingan"), "orbite vide");
+        assertFalse(sharingan(new Oeil("sharingan", Oeil.Etat.NORMAL, 24), true, "sharingan"), "crevé");
+        assertFalse(sharingan(ordinaire, true, "sharingan"), "yeux ordinaires reçus à la place des siens");
+        assertTrue(sharingan(ordinaire, true, "normal"), "clan ajouté dans config.yml, sans œil à lui dans la chirurgie");
+    }
+
+    @Test
+    void leStadeVientDeLaFiche_borneATroisTomoe() {
+        assertEquals(0, CombatRegles.stade(true, 0, false), "pas encore éveillé");
+        assertEquals(2, CombatRegles.stade(true, 2, false));
+        assertEquals(3, CombatRegles.stade(true, 9, false));
+        assertEquals(0, CombatRegles.stade(false, 3, false), "le stade seul n'ouvre rien");
+        assertEquals(1, CombatRegles.stade(false, 3, true), "staff, pour essayer");
+        assertEquals(1, CombatRegles.stade(true, 0, true));
+        assertEquals(3, CombatRegles.stade(true, 3, true));
     }
 
     @Test

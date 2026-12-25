@@ -1,45 +1,59 @@
 # Réglages du plugin de combat pour Reborn : clé | valeur | explication écrite au-dessus dans config.yml.
 # Valeur « = » : celle du plugin fourni. « retirer » : la clé disparaît. « titre » : commentaire d'une section.
 # L'ordre des lignes est l'ordre du fichier produit.
-contenu-tiers | false | Styles et coups dont les animations viennent d'Epic Fight ou de Nightfall (katana, griffes, tantō, chaînes, trois techniques des Poings), et tout style dont l'origine n'est pas encore vérifiée. false = refusés, et leurs sons remplacés : à laisser avec le mod « sans-tiers ». true = tous les styles, avec le mod complet.
+contenu-tiers | false | Styles et coups dont les animations viennent d'Epic Fight ou de Nightfall (katana, griffes, tantō, chaînes, kenjutsu), et tout style dont l'origine n'est pas encore vérifiée. false = refusés, et leurs sons remplacés : à laisser avec le mod « sans-tiers ». true = tous les styles, avec le mod complet.
 degats-base | 5.5 | Dégâts d'un coup de force 1, avant la stat Taïjutsu ou Kenjutsu. 5.5 donne le même nombre de coups par KO que les anciens M1 (11 en donnait deux fois moins).
+degats-techniques-style | 2.0 | Les techniques du Kenjutsu et du Jūken payées en chakra (Croissant d'acier, Pas de l'ombre, Ruée des dix lames, Tourbillon Divin, 64 Poings) font leurs dégâts d'origine multipliés par ce nombre ; à 1.0, la plus chère fait moins mal que six coups gratuits. Les Lions Jumeaux gardent leur force : ils durent 20 s.
 styles-reserves | titre | Styles de lignée : seulement pour les personnages de ces clans, sinon refusés et absents de la roue. Liste vide ([]) = ouvert à tous. Le staff (reborncombat.admin) passe outre.
 styles-reserves.shikotsumyaku | ["Kaguya"] | Les os du clan Kaguya.
+styles-reserves.juken | ["Hyūga"] | La paume du clan Hyūga.
+techniques-reservees | titre | Techniques de lignée, par début d'identifiant : seulement pour les personnages de ces clans, au lancer, dans l'arbre et pour la Copie. Liste vide ([]) = ouvert à tous. Le staff (reborncombat.admin) passe outre.
+techniques-reservees.clan_uchiha | ["Uchiha"] | Sharingan, Boule de Feu Suprême, Copie de Jutsu et Royaume Cauchemardesque.
+techniques-fermees | ["clan_uchiha_royaume"] | Techniques fermées à tous, par identifiant. Liste vide ([]) = aucune. Le staff passe outre.
 armure-ignoree | = | Part de l'armure ignorée (0.8 = 80 %).
 garde | titre | Garde (touche C ou clic droit). Elle ne coûte pas d'endurance Reborn, seulement sa propre barre.
 garde.toujours | = | Garder et parer reste possible étourdi, en plein coup ou de dos.
 garde.cout-par-coup | = | Barre perdue par coup bloqué (x1,6 pour un coup lourd) ; à 0 la garde casse.
+garde.jutsu-reduction | = | Garde levée face à une technique : part des dégâts annulée (0.3 = 30 %). Une technique ne se pare pas, elle se garde.
+garde.jutsu-usure | 18 | Barre perdue en gardant une technique de force 1, selon sa puissance (moitié de l'origine, comme les dégâts).
 garde.regen-par-seconde | = | Barre rendue par seconde, après 1,5 s sans bloquer.
 garde.casse-etourdi | = | Étourdissement en ticks quand la garde casse.
 garde.cooldown-secondes | = | Attente entre deux gardes ; la tenir est illimité. En jeu : /combat cooldown garde <secondes>.
 parade-fenetre | = | Fenêtre de parade en ticks après l'appui sur la garde.
+esquive | titre | Esquive (touche G).
+esquive.cooldown-secondes | 2.0 | Attente entre deux esquives. En jeu : /combat cooldown esquive <secondes>.
 cooldown-r | = | Coups lourds (R) : attente en ticks entre deux coups lourds. Ils traversent la garde, pas la parade.
 cooldown-r-sprint | = | Coup lourd en courant.
 cooldown-r-y | = | Coup lourd seul.
 cooldown-r-xy | = | Après un coup simple.
 cooldown-r-xxy | = | Après deux coups simples.
 cooldown-r-xxxy | = | Après trois coups simples.
-cooldown-black-flash | = | Black Flash (R à l'instant de l'impact) : attente en ticks.
+cooldown-black-flash | = | Éclair noir (R à l'instant de l'impact) : attente en ticks.
 fenetre-black-flash | = | Ticks après l'impact pendant lesquels R le déclenche.
 energie | titre | Chakra : la réserve est celle du personnage (ShinobiCore), coûts en points comme les techniques Reborn.
-energie.cout-par-grade | titre | Coût des techniques de nature par rang. Pour une seule : ajouter son nom sous « cout ».
-energie.cout-par-grade.genin | 2000 | Comme une technique Reborn de rang C.
-energie.cout-par-grade.chunin | 5000 | Rang B.
-energie.cout-par-grade.jonin | 12000 | Rang A.
-energie.cout | titre | Techniques du style Poings, même proportion qu'à l'origine.
-energie.cout.div_poing | 4000 | Poing divergent.
-energie.cout.div_flux | 5000 | Flux divergent.
-energie.cout.div_rafale | 6000 | Rafale divergente.
-energie.cout.div_ultime | 10000 | Divergence absolue.
+energie.cout-par-grade | titre | Coût des techniques de nature et des trois techniques du Kenjutsu, selon le grade que leur a donné leur auteur. Pour une seule : ajouter son nom sous « cout ».
+energie.cout-par-grade.genin | 2000 | Autant qu'une technique Reborn de rang C.
+energie.cout-par-grade.chunin | 5000 | Autant qu'un rang B.
+energie.cout-par-grade.jonin | 12000 | Autant qu'un rang A.
+energie.cout | titre | Techniques à part : Juken et clan Uchiha.
+energie.cout.div_poing | retirer | technique du Taijutsu retirée du jeu en 1.74
+energie.cout.div_flux | retirer | technique du Taijutsu retirée du jeu en 1.74
+energie.cout.div_rafale | retirer | technique du Taijutsu retirée du jeu en 1.74
+energie.cout.div_ultime | retirer | technique du Taijutsu retirée du jeu en 1.74
+energie.cout.juken_kaiten | 5000 | Tourbillon Divin, rang B.
+energie.cout.juken_64 | 12000 | Les 64 Poings, rang A.
+energie.cout.juken_lions | 15000 | Lions Jumeaux, rang S.
+energie.cout.clan_uchiha_boule | 12000 | Boule de Feu Suprême, rang A.
+energie.cout.clan_uchiha_copie | 5000 | Copie de Jutsu, rang B. L'envoi coûte en plus la technique copiée.
+energie.cout.clan_uchiha_royaume | 15000 | Royaume Cauchemardesque, rang S.
 energie.charge-par-seconde | retirer | le rythme de la recharge est dans ShinobiCore (combat.recharge-par-seconde)
 energie.passive-par-seconde | retirer | la récupération passive est celle de Reborn (stat Contrôle)
 jutsu | titre | Techniques interrompues.
 jutsu.cooldown-interrompu-secondes | = | Un coup reçu pendant les signes annule la technique ; attente avant de la relancer. En jeu : /combat cooldown jutsu-interrompu <secondes>.
-divergent | titre | Poings divergents : une seconde frappe suit le poing.
-divergent.delai | = | Ticks entre le poing et la seconde frappe.
-divergent.degats | = | Part des dégâts du poing (Flux et Rafale).
-divergent.flux-duree | = | Durée du Flux en ticks.
-divergent.poing-degats | = | Part des dégâts du poing (Poing divergent).
+divergent.delai | retirer | technique du Taijutsu retirée du jeu en 1.74
+divergent.degats | retirer | technique du Taijutsu retirée du jeu en 1.74
+divergent.flux-duree | retirer | technique du Taijutsu retirée du jeu en 1.74
+divergent.poing-degats | retirer | technique du Taijutsu retirée du jeu en 1.74
 arbre | titre | Arbre de compétences, rangé par personnage. La maîtrise contre un joueur se gagne à sa mise à terre.
 arbre.points-depart | = | Points d'un nouveau personnage.
 arbre.xp-par-point | = | Maîtrise pour gagner un point.

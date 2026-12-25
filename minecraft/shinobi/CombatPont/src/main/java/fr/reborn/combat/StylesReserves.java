@@ -19,7 +19,7 @@ final class StylesReserves {
 
     static final String CLE = "styles-reserves";
     /** Le staff essaie tous les styles, quel que soit son personnage. */
-    private static final String PASSE = "reborncombat.admin";
+    static final String PASSE = "reborncombat.admin";
 
     private static Map<Integer, List<String>> clans = Map.of();
 
@@ -38,15 +38,20 @@ final class StylesReserves {
         }
         l.values().removeIf(List::isEmpty);
         clans = l;
-        l.forEach((s, c) -> plugin.getLogger().info(Regles.reserve(Weapon.NOMS[s], c)));
+        l.forEach((s, c) -> plugin.getLogger().info(phrase(s, c)));
+        TechniquesReservees.charger(plugin);
     }
+
+    private static String phrase(int style, List<String> clans) { return Regles.reserve("Style " + Weapon.NOMS[style] + " réservé", clans); }
+
+    static boolean reserve(int style) { return clans.containsKey(style); }
 
     /** Phrase à afficher si ce joueur n'a pas droit à ce style, ou null. */
     static String refus(Player p, int style) {
         List<String> l = clans.get(style);
         if (l == null || p.hasPermission(PASSE)) return null;
         CombatService service = CombatService.get();
-        return service != null && Regles.clanPermis(l, service.clan(p)) ? null : Regles.reserve(Weapon.NOMS[style], l);
+        return service != null && Regles.clanPermis(l, service.clan(p)) ? null : phrase(style, l);
     }
 
     /** Tête de {@code setStyle}, par où passent la roue, la commande et le retour d'un mur : faux = refusé. */

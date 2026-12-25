@@ -128,14 +128,14 @@ public class MeditationManager implements Listener {
                 double dx = loc.getX() - s.anchor.getX();
                 double dz = loc.getZ() - s.anchor.getZ();
                 if (dx * dx + dz * dz > s.radiusSq) {
-                    stop(pl, "You moved — meditation broken.");
+                    stop(pl, "Tu as bougé : ta méditation s'arrête.");
                     return;
                 }
 
                 // If the player is no longer riding the seat (e.g., they shifted
                 // off), end the session.
                 if (s.seat != null && !s.seat.getPassengers().contains(pl)) {
-                    stop(pl, "You stood up — meditation ended.");
+                    stop(pl, "Tu te relèves.");
                     return;
                 }
             }
@@ -213,7 +213,7 @@ public class MeditationManager implements Listener {
     public void onDamage(EntityDamageEvent e) {
         if (!(e.getEntity() instanceof Player p)) return;
         if (sessions.containsKey(p.getUniqueId())) {
-            stop(p, "You took damage — meditation broken.");
+            stop(p, "Tu es blessé : ta méditation s'arrête.");
         }
     }
 
@@ -226,7 +226,9 @@ public class MeditationManager implements Listener {
     @EventHandler
     public void onTeleport(PlayerTeleportEvent e) {
         if (sessions.containsKey(e.getPlayer().getUniqueId())) {
-            stop(e.getPlayer(), "You teleported — meditation broken.");
+            // se lever de l'assise compte aussi comme une téléportation (DISMOUNT)
+            stop(e.getPlayer(), e.getCause() == PlayerTeleportEvent.TeleportCause.DISMOUNT
+                    ? "Tu te relèves." : "Tu as été déplacé : ta méditation s'arrête.");
         }
     }
 

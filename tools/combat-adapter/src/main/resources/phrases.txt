@@ -65,3 +65,58 @@ Epaule utilisee. Touche N en jeu pour changer rapidement. => Épaule utilisée. 
 O : ouvrir ce menu    N : changer d'epaule => Touches de cet écran : à choisir dans les contrôles
 Echap / J : fermer => Échap : fermer
 Echap / K : fermer => Échap : fermer
+# Livraison 1.74 / 2.90. « {} » : une valeur calculée en jeu.
+la cible a échappé à ton regard => la cible t'a échappé
+poussiere souleves dissipent => poussière soulevés dissipent
+y restent, frappes sans arret, puis sont expulses => y restent, frappés sans arrêt, puis sont expulsés
+encore plus puissant, lance sur 18 blocs => encore plus puissant, lancé sur 18 blocs
+tu froles est tranche, et => tu frôles est tranché, et
+sont emportes devant toi et tailles pendant => sont emportés devant toi et taillés pendant
+Un petit dash, la lame => Un petit élan, la lame
+Demande par : => Demandé par :
+L'air est aspire => L'air est aspiré
+Un jutsu est lance => Un jutsu est lancé
+Un point vital est frappe => Un point vital est frappé
+Un point vital est touche => Un point vital est touché
+Jûken => Jūken
+coup local corrige => coup local corrigé
+# Le mod n'envoie un rapport que lancé pour cela (-Dreborn.combat.rapport=true) : sa version n'y est pour rien.
+Aucune reponse du mod (version trop ancienne, attendue 2.90.0, ou joueur deconnecte). => Le mod de ce joueur n'envoie pas de rapport (désactivé par défaut).
+# Aides de /combat : ce qu'elles oubliaient.
+cooldown <double-saut| => cooldown <esquive|double-saut|
+<give|griffes|taijutsu|jambes|tanto|chaines|shikotsumyaku|juken [joueur]|points => <style <nom> [joueur]|couleur <nom> [joueur]|tomoe [joueur]|cauchemar [joueur]|points
+# « Boule de Feu Suprême » est la technique du clan Uchiha (clan_uchiha_boule), pas la technique Katon de base.
+Katon : Boule de feu supreme => Katon : Boule de feu
+KATON  Boule de feu suprême => KATON  Boule de feu
+# Le rang est déjà affiché à côté du nom.
+[B] Tourbillon Divin => Tourbillon Divin
+[A] Les 64 Poings => Les 64 Poings
+[S] Lions Jumeaux => Lions Jumeaux
+# Notre commande : l'alias « reborn » du développeur n'est pas repris.
+§c/reborn => §c/combat
+# Le coup lourd se règle dans les contrôles : pas de lettre en dur dans l'arbre ni dans les messages.
+R en course : => Coup lourd en course :
+R {} : {} s => Coup lourd {} : {} s
+R : le roi des lions charge => Coup lourd : le roi des lions charge
+R maintenu : tu condenses => Coup lourd maintenu : tu condenses
+coups puis R : => coups puis coup lourd :
+R en l'air : le lion => Coup lourd en l'air : le lion
+# Dans les fiches d'armes, X voulait dire clic gauche : chez nous, X est la course de chakra.
+X X X R : => 3 clics puis R :
+X X R : => 2 clics puis R :
+X puis R : => 1 clic puis R :
+# Noms anglais et nom d'origine
+BLACK FLASH => ÉCLAIR NOIR
+Black Flash => Éclair noir
+BLADE MODE => COUPE LIBRE
+Blade Mode => Coupe libre
+Flash kick => Coup de pied éclair
+flash kick => coup de pied éclair
+Finisher => Coup final
+ZANDATSU => COUPE FINALE
+Let's Dance! => En garde.
+La coupe ultime du Murasama => La coupe ultime du katana
+HF-MURASAMA => REBORN COMBAT
+HF-Murasama (EpicFight Nightfall) => Reborn Combat (modèles)
+[HF-Murasama] => [Reborn Combat]
+HF-Murasama : combos => Katana : combos

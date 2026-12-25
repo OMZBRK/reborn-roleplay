@@ -1,6 +1,7 @@
 package com.reborn.shinobicore.emplacement;
 
 import com.google.gson.JsonObject;
+import com.reborn.shinobicore.api.CombatService.CatalogueCombat;
 import com.reborn.shinobicore.api.CombatService.TechniqueCombat;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Case;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Etat;
@@ -12,17 +13,18 @@ import com.reborn.shinobicore.technique.ExecutionType;
 import com.reborn.shinobicore.technique.JutsuRank;
 import com.reborn.shinobicore.technique.Mudra;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
@@ -62,21 +64,24 @@ class ReglagesTechniquesTest {
     }
 
     @Test
-    void livre_eteint_huitEmplacementsLibres_sansDelai_quinzeRangsRegles() throws Exception {
+    void livre_eteint_huitEmplacementsLibres_sansDelai_rangsRegles() throws Exception {
         List<String> alertes = new ArrayList<>();
         Reglages r = fusion("", alertes);
         assertFalse(r.actif());
         assertEquals(HUIT, r.places());
         assertEquals(0, r.delaiMs());
         assertEquals(1, r.jetonsDepart());
-        assertEquals(15, r.rangs().size());
         for (Rang x : List.of(Rang.B, Rang.A, Rang.S)) {
-            assertEquals(5, Collections.frequency(r.rangs().values(), x));
             for (String nature : List.of("katon", "raiton", "futon", "suiton", "doton")) {
                 assertEquals(1, r.rangs().entrySet().stream().filter(e -> e.getKey().startsWith(nature + "_") && e.getValue() == x).count());
             }
         }
         assertEquals(List.of(), alertes);
+        Map<String, Rang> clans = Map.of("ken_lune", Rang.D, "ken_ombre", Rang.C, "ken_ruee", Rang.B,
+                "clan_uchiha_sharingan", Rang.C, "clan_uchiha_copie", Rang.B, "clan_uchiha_boule", Rang.A, "clan_uchiha_royaume", Rang.S,
+                "juken_kaiten", Rang.B, "juken_64", Rang.A, "juken_lions", Rang.S);
+        clans.forEach((id, rang) -> assertEquals(rang, r.rangs().get(id), id));
+        assertEquals(15 + clans.size(), r.rangs().size());
     }
 
     @Test
@@ -195,15 +200,55 @@ class ReglagesTechniquesTest {
         Case posee = new Case(Rang.C, "katon_boule"), vide = HUIT.cases(List.of()).getFirst();
         assertEquals("1 katon_boule rang S", brut(EmplacementsCommand.ligne(true, 0, posee, Rang.S, false, false)), "son rang d'aujourd'hui");
         assertEquals("3 vide", brut(EmplacementsCommand.ligne(true, 2, vide, null, false, false)));
-        assertEquals("1 katon_boule (oubliée ou retirée)", brut(EmplacementsCommand.ligne(true, 0, posee, null, true, false)));
+        assertEquals("1 katon_boule (oubliée, réservée ou retirée)", brut(EmplacementsCommand.ligne(true, 0, posee, null, true, false)));
         assertEquals("1 katon_boule rang C (pas débloquée dans son arbre, F9)",
                 brut(EmplacementsCommand.ligne(true, 0, posee, Rang.C, false, true)));
-        assertEquals("1 rang C · katon_boule (oubliée, retirée ou d'un autre rang)",
+        assertEquals("1 rang C · katon_boule (oubliée, réservée, retirée ou d'un autre rang)",
                 brut(EmplacementsCommand.ligne(false, 0, posee, Rang.S, true, false)));
         assertEquals("2 rang C · vide", brut(EmplacementsCommand.ligne(false, 1, new Case(Rang.C, null), null, false, false)));
     }
 
     private static String brut(String s) { return s.replaceAll("§.", ""); }
+
+    /* ---------------------------------------------------------------- ce que le personnage connaît */
+
+    /** Le combat répond pour ce joueur : une technique gratuite d'un clan qui n'est pas le sien ne lui est pas proposée. */
+    @Test
+    void connue_leCombatDitQuiYADroit_memeAZeroPoint() {
+        Player p = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class}, (o, m, a) -> null);
+        CatalogueCombat combat = new CatalogueCombat() {
+            @Override public List<TechniqueCombat> techniques() { return List.of(); }
+            @Override public boolean debloquee(Player joueur, String id) { return !id.startsWith("clan_") && !id.startsWith("os_"); }
+        };
+        TechniqueCombat clan = new TechniqueCombat("clan_uchiha_sharingan", "Sharingan", null, null, 0, 1, ""),
+                os = new TechniqueCombat("os_y", "Os", null, "Shikotsumyaku", 0, 0, ""),
+                sabre = new TechniqueCombat("ken_lune", "Croissant d'acier", null, "Kenjutsu", 0, 0, ""),
+                feu = new TechniqueCombat("katon_souffle", "Souffle de feu", "katon", null, 0, 0, "");
+        assertFalse(EmplacementsService.connue(combat, p, true, clan));
+        assertFalse(EmplacementsService.connue(combat, p, true, os));
+        assertTrue(EmplacementsService.connue(combat, p, false, sabre), "un style ne s'apprend pas");
+        assertTrue(EmplacementsService.connue(combat, p, true, feu));
+        assertFalse(EmplacementsService.connue(combat, p, false, feu), "une nature s'apprend");
+        assertTrue(EmplacementsService.connue(combat, null, false, clan), "hors ligne, le combat ne peut pas répondre");
+        assertFalse(EmplacementsService.connue(null, p, true, sabre), "aucun moteur de combat");
+    }
+
+    /** Clan changé après coup : la case se remplace sans jeton. Remettre son arbre à zéro, lui, garde son prix. */
+    @Test
+    void horsArbre_naturesGratuitesEtClanPerdu() {
+        Player p = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class}, (o, m, a) -> null);
+        CatalogueCombat combat = new CatalogueCombat() {
+            @Override public List<TechniqueCombat> techniques() { return List.of(); }
+            @Override public boolean debloquee(Player joueur, String id) { return false; }
+            @Override public boolean permise(Player joueur, String id) { return !id.startsWith("clan_"); }
+        };
+        TechniqueCombat clan = new TechniqueCombat("clan_uchiha_boule", "Boule", null, null, 0, 2, "");
+        assertTrue(EmplacementsService.horsArbre(combat, p, clan));
+        assertFalse(EmplacementsService.horsArbre(combat, null, clan), "hors ligne, le combat ne peut pas répondre");
+        assertFalse(EmplacementsService.horsArbre(combat, p, new TechniqueCombat("ken_ombre", "Ombre", null, "Kenjutsu", 0, 2, "")));
+        assertTrue(EmplacementsService.horsArbre(combat, p, new TechniqueCombat("ken_lune", "Croissant", null, "Kenjutsu", 0, 0, "")));
+        assertTrue(EmplacementsService.horsArbre(combat, p, new TechniqueCombat("katon_boule", "Feu", "katon", null, 1, 2, "")));
+    }
 
     /* ---------------------------------------------------------------- canal */
 
@@ -247,6 +292,7 @@ class ReglagesTechniquesTest {
         assertFalse(a.isCastable());
         assertEquals(Mudra.suiteStable("katon_soleil", 6), a.mudras());
         assertEquals("Katon boule", EmplacementsService.nom("katon_boule"));
+        assertEquals("Tourbillon Divin", EmplacementsService.nom(new TechniqueCombat("juken_kaiten", "[B] Tourbillon Divin", null, "Juken", 0, 2, "")));
     }
 
     /** Le parchemin montre la suite de la fiche ; une description qui en annonce une autre ferait rater la séance. */

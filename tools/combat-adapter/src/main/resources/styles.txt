@@ -1,4 +1,4 @@
 # Styles ouverts sans contenu tiers : dans le mod « sans-tiers » et sur le serveur quand contenu-tiers vaut false.
 # Fermer un style : retirer son nom de la ligne, puis relancer l'outil sur le mod et sur le plugin. Ses fichiers partent aussi.
 # Un style que l'outil ne connaît pas (Style.java) reste fermé et le dit.
-sans-tiers = poings jambes shikotsumyaku
+sans-tiers = poings jambes shikotsumyaku juken

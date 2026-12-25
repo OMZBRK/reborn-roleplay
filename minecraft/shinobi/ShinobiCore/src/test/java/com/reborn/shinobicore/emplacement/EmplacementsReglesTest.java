@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import static com.reborn.shinobicore.emplacement.EmplacementsRegles.Rang.A;
@@ -28,6 +29,7 @@ import static com.reborn.shinobicore.emplacement.EmplacementsRegles.poser;
 import static com.reborn.shinobicore.emplacement.EmplacementsRegles.poserStaff;
 import static com.reborn.shinobicore.emplacement.EmplacementsRegles.rangDeduit;
 import static com.reborn.shinobicore.emplacement.EmplacementsRegles.refusLancer;
+import static com.reborn.shinobicore.emplacement.EmplacementsRegles.sansRetirees;
 import static com.reborn.shinobicore.emplacement.EmplacementsRegles.sansSignes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -139,6 +141,7 @@ class EmplacementsReglesTest {
         assertEquals("Grand souffle, un trait file.", sansSignes("Grand souffle, trois signes (Rat, Coq), puis un trait file."));
         assertEquals("Grand souffle. Un trait file.", sansSignes("Grand souffle, trois signes. Un trait file."));
         assertEquals("Un trait file.", sansSignes("Un trait file. Trois signes (Rat, Coq)."));
+        assertEquals("Rang A. Une boule de feu file.", sansSignes("Rang A. Six signes (Rat, Coq), puis une boule de feu file."));
         assertEquals("", sansSignes("Trois signes (Rat, Coq)."));
         assertEquals("", sansSignes(null));
         for (String s : List.of("Coude, genou, puis coup de pied (3 blocs).", "Désigne une cible, puis la frappe.", "Il s'assigne un rival.")) {
@@ -152,10 +155,23 @@ class EmplacementsReglesTest {
     void perdue_oublieeRetireeOuDUnAutreRang() {
         Case c = new Case(C, "katon_boule");
         assertFalse(perdue(false, c, C, true, true));
-        assertTrue(perdue(false, c, C, true, false), "oubliée");
+        assertTrue(perdue(false, c, C, true, false), "oubliée, ou réservée à un autre clan");
         assertTrue(perdue(false, c, null, false, true), "retirée du jeu");
         assertTrue(perdue(false, c, B, true, true), "autre rang");
         assertFalse(perdue(false, new Case(C, null), null, false, false), "une case vide n'a rien à perdre");
+    }
+
+    @Test
+    void retirees_caseVideeUneFois_leResteNeBougePas() {
+        List<String> l = List.of("D:katon_souffle", "C:poing_phenix", "VIDE", "S:div_ultime", "A", "D:poing_xy", "Z:x");
+        List<String> apres = sansRetirees(l, Set.of("katon_souffle"));
+        assertEquals(List.of("D:katon_souffle", "C", "VIDE", "S", "A", "D", "Z:x"), apres);
+        assertEquals(apres, sansRetirees(apres, Set.of()), "une seule fois");
+        assertEquals(List.of("katon_souffle", "", "", "", "", "", "", ""), ids(HUIT.cases(apres)));
+        // le serveur tourne encore avec l'ancien combat, qui les donne : rien ne part
+        assertEquals(l, sansRetirees(l, EmplacementsRegles.RETIREES));
+        // retirée sans être dans la liste (technique fermée, style coupé) : elle peut revenir
+        assertEquals(List.of("D:claw_xy"), sansRetirees(List.of("D:claw_xy"), Set.of()));
     }
 
     @Test

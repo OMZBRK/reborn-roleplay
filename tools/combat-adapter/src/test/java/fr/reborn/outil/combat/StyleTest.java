@@ -21,12 +21,13 @@ import java.util.List;
 import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Un style de plus chez le développeur ne s'ouvre jamais tout seul, et ne casse pas les points d'accroche. */
 class StyleTest implements Opcodes {
 
-    private static final String LIGNE = "# commentaire\nsans-tiers = poings jambes shikotsumyaku\n";
+    private static final String LIGNE = "# commentaire\nsans-tiers = poings jambes shikotsumyaku juken\n";
 
     /** Un jar réduit à la classe Styles : NB, et {@code NOMS[NB - 1] = nom}. */
     private static Jar jar(int nb, String nom) {
@@ -49,7 +50,8 @@ class StyleTest implements Opcodes {
     @Test
     void laLigneDonneLesStylesDuJar() {
         Journal j = new Journal();
-        assertEquals(List.of(3, 4, 7), List.copyOf(Style.ouverts(LIGNE, jar(8, "Shikotsumyaku"), j)));
+        assertEquals(List.of(3, 4, 7, 9), List.copyOf(Style.ouverts(LIGNE, jar(10, "Juken"), j)), "le Kenjutsu (8) reste fermé");
+        assertEquals(List.of(3, 4, 7), List.copyOf(Style.ouverts(LIGNE, jar(8, "Shikotsumyaku"), j)), "jar d'avant le Kenjutsu et le Juken");
         assertEquals(List.of(3, 4), List.copyOf(Style.ouverts(LIGNE, jar(7, "Chaînes"), j)), "ancien jar : pas de style 7");
         assertEquals(List.of(3), List.copyOf(Style.ouverts("sans-tiers = poings", jar(8, "Shikotsumyaku"), j)));
         assertEquals(List.of(), j.alertes);
@@ -59,14 +61,14 @@ class StyleTest implements Opcodes {
     @Test
     void unStyleInconnuEstSignaleEtFerme() {
         Journal j = new Journal();
-        assertEquals(List.of(3, 4, 7), List.copyOf(Style.ouverts(LIGNE, jar(9, "Marionnettes"), j)));
+        assertEquals(List.of(3, 4, 7, 9), List.copyOf(Style.ouverts(LIGNE, jar(11, "Marionnettes"), j)));
         assertEquals(1, j.alertes.size());
-        assertTrue(j.alertes.getFirst().contains("n° 8 « Marionnettes »"), j.alertes.getFirst());
+        assertTrue(j.alertes.getFirst().contains("n° 10 « Marionnettes »"), j.alertes.getFirst());
     }
 
     @Test
     void unStyleTiersOuMalEcritNeSOuvrePas() {
-        for (String l : List.of("sans-tiers = katana", "sans-tiers = poing", "autre = poings")) {
+        for (String l : List.of("sans-tiers = katana", "sans-tiers = kenjutsu", "sans-tiers = poing", "autre = poings")) {
             Journal j = new Journal();
             Style.ouverts(l, jar(8, "Shikotsumyaku"), j);
             assertEquals(1, j.erreurs.size(), l);
@@ -76,9 +78,20 @@ class StyleTest implements Opcodes {
     @Test
     void leReglageLivreEstLisible() throws Exception {
         Journal j = new Journal();
-        TreeSet<Integer> l = new TreeSet<>(Style.ouverts(jar(8, "Shikotsumyaku"), j));
+        TreeSet<Integer> l = new TreeSet<>(Style.ouverts(jar(10, "Juken"), j));
         assertEquals(List.of(), j.erreurs);
+        assertEquals(List.of(), j.alertes, "plus de style inconnu dans la livraison 1.74");
         assertTrue(l.containsAll(List.of(3, 4)), "Poings et Jambes sont au mod");
+    }
+
+    @Test
+    void unStyleFermeNEmporteQueSesFichiers() {
+        for (String f : List.of("anims/jk_kaiten.json", "sounds/juken/paume.ogg", "textures/item/oeil_juken.png", "textures/gui/technique/juken_64.png")) {
+            assertTrue(Style.JUKEN.fichiers.matcher(f).matches(), f);
+        }
+        for (String f : List.of("anims/jk_u_boule.json", "textures/gui/technique/clan_uchiha_boule.png", "anims/poing_direct.json")) {
+            assertFalse(Style.JUKEN.fichiers.matcher(f).matches(), f + " sert aux autres styles");
+        }
     }
 
     /** {@code for (int s = 1; s < borne; s++) { }}, comme javac l'écrit. */

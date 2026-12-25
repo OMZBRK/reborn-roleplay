@@ -1,5 +1,9 @@
 package fr.reborn.outil.combat;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 
@@ -23,8 +27,9 @@ import java.util.regex.Pattern;
 final class TextesFr implements Etape {
 
     private static final Map<String, String> MOTS = new HashMap<>();
-    /** Mots affichés seuls et sans majuscule : rien ne les distingue d'un identifiant, ils sont donc nommés un par un. */
-    private static final Map<String, String> SEULS = Map.of("debloquee", "débloquée");
+    /** Textes entiers nommés un par un : rien ne les distingue d'un identifiant ou du nom d'autre chose. */
+    private static final Map<String, String> SEULS = Map.of("debloquee", "débloquée", "HF-Murasama", "Katana",
+            " (DESACTIVE)", " (DÉSACTIVÉ)", "Murasama", "Éclats");
     private static final List<String[]> PHRASES = new ArrayList<>();
     /** Un code couleur, ou un mot qui n'est pas un argument de commande ({@code <a|b>}, {@code [x|y]}). */
     private static final Pattern MOT = Pattern.compile("(?<=§.)\\p{L}+|§.|(?<![|<\\[/{\"\\p{L}])\\p{L}+(?![|>\\]}\"\\p{L}])");
@@ -38,6 +43,7 @@ final class TextesFr implements Etape {
         for (String l : lignes("phrases.txt")) {
             String[] p = l.split(" => ", -1);
             if (p.length != 2) throw new IllegalStateException("phrases.txt : " + l);
+            for (int i = 0; i < 2; i++) p[i] = p[i].replace("{}", "\u0001");   // valeur insérée dans un texte concaténé
             PHRASES.add(p);
         }
     }
@@ -58,12 +64,14 @@ final class TextesFr implements Etape {
 
     /** Texte lu par quelqu'un : une phrase, un code couleur, ou un mot isolé qui commence par une majuscule. */
     static boolean humain(String s) {
-        if (s.startsWith("{\"") || s.contains("://")) return false;
+        if (s.startsWith("{\"") || s.contains("://") || s.startsWith("RebornCombat-")) return false;   // ce dernier : un fil d'exécution
         return s.indexOf('§') >= 0 || s.strip().indexOf(' ') > 0 || s.matches("\\p{Lu}[\\p{L}-]+") || s.contains("touche ");
     }
 
     static String corriger(String s) {
-        if (!humain(s)) return SEULS.getOrDefault(s, s);
+        if (SEULS.containsKey(s)) return SEULS.get(s);
+        if (s.startsWith("{\"pack\"")) return s.replace("HF-Murasama (genere depuis EpicFight Nightfall)", "Reborn Combat (modèles)");
+        if (!humain(s)) return s;
         for (String[] p : PHRASES) s = s.replace(p[0], p[1]);
         s = MOT.matcher(s).replaceAll(m -> Matcher.quoteReplacement(mot(m.group())));
         return A_SEUL.matcher(s).replaceAll("à");
@@ -86,13 +94,34 @@ final class TextesFr implements Etape {
             ClassWriter w = new ClassWriter(0);
             int avant = n[0];
             new ClassReader(jar.entrees.get(nom + ".class")).accept(new Chaines(w, (classe, methode, s) -> {
-                String r = kanji(corriger(s));
+                // Le même nom coiffe l'écran des réglages (mod) et la fiche du sabre (plugin).
+                String r = classe.equals(Noms.P + "Weapon") && s.equals("HF-MURASAMA") ? "KATANA" : kanji(corriger(s));
                 if (!r.equals(s)) n[0]++;
                 return r;
             }), 0);
             if (n[0] != avant) jar.entrees.put(nom + ".class", w.toByteArray());
         }
         j.fait(n[0] + " textes corrigés");
+        String sons = "assets/" + Noms.ESPACE + "/sounds.json";
+        if (jar.a(sons)) {
+            int avant = n[0];
+            jar.texte(sons, sousTitres(jar.texte(sons), n));
+            j.fait(n[0] - avant + " sous-titres de sons corrigés");
+        }
+    }
+
+    /** Les sous-titres de {@code sounds.json} sont écrits en clair, hors des fichiers de langue. */
+    static String sousTitres(String json, int[] n) {
+        Gson g = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+        JsonObject o = g.fromJson(json, JsonObject.class);
+        for (var e : o.entrySet()) {
+            JsonObject son = e.getValue().getAsJsonObject();
+            if (!son.has("subtitle")) continue;
+            String avant = son.get("subtitle").getAsString(), apres = corriger(avant);
+            if (!apres.equals(avant)) n[0]++;
+            son.add("subtitle", new JsonPrimitive(apres));
+        }
+        return g.toJson(o);
     }
 
     /** Pas d'écriture japonaise à l'écran (règle du projet) : le nom du signe est déjà affiché dessous. */

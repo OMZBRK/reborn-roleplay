@@ -37,7 +37,7 @@ appelés existent : facultatif, mais à donner avant de poser un jar sur un serv
 Une seule ligne, dans `src/main/resources/styles.txt` :
 
 ```
-sans-tiers = poings jambes shikotsumyaku
+sans-tiers = poings jambes shikotsumyaku juken
 ```
 
 Elle vaut pour le jar sans tiers et pour le plugin quand `contenu-tiers` est à `false`. Retirer un nom, reconstruire l'outil,
@@ -70,7 +70,7 @@ Une classe par étape (`Etape`), dans l'ordre de `Adapter.main` :
 | `Renommage` | paquet, classes, espaces, canal, clés enregistrées | `Noms.java` |
 | `TextesFr` | accents, tournures, commande, touches citées, pas de kanji | `accents.txt`, `phrases.txt` |
 | `DescripteursClient` | `fabric.mod.json`, langues | `Touches.java` |
-| `CorrectifsClient` | défauts du mod | |
+| `CorrectifsClient` | défauts du mod, images allégées ou retirées ; dessins refaits sans caractères (`Dessins`) | |
 | `RoueDesStyles` | roue, touches et onglets de l'arbre : seulement les styles livrés et permis par le serveur | `Disponibles.java` |
 | `CorrectifsPlugin` | défauts du plugin | |
 | `TissagePont` | remplace les accès du moteur par `fr.reborn.combat.MoteurReborn` | module `minecraft/shinobi/CombatPont` |
@@ -82,12 +82,23 @@ Une classe par étape (`Etape`), dans l'ordre de `Adapter.main` :
 
 Ajouter une étape : une classe qui implémente `Etape`, une ligne dans `Adapter.main` avant les vérifications.
 
+**`TissagePont` compte ses accroches.** Une accroche absente, en trop, ou une méthode du pont qui n'existe pas donne `XX`. Il écrit
+aussi combien de coups, d'effets, de poussées et de cibles il a reliés : comparer à la livraison d'avant, un nombre qui change doit
+s'expliquer. Les classes factices de `src/test/resources/moteur-factice.txt` ont la forme du moteur : c'est là qu'on essaie une
+accroche nouvelle.
+
 **Animations** : le mod en lit deux formes. Format direct (`os_*`) : des angles par os du joueur, gardé tel quel. Squelette Epic
 Fight (`auth/…`, `poing/…`, `jambes/…`) : l'outil les réécrit, car le squelette vient d'un mod tiers. Il reconnaît la forme en
 lisant le fichier, pas à son nom.
 
 Quand une vraie animation remplace une provisoire : ajouter le fichier, retirer sa ligne de `ClipsDeSecours.NOMS`.
 
-Livraisons passées sans alerte le 23/12/2026 : 1.29.0 / 2.42.0 et 1.32.0 / 2.45.0.
+## Quelle livraison
+
+**L'outil suit la dernière livraison, et elle seule** : 1.74.0 / 2.90.0, passée le 25/12/2026. Jar complet sans alerte ; jar sans
+tiers avec quatre `!!`, les sons de clan, retirés tant que leur origine n'est pas confirmée.
+
+Le plugin 1.32.0 n'y passe plus (`XX`, rien d'écrit) : il n'a ni Juken ni techniques Uchiha, que le pont appelle. Pour refaire
+les jars de 1.32.0 / 2.45.0, construire l'outil **et** `minecraft/shinobi` au commit `272955e1` : rejoué le 25/12, sans alerte.
 
 Contexte, défauts corrigés et marche à suivre avec le développeur : `docs/technique/INTEGRATION_COMBAT.md`.

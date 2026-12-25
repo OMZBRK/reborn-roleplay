@@ -1,5 +1,7 @@
 package fr.reborn.combat;
 
+import com.reborn.shinobicore.api.CombatService;
+import fr.reborn.combat.pont.Regles;
 import fr.reborn.combat.pont.Tiers;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -29,7 +31,7 @@ final class ContenuTiers {
 
     static final String CLE = "contenu-tiers";
     private static final Set<String> PNJ = Set.of("pnj", "bete"), PNJ_PERMIS = Set.of("jambes", "danseur", "retirer", "remove"),
-            COUP = Set.of("coup", "move");
+            COUP = Set.of("coup", "move"), CAUCHEMAR = Set.of("cauchemar", "royaume");
 
     /** Faux tant que le réglage n'est pas lu : le doute refuse. */
     private static boolean ouvert;
@@ -54,6 +56,16 @@ final class ContenuTiers {
         MoteurReborn.annoncer();
     }
 
+    /**
+     * Avant que le moteur ne relise ses coûts : il n'en donne qu'aux techniques qu'il voit. Celles que {@code contenu-tiers}
+     * vient de rouvrir seraient restées gratuites. {@link #charger} trie ensuite.
+     */
+    static void rouvrir() {
+        if (complet == null) return;   // premier passage : rien n'est encore fermé
+        Techniques.PAR_STYLE.clear();
+        Techniques.PAR_STYLE.putAll(complet);
+    }
+
     /** Le catalogue envoyé au mod et lu par l'arbre ne garde que ce qui se joue. Rend le nombre de techniques retirées. */
     private static int catalogue() {
         if (complet == null) {
@@ -73,9 +85,10 @@ final class ContenuTiers {
         return retirees.size();
     }
 
+    /** Une technique de clan sans mouvement (le Sharingan) n'a pas d'animation à fermer. */
     private static boolean jouable(int style, Techniques.Tech t) {
         Move m = Move.get(t.id());
-        return Tiers.style(style) && m != null && Tiers.clip(m.anim);
+        return Tiers.style(style) && (m == null ? Regles.clan(t.id()) : Tiers.clip(m.anim));
     }
 
     /** Remplace {@code Techniques.get} dans la remise à zéro de l'arbre : une technique fermée rend aussi ses points. */
@@ -143,9 +156,44 @@ final class ContenuTiers {
         return Reglages.commande(plugin, qui, args);
     }
 
-    /** Remplace {@code Debug.completion}, dernière main sur les propositions : ne pas proposer ce qui sera refusé. */
-    static List<String> completion(List<String> propositions, String[] args) {
-        List<String> l = Debug.completion(propositions, args);
+    /**
+     * Remplace {@code Tomoe.commande}, qui passe avant toutes les autres. Le nombre de tomoe ne se règle plus ici : c'est le
+     * stade écrit dans la fiche du personnage. Le Royaume Cauchemardesque reste un essai du staff.
+     */
+    static boolean commandeTomoe(RebornCombat plugin, CommandSender qui, String[] args) {
+        String tete = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        if (CAUCHEMAR.contains(tete) && !qui.hasPermission(StylesReserves.PASSE)) {
+            qui.sendMessage(Component.text("Réservé au staff.", NamedTextColor.RED));
+            return true;
+        }
+        if (!tete.equals("tomoe")) return Tomoe.commande(plugin, qui, args);
+        Player pour = args.length > 1 ? Bukkit.getPlayerExact(args[args.length - 1]) : qui instanceof Player p ? p : null;
+        CombatService service = CombatService.get();
+        if (pour == null || service == null) {
+            qui.sendMessage(Component.text("/combat tomoe [joueur en ligne]", NamedTextColor.RED));
+            return true;
+        }
+        int stade = service.dojutsu(pour, "sharingan");
+        qui.sendMessage(Component.text(pour.getName() + " : " + (stade == 0 ? "pas de Sharingan éveillé" : stade + " tomoe")
+                + ". Le stade est dans la fiche du personnage : /fiche edit " + pour.getName() + " dojutsu <stade>", NamedTextColor.YELLOW));
+        return true;
+    }
+
+    /** Remplace {@code Tomoe.completion}. */
+    static List<String> completionTomoe(List<String> propositions, String[] args) {
+        if (args.length < 2 || !args[0].equalsIgnoreCase("tomoe")) return Tomoe.completion(propositions, args);
+        return args.length > 2 ? List.of() : Bukkit.getOnlinePlayers().stream().map(Player::getName)
+                .filter(n -> n.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+    }
+
+    /** Remplace {@code Juken.completion}. */
+    static List<String> completionJuken(List<String> propositions, String[] args) { return ouvertes(Juken.completion(propositions, args), args); }
+
+    /** Remplace {@code Debug.completion}. */
+    static List<String> completion(List<String> propositions, String[] args) { return ouvertes(Debug.completion(propositions, args), args); }
+
+    /** Ne pas proposer ce qui sera refusé. */
+    private static List<String> ouvertes(List<String> l, String[] args) {
         if (ouvert || l == null || args.length == 0) return l;
         boolean coup = args.length == 2 && COUP.contains(args[0].toLowerCase(Locale.ROOT));
         return l.stream().filter(x -> coup ? Move.get(x) == null || Tiers.clip(Move.get(x).anim) : Tiers.style(Math.max(0, Weapon.styleParNom(x)))).toList();

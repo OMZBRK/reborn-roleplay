@@ -39,7 +39,7 @@ final class DescripteursPlugin implements Etape {
                   combat:
                     description: "Combat : styles, arbre, réglages (staff)"
                     aliases: [murasama]
-                    usage: "/combat <style|points|arbre|couleur|pnj|cooldown|debug|reload|info>"
+                    usage: "/combat <style|points|arbre|couleur|tomoe|cauchemar|pnj|cooldown|debug|reload|info>"
                     permission: %s.admin
 
                 permissions:

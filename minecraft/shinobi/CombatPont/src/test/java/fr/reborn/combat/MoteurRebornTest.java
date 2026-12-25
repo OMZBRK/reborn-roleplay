@@ -35,11 +35,17 @@ class MoteurRebornTest {
         void geste(org.bukkit.entity.Player p, boolean enStyle, boolean enGeste);
     }
 
+    /** Celui de la 1.72 : tout, sauf le stade du Sharingan. */
+    interface SansDojutsu extends SansEmplacements {
+        String refusTechnique(org.bukkit.entity.Player p, String id);
+    }
+
     @Test
     void unShinobiCoreTropAncienFermeLeCombat() {
         assertTrue(MoteurReborn.complet(CombatService.class));
         assertFalse(MoteurReborn.complet(AncienService.class));
         assertFalse(MoteurReborn.complet(SansEmplacements.class));
+        assertFalse(MoteurReborn.complet(SansDojutsu.class));
     }
 
     /**

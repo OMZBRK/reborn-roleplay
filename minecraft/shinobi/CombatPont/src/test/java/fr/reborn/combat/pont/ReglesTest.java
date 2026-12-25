@@ -1,6 +1,7 @@
 package fr.reborn.combat.pont;
 
 import com.reborn.shinobicore.api.CombatService.Action;
+import com.reborn.shinobicore.api.CombatService.Issue;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -20,15 +21,50 @@ class ReglesTest {
     }
 
     @Test
-    void techniqueEstCeQuiCouteDuChakra() {
-        assertTrue(Regles.technique("doton_pics"));
-        assertTrue(Regles.technique("div_ultime"));
-        assertFalse(Regles.technique("poing_x4"));
+    void techniqueEstCeQuiFrappeEnChakra() {
+        for (String id : List.of("doton_pics", "div_ultime", "clan_uchiha_boule", "clan_uchiha_flamme", "clan_uchiha_fin", "corbeau_feu")) assertTrue(Regles.technique(id), id);
+        for (String id : List.of("poing_x4", "ken_lune", "juken_64", "corbeau_air_p", "clan_uchiha_copie")) assertFalse(Regles.technique(id), id);
         assertFalse(Regles.technique(null));
     }
 
     @Test
-    void poingsEtJambesSontDesMains() {
+    void lesFeuxUchihaSontDuKatonSansSApprendre() {
+        assertEquals("katon", Regles.natureDuCoup("clan_uchiha_boule"));
+        assertEquals("katon", Regles.natureDuCoup("corbeau_feu"));
+        assertNull(Regles.nature("clan_uchiha_boule"), "ni parchemin, ni affinité");
+        assertEquals("suiton", Regles.natureDuCoup("suiton_canon"));
+        assertNull(Regles.natureDuCoup("juken_64"));
+        assertNull(Regles.natureDuCoup(null));
+    }
+
+    @Test
+    void lePlusLongDebutGagne() {
+        assertEquals("jk/u_", Regles.debut(List.of("jk/", "jk/u_"), "jk/u_boule"));
+        assertEquals("jk/", Regles.debut(List.of("jk/", "jk/u_"), "jk/x1"));
+        assertNull(Regles.debut(List.of("jk/"), "poing/x1"));
+        assertNull(Regles.debut(List.of("jk/"), null));
+    }
+
+    @Test
+    void unCoupPorteQuandLeMoteurLAccepte() {
+        assertTrue(Regles.porte(Issue.TOUCHE, true));
+        assertFalse(Regles.porte(Issue.TOUCHE, false), "technique gardée");
+        assertTrue(Regles.porte(Issue.KO, false));
+        assertFalse(Regles.porte(Issue.SANS_EFFET, true));
+        assertFalse(Regles.porte(Issue.REFUSE, false));
+    }
+
+    @Test
+    void lesCoutsDuPnjTiennentDansSaJauge() {
+        assertEquals(13, Regles.coutPnj(2000));
+        assertEquals(75, Regles.coutPnj(12000));
+        assertEquals(94, Regles.coutPnj(15000));
+        assertEquals(100, Regles.coutPnj(50000));
+        assertEquals(0, Regles.coutPnj(0));
+    }
+
+    @Test
+    void poingsJambesEtJukenSontDesMains() {
         assertEquals(Action.COUP_ARME, Regles.coup(1));
         assertEquals(Action.COUP_ARME, Regles.coup(2));
         assertEquals(Action.COUP_MAINS, Regles.coup(3));
@@ -36,7 +72,9 @@ class ReglesTest {
         assertEquals(Action.COUP_ARME, Regles.coup(5));
         assertEquals(Action.COUP_ARME, Regles.coup(6));
         assertEquals(Action.COUP_ARME, Regles.coup(7), "les os servent de lames");
-        assertEquals(Action.COUP_ARME, Regles.coup(8), "un style inconnu suit la règle la plus stricte");
+        assertEquals(Action.COUP_ARME, Regles.coup(8));
+        assertEquals(Action.COUP_MAINS, Regles.coup(9), "le Juken frappe de la paume");
+        assertEquals(Action.COUP_ARME, Regles.coup(10), "un style inconnu suit la règle la plus stricte");
         assertFalse(Regles.arme(0));
     }
 
@@ -48,8 +86,8 @@ class ReglesTest {
         assertFalse(Regles.clanPermis(List.of("Kaguya", ""), ""), "sans clan, une ligne vide n'ouvre rien");
         assertTrue(Regles.clanPermis(List.of(), null), "liste vide : ouvert à tous");
         assertEquals("chaines", Regles.cle("Chaînes"));
-        assertEquals("Style Shikotsumyaku réservé au clan Kaguya.", Regles.reserve("Shikotsumyaku", List.of("Kaguya")));
-        assertEquals("Style X réservé aux clans A, B et C.", Regles.reserve("X", List.of("A", "B", "C")));
+        assertEquals("Style Shikotsumyaku réservé au clan Kaguya.", Regles.reserve("Style Shikotsumyaku réservé", List.of("Kaguya")));
+        assertEquals("Technique réservée aux clans A, B et C.", Regles.reserve("Technique réservée", List.of("A", "B", "C")));
     }
 
     @Test

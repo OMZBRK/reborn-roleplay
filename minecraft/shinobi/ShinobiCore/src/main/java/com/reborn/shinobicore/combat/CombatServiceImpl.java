@@ -12,7 +12,10 @@ import com.reborn.shinobicore.api.etat.Verdict;
 import com.reborn.shinobicore.chakra.ChakraPool;
 import com.reborn.shinobicore.character.ChakraAffinity;
 import com.reborn.shinobicore.character.ShinobiCharacter;
+import com.reborn.shinobicore.dojutsu.ByakuganRegles;
 import com.reborn.shinobicore.ko.injury.DamageOrigin;
+import com.reborn.shinobicore.medic.yeux.Oeil;
+import com.reborn.shinobicore.medic.yeux.YeuxService;
 import com.reborn.shinobicore.stats.CastAttributionImpl;
 import com.reborn.shinobicore.stats.StatFormulas;
 import org.bukkit.GameMode;
@@ -50,6 +53,9 @@ public final class CombatServiceImpl implements CombatService, Listener {
     private static final String COURSE = "reborn_course";
     /** Posés par ShinobiAbilities : sceau de contention tenu ; heure (ms) avant laquelle une technique interdit la recharge. */
     private static final String SCEAU = "reborn_sceau", LANCER = "reborn_lancer";
+
+    /** Permission du moteur de combat : elle ouvre déjà tous ses styles au staff, quel que soit son personnage. */
+    private static final String STAFF = "reborncombat.admin";
 
     private static Coup enCours;
 
@@ -305,6 +311,18 @@ public final class CombatServiceImpl implements CombatService, Listener {
     public String clan(Player p) {
         ShinobiCharacter c = perso(p);
         return c == null ? null : c.clan();
+    }
+
+    @Override
+    public int dojutsu(Player joueur, String type) {
+        ShinobiCharacter c = perso(joueur);
+        if (c == null || plugin.yeux() == null) return 0;
+        String t = Oeil.normType(type), natif = YeuxService.typeNatif(c);
+        boolean clan = ByakuganRegles.clanAutorise(c.clan(), plugin.getConfig().getStringList("dojutsu." + t + ".clans"));
+        YeuxService.Yeux y = plugin.yeux().eyes(c);
+        int seuil = plugin.yeux().seuilCecite();
+        return CombatRegles.stade(CombatRegles.oeilOuvre(y.gauche(), seuil, t, clan, natif)
+                || CombatRegles.oeilOuvre(y.droit(), seuil, t, clan, natif), c.dojutsuStage(), joueur.hasPermission(STAFF));
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

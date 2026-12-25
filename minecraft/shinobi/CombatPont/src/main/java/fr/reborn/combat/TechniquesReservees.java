@@ -1,0 +1,71 @@
+package fr.reborn.combat;
+
+import com.reborn.shinobicore.api.CombatService;
+import fr.reborn.combat.pont.Regles;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Les techniques de lignée, à côté des styles ({@link StylesReserves}). {@code techniques-reservees} : début d'identifiant →
+ * clans ; {@code techniques-fermees} : identifiants que seul le staff lance. Le Sharingan suit la fiche du personnage :
+ * clan ou œil greffé, et stade éveillé ({@link CombatService#dojutsu}).
+ */
+final class TechniquesReservees {
+
+    static final String CLE = "techniques-reservees", FERMEES = "techniques-fermees", SHARINGAN = "clan_uchiha_sharingan";
+
+    private static Map<String, List<String>> clans = Map.of();
+    private static Set<String> fermees = Set.of();
+
+    private TechniquesReservees() { }
+
+    /** Avec les styles, au démarrage puis à chaque {@code /combat reload}. */
+    static void charger(RebornCombat plugin) {
+        Map<String, List<String>> l = new HashMap<>();
+        ConfigurationSection ecrits = plugin.getConfig().getConfigurationSection(CLE);
+        if (ecrits != null) for (String debut : ecrits.getKeys(false)) l.put(debut.toLowerCase(Locale.ROOT), Regles.clans(ecrits.get(debut)));
+        clans = l;
+        fermees = Set.copyOf(Regles.clans(plugin.getConfig().get(FERMEES)));
+        l.forEach((debut, c) -> { if (!c.isEmpty()) plugin.getLogger().info(debut + " : " + phrase(c)); });
+        if (!fermees.isEmpty()) plugin.getLogger().info("Techniques fermées aux joueurs : " + String.join(", ", fermees) + ".");
+    }
+
+    private static String phrase(List<String> clans) { return Regles.reserve("Technique réservée", clans); }
+
+    /** Phrase à afficher si cette technique n'est pas ouverte au personnage de ce joueur, ou null. */
+    static String refus(Player p, String id) {
+        if (p.hasPermission(StylesReserves.PASSE)) return null;
+        if (fermees.contains(id)) return "Technique fermée sur ce serveur.";
+        CombatService service = CombatService.get();
+        boolean sharingan = id.equals(SHARINGAN);
+        if (sharingan && service != null && service.dojutsu(p, "sharingan") > 0) return null;
+        String debut = Regles.debut(clans.keySet(), id);
+        if (debut != null && (service == null || !Regles.clanPermis(clans.get(debut), service.clan(p)))) return phrase(clans.get(debut));
+        if (sharingan) return "Ton Sharingan n'est pas encore éveillé.";
+        int style = style(id);
+        return style == 0 ? null : StylesReserves.refus(p, style);
+    }
+
+    /**
+     * Tenue d'un clan, par son nom ou par le style de son auteur ? La Copie de Jutsu ne la prend pas. L'auteur dit son style :
+     * un simple coup n'est rangé dans aucune liste.
+     */
+    static boolean reservee(String id, int style) {
+        String debut = Regles.debut(clans.keySet(), id);
+        return debut != null && !clans.get(debut).isEmpty() || !Regles.sansStyle(id) && StylesReserves.reserve(style);
+    }
+
+    /** Le style qui possède cette technique ; 0 si elle part de tous, ou si aucun style ne la range. */
+    private static int style(String id) {
+        if (!Regles.sansStyle(id)) for (Map.Entry<Integer, List<Techniques.Tech>> e : Techniques.PAR_STYLE.entrySet()) {
+            for (Techniques.Tech t : e.getValue()) if (t.id().equals(id)) return e.getKey();
+        }
+        return 0;
+    }
+}

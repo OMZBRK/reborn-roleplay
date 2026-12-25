@@ -1,0 +1,93 @@
+// Le contrat entre l'outil et CombatPont : les méthodes que le moteur tissé appelle, avec leurs types exacts. Chaque appel
+// s'écrit dans RECU, pour que les tests lisent ce que le moteur demande vraiment.
+---- fr/reborn/combat/pont/Suivi.java
+package fr.reborn.combat.pont;
+public final class Suivi { }
+---- fr/reborn/combat/pont/Tiers.java
+package fr.reborn.combat.pont;
+public final class Tiers { }
+---- fr/reborn/combat/Recharge.java
+package fr.reborn.combat;
+final class Recharge { }
+---- fr/reborn/combat/StylesReserves.java
+package fr.reborn.combat;
+final class StylesReserves {
+    static void charger(RebornCombat pl) { MoteurReborn.RECU.add("charger " + pl.relus); }
+    static boolean permis(org.bukkit.entity.Player p, int style) { return true; }
+}
+---- fr/reborn/combat/ContenuTiers.java
+package fr.reborn.combat;
+import org.bukkit.Location;
+import org.bukkit.SoundCategory;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import java.util.List;
+final class ContenuTiers {
+    static void charger(RebornCombat pl, Combat c) { }
+    static boolean style(Player p, int style) { return true; }
+    static boolean coup(LivingEntity e, PState s, Move m, String clip) { return true; }
+    static Object technique(String id) { return null; }
+    static void son(World w, Location l, String son, SoundCategory c, float volume, float hauteur) { }
+    static boolean commande(RebornCombat pl, CommandSender q, String[] a) { return true; }
+    static boolean commandeTomoe(RebornCombat pl, CommandSender q, String[] a) { return false; }
+    static List<String> completion(List<String> l, String[] a) { return l; }
+    static List<String> completionTomoe(List<String> l, String[] a) { return l; }
+    static List<String> completionJuken(List<String> l, String[] a) { return l; }
+}
+---- fr/reborn/combat/MoteurReborn.java
+package fr.reborn.combat;
+import org.bukkit.Location;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataHolder;
+import org.bukkit.util.Vector;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+final class MoteurReborn {
+    static final List<String> RECU = new ArrayList<>();
+    static boolean oui = true;
+    private static boolean dit(String s) { RECU.add(s); return oui; }
+    static void demarrer(RebornCombat pl, Combat c) { }
+    static void arreter() { }
+    static boolean entree(Combat c, Player p, byte[] data) { return true; }
+    static void avant(Combat c) { }
+    static void defauts(RebornCombat pl) { RECU.add("defauts " + pl.relus + " " + pl.energieCout.size()); }
+    static boolean frapper(Combat c, LivingEntity p, LivingEntity t, float montant) { return dit("frapper") && c.degatsMoteur(p, t, montant); }
+    static boolean corps(Combat c, LivingEntity p, LivingEntity t, float montant) { return dit("corps") && c.degatsMoteur(p, t, montant); }
+    static boolean sort(Combat c, LivingEntity p, LivingEntity t, float montant) { return dit("sort"); }
+    static boolean sort(Combat c, LivingEntity p, LivingEntity t, float montant, String id) { return dit("sort " + id); }
+    static boolean visable(LivingEntity p, LivingEntity t) { return Combat.visableMoteur(p, t); }
+    static boolean visableDebout(LivingEntity p, LivingEntity t) { return dit("debout"); }
+    static void vivre(Combat c, LivingEntity e, PState s) { if (dit("vivre " + (e instanceof Player))) c.tickMoteur(e, s); }
+    static void adieu(Combat c, Player p) { dit("adieu " + c.partis); }
+    static Collection<LivingEntity> cibles(Collection<LivingEntity> l) { return l; }
+    static Collection<LivingEntity> cibles(Collection<LivingEntity> l, LivingEntity tireur) { dit("cibles " + (tireur instanceof Player)); return l; }
+    static boolean energie(LivingEntity e, PState s) { return !(e instanceof Player); }
+    static boolean etourdir(Combat c, LivingEntity e, int ticks) { return true; }
+    static void finEtourdi(LivingEntity e) { }
+    static boolean geler(LivingEntity e) { return dit("geler"); }
+    static boolean deplacer(Entity e, Location l) { return dit("deplacer"); }
+    static boolean replacer(Entity e, Location l) { return dit("replacer"); }
+    static boolean enfermer(Combat c, LivingEntity e) { return dit("enfermer"); }
+    static void liberer(LivingEntity e) { dit("liberer"); Tomoe.montre(e); }
+    static String copiable(String id, LivingEntity auteur) { return id == null || id.startsWith("juken_") && !(auteur instanceof Player) ? null : id; }
+    static boolean envoyer(Player p, String id) { return dit("envoyer " + id); }
+    static boolean observer(Player p) { return dit("observer"); }
+    static boolean autorise(Player p, String id) { return dit("autorise " + id); }
+    static int tomoe(Player p) { return 2; }
+    static int cout(int base, Player p) { return base * 2; }
+    static float payer(float energie, float cout, Player p, PState s, String id) { dit("payer " + id + " " + (int) cout); return energie - cout; }
+    static String refusChakra(String texte, Player p, PState s, String id) { return "refus " + id; }
+    static int coutPnj(int cout) { return cout / 160; }
+    static boolean passe(boolean coup, EntityDamageEvent ev) { return coup; }
+    static float pourcent(PState s) { return 50f; }
+    static byte[] couts(Player p) { return new byte[0]; }
+    static void pousser(Entity e, Vector v) { }
+    static PersistentDataContainer donnees(PersistentDataHolder h) { return h.getPersistentDataContainer(); }
+}

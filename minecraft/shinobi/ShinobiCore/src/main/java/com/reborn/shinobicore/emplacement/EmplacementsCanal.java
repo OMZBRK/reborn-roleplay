@@ -99,7 +99,10 @@ final class EmplacementsCanal implements PluginMessageListener, Listener {
 
     private void pousser(boolean force) {
         Map<String, TechniqueCombat> techniques = service.actif() ? service.techniques() : Map.of();
-        for (Player p : Bukkit.getOnlinePlayers()) pousser(p, force, techniques);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            service.nettoyer(p, techniques);
+            pousser(p, force, techniques);
+        }
     }
 
     void pousser(Player p, boolean force) { pousser(p, force, service.techniques()); }
@@ -113,7 +116,7 @@ final class EmplacementsCanal implements PluginMessageListener, Listener {
         String vu = "";
         if (impose) {
             ShinobiCharacter c = service.perso(p);
-            cases(o, c, service.etat(c), techniques);
+            cases(o, p, c, service.etat(c), techniques);
             vu = c == null ? "" : c.id() + "/" + c.knownAbilities().hashCode();
         }
         String json = gson.toJson(o);
@@ -130,7 +133,7 @@ final class EmplacementsCanal implements PluginMessageListener, Listener {
         Map<String, TechniqueCombat> techniques = service.techniques();
         Etat e = service.etat(c);
         JsonObject o = base("etat");
-        cases(o, c, e, techniques);
+        cases(o, p, c, e, techniques);
         o.addProperty("jetons", e.jetons());
         o.addProperty("prochain", service.attente(c));
         double jours = service.reglages().delaiJours();
@@ -151,8 +154,8 @@ final class EmplacementsCanal implements PluginMessageListener, Listener {
         envoyer(p, gson.toJson(o));
     }
 
-    private void cases(JsonObject message, ShinobiCharacter c, Etat e, Map<String, TechniqueCombat> techniques) {
-        cases(message, e, techniques, service::rang, k -> service.perdue(c, k, techniques));
+    private void cases(JsonObject message, Player p, ShinobiCharacter c, Etat e, Map<String, TechniqueCombat> techniques) {
+        cases(message, e, techniques, service::rang, k -> service.perdue(p, c, k, techniques));
     }
 
     /**

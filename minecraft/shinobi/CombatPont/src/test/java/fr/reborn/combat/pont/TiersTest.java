@@ -37,6 +37,17 @@ class TiersTest {
     }
 
     @Test
+    void leDebutLePlusLongGagne() {
+        assertTrue(Tiers.clip("jk/u_boule"), "les techniques Uchiha partent de tous les styles");
+        assertFalse(Tiers.clip("jk/x1"));
+        assertFalse(Tiers.clip("poing/ken_x1"), "le Kenjutsu est rangé avec les poings, il se ferme à part");
+        Tiers.ouvrir("8 9");
+        assertTrue(Tiers.clip("jk/x1"));
+        assertTrue(Tiers.clip("poing/ken_x1"));
+        assertFalse(Tiers.clip("poing/direct"));
+    }
+
+    @Test
     void uneAnimationInconnueEstTierce() {
         assertTrue(Tiers.clip("poing/direct"));
         assertTrue(Tiers.clip("jambes/moulin"));

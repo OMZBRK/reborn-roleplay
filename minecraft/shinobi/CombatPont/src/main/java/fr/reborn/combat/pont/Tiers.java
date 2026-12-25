@@ -20,9 +20,12 @@ public final class Tiers {
     static final String FICHIER = "/reborn-combat-styles.txt";
     private static final String M = "reborn-combat:poing.";
 
-    /** Animations faites pour Reborn : début de nom → style qui les joue (0 : partagées). Tout autre nom est tenu pour tiers. */
+    /**
+     * Animations faites pour Reborn : début de nom → style qui les joue (0 : partagées). Le début le plus long gagne : les
+     * techniques Uchiha, rangées avec le Juken, partent de tous les styles. Tout autre nom est tenu pour tiers.
+     */
     private static final Map<String, Integer> PROPRES = Map.of("poing/", 3, "auth/div_", 3, "jambes/", 4, "os/", 7,
-            "auth/tanto_air_", 0);
+            "auth/tanto_air_", 0, "poing/ken_", 8, "jk/", 9, "jk/u_", 0);
 
     private static Set<Integer> ouverts = livres();
 
@@ -78,7 +81,8 @@ public final class Tiers {
     public static boolean style(int style) { return style == 0 || ouverts.contains(style); }
 
     public static boolean clip(String nom) {
-        return nom != null && PROPRES.entrySet().stream().anyMatch(e -> nom.startsWith(e.getKey()) && style(e.getValue()));
+        String debut = Regles.debut(PROPRES.keySet(), nom);
+        return debut != null && style(PROPRES.get(debut));
     }
 
     /** Le son à jouer sans contenu tiers ; null : aucun (son d'un style refusé). */

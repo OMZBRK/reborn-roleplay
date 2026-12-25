@@ -33,7 +33,8 @@ import java.util.Objects;
  */
 final class EmplacementsCommand implements TabExecutor {
 
-    private static final String STAFF = "shinobicore.emplacements.staff", TITRE = "§6[Emplacements] §f";
+    static final String TITRE = "§6[Emplacements] §f";
+    private static final String STAFF = "shinobicore.emplacements.staff";
     private static final List<String> SOUS = List.of("systeme", "voir", "apprendre", "oublier", "poser", "jeton", "delai",
             "rang", "liste", "libre");
     private static final List<String> AVEC_CIBLE = List.of("voir", "apprendre", "oublier", "poser", "jeton", "delai", "libre");
@@ -154,7 +155,7 @@ final class EmplacementsCommand implements TabExecutor {
         for (int i = 0; i < e.cases().size(); i++) {
             Case k = e.cases().get(i);
             TechniqueCombat t = l.get(k.id());
-            s.sendMessage(ligne(e.libre(), i, k, t == null ? null : svc.rang(t), svc.perdue(c, k, l), t != null && !svc.connue(p, c, t)));
+            s.sendMessage(ligne(e.libre(), i, k, t == null ? null : svc.rang(t), svc.perdue(p, c, k, l), t != null && !svc.connue(p, c, t)));
         }
         if (p == null) s.sendMessage("§7Pas en jeu sur ce personnage : son arbre de compétences n'est pas vérifié.");
     }
@@ -167,7 +168,7 @@ final class EmplacementsCommand implements TabExecutor {
     static String ligne(boolean libre, int i, Case k, Rang rang, boolean perdue, boolean fermee) {
         return "§e" + (i + 1) + (libre ? " " : " §7rang " + k.rang() + " · ") + (k.vide() ? "§8vide" : "§f" + k.id()
                 + (libre && rang != null ? " §7rang " + rang : "")
-                + (perdue ? libre ? " §c(oubliée ou retirée)" : " §c(oubliée, retirée ou d'un autre rang)"
+                + (perdue ? libre ? " §c(oubliée, réservée ou retirée)" : " §c(oubliée, réservée, retirée ou d'un autre rang)"
                 : fermee ? " §7(pas débloquée dans son arbre, F9)" : ""));
     }
 

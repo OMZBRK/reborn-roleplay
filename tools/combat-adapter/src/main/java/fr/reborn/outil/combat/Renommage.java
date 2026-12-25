@@ -3,6 +3,8 @@ package fr.reborn.outil.combat;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Label;
+import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
@@ -97,6 +99,20 @@ final class Renommage implements Etape {
             @Override
             public void visitSource(String source, String debug) {
                 super.visitSource(source == null ? null : texte(source), debug);
+            }
+
+            /** Les variables et paramètres du code d'origine gardent leur nom dans la classe : il se renomme aussi. */
+            @Override
+            public MethodVisitor visitMethod(int acces, String nom, String desc, String signature, String[] exceptions) {
+                return new MethodVisitor(Opcodes.ASM9, super.visitMethod(acces, nom, desc, signature, exceptions)) {
+                    @Override
+                    public void visitParameter(String n, int a) { super.visitParameter(n == null ? null : texte(n), a); }
+
+                    @Override
+                    public void visitLocalVariable(String n, String d, String sig, Label debut, Label fin, int rang) {
+                        super.visitLocalVariable(texte(n), d, sig, debut, fin, rang);
+                    }
+                };
             }
         };
         r.accept(new ClassRemapper(sources, noms), 0);

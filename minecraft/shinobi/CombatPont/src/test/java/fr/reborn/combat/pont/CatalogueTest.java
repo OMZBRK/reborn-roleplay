@@ -26,6 +26,14 @@ class CatalogueTest {
     }
 
     @Test
+    void uneTechniqueDeClanNonPlus() {
+        ajouter("clan_uchiha_boule", "Boule de Feu Suprême", "Taijutsu", 2, 3, "");
+        ajouter("juken_64", "Les 64 Poings", "Juken", 1, 3, "");
+        assertEquals(new TechniqueCombat("clan_uchiha_boule", "Boule de Feu Suprême", null, null, 2, 3, ""), l.get("clan_uchiha_boule"));
+        assertEquals("Juken", l.get("juken_64").style(), "elle ne part que de son style");
+    }
+
+    @Test
     void lesAutresGardentLeurStyleEtLeursPoints() {
         ajouter("div_flux", "Flux", "Poings", 2, 3, "Un poing.");
         ajouter("katana_iai", "Iai", "Katana", 0, 1, "Un trait.");
@@ -60,7 +68,7 @@ class CatalogueTest {
     @Test
     void lArbreNEstLuQuePourUnJoueurEtUnIdentifiantValides() {
         Player p = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class}, (a, b, c) -> null);
-        Catalogue c = new Catalogue(() -> List.copyOf(l.values()), (joueur, id) -> true);
+        Catalogue c = new Catalogue(() -> List.copyOf(l.values()), (joueur, id) -> true, (joueur, id) -> true);
         assertTrue(c.debloquee(p, "katana_iai"));
         assertFalse(c.debloquee(p, "Pas Bon"));
         assertFalse(c.debloquee(p, null));

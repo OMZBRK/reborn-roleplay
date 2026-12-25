@@ -4,6 +4,7 @@ import com.reborn.shinobicore.api.CombatService.Action;
 import com.reborn.shinobicore.api.etat.Capacite;
 import com.reborn.shinobicore.character.ChakraAffinity;
 import com.reborn.shinobicore.ko.injury.DamageOrigin;
+import com.reborn.shinobicore.medic.yeux.Oeil;
 
 /** Règles pures du service de combat : aucun appel au serveur, tout est testé. */
 public final class CombatRegles {
@@ -53,6 +54,22 @@ public final class CombatRegles {
         double manque = Math.max(0, max - courant) + Math.max(0, dette);
         double rendu = max * parSeconde * secondes * facteur;
         return rendu > 0 ? Math.min(manque, rendu) : 0;
+    }
+
+    /** Trois tomoe : au-delà, le moteur de combat n'a rien de plus à montrer. */
+    public static final int STADE_MAX = 3;
+
+    /**
+     * Cet œil ouvre-t-il ce dōjutsu ? Il doit voir, et être de ce type (de naissance ou greffé), ou être l'œil d'origine d'un
+     * clan qui a ce dōjutsu. Des yeux ordinaires reçus à la place des siens ne l'ouvrent plus.
+     */
+    public static boolean oeilOuvre(Oeil oeil, int seuilCecite, String type, boolean clan, String natif) {
+        return !oeil.aveugle(seuilCecite) && (oeil.type().equals(type) || clan && oeil.type().equals(natif));
+    }
+
+    /** Stade ouvert en combat : celui de la fiche, 0 sans œil pour le porter. Le staff a au moins le premier, pour essayer. */
+    public static int stade(boolean oeil, int fiche, boolean staff) {
+        return Math.max(staff ? 1 : 0, oeil ? Math.clamp(fiche, 0, STADE_MAX) : 0);
     }
 
     /** Un corps à terre ne perd connaissance sous un nouveau coup qu'après la grâce (le combo en cours ne l'achève pas). */

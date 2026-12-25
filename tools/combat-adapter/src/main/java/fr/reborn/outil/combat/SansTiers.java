@@ -51,19 +51,21 @@ final class SansTiers implements Etape, Opcodes {
 
     /** Animations du mod : début du nom de fichier → début du nom de clip. */
     private static final Map<String, String> CLIPS = Map.of("poing_", "poing/", "jambes_", "jambes/", "divergent_", "auth/div_",
-            "tanto_", "auth/tanto_", "os_", "os/");
-    /** Le mod lit lui-même ces clips-là, avec les os qui les accompagnent : ils ne vont pas dans liste.txt. */
-    private static final String OS = "os/";
+            "tanto_", "auth/tanto_", "os_", "os/", "jk_", "jk/");
+    /** Le mod lit lui-même ces clips-là, avec les os ou le chakra qui les accompagnent : ils ne vont pas dans liste.txt. */
+    private static final List<String> LUS_A_PART = List.of("os/", "jk/");
 
     /**
      * Les familles de fichiers dont l'origine a été regardée. Toute autre part du jar et se signale : ce qu'une livraison
-     * ajoute n'est pas publié avant d'avoir été vérifié, puis inscrit ici.
+     * ajoute n'est pas publié avant d'avoir été vérifié, puis inscrit ici. Les sons « clan » (2.90) manquent exprès : origine à
+     * confirmer par le développeur.
      */
-    private static final Pattern CONNUS = Pattern.compile("anims/(poing|jambes|divergent|tanto|os)_\\w+\\.json|lang/.*|sounds\\.json"
-            + "|sounds/(black_flash\\.ogg|(chaines|doton|futon|katon|mudra|os|poing|raiton|suiton)/.*)"
-            + "|(items|models/item)/(chaines|os|tanto)\\.json|textures/item/(chaines|os|samurai|tanto)\\.png"
-            + "|textures/gui/(recharge|technique)/.*|textures/vfx/divergent_(encre|point)\\.png"
-            + "|shaders/core/(chakra|divergent|jauge|murasama_vfx|poing)\\.[fv]sh"
+    private static final Pattern CONNUS = Pattern.compile("anims/(poing|jambes|divergent|tanto|os|jk)_\\w+\\.json|lang/.*|sounds\\.json"
+            + "|sounds/(black_flash\\.ogg|(chaines|doton|futon|juken|katon|ken|mudra|os|poing|raiton|suiton)/.*)"
+            + "|(items|models/item)/(chaines|juken|kenjutsu\\w*|oeil_juken|os|tanto)\\.json|textures/item/(chaines|juken|oeil_juken|os|samurai|tanto)\\.png"
+            + "|textures/gui/(byakugan|clan|recharge|technique)/.*|textures/entity/oeil_juken/.*"
+            + "|textures/vfx/(divergent_(encre|point)|chiffres|feu)\\.png(\\.mcmeta)?"
+            + "|shaders/core/(chakra|degats|divergent|jauge|murasama_vfx|poing)\\.[fv]sh"
             + "|vfxmesh/(black|boule|coup|coupe|double|esquive|garde|griffes|impact|lame|moulin|onde|parade|poing|poings|rassemblement"
             + "|rugissement|sang|tourbillon|trace)(_.*)?\\.bin");
 
@@ -141,7 +143,7 @@ final class SansTiers implements Etape, Opcodes {
         ConversionClips c = new ConversionClips(jar, squelette);
         Map<String, Clip> propres = new TreeMap<>();
         StringBuilder liste = new StringBuilder();
-        int convertis = 0, os = 0;
+        int convertis = 0, aPart = 0;
         for (String n : jar.entrees.keySet().stream().filter(n -> n.startsWith(ANIMS)).sorted().toList()) {
             String f = n.substring(ANIMS.length()), debut = f.substring(0, f.indexOf('_') + 1);
             String nom = CLIPS.get(debut) + f.substring(debut.length(), f.length() - 5);
@@ -155,10 +157,10 @@ final class SansTiers implements Etape, Opcodes {
                 jar.texte(n, r.toString());
                 convertis++;
             }
-            if (nom.startsWith(OS)) os++;
+            if (LUS_A_PART.stream().anyMatch(nom::startsWith)) aPart++;
             else liste.append(nom).append(' ').append(f).append('\n');
         }
-        if (os > 0) j.fait(os + " animations du Shikotsumyaku, lues par le mod avec leurs os");
+        if (aPart > 0) j.fait(aPart + " animations du Shikotsumyaku, du Juken et des Uchiha, lues par le mod avec leurs os");
         j.fait(convertis + " animations réécrites sans squelette (" + c.images + " images, écart " + Math.round(c.ecart * 100) / 100.0 + "° au plus)");
         Map<String, Clip> secours = ClipsDeSecours.creer(propres::get);
         secours.forEach((f, clip) -> jar.texte(ANIMS + "provisoire_" + f + ".json", clip.json().toString()));

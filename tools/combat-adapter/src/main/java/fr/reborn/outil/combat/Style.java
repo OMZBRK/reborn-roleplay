@@ -22,7 +22,12 @@ import java.util.stream.Collectors;
 enum Style implements Opcodes {
 
     KATANA(true, null), GRIFFES(true, null), POINGS(false, null), JAMBES(false, null), TANTO(true, null), CHAINES(true, null),
-    SHIKOTSUMYAKU(false, "anims/os_.*|sounds/os/.*|(items|models/item)/os\\.json|textures/item/os\\.png");
+    SHIKOTSUMYAKU(false, "anims/os_.*|sounds/os/.*|(items|models/item)/os\\.json|textures/item/os\\.png"),
+    /** Son sabre et son fourreau sont ceux de Nightfall, fabriqués au premier lancement. */
+    KENJUTSU(true, "anims/poing_ken_.*|sounds/ken/.*|(items|models/item)/kenjutsu.*|textures/gui/technique/ken_.*"),
+    /** Les clips « jk_u_ » sont ceux des techniques Uchiha, ouvertes dans tous les styles : ils ne partent pas avec lui. */
+    JUKEN(false, "anims/jk_(?!u_).*|sounds/juken/.*|textures/item/(oeil_)?juken\\.png|textures/entity/oeil_juken/.*|textures/gui/byakugan/.*"
+            + "|textures/gui/technique/juken_.*");
 
     /** Écrit à la racine des jars de sortie, relu par {@code Disponibles} (mod) et {@code Tiers} (plugin). */
     static final String FICHIER = "reborn-combat-styles.txt";

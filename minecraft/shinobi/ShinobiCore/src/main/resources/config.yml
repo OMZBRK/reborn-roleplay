@@ -1368,6 +1368,10 @@ dojutsu:
     yeux: true                # il faut au moins un œil qui voit, du clan ou un Byakugan greffé (chirurgie des yeux)
     reprendre-sense: true     # /sense dojutsu (clans du Byakugan) et /sense byakugan passent par ce module, pas par ShinobiSense
     signe-rayon: 12.0         # blocs : les joueurs proches voient les yeux pâles du porteur (0 = jamais)
+  # Sharingan du combat (techniques Uchiha) : il faut un œil qui voit, celui du clan ou un Sharingan greffé. Le nombre de
+  # tomoe est le stade de la fiche, de 1 à 3 (/fiche edit <joueur> dojutsu <stade>) ; à 0, il n'est pas encore éveillé.
+  sharingan:
+    clans: [Uchiha]           # accents et casse ignorés
 
 # Mudras au clavier et portes scellées (14/11) : la barre de 12 mudras du mod, composée en temps compté (canal
 # reborn:mudra), et les dalles qui se lèvent quand la bonne suite est composée devant elles (/porte). Le système est livré

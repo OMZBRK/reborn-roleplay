@@ -6,7 +6,9 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
@@ -32,13 +34,14 @@ final class CorrectifsPlugin implements Etape, Opcodes {
         }
         defense(combat, j);
         sprint(combat, j);
+        chuteAnnulee(combat, j);
         soinComplet(combat, j);
         jar.ranger(combat);
         tanto(arme, j);
         jar.ranger(arme);
-        couts(pl, j);
         utilitaires(pl, jar, j);
         jar.ranger(pl);
+        couts(jar, j);
         maitrise(arbre, j);
         jar.ranger(arbre);
         ClassNode envol = jar.classe(Noms.P + "Envol");
@@ -80,14 +83,41 @@ final class CorrectifsPlugin implements Etape, Opcodes {
     /** Courir bloquait gratuitement tout coup de face, sans garde ni jauge. */
     private void sprint(ClassNode c, Journal j) {
         MethodNode m = Code.methode(c, "onDamage");
-        List<AbstractInsnNode> l = Code.chercher(m, x -> Code.appel(x, null, "isSprinting"));
-        if (l.size() != 1) {
+        List<AbstractInsnNode> l = Code.chercher(m, x -> Code.appel(x, null, "isSprinting") || Code.appel(x, null, "sprinting"));
+        if (m != null && l.isEmpty()) {
+            j.fait("blocage en courant : déjà corrigé par le développeur");
+            return;
+        }
+        if (l.size() != 1 || !Code.appel(l.getFirst(), null, "isSprinting")) {
             j.alerte("blocage en courant : point d'accroche absent (déjà corrigé ?)");
             return;
         }
         m.instructions.insertBefore(l.get(0), new InsnNode(POP));
         m.instructions.set(l.get(0), new InsnNode(ICONST_0));
         j.fait("courir ne bloque plus les coups");
+    }
+
+    /**
+     * Le moteur annule toute chute d'un joueur, même sans style, pour son double saut : chez Reborn la chute blesse, et celle du
+     * double saut est déjà comptée en moins ({@link #chute}). La branche ne vaut plus que pour le PNJ d'entraînement.
+     */
+    private void chuteAnnulee(ClassNode c, Journal j) {
+        MethodNode m = Code.methode(c, "onDamage");
+        List<AbstractInsnNode> chutes = Code.chercher(m, x -> Code.champ(x, GETSTATIC, "org/bukkit/event/entity/EntityDamageEvent$DamageCause", "FALL"));
+        if (m != null && chutes.isEmpty()) {
+            j.fait("chute des joueurs : déjà corrigé par le développeur");
+            return;
+        }
+        AbstractInsnNode i = chutes.size() == 1 ? Code.suivante(chutes.getFirst()) : null;   // « cause != FALL » : sortie de la branche
+        for (int k = 0; i != null && k < 3; k++) i = Code.suivante(i);                       // ev, getEntity(), instanceof
+        if (!(i instanceof TypeInsnNode t) || t.getOpcode() != INSTANCEOF || !t.desc.equals("org/bukkit/entity/Player")
+                || !(Code.suivante(i) instanceof JumpInsnNode s) || s.getOpcode() != IFNE) {
+            j.erreur("chute des joueurs : code changé, un joueur ne se blesserait plus en tombant");
+            return;
+        }
+        m.instructions.insertBefore(i, new InsnNode(POP));
+        m.instructions.set(i, new InsnNode(ICONST_0));
+        j.fait("la chute blesse de nouveau les joueurs");
     }
 
     /** La coupe finale rendait toute la vie, la faim et effaçait les effets : chez Reborn, vie et blessures durent. */
@@ -133,19 +163,26 @@ final class CorrectifsPlugin implements Etape, Opcodes {
         j.alerte("marqueur du Tantō : point d'accroche absent (déjà corrigé ?)");
     }
 
-    /** Les coûts étaient bornés à 100 (jauge du mod) ; en points de chakra Reborn ils se comptent en milliers. */
-    private void couts(ClassNode c, Journal j) {
-        MethodNode m = Code.methode(c, "loadSettings");
+    /**
+     * Les coûts sont bornés à 100 (jauge du mod) ; en points de chakra Reborn ils se comptent en milliers. Une borne oubliée
+     * rend ses techniques presque gratuites : tout écart est une erreur.
+     */
+    private void couts(Jar jar, Journal j) {
         int n = 0;
-        for (AbstractInsnNode i : Code.chercher(m, x -> x.getOpcode() == BIPUSH && ((org.objectweb.asm.tree.IntInsnNode) x).operand == 100)) {
-            AbstractInsnNode zero = Code.precedente(i);
-            if (zero != null && zero.getOpcode() == ICONST_0) {
-                m.instructions.set(i, new LdcInsnNode(1_000_000));
-                n++;
+        for (String[] ou : new String[][] {{"RebornCombat", "loadSettings", "2"}, {"Hakke", "couts", "1"}, {"Uchiha", "borne", "1"}}) {
+            ClassNode c = jar.classe(Noms.P + ou[0]);
+            MethodNode m = Code.methode(c, ou[1]);
+            List<AbstractInsnNode> bornes = Code.chercher(m, x -> x instanceof IntInsnNode i && i.operand == 100
+                    && Code.precedente(x) != null && Code.precedente(x).getOpcode() == ICONST_0);
+            if (bornes.size() != Integer.parseInt(ou[2])) {
+                j.erreur("borne des coûts : " + ou[0] + "." + ou[1] + ", " + bornes.size() + " trouvée(s) au lieu de " + ou[2] + " (déjà levée ?)");
+                continue;
             }
+            for (AbstractInsnNode i : bornes) m.instructions.set(i, new LdcInsnNode(1_000_000));
+            n += bornes.size();
+            jar.ranger(c);
         }
-        if (n > 0) j.fait("coûts en points de chakra Reborn (" + n + " bornes levées)");
-        else j.alerte("borne des coûts : point d'accroche absent (déjà levée ?)");
+        if (n == 4) j.fait("coûts en points de chakra Reborn (" + n + " bornes levées)");
     }
 
     /** /heal contourne le KO et prend le nom d'une commande Reborn ; keep-inventory change les règles de mort. */

@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 /**
  * Les huit techniques d'un personnage (docs/gameplay/EMPLACEMENTS_TECHNIQUES.md). Le serveur décide de tout : ce que le
@@ -140,12 +141,14 @@ public final class EmplacementsService {
     }
 
     /**
-     * Une nature s'apprend (parchemin, séances, staff) ; un style se débloque dans l'arbre du combat, et ce qui coûte 0 point
-     * est connu d'office. L'arbre ne se lit que pour un joueur en ligne sur ce personnage : {@code p} null = supposé débloqué.
+     * Une nature s'apprend (parchemin, séances, staff) ; le reste, c'est le combat qui le dit : payé dans son arbre, ouvert à
+     * ce clan. Même à 0 point : un style réservé a aussi des techniques gratuites. Il ne répond que pour un joueur en ligne
+     * sur ce personnage : {@code p} null = supposée ouverte.
      */
-    boolean connue(Player p, ShinobiCharacter c, TechniqueCombat t) {
-        if (t.nature() != null) return c.knowsAbility(t.id());
-        return t.points() <= 0 || p == null || catalogue != null && catalogue.debloquee(p, t.id());
+    boolean connue(Player p, ShinobiCharacter c, TechniqueCombat t) { return connue(catalogue, p, c.knowsAbility(t.id()), t); }
+
+    static boolean connue(CatalogueCombat catalogue, Player p, boolean apprise, TechniqueCombat t) {
+        return (t.nature() == null || apprise) && (p == null || catalogue != null && catalogue.debloquee(p, t.id()));
     }
 
     Etat etat(ShinobiCharacter c) {
@@ -156,11 +159,16 @@ public final class EmplacementsService {
     }
 
     /** {@link EmplacementsRegles#perdue} ; sans moteur de combat on ne sait rien : aucune case n'est déclarée perdue. */
-    boolean perdue(ShinobiCharacter c, Case k, Map<String, TechniqueCombat> techniques) {
+    boolean perdue(Player p, ShinobiCharacter c, Case k, Map<String, TechniqueCombat> techniques) {
         if (k.vide() || catalogue == null) return false;
         TechniqueCombat t = techniques.get(k.id());
         return EmplacementsRegles.perdue(reglages.places().libre(), k, t == null ? null : rang(t),
-                t != null && t.nature() != null, c.knowsAbility(k.id()));
+                t != null && horsArbre(catalogue, p, t), t != null && connue(p, c, t));
+    }
+
+    /** L'arbre n'y peut rien : une nature, une technique gratuite, ou celle d'un clan que ce personnage n'a plus. */
+    static boolean horsArbre(CatalogueCombat catalogue, Player p, TechniqueCombat t) {
+        return t.nature() != null || t.points() <= 0 || p != null && !catalogue.permise(p, t.id());
     }
 
     long attente(ShinobiCharacter c) {
@@ -192,7 +200,8 @@ public final class EmplacementsService {
         if (c == null) return "Choisis d'abord un personnage.";
         TechniqueCombat t = techniques().get(id);
         boolean connue = t != null && connue(p, c, t);
-        if (t != null && !connue && t.nature() == null) return "Débloque d'abord cette technique dans l'arbre (F9).";
+        if (t != null && !connue && t.nature() == null) return !horsArbre(catalogue, p, t)
+                ? "Débloque d'abord cette technique dans l'arbre (F9)." : "Cette technique n'est pas ouverte à ton personnage.";
         return EmplacementsRegles.refusLancer(etat(c), id, t == null ? null : rang(t), connue);
     }
 
@@ -225,7 +234,11 @@ public final class EmplacementsService {
                 EmplacementsRegles.sansSignes(t.description()), null, List.of(), null);
     }
 
-    static String nom(TechniqueCombat t) { return t.nom() == null || t.nom().isBlank() ? nom(t.id()) : t.nom(); }
+    /** Sans le « [B] » que le combat écrit devant certains noms : le rang s'affiche à côté, et le staff peut le changer. */
+    static String nom(TechniqueCombat t) {
+        String s = t.nom() == null ? "" : t.nom().replaceFirst("^\\s*\\[[DCBAS]]\\s*", "");
+        return s.isBlank() ? nom(t.id()) : s;
+    }
 
     /** Nom de repli d'une technique que le combat ne connaît plus : {@code katon_boule} → « Katon boule ». */
     static String nom(String id) {
@@ -252,7 +265,7 @@ public final class EmplacementsService {
         TechniqueCombat t = l.get(id);
         if (t == null) return Resultat.refus("Cette technique n'est pas disponible.");
         Etat avant = etat(c);
-        Resultat r = EmplacementsRegles.poser(avant, n, id, rang(t), connue(p, c, t), k -> perdue(c, k, l), jeton,
+        Resultat r = EmplacementsRegles.poser(avant, n, id, rang(t), connue(p, c, t), k -> perdue(p, c, k, l), jeton,
                 System.currentTimeMillis(), reglages.delaiMs());
         if (r.ok()) {
             ranger(c, r.etat(), r.paye());
@@ -275,6 +288,27 @@ public final class EmplacementsService {
     private void ranger(ShinobiCharacter c, Etat e, boolean jetons) {
         c.setTechniques(EmplacementsRegles.lignes(e.cases()), e.changeeLe(), jetons ? e.jetons() : c.jetonsTechnique());
         plugin.characters().save(c);
+    }
+
+    /**
+     * Vide les emplacements d'une technique retirée pour de bon ({@link EmplacementsRegles#RETIREES}), une fois par
+     * personnage : après, elle n'y est plus. Rien ne dit quelle case un jeton a payée : un seul est rendu, à celui qui a déjà
+     * payé un changement.
+     */
+    void nettoyer(Player p, Map<String, TechniqueCombat> techniques) {
+        ShinobiCharacter c = techniques.isEmpty() || !impose(p) ? null : perso(p);
+        if (c == null) return;
+        List<String> avant = c.techniquesPosees(), apres = EmplacementsRegles.sansRetirees(avant, techniques.keySet());
+        if (apres.equals(avant)) return;
+        boolean paye = c.techniqueChangeeLe() > 0;
+        c.setTechniques(apres, c.techniqueChangeeLe(), paye ? EmplacementsRegles.jetons(etat(c).jetons(), 1) : c.jetonsTechnique());
+        plugin.characters().save(c);
+        Journal.entree(Categorie.JOUEUR, "TECHNIQUE_RETIREE").acteur(p).ciblePersonnage(c.ownerId(), c.id())
+                .detail(avant + " → " + apres + (paye ? " · 1 jeton rendu" : "")).ecrire();
+        long n = IntStream.range(0, avant.size()).filter(i -> !avant.get(i).equals(apres.get(i))).count();
+        p.sendMessage(EmplacementsCommand.TITRE + (n == 1 ? "Une technique que tu avais posée n'existe plus : sa touche est libre"
+                : n + " techniques que tu avais posées n'existent plus : leurs touches sont libres")
+                + (paye ? ", et un jeton t'est rendu." : "."));
     }
 
     /* ================================================================ staff (EmplacementsCommand) */

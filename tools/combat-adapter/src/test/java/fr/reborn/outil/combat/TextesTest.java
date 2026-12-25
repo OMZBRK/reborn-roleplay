@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextesTest {
 
@@ -32,6 +33,66 @@ class TextesTest {
         }
         assertEquals("débloquée", TextesFr.corriger("debloquee"));
         assertEquals("/combat style <chaines|poings>", TextesFr.corriger("/murasama style <chaines|poings>"));
+    }
+
+    /** Livraison 1.74 : le verbe « a » reste un verbe, la commande est la nôtre, le coup lourd n'a pas de lettre en dur. */
+    @Test
+    void lesTextesDeLa174() {
+        assertEquals("Royaume Cauchemardesque : la cible t'a échappé",
+                TextesFr.corriger("Royaume Cauchemardesque : la cible a échappé à ton regard"));
+        assertEquals("§c/combat tomoe <1|2|3> [joueur]", TextesFr.corriger("§c/reborn tomoe <1|2|3> [joueur]"));
+        assertEquals("Coup lourd en course : \u0001 s", TextesFr.corriger("R en course : \u0001 s"));
+        assertEquals("Coup lourd \u0001 : \u0001 s", TextesFr.corriger("R \u0001 : \u0001 s"));
+        assertEquals("ÉCLAIR NOIR", TextesFr.corriger("BLACK FLASH"));
+        assertEquals("Les 64 Poings", TextesFr.corriger("[A] Les 64 Poings"));
+        assertEquals("Jūken", TextesFr.corriger("Jûken"));
+        assertEquals("Jūken", TextesFr.corriger("Juken"));
+        assertEquals("juken", TextesFr.corriger("juken"));
+        assertEquals("RebornCombat-juken", TextesFr.corriger("RebornCombat-juken"));
+        assertEquals("Katana", TextesFr.corriger("HF-Murasama"));
+        assertEquals("Éclats", TextesFr.corriger("Murasama"), "un style de viseur");
+        assertEquals("Katon : Boule de feu", TextesFr.corriger("Katon : Boule de feu supreme"));
+        assertEquals("Uchiha : Boule de Feu Suprême", TextesFr.corriger("Uchiha : Boule de Feu Suprême"));
+    }
+
+    /** Ce que lit le staff dans /combat : le rapport, l'aide, et l'aide des délais. */
+    @Test
+    void lesTextesDuStaff() {
+        assertEquals("Le mod de ce joueur n'envoie pas de rapport (désactivé par défaut).\n",
+                TextesFr.corriger("Aucune reponse du mod (version trop ancienne, attendue 2.90.0, ou joueur deconnecte).\n"));
+        assertEquals("§7/combat cooldown <esquive|double-saut|jutsu-interrompu|garde> <secondes>",
+                TextesFr.corriger("§7/murasama cooldown <double-saut|jutsu-interrompu|garde> <secondes>"));
+        assertEquals("§7/combat <style <nom> [joueur]|couleur <nom> [joueur]|tomoe [joueur]|cauchemar [joueur]|points <joueur> [n]>",
+                TextesFr.corriger("§7/murasama <give|griffes|taijutsu|jambes|tanto|chaines|shikotsumyaku|juken [joueur]|points <joueur> [n]>"));
+        assertEquals(" (DÉSACTIVÉ)", TextesFr.corriger(" (DESACTIVE)"));
+        assertEquals("coup local corrigé \u0001", TextesFr.corriger("coup local corrige \u0001"));
+        assertEquals("{\"pack\":{\"description\":\"Reborn Combat (modèles)\",\"min_format\":88}}",
+                TextesFr.corriger("{\"pack\":{\"description\":\"HF-Murasama (genere depuis EpicFight Nightfall)\",\"min_format\":88}}"));
+    }
+
+    /** Un joueur dont le jeu est en anglais lit les mêmes touches que les autres. */
+    @Test
+    void lesTouchesSontEnFrancaisPourTous() {
+        Jar jar = new Jar();
+        jar.texte("fabric.mod.json", "{\"version\":\"2.90.0\",\"depends\":{}}");
+        jar.texte("assets/reborn-combat/lang/fr_fr.json", "{\"key.category.reborn-combat.main\":\"x\",\"key.reborn-combat.neuve\":\"Une touche neuve\"}");
+        jar.texte("assets/reborn-combat/lang/en_us.json", "{\"key.reborn-combat.neuve\":\"A new key\"}");
+        new DescripteursClient().appliquer(jar, new Journal());
+        String fr = jar.texte("assets/reborn-combat/lang/fr_fr.json");
+        assertEquals(fr, jar.texte("assets/reborn-combat/lang/en_us.json"));
+        assertTrue(fr.contains("Coup lourd (maintenir : charge)") && fr.contains("Une touche neuve"), fr);
+    }
+
+    @Test
+    void lesSousTitresSontCorriges() {
+        int[] n = {0};
+        String r = TextesFr.sousTitres("""
+                {"a":{"sounds":["reborn-combat:x"],"subtitle":"Une vague deferle"},"b":{"sounds":[]},"black_flash":{"sounds":[],"subtitle":"Black Flash"}}
+                """, n);
+        assertTrue(r.contains("\"Une vague déferle\""), r);
+        assertTrue(r.contains("\"Éclair noir\""), r);
+        assertTrue(r.contains("reborn-combat:x"), r);
+        assertEquals(2, n[0]);
     }
 
     @Test

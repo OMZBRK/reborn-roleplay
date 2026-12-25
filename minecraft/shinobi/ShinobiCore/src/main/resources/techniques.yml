@@ -17,8 +17,8 @@ changement:
   jetons-depart: 1      # pour un personnage qui n'en a encore ni reçu ni dépensé
 
 # Rangs réglés à la main (D, C, B, A, S) : affichés au joueur et suivis par les parchemins ; dans des emplacements libres,
-# ils n'empêchent rien. Une technique absente prend le rang de sa place dans l'arbre du combat :
-# par sa ligne pour une nature (D, C, B), par ses points pour un style (0 = D, 1 = C, 2 = B, 3 = A, 4 et plus = S).
+# ils n'empêchent rien. Une technique absente prend le rang de sa place dans l'arbre du combat : par sa ligne pour une
+# nature (D, C, B), par ses points pour un style ou un clan (0 = D, 1 = C, 2 = B, 3 = A, 4 et plus = S).
 rangs:
   katon_eruption: B
   katon_meteores: A
@@ -35,3 +35,15 @@ rangs:
   doton_etau: B
   doton_seisme: A
   doton_meteore: S
+  # Kenjutsu : 0 point dans l'arbre, les trois seraient de rang D
+  ken_lune: D
+  ken_ombre: C
+  ken_ruee: B
+  # Techniques de clan : les rangs de leur auteur, gardés même si leur prix dans l'arbre change
+  clan_uchiha_sharingan: C
+  clan_uchiha_copie: B
+  clan_uchiha_boule: A
+  clan_uchiha_royaume: S
+  juken_kaiten: B
+  juken_64: A
+  juken_lions: S

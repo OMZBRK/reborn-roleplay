@@ -1,0 +1,345 @@
+// Un moteur de combat réduit à ce que l'outil accroche : mêmes noms, mêmes signatures, corps écrits pour les tests.
+// Aucune ligne ne vient du jar du développeur. « ---- » ouvre un fichier, compilé en mémoire par MoteurFactice.
+---- org/bukkit/Bukkit.java
+package org.bukkit;
+public class Bukkit { public static Object getScheduler() { return null; } }
+---- org/bukkit/SoundCategory.java
+package org.bukkit;
+public enum SoundCategory { PLAYERS }
+---- org/bukkit/World.java
+package org.bukkit;
+public interface World { void playSound(Location l, String son, SoundCategory c, float volume, float hauteur); }
+---- org/bukkit/Location.java
+package org.bukkit;
+import org.bukkit.entity.LivingEntity;
+import java.util.Collection;
+import java.util.List;
+public class Location {
+    public Collection<LivingEntity> proches = List.of();
+    public Collection<LivingEntity> getNearbyLivingEntities(double r) { return proches; }
+}
+---- org/bukkit/util/Vector.java
+package org.bukkit.util;
+public class Vector { }
+---- org/bukkit/persistence/PersistentDataContainer.java
+package org.bukkit.persistence;
+public interface PersistentDataContainer { default int lire(int defaut) { return defaut; } }
+---- org/bukkit/persistence/PersistentDataHolder.java
+package org.bukkit.persistence;
+public interface PersistentDataHolder { default PersistentDataContainer getPersistentDataContainer() { return new PersistentDataContainer() { }; } }
+---- org/bukkit/entity/Entity.java
+package org.bukkit.entity;
+import org.bukkit.Location;
+import org.bukkit.util.Vector;
+public interface Entity extends org.bukkit.persistence.PersistentDataHolder {
+    default java.util.UUID getUniqueId() { return new java.util.UUID(0, System.identityHashCode(this)); }
+    default Location getLocation() { return new Location(); }
+    default boolean teleport(Location l) { return true; }
+    default boolean teleport(Location l, String cause) { return true; }
+    default void setVelocity(Vector v) { }
+}
+---- org/bukkit/entity/LivingEntity.java
+package org.bukkit.entity;
+public interface LivingEntity extends Entity { default boolean isDead() { return false; } }
+---- org/bukkit/entity/Player.java
+package org.bukkit.entity;
+public interface Player extends LivingEntity { }
+---- org/bukkit/event/entity/EntityDamageEvent.java
+package org.bukkit.event.entity;
+import org.bukkit.entity.Entity;
+public class EntityDamageEvent {
+    public enum DamageCause { FALL, ENTITY_ATTACK }
+    public Entity entite;
+    public DamageCause cause;
+    public boolean annule;
+    public Entity getEntity() { return entite; }
+    public DamageCause getCause() { return cause; }
+    public void setCancelled(boolean a) { annule = a; }
+}
+---- org/bukkit/command/CommandSender.java
+package org.bukkit.command;
+public interface CommandSender { }
+---- fr/reborn/combat/Move.java
+package fr.reborn.combat;
+public final class Move {
+    public final String id;
+    Move(String id) { this.id = id; }
+    static Move get(String id) { return new Move(id); }
+}
+---- fr/reborn/combat/PState.java
+package fr.reborn.combat;
+final class PState {
+    Move move;
+    float energie = 20000f;
+}
+---- fr/reborn/combat/Techniques.java
+package fr.reborn.combat;
+final class Techniques {
+    static Object get(String id) { return id; }
+    static byte[] couts() { return new byte[0]; }
+}
+---- fr/reborn/combat/Weapon.java
+package fr.reborn.combat;
+final class Weapon {
+    static final int NB = 10;
+    static void createTanto() { }
+}
+---- fr/reborn/combat/Os.java
+package fr.reborn.combat;
+import org.bukkit.Location;
+import org.bukkit.entity.LivingEntity;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+final class Os {
+    private static final Map<UUID, Location> GEANTS = new HashMap<>();
+    static List<LivingEntity> cibles(Combat c, LivingEntity p, Location l) { return List.copyOf(l.getNearbyLivingEntities(8)); }
+    static void frappe(Combat c, LivingEntity p, LivingEntity t) { c.damage(p, t, 3f); }
+}
+---- fr/reborn/combat/Reglages.java
+package fr.reborn.combat;
+final class Reglages { static boolean commande(RebornCombat pl, org.bukkit.command.CommandSender q, String[] a) { return false; } }
+---- fr/reborn/combat/Debug.java
+package fr.reborn.combat;
+import java.util.List;
+final class Debug { static List<String> completion(List<String> l, String[] a) { return l; } }
+---- fr/reborn/combat/Juken.java
+package fr.reborn.combat;
+import java.util.List;
+final class Juken { static List<String> completion(List<String> l, String[] a) { return l; } }
+---- fr/reborn/combat/Tomoe.java
+package fr.reborn.combat;
+import org.bukkit.Location;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import java.util.List;
+final class Tomoe {
+    private static final java.util.Set<Object> CACHES = new java.util.HashSet<>();
+    static int reglage(Player p) { return Math.max(1, Math.min(3, p.getPersistentDataContainer().lire(1))); }
+    static void eclate(Combat c, LivingEntity p, Location l, float base) {
+        for (LivingEntity e : l.getNearbyLivingEntities(3)) if (Combat.visable(p, e) && c.damage(p, e, base)) e.setVelocity(null);
+    }
+    private static void montre(LivingEntity e) { CACHES.remove(e); }
+    static boolean commande(RebornCombat pl, org.bukkit.command.CommandSender q, String[] a) { return false; }
+    static List<String> completion(List<String> l, String[] a) { return l; }
+}
+---- fr/reborn/combat/Hakke.java
+package fr.reborn.combat;
+import org.bukkit.Location;
+import org.bukkit.entity.LivingEntity;
+final class Hakke {
+    static void couts(RebornCombat pl) {
+        for (Object[] c : new Object[][] {{"juken_kaiten", 30}, {"juken_64", 45}}) {
+            pl.energieCout.put((String) c[0], Math.max(0, Math.min(100, pl.getInt("energie.cout." + c[0], (Integer) c[1]))));
+        }
+    }
+    static void fixe(LivingEntity e, Location ancre) {
+        e.setVelocity(null);
+        if (ancre != null) e.teleport(ancre);
+    }
+    static LivingEntity premier(LivingEntity p, Location l) {
+        for (LivingEntity e : l.getNearbyLivingEntities(3)) if (Combat.visable(p, e)) return e;
+        return null;
+    }
+}
+---- fr/reborn/combat/Uchiha.java
+package fr.reborn.combat;
+import org.bukkit.Location;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+final class Uchiha {
+    static final java.util.List<String> DITS = new java.util.ArrayList<>();
+    static boolean tenu, ouvert;
+    record Copie(String id, String nom) { }
+    private static int borne(int v) { return Math.max(0, Math.min(100, v)); }
+    static void couts(RebornCombat pl) { pl.energieCout.put("clan_uchiha_copie", borne(pl.getInt("energie.cout.clan_uchiha_copie", 15))); }
+    static void eclate(Combat c, LivingEntity p, Location l, float base) {
+        for (LivingEntity e : l.getNearbyLivingEntities(12)) if (Combat.visable(p, e)) c.damage(p, e, base);
+    }
+    static void flamme(Combat c, LivingEntity p, Location l, float base) {
+        for (LivingEntity e : l.getNearbyLivingEntities(28)) if (Combat.visable(p, e) && !c.damage(p, e, base)) return;
+    }
+    private static LivingEntity vise(Player p) {
+        for (LivingEntity e : p.getLocation().getNearbyLivingEntities(20)) if (e != p) return e;
+        return null;
+    }
+    static final java.util.Map<LivingEntity, String> VUS = new java.util.HashMap<>();
+    static void tick(Combat c, LivingEntity e, PState s) {
+        if (s.move != null) {
+            String id = copiable(s.move);
+            if (id != null) VUS.put(e, id);
+        }
+    }
+    private static String copiable(Move m) {
+        if (m.id.startsWith("corbeau_")) return null;
+        return m.id.equals("juken_64_rafale") ? "juken_64" : m.id;
+    }
+    private static void refuse(Player p, String texte) { DITS.add(texte); }
+    static void observe(Combat c, Player p, PState s) {
+        LivingEntity e = vise(p);
+        int cout = c.pl.energieCout.getOrDefault("clan_uchiha_copie", 0);
+        if (s.energie < cout) {
+            refuse(p, "Copie : pas assez de chakra (" + (int) s.energie + " / " + cout + ")");
+        } else {
+            s.move = Move.get("clan_uchiha_copie");
+            s.energie -= cout;
+        }
+    }
+    static void envoie(Combat c, Player p, PState s, Copie k) {
+        int cout = c.pl.energieCout.getOrDefault(k.id, 0);
+        if (s.energie < cout) {
+            refuse(p, k.nom + " : pas assez de chakra (" + (int) s.energie + " / " + cout + ")");
+        } else {
+            s.move = Move.get(k.id);
+            s.energie -= cout;
+        }
+    }
+    static void royaume(Combat c, Player p, PState s) {
+        int cout = c.pl.energieCout.getOrDefault("clan_uchiha_royaume", 0);
+        if (s.energie < cout) refuse(p, "Royaume : pas assez de chakra (" + (int) s.energie + " / " + cout + ")");
+        else s.energie -= cout;
+    }
+    static void bascule(Combat c, Player p, PState s) { ouvert = !ouvert; }
+    static void emprisonne(Combat c, LivingEntity e) {
+        tenu = true;
+        c.freeze(e, 4);
+    }
+    static void reveille(Combat c, LivingEntity e, boolean coup) {
+        if (tenu) tenu = false;
+    }
+}
+---- fr/reborn/combat/Arbre.java
+package fr.reborn.combat;
+import org.bukkit.entity.Player;
+final class Arbre {
+    boolean ouverte;
+    void action(Player p, String id) { debloquer(p, id); }
+    private void debloquer(Player p, String id) {
+        if (p.getPersistentDataContainer() != null) ouverte = true;
+    }
+    void reset(Player p) { Techniques.get("x"); }
+}
+---- fr/reborn/combat/Bete.java
+package fr.reborn.combat;
+final class Bete {
+    RebornCombat pl;
+    void tick(org.bukkit.entity.LivingEntity e, PState s) { pl.combat.tickFighter(e, s); }
+    boolean isNpc(Object e) { return !(e instanceof org.bukkit.entity.Player); }
+    boolean jutsu(PState s, String id) {
+        return !(s.energie < pl.energieCout.getOrDefault(id, 0).intValue());
+    }
+}
+---- fr/reborn/combat/RebornCombat.java
+package fr.reborn.combat;
+import org.bukkit.command.CommandSender;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+public final class RebornCombat {
+    final Map<String, Integer> energieCout = new LinkedHashMap<>(), config = new LinkedHashMap<>();
+    Combat combat;
+    int relus;
+    void reloadConfig() { relus++; }
+    int getInt(String cle, int defaut) { return config.getOrDefault(cle, defaut); }
+    public void onEnable() {
+        loadSettings();
+        combat = new Combat(this);
+    }
+    public void onDisable() { combat = null; }
+    void loadSettings() {
+        reloadConfig();
+        energieCout.clear();
+        energieCout.put("div_poing", Math.max(0, Math.min(100, getInt("energie.cout.div_poing", 25))));
+        energieCout.put("katon_boule", Math.max(0, Math.min(100, getInt("energie.cout.katon_boule", 15))));
+        Hakke.couts(this);
+        Uchiha.couts(this);
+    }
+    public boolean onCommand(CommandSender q, String[] a) { return Tomoe.commande(this, q, a) || Reglages.commande(this, q, a); }
+    public List<String> onTabComplete(String[] a) { return Tomoe.completion(Juken.completion(Debug.completion(List.of("style"), a), a), a); }
+}
+---- fr/reborn/combat/Combat.java
+package fr.reborn.combat;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.util.Vector;
+import java.util.ArrayList;
+import java.util.List;
+public final class Combat {
+    final RebornCombat pl;
+    Bete bete = new Bete();
+    boolean dealing, geste;
+    int recus, geles;
+    float jauge;
+    Combat(RebornCombat pl) { this.pl = pl; }
+    public void onInput(Player p, byte[] data) { Techniques.couts(); }
+    Player present;
+    void tick() { if (present != null) tickFighter(present, new PState()); }
+    void setStyle(Player p, int style, boolean son) { Techniques.couts(); }
+    void start(LivingEntity e, PState s, Move m, String clip, float vitesse) { s.move = m; }
+    void passe(LivingEntity p, Location l) { p.teleport(l); }
+    void son(World w, Location l) { w.playSound(l, "coup", org.bukkit.SoundCategory.PLAYERS, 1f, 1f); }
+    static boolean visable(LivingEntity p, LivingEntity e) { return e != p && !e.isDead(); }
+    boolean damage(LivingEntity p, LivingEntity t, float montant) {
+        recus++;
+        return true;
+    }
+    boolean coup(LivingEntity p, LivingEntity t, float montant) {
+        geste = true;
+        try {
+            return damage(p, t, montant);
+        } finally {
+            geste = false;
+        }
+    }
+    void doHits(LivingEntity p, List<LivingEntity> cibles, boolean jutsu) {
+        for (LivingEntity t : cibles) if (jutsu ? damage(p, t, 5f) : coup(p, t, 5f)) Os.frappe(this, p, t);
+    }
+    List<LivingEntity> targets(LivingEntity p, Location l) { return new ArrayList<>(l.getNearbyLivingEntities(5)); }
+    void onde(LivingEntity p, Location l) {
+        Runnable r = () -> {
+            for (LivingEntity e : l.getNearbyLivingEntities(5)) if (visable(p, e)) damage(p, e, 2f);
+        };
+        r.run();
+    }
+    void technique(Player p, PState s, String id) {
+        int cout = pl.energieCout.getOrDefault(id, 0);
+        String refus = s.energie < cout ? id + " : pas assez de chakra (" + (int) s.energie + " / " + cout + ")" : null;
+        if (refus != null) {
+            Uchiha.DITS.add(refus);
+        } else {
+            s.move = Move.get(id);
+            s.energie -= cout;
+        }
+    }
+    boolean techniquePnj(LivingEntity e, PState s, String id) {
+        int cout = pl.energieCout.getOrDefault(id, 0);
+        if (s.energie < cout) return false;
+        s.energie -= cout;
+        return true;
+    }
+    private void energie(LivingEntity e, PState s) { s.energie = Math.min(100f, s.energie + 1f); }
+    void tickFighter(LivingEntity e, PState s) { energie(e, s); }
+    void stun(LivingEntity e, int ticks, boolean lourd) { }
+    void unstun(LivingEntity e) { }
+    void freeze(LivingEntity e, int ticks) {
+        geles++;
+        e.setVelocity(new Vector());
+    }
+    void sendState(Player p, PState s) { jauge = s.energie; }
+    int partis;
+    void cleanup(Player p) { partis++; }
+    public void onDamage(EntityDamageEvent ev) {
+        if (ev.getCause() == DamageCause.FALL && (ev.getEntity() instanceof Player || ev.getEntity() instanceof LivingEntity e && bete != null && bete.isNpc(e))) {
+            ev.setCancelled(true);
+            return;
+        }
+        if (!dealing && ev.getCause() == DamageCause.ENTITY_ATTACK) ev.setCancelled(true);
+        else if (!dealing && ev.getEntity() instanceof Entity x) x.setVelocity(new Vector());
+    }
+}

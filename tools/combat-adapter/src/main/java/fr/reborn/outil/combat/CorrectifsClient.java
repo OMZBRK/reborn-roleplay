@@ -18,6 +18,7 @@ import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -27,13 +28,14 @@ import java.util.List;
  */
 final class CorrectifsClient implements Etape, Opcodes {
 
-    private static final String VIVANT = "net/minecraft/world/entity/LivingEntity";
+    private static final String VIVANT = "net/minecraft/world/entity/LivingEntity", MINECRAFT = "net/minecraft/client/Minecraft";
+    private static final String ASSETS = "assets/" + Noms.ESPACE + "/", FEU = "textures/vfx/feu.png";
 
     @Override
     public String nom() { return "Correctifs du mod client"; }
 
     @Override
-    public void appliquer(Jar jar, Journal j) {
+    public void appliquer(Jar jar, Journal j) throws IOException {
         ClassNode client = jar.classe(Noms.C + "MurasamaClient");
         if (client == null) {
             j.erreur("classe d'entrée du client introuvable");
@@ -42,9 +44,12 @@ final class CorrectifsClient implements Etape, Opcodes {
         vueHorsCombat(client, j);
         rechargeTousStyles(client, j);
         touches(client, j);
+        feu(client, jar, j);
         jar.ranger(client);
         toucheCitee(jar, j);
         posesLibres(jar, j);
+        byakugan(jar, j);
+        signes(jar, j);
         rapport(jar, j);
         telechargement(jar, j);
         atlas(jar, j);
@@ -132,8 +137,9 @@ final class CorrectifsClient implements Etape, Opcodes {
     }
 
     /**
-     * Hors combat, la pose « libre » écrasait emotes, démarches et postures de tous les joueurs affichés. Une seule reste :
-     * la recharge du chakra, qui se fait aussi sans style. Elle part de la garde des poings, les poses libres étant tierces.
+     * Hors combat, la pose « libre » écrasait emotes, démarches et postures de tous les joueurs affichés. Deux restent : la
+     * recharge du chakra, qui se fait aussi sans style, et la réaction au coup reçu, sur quelqu'un debout (ni à terre, ni dans
+     * l'eau, ni en selle : la condition du développeur). Elles partent de la garde des poings, les poses libres étant tierces.
      */
     private void posesLibres(Jar jar, Journal j) {
         String anim = Noms.C + "Anim", etat = anim + "$State";
@@ -147,32 +153,127 @@ final class CorrectifsClient implements Etape, Opcodes {
         boolean etats = c.fields.stream().anyMatch(f -> f.name.equals("STATES") && f.desc.equals("Ljava/util/Map;"));
         if (action == null || !etats || nom == null || !nom.desc.endsWith(")Ljava/lang/String;")) {
             Code.corps(m, new InsnNode(ICONST_0), new InsnNode(IRETURN));
-            j.alerte("animation de recharge sans style : point d'accroche absent, elle ne se verra qu'avec un style");
+            j.alerte("recharge et réaction au coup sans style : point d'accroche absent, elles ne se verront qu'avec un style");
         } else {
-            Code.corps(m, new FieldInsnNode(GETSTATIC, anim, "STATES", "Ljava/util/Map;"), Code.objet(0),
+            m.name = "reborn$debout";
+            MethodNode ok = new MethodNode(m.access, "libreOk", m.desc, null, null);
+            ok.instructions.add(Code.suite(new FieldInsnNode(GETSTATIC, anim, "STATES", "Ljava/util/Map;"), Code.objet(0),
                     new MethodInsnNode(INVOKEVIRTUAL, VIVANT, "getId", "()I", false),
                     Code.statique("java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;"),
                     new MethodInsnNode(INVOKEINTERFACE, "java/util/Map", "get", "(Ljava/lang/Object;)Ljava/lang/Object;", true),
-                    new TypeInsnNode(CHECKCAST, etat), Code.statique(anim, "reborn$recharge", "(L" + etat + ";)Z"), new InsnNode(IRETURN));
+                    new TypeInsnNode(CHECKCAST, etat), Code.objet(0),
+                    Code.statique(anim, "reborn$permise", "(L" + etat + ";L" + VIVANT + ";)Z"), new InsnNode(IRETURN)));
             Code.corps(nom, new LdcInsnNode("poing/repos"), new InsnNode(ARETURN));
-            c.methods.add(recharge(etat, action));
+            c.methods.add(ok);
+            c.methods.add(permise(anim, etat, action));
         }
         jar.ranger(c);
-        j.fait("aucune pose du mod sur un joueur hors combat, sauf la recharge du chakra");
+        j.fait("aucune pose du mod sur un joueur hors combat, sauf la recharge du chakra et la réaction au coup reçu");
     }
 
-    /** {@code etat != null && etat.action != null && etat.action.name.startsWith("poing/chakra_")}. */
-    private static MethodNode recharge(String etat, FieldNode action) {
-        MethodNode m = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, "reborn$recharge", "(L" + etat + ";)Z", null, null);
-        LabelNode non = new LabelNode();
-        String clip = org.objectweb.asm.Type.getType(action.desc).getInternalName();
+    /**
+     * {@code etat != null && etat.action != null && (nom.startsWith("poing/chakra_") || nom.startsWith("poing/touche_") &&
+     * reborn$debout(joueur))}, où {@code nom} est celui de l'action en cours.
+     */
+    private static MethodNode permise(String anim, String etat, FieldNode action) {
+        MethodNode m = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, "reborn$permise", "(L" + etat + ";L" + VIVANT + ";)Z", null, null);
+        LabelNode non = new LabelNode(), touche = new LabelNode();
         m.instructions.add(Code.suite(Code.objet(0), new JumpInsnNode(IFNULL, non),
-                Code.objet(0), new FieldInsnNode(GETFIELD, etat, action.name, action.desc), new JumpInsnNode(IFNULL, non),
-                Code.objet(0), new FieldInsnNode(GETFIELD, etat, action.name, action.desc),
-                new FieldInsnNode(GETFIELD, clip, "name", "Ljava/lang/String;"), new LdcInsnNode("poing/chakra_"),
-                new MethodInsnNode(INVOKEVIRTUAL, "java/lang/String", "startsWith", "(Ljava/lang/String;)Z", false), new InsnNode(IRETURN),
+                Code.objet(0), new FieldInsnNode(GETFIELD, etat, action.name, action.desc), new JumpInsnNode(IFNULL, non)));
+        m.instructions.add(commence(etat, action, "poing/chakra_"));
+        m.instructions.add(Code.suite(new JumpInsnNode(IFEQ, touche), new InsnNode(ICONST_1), new InsnNode(IRETURN),
+                touche, new FrameNode(F_SAME, 0, null, 0, null)));
+        m.instructions.add(commence(etat, action, "poing/touche_"));
+        m.instructions.add(Code.suite(new JumpInsnNode(IFEQ, non), Code.objet(1),
+                Code.statique(anim, "reborn$debout", "(L" + VIVANT + ";)Z"), new InsnNode(IRETURN),
                 non, new FrameNode(F_SAME, 0, null, 0, null), new InsnNode(ICONST_0), new InsnNode(IRETURN)));
         return m;
+    }
+
+    private static InsnList commence(String etat, FieldNode action, String debut) {
+        return Code.suite(Code.objet(0), new FieldInsnNode(GETFIELD, etat, action.name, action.desc),
+                new FieldInsnNode(GETFIELD, org.objectweb.asm.Type.getType(action.desc).getInternalName(), "name", "Ljava/lang/String;"),
+                new LdcInsnNode(debut), new MethodInsnNode(INVOKEVIRTUAL, "java/lang/String", "startsWith", "(Ljava/lang/String;)Z", false));
+    }
+
+    /**
+     * Un seul Byakugan, celui de Reborn (touche O) : ni éclat plein écran, ni yeux posés sur le visage quand on prend le Juken.
+     * {@code Byakugan.ecran} reste : elle dessine aussi la vue du Sharingan et celle du Royaume. Le son est coupé avec
+     * {@code sounds.json} ({@link DescripteursClient}).
+     */
+    private void byakugan(Jar jar, Journal j) {
+        ClassNode c = jar.classe(Noms.C + "Byakugan"), o = jar.classe(Noms.C + "OeilJuken");
+        if (c == null && o == null) return;   // livraison d'avant le Juken
+        MethodNode ecran = Code.methode(c, "ecran"), peau = Code.methode(o, "peau");
+        List<AbstractInsnNode> eveils = Code.chercher(ecran, x -> Code.appel(x, Noms.C + "Byakugan", "eveil"));
+        if (eveils.size() != 1 || !((MethodInsnNode) eveils.getFirst()).desc.equals("()V") || peau == null || !peau.desc.endsWith(")V")) {
+            j.alerte("second Byakugan du Juken : point d'accroche absent (déjà retiré ?)");
+            return;
+        }
+        ecran.instructions.remove(eveils.getFirst());
+        Code.corps(peau, new InsnNode(RETURN));
+        jar.ranger(c);
+        jar.ranger(o);
+        // Plus rien ne les dessine : les images partent avec.
+        jar.entrees.keySet().removeIf(n -> n.startsWith(ASSETS + "textures/gui/byakugan/") || n.startsWith(ASSETS + "textures/entity/oeil_juken/"));
+        j.fait("Juken : ni éclat plein écran, ni yeux du développeur, le Byakugan est celui de Reborn");
+    }
+
+    /**
+     * L'image du feu simulé (2048 x 6144) se décodait en pleine action au premier effet : l'image se figeait plusieurs
+     * secondes. Elle est réduite de moitié, ses coordonnées étant relatives, et chargée au premier tick, pendant le démarrage ;
+     * Minecraft la recharge ensuite avec les autres, en arrière-plan.
+     */
+    private void feu(ClassNode client, Jar jar, Journal j) throws IOException {
+        byte[] image = jar.entrees.get(ASSETS + FEU);
+        if (image == null) return;   // livraison d'avant le feu simulé
+        if (Dessins.largeur(image) >= 2048) {
+            byte[] r = Dessins.moitie(image);
+            jar.entrees.put(ASSETS + FEU, r);
+            j.fait("feu.png réduite de moitié : " + image.length / 1024 + " Ko, puis " + r.length / 1024 + " Ko");
+        } else j.fait("feu.png : déjà allégée par le développeur");
+        MethodNode tick = Code.methode(client, "tick");
+        if (tick == null || !tick.desc.equals("(L" + MINECRAFT + ";)V") || (tick.access & ACC_STATIC) == 0) {
+            j.alerte("feu.png : point d'accroche absent, elle se charge au premier effet (image figée un instant)");
+            return;
+        }
+        client.fields.add(new FieldNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, "reborn$feu", "Z", null, null));
+        MethodNode m = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, "reborn$prechauffer", tick.desc, null, null);
+        LabelNode fait = new LabelNode();
+        m.instructions.add(Code.suite(new FieldInsnNode(GETSTATIC, client.name, "reborn$feu", "Z"), new JumpInsnNode(IFNE, fait),
+                new InsnNode(ICONST_1), new FieldInsnNode(PUTSTATIC, client.name, "reborn$feu", "Z"), Code.objet(0),
+                new MethodInsnNode(INVOKEVIRTUAL, MINECRAFT, "getTextureManager", "()Lnet/minecraft/client/renderer/texture/TextureManager;", false),
+                new LdcInsnNode(Noms.ESPACE), new LdcInsnNode(FEU), Code.statique("net/minecraft/resources/Identifier", "fromNamespaceAndPath",
+                        "(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/resources/Identifier;"),
+                new MethodInsnNode(INVOKEVIRTUAL, "net/minecraft/client/renderer/texture/TextureManager", "getTexture",
+                        "(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture;", false),
+                new InsnNode(POP), fait, new FrameNode(F_SAME, 0, null, 0, null), new InsnNode(RETURN)));
+        client.methods.add(m);
+        tick.instructions.insert(Code.suite(Code.objet(0), Code.statique(client.name, m.name, m.desc)));
+        j.fait("feu.png chargée au démarrage, plus au premier effet");
+    }
+
+    /** Pas d'écriture chinoise ou japonaise au sol ni sur les icônes (règle du projet) : nos signes à la place. */
+    private void signes(Jar jar, Journal j) throws IOException {
+        String chemin = ASSETS + "shaders/core/poing.fsh", s = jar.texte(chemin);
+        if (s != null && s.contains("GLYPHES")) {
+            int debut = s.indexOf("const uint GLYPHES["), fin = s.indexOf("float trigramme(", Math.max(0, debut));
+            String r = debut < 0 || fin < 0 ? s : s.substring(0, debut) + Dessins.SIGNE + s.substring(fin);
+            if (r.contains("GLYPHES") || !s.substring(debut, fin).contains("float glyphe(int k, vec2 q)")) {
+                j.alerte("champ des 64 Poings : code changé, des caractères chinois restent au sol");
+            } else {
+                jar.texte(chemin, r);
+                j.fait("champ des 64 Poings : huit ronds de huit points à la place des caractères");
+            }
+        }
+        int n = 0;
+        for (String suffixe : List.of("", "_p")) {
+            String icone = ASSETS + "textures/gui/technique/juken_64" + suffixe + ".png";
+            if (!jar.a(icone)) continue;
+            jar.entrees.put(icone, Dessins.champDes64(Dessins.largeur(jar.entrees.get(icone))));
+            n++;
+        }
+        if (n > 0) j.fait(n + " icônes des 64 Poings redessinées sans caractères");
     }
 
     /** Le serveur pouvait demander versions, mods et journaux du joueur sans son accord. */

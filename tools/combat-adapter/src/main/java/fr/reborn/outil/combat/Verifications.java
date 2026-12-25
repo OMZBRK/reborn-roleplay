@@ -18,6 +18,9 @@ final class Verifications implements Etape {
     private static final String[] ANCIENS = {"shinoda", "test reborn", "testreborn"};
     /** « espace:chemin » écrit dans un JSON de modèle, d'objet ou de sons. */
     private static final Pattern RESSOURCE = Pattern.compile("\"" + Noms.ESPACE + ":([a-z0-9_./-]+)\"");
+    /** Modèles que le mod fabrique au premier lancement (EfnAssets) à partir de l'archive de Nightfall : absents du jar, c'est normal. */
+    private static final Pattern FABRIQUES = Pattern.compile("item/(blade|sheath|sheathed|icon|claw_\\d+|claw_icon|poings_icon)");
+    private static final String ARCHIVE = "nightfall-data.jar";
 
     private final List<Jar> monde;
 
@@ -48,7 +51,8 @@ final class Verifications implements Etape {
     private void ressources(Jar jar, Journal j) {
         String racine = "assets/" + Noms.ESPACE + "/";
         if (jar.entrees.keySet().stream().noneMatch(n -> n.startsWith(racine))) return;
-        Set<String> absentes = new TreeSet<>();
+        Set<String> absentes = new TreeSet<>(), fabriques = new TreeSet<>();
+        boolean archive = jar.entrees.keySet().stream().anyMatch(x -> x.endsWith("/" + ARCHIVE));
         int n = 0;
         String sons = jar.texte(racine + "sounds.json");
         if (sons != null) {
@@ -67,9 +71,12 @@ final class Verifications implements Etape {
             while (m.find()) {
                 n++;
                 String id = m.group(1);
-                if (!jar.a(racine + "models/" + id + ".json") && !jar.a(racine + "textures/" + id + ".png")) absentes.add(f + " → " + id);
+                if (jar.a(racine + "models/" + id + ".json") || jar.a(racine + "textures/" + id + ".png")) continue;
+                if (archive && FABRIQUES.matcher(id).matches()) fabriques.add(id);
+                else absentes.add(f + " → " + id);
             }
         }
+        if (!fabriques.isEmpty()) j.info("modèles fabriqués au premier lancement : " + String.join(", ", fabriques));
         if (absentes.isEmpty()) j.info(n + " ressources citées, toutes présentes sous " + Noms.ESPACE);
         else absentes.forEach(a -> j.erreur("ressource absente : " + a));
     }

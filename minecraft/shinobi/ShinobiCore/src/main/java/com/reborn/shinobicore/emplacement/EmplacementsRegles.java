@@ -198,16 +198,32 @@ public final class EmplacementsRegles {
 
     /**
      * Technique oubliée ou retirée du jeu : affichée éteinte, remplacée sans jeton ni délai. Passée à un autre rang aussi,
-     * mais seulement si les emplacements sont répartis : libres, ils acceptent tous les rangs. Une technique de style n'est
-     * jamais « oubliée » : le joueur peut remettre son arbre à zéro puis la débloquer de nouveau, et changerait ainsi de
-     * technique sans jeton.
+     * mais seulement si les emplacements sont répartis : libres, ils acceptent tous les rangs. Une technique payée dans
+     * l'arbre n'est jamais « oubliée » : le joueur peut le remettre à zéro puis la débloquer de nouveau, et changerait ainsi
+     * de technique sans jeton.
      *
-     * @param libre  les emplacements n'ont pas de rang
-     * @param rang   son rang d'aujourd'hui, null si le combat ne la connaît plus
-     * @param nature technique de nature : elle s'apprend, et seul le staff la fait oublier
+     * @param libre     les emplacements n'ont pas de rang
+     * @param rang      son rang d'aujourd'hui, null si le combat ne la connaît plus
+     * @param horsArbre l'arbre n'y peut rien : une nature s'apprend, une technique à 0 point ou réservée tient au clan ou au
+     *                  serveur. Le joueur ne peut pas la perdre exprès
      */
-    public static boolean perdue(boolean libre, Case c, Rang rang, boolean nature, boolean connue) {
-        return !c.vide() && (rang == null || !libre && rang != c.rang() || nature && !connue);
+    public static boolean perdue(boolean libre, Case c, Rang rang, boolean horsArbre, boolean connue) {
+        return !c.vide() && (rang == null || !libre && rang != c.rang() || horsArbre && !connue);
+    }
+
+    /** Retirées pour de bon par le combat 1.74 (son {@code Techniques.RETIREES}, et les deux qui étaient gratuites). */
+    static final Set<String> RETIREES = Set.of("poing_crit", "poing_xy", "poing_crit_dash", "poing_crit_air", "poing_xxy",
+            "poing_phenix", "poing_rafale", "poing_xxxy", "poing_tornade", "div_flux", "div_poing", "div_rafale", "div_ultime");
+
+    /**
+     * Les lignes d'un personnage, cases des {@link #RETIREES} vidées ; la touche garde son rang. Une technique que le combat
+     * donne encore ({@code duCombat}) reste : le serveur tourne avec l'ancienne version.
+     */
+    static List<String> sansRetirees(List<String> lignes, Set<String> duCombat) {
+        return lignes.stream().map(l -> {
+            Case c = Case.lire(l);
+            return c == null || c.vide() || !RETIREES.contains(c.id()) || duCombat.contains(c.id()) ? l : c.rang().name();
+        }).toList();
     }
 
     /**

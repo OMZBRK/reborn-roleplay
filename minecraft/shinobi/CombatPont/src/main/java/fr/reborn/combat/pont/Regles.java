@@ -1,9 +1,11 @@
 package fr.reborn.combat.pont;
 
 import com.reborn.shinobicore.api.CombatService.Action;
+import com.reborn.shinobicore.api.CombatService.Issue;
 
 import java.text.Normalizer;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -25,6 +27,19 @@ public final class Regles {
     public static final int STYLES_FERMES = 60;
 
     private static final Set<String> NATURES = Set.of("katon", "suiton", "futon", "doton", "raiton");
+    /** Les feux du clan Uchiha et de ses corbeaux : du Katon par les dégâts, sans parchemin ni affinité. */
+    private static final Set<String> FEUX = Set.of("clan_uchiha_boule", "clan_uchiha_flamme", "clan_uchiha_fin", "corbeau_feu");
+    /** Début du nom des coups et des techniques qu'on ne tient que de sa lignée. */
+    private static final List<String> LIGNEES = List.of("clan_", "juken_", "os_", "corbeau_");
+    /** Une fois lancés, ruée comprise, ils frappent seuls : leur auteur ne choisit plus d'achever quelqu'un. */
+    private static final Set<String> CONTINUS = Set.of("juken_64", "juken_64_rafale", "juken_kaiten");
+    /**
+     * Techniques de style payées en chakra, par début de nom : ruée et rafale des 64 Poings. Sans les Lions Jumeaux, qui
+     * durent 20 s et valent déjà plusieurs enchaînements.
+     */
+    private static final List<String> PAYANTES = List.of("ken_lune", "ken_ombre", "ken_ruee", "juken_kaiten", "juken_64");
+    /** Réserve d'un personnage neuf, celle que valent les 100 points de jauge du PNJ d'entraînement. */
+    private static final double RESERVE_PNJ = 16000;
     private static final Pattern ID = Pattern.compile("[a-z0-9_]{1,48}");
 
     private Regles() { }
@@ -40,11 +55,39 @@ public final class Regles {
         return NATURES.contains(tete) ? tete : null;
     }
 
-    /** Techniques payées en chakra : les cinq natures et l'énergie divergente des poings. */
-    public static boolean technique(String id) { return nature(id) != null || id != null && id.startsWith("div_"); }
+    /** La nature des dégâts d'une technique. {@link #nature}, elle, dit ce qui s'apprend et demande une affinité. */
+    public static String natureDuCoup(String id) { return id != null && FEUX.contains(id) ? "katon" : nature(id); }
 
-    /** Tout style est une arme (os compris : ils servent de lames), sauf les poings (3) et les jambes (4). */
-    public static boolean arme(int style) { return style > 0 && style != 3 && style != 4; }
+    /**
+     * Ce qui frappe en technique (stat Chakra) : les natures, les feux Uchiha et l'énergie divergente des poings. Le Juken et
+     * le Kenjutsu coûtent du chakra mais restent des coups.
+     */
+    public static boolean technique(String id) { return natureDuCoup(id) != null || id != null && id.startsWith("div_"); }
+
+    /** « clan_uchiha_boule » : une technique de clan, qui se lance dans tous les styles. */
+    public static boolean clan(String id) { return id != null && id.startsWith("clan_"); }
+
+    /** Le moteur la range dans un style, mais elle part de tous. */
+    public static boolean sansStyle(String id) { return nature(id) != null || clan(id); }
+
+    /** Coup ou technique d'une lignée : la Copie de Jutsu ne la prend pas. */
+    public static boolean lignee(String id) { return debut(LIGNEES, id) != null; }
+
+    /** Un coup que son auteur a payé en chakra : il garde la stat de son style, sa force suit {@code degats-techniques-style}. */
+    public static boolean payante(String id) { return debut(PAYANTES, id) != null; }
+
+    public static boolean continu(String id) { return id != null && CONTINUS.contains(id); }
+
+    /** Le plus long de ces débuts de nom qui va à ce nom, ou null. */
+    public static String debut(Collection<String> debuts, String nom) {
+        return nom == null ? null : debuts.stream().filter(nom::startsWith).max(Comparator.comparingInt(String::length)).orElse(null);
+    }
+
+    /** Le coup a-t-il porté ? À terre, toujours. Sinon il faut aussi l'accord du moteur : une technique gardée n'a pas porté. */
+    public static boolean porte(Issue issue, boolean accepte) { return issue == Issue.KO || issue.porte() && accepte; }
+
+    /** Tout style est une arme (os compris : ils servent de lames), sauf les poings (3), les jambes (4) et les paumes du Juken (9). */
+    public static boolean arme(int style) { return style > 0 && style != 3 && style != 4 && style != 9; }
 
     public static Action coup(int style) { return arme(style) ? Action.COUP_ARME : Action.COUP_MAINS; }
 
@@ -73,6 +116,9 @@ public final class Regles {
         return (int) Math.min(127, Math.ceil(cout * 100.0 / max - 1e-9));
     }
 
+    /** Un coût en points de chakra, ramené à la jauge du PNJ d'entraînement (0 à 100). */
+    public static int coutPnj(int points) { return (int) Math.clamp(Math.ceil(points * 100.0 / RESERVE_PNJ), 0, 100); }
+
     /**
      * Ce que le mod répond lui-même avant d'envoyer la touche, avec la jauge reçue (en demi-points) et la table des
      * coûts. Faux : il affiche déjà « Pas assez de chakra », le serveur se tait.
@@ -88,8 +134,8 @@ public final class Regles {
     }
 
     /**
-     * Les clans d'une ligne de {@code styles-reserves} : une liste, ou un nom écrit sans crochets ({@code griffes: Inuzuka}),
-     * sinon ignoré par Bukkit, ce qui ouvrait le style à tous.
+     * Les noms d'une ligne de réglage (clans, techniques) : une liste, ou un nom écrit sans crochets
+     * ({@code griffes: Inuzuka}), sinon ignoré par Bukkit, ce qui ouvrait le style à tous.
      */
     public static List<String> clans(Object valeur) {
         if (valeur == null) return List.of();
@@ -102,10 +148,10 @@ public final class Regles {
         return clans.isEmpty() || !cle(clan).isEmpty() && clans.stream().anyMatch(c -> cle(c).equals(cle(clan)));
     }
 
-    /** « Style Shikotsumyaku réservé au clan Kaguya. » */
-    public static String reserve(String style, List<String> clans) {
+    /** « Style Shikotsumyaku réservé au clan Kaguya. », « Technique réservée au clan Uchiha. » */
+    public static String reserve(String quoi, List<String> clans) {
         int n = clans.size();
         String l = n < 2 ? String.join("", clans) : String.join(", ", clans.subList(0, n - 1)) + " et " + clans.get(n - 1);
-        return "Style " + style + " réservé " + (n < 2 ? "au clan " : "aux clans ") + l + ".";
+        return quoi + (n < 2 ? " au clan " : " aux clans ") + l + ".";
     }
 }
