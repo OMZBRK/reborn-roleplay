@@ -31,6 +31,7 @@ use crate::manifest::{
     self, compute_plan_export, download_plan, purge_orphan_mods, DownloadError,
     ManifestVerifyError, PlanItem, SignedManifest,
 };
+use crate::plateforme;
 use crate::storage::secrets::SecretKey;
 
 #[derive(Debug, Serialize)]
@@ -219,7 +220,8 @@ pub(crate) async fn fetch_verified_manifest(
         .get(SecretKey::RebornAccessToken)
         .map_err(|e| LauncherError::Io {
             message: format!(
-                "Lecture de ta session dans le coffre de Windows impossible ({}) : déconnecte-toi puis reconnecte-toi.",
+                "Lecture de ta session dans {} impossible ({}) : déconnecte-toi puis reconnecte-toi.",
+                plateforme::COFFRE_SESSION,
                 cause(e)
             ),
         })?
@@ -571,8 +573,9 @@ pub async fn launcher_reinstall_all(game: State<'_, GameState>) -> Result<(), La
         if tokio::fs::try_exists(&p).await.unwrap_or(false) {
             tokio::fs::remove_dir_all(&p).await.map_err(|e| LauncherError::Io {
                 message: format!(
-                    "Suppression de {} impossible ({e}) : un fichier est peut-être ouvert par un autre programme (antivirus, explorateur). Réessaie dans un instant.",
-                    p.display()
+                    "Suppression de {} impossible ({e}) : un fichier est peut-être ouvert par un autre programme ({}). Réessaie dans un instant.",
+                    p.display(),
+                    plateforme::PROGRAMMES_QUI_BLOQUENT
                 ),
             })?;
         }

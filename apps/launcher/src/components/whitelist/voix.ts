@@ -1,12 +1,14 @@
 // Micro de la candidature (onglet Voix, §2.3 et §2.9 « Micro dans le
 // launcher ») : test du micro avec vu-mètre, enregistrement 15 à 60 s par
-// MediaRecorder (Opus, audio/webm ou audio/ogg), réécoute, forme d'onde.
+// MediaRecorder (Opus, audio/webm ou audio/ogg ; AAC, audio/mp4 sur un Mac
+// d'avant macOS 15.4), réécoute, forme d'onde.
 //
 // Les octets partent ensuite en corps brut par lib/candidature.ts ›
 // deposerVoix (jamais d'appel HTTP depuis la WebView). Le flux du micro est
 // libéré dès la fin du test ou de l'enregistrement.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { selonOs } from "../../lib/plateforme";
 
 // ──────────────────────────────────────────────────────
 //  Accès au micro
@@ -14,12 +16,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type RefusMicro = "refuse" | "absent" | "occupe" | "indisponible";
 
+// Mac : l'accord donné dans les réglages ne compte qu'à la prochaine ouverture
+// du launcher, et le bouton rouge ne fait que cacher la fenêtre, d'où Cmd+Q.
 export const MESSAGES_MICRO: Record<RefusMicro, string> = {
-  refuse: "Le launcher n'a pas accès au micro. Autorise-le dans Windows › Confidentialité › Microphone, puis réessaie.",
+  refuse: selonOs(
+    "Le launcher n'a pas accès au micro. Autorise-le dans Windows › Confidentialité › Microphone, puis réessaie.",
+    "Le launcher n'a pas accès au micro. Autorise RebornLauncher dans Réglages Système › Confidentialité et sécurité › Micro, puis quitte le launcher (Cmd+Q) et rouvre-le.",
+  ),
   absent: "Aucun micro détecté. Branche un micro (ou un casque avec micro), puis réessaie.",
-  occupe:
+  occupe: selonOs(
     "Le micro est déjà utilisé par une autre application, ou Windows le bloque. Ferme-la (Discord, OBS…), puis réessaie.",
-  indisponible: "Le launcher ne peut pas enregistrer sur ce système. Mets Windows et le launcher à jour, puis réessaie.",
+    "Le micro est déjà utilisé par une autre application, ou macOS le bloque. Ferme-la (Discord, OBS…), puis réessaie.",
+  ),
+  indisponible: selonOs(
+    "Le launcher ne peut pas enregistrer sur ce système. Mets Windows et le launcher à jour, puis réessaie.",
+    "Le launcher ne peut pas enregistrer sur ce Mac. Mets macOS et le launcher à jour, puis réessaie.",
+  ),
 };
 
 function refusDe(e: unknown): RefusMicro {
@@ -56,6 +68,9 @@ function mesureur(stream: MediaStream, surNiveau: (n: number, rms: number) => vo
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctx) return () => {};
   const ctx = new Ctx();
+  // Safari peut créer le contexte en pause (il naît après l'accord du micro,
+  // pas pendant le clic) : le vu-mètre resterait à zéro. Sans effet ailleurs.
+  void ctx.resume().catch(() => {});
   const source = ctx.createMediaStreamSource(stream);
   const analyseur = ctx.createAnalyser();
   analyseur.fftSize = 1024;
@@ -174,7 +189,16 @@ export function useTestMicro(onOk: () => void) {
 //  Enregistrement
 // ──────────────────────────────────────────────────────
 
-const TYPES_PREFERES = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/ogg"];
+// Le MP4 (AAC) ferme la marche : c'est le seul format des Mac d'avant macOS
+// 15.4. Windows et les Mac plus récents prennent toujours le premier.
+const TYPES_PREFERES = [
+  "audio/webm;codecs=opus",
+  "audio/ogg;codecs=opus",
+  "audio/webm",
+  "audio/ogg",
+  "audio/mp4;codecs=mp4a.40.2",
+  "audio/mp4",
+];
 
 function typeEnregistrement(): string | null {
   if (typeof MediaRecorder === "undefined") return null;
@@ -314,6 +338,18 @@ export function useEnregistreur(maxSec: number, onFini: (blob: Blob, dureeSec: n
 //  Réécoute et forme d'onde
 // ──────────────────────────────────────────────────────
 
+/** Pourquoi la lecture a échoué, et quoi faire. Un Mac ancien ne sait pas lire
+ *  une voix enregistrée sous Windows (webm) : la sortie audio n'y est pour rien. */
+function messageLecture(e: unknown): string {
+  const formatInconnu = e instanceof DOMException && e.name === "NotSupportedError";
+  return selonOs(
+    "Lecture impossible sur ce PC : vérifie la sortie audio de Windows.",
+    formatInconnu
+      ? "Ce Mac ne sait pas lire cet enregistrement : mets macOS à jour pour l'écouter ici."
+      : "Lecture impossible sur ce Mac : vérifie la sortie choisie dans Réglages Système › Son.",
+  );
+}
+
 /** Lecture d'un enregistrement : position en secondes (null à l'arrêt). */
 export function useLecture(blob: Blob | null) {
   const [position, setPosition] = useState<number | null>(null);
@@ -354,9 +390,9 @@ export function useLecture(blob: Blob | null) {
       audio.current.currentTime = 0;
       setPosition(0);
       await audio.current.play();
-    } catch {
+    } catch (e) {
       setPosition(null);
-      setErreur("Lecture impossible sur ce PC : vérifie la sortie audio de Windows.");
+      setErreur(messageLecture(e));
     }
   }, [blob]);
 

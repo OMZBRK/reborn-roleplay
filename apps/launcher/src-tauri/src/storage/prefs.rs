@@ -12,7 +12,9 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::path::PathBuf;
 use tokio::fs;
 
+use crate::hardware;
 use crate::launcher::paths;
+use crate::plateforme;
 
 /// Comportement de la fenêtre du launcher quand le jeu démarre.
 #[derive(Debug, Clone, Copy, Default, Serialize, PartialEq, Eq)]
@@ -83,7 +85,13 @@ impl Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            ram_mb: 4096,
+            // Sur Mac, dès le premier lancement : 4 Go étoufferaient un Mac
+            // de 8 Go, qui partage sa mémoire avec la carte graphique.
+            ram_mb: if plateforme::MAC {
+                hardware::recommended_ram_mb()
+            } else {
+                hardware::DEFAULT_RAM_MB
+            },
             width: 1280,
             height: 720,
             auto_connect: true,
@@ -105,7 +113,7 @@ pub enum PrefsError {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("écriture de {} impossible ({source}) : vérifie que le dossier n'est pas en lecture seule ou bloqué par un antivirus", .path.display())]
+    #[error("écriture de {} impossible ({source}) : {}", .path.display(), plateforme::PREFS_NON_ECRITES)]
     Write {
         path: PathBuf,
         source: std::io::Error,

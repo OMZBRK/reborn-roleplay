@@ -17,6 +17,7 @@ import { useAuthStore } from "../../stores/auth-store";
 import { getSystemSpecs, type SystemSpecs } from "../../lib/system";
 import { getGameInfo, openInstallDir, type GameInfo } from "../../lib/launcher";
 import { formatIpcError } from "../../lib/errors";
+import { ORDI, selonOs, TOUCHE } from "../../lib/plateforme";
 import type { OnGameStart, Preferences } from "../../lib/prefs";
 import { usePreferences, type PreferencesEditor } from "./use-preferences";
 import { CleanCard, IntegrityCard, ReinstallCard } from "./GameMaintenance";
@@ -115,7 +116,7 @@ function InstallationCard() {
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
       setActionError(
-        "Copie dans le presse-papiers impossible : sélectionne l'UUID et copie-le avec Ctrl+C.",
+        `Copie dans le presse-papiers impossible : sélectionne l'UUID et copie-le avec ${TOUCHE}+C.`,
       );
     }
   }
@@ -259,7 +260,7 @@ function JavaCard({ prefs, update }: { prefs: Preferences; update: PreferencesEd
     };
   }, []);
 
-  // Bornes : plancher 2 Go, plafond = RAM du PC − 2 Go (règle du backend,
+  // Bornes : plancher 2 Go, plafond = RAM du PC − 2 Go, − 4 Go sur Mac (règle du backend,
   // appliquée de toute façon à -Xmx au lancement), multiple du pas.
   // (Lecture prudente : un backend plus ancien n'envoie pas maxRamMb.)
   const rawMax: number | undefined = specs?.maxRamMb;
@@ -298,10 +299,9 @@ function JavaCard({ prefs, update }: { prefs: Preferences; update: PreferencesEd
               )}
             </div>
             <p className="mt-1 text-[11.5px] text-foreground-subtle">
-              4 Go suffisent pour Reborn ; au-delà, le gain est faible. Windows doit garder au moins
-              2 Go pour lui
+              {`4 Go suffisent pour Reborn ; au-delà, le gain est faible. ${selonOs("Windows doit garder au moins 2 Go", "macOS doit garder au moins 4 Go")} pour lui`}
               {specs && specs.totalRamMb > 0
-                ? ` : ton PC a ${formatGo(specs.totalRamMb)} de RAM, donc ${formatGo(max)} maximum pour le jeu.`
+                ? ` : ton ${ORDI} a ${formatGo(specs.totalRamMb)} de RAM, donc ${formatGo(max)} maximum pour le jeu.`
                 : "."}
             </p>
           </div>
@@ -353,7 +353,7 @@ function JavaCard({ prefs, update }: { prefs: Preferences; update: PreferencesEd
 
         {capped && (
           <StatusLine tone="warning">
-            Réglage enregistré : {formatGo(prefs.ramMb)}, au-delà de ce que ce PC peut donner au
+            Réglage enregistré : {formatGo(prefs.ramMb)}, au-delà de ce que ce {ORDI} peut donner au
             jeu. Il démarrera avec {formatGo(max)} ; déplace le curseur pour corriger.
           </StatusLine>
         )}
@@ -398,6 +398,23 @@ const ON_GAME_START_OPTIONS: {
   { value: "stay", label: "Le laisser ouvert", icon: Monitor },
 ];
 
+// « Fermer = cacher » (src-tauri/src/tray.rs) : les gestes et l'endroit où
+// retrouver le launcher ne sont pas les mêmes sous Windows et sur Mac.
+const FERMETURE = selonOs(
+  {
+    titre: "Fermer le launcher le garde dans la zone de notification",
+    cache:
+      "La croix et Alt+F4 le gardent ouvert en arrière-plan : son icône est dans les icônes cachées (flèche ^ près de l'horloge). Un clic dessus le rouvre ; clic droit › « Quitter » le ferme vraiment, « Redémarrer le launcher » le relance.",
+    quitte: "La croix et Alt+F4 ferment complètement le launcher.",
+  },
+  {
+    titre: "Fermer la fenêtre garde Reborn ouvert",
+    cache:
+      "Le bouton rouge et Cmd+W ferment la fenêtre, mais Reborn reste ouvert : rouvre-le depuis le Dock, ou avec son icône dans la barre des menus, en haut à droite. Cmd+Q le quitte vraiment.",
+    quitte: "Le bouton rouge et Cmd+W quittent complètement le launcher.",
+  },
+);
+
 function BehaviorCard({
   prefs,
   update,
@@ -427,15 +444,11 @@ function BehaviorCard({
         />
       </Row>
       <Row
-        label="Fermer le launcher le garde dans la zone de notification"
-        hint={
-          prefs.closeToTray
-            ? "La croix et Alt+F4 le gardent ouvert en arrière-plan : son icône est dans les icônes cachées (flèche ^ près de l'horloge). Un clic dessus le rouvre ; clic droit › « Quitter » le ferme vraiment, « Redémarrer le launcher » le relance."
-            : "La croix et Alt+F4 ferment complètement le launcher."
-        }
+        label={FERMETURE.titre}
+        hint={prefs.closeToTray ? FERMETURE.cache : FERMETURE.quitte}
       >
         <Toggle
-          label="Fermer le launcher le garde dans la zone de notification"
+          label={FERMETURE.titre}
           checked={prefs.closeToTray}
           onChange={(v) => update({ closeToTray: v })}
         />

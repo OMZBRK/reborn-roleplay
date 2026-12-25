@@ -11,6 +11,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { Check, Loader2, Mic, MicOff, Pause, Play, RotateCcw, ShieldCheck, Square, UploadCloud } from "lucide-react";
 import { deposerVoix, ecouterMaVoix } from "../../../lib/candidature";
 import { formatIpcError } from "../../../lib/errors";
+import { selonOs } from "../../../lib/plateforme";
 import { isTauri } from "../../../lib/tauri";
 import { useFormulaire } from "../contexte";
 import { dateDe, mmss, quand } from "../format";
@@ -36,10 +37,17 @@ function VuMetre({ niveau }: { niveau: number }) {
   );
 }
 
+/** Page « Micro » des réglages du système. Chaque adresse est autorisée mot
+ *  pour mot dans src-tauri/capabilities. */
+const REGLAGES_MICRO = selonOs(
+  "ms-settings:privacy-microphone",
+  "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+);
+
 async function ouvrirReglagesMicro(): Promise<boolean> {
   if (!isTauri) return false;
   try {
-    await openUrl("ms-settings:privacy-microphone");
+    await openUrl(REGLAGES_MICRO);
     return true;
   } catch {
     return false;
@@ -69,7 +77,10 @@ function RefusDuMicro({ refus, onReessayer }: { refus: RefusMicro; onReessayer: 
         )}
         {reglagesKo && (
           <span className="text-[11.5px] text-foreground-muted">
-            Ouvre Paramètres Windows › Confidentialité et sécurité › Microphone.
+            {selonOs(
+              "Ouvre Paramètres Windows › Confidentialité et sécurité › Microphone.",
+              "Ouvre Réglages Système › Confidentialité et sécurité › Micro.",
+            )}
           </span>
         )}
       </div>
@@ -186,8 +197,8 @@ export function OngletVoix() {
                 <div className="cand-note" data-ton="warning" role="alert">
                   <MicOff size={15} aria-hidden />
                   <span>
-                    On n'entend rien. Vérifie que ton micro n'est pas coupé (bouton du casque) et qu'il est choisi comme
-                    micro par défaut dans Windows.
+                    On n'entend rien. Vérifie que ton micro n'est pas coupé (bouton du casque) et qu'il est choisi comme{" "}
+                    {selonOs("micro par défaut dans Windows.", "micro d'entrée dans Réglages Système › Son.")}
                   </span>
                 </div>
                 <div>
@@ -202,7 +213,9 @@ export function OngletVoix() {
                 <div className="min-w-0 flex-1">
                   <div className="text-[13px] font-semibold text-success">Ton micro fonctionne</div>
                   <div className="mt-0.5 truncate text-[11.5px] text-foreground-muted">
-                    {test.etat.kind === "ok" && test.etat.appareil ? test.etat.appareil : "Micro par défaut de Windows"}
+                    {test.etat.kind === "ok" && test.etat.appareil
+                      ? test.etat.appareil
+                      : selonOs("Micro par défaut de Windows", "Micro par défaut du Mac")}
                   </div>
                 </div>
                 <button

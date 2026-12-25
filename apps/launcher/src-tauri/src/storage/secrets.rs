@@ -2,8 +2,18 @@
 //!
 //! Les messages d'erreur nomment le jeton concerné (« jeton de session
 //! Reborn »…) et la cause système, jamais sa valeur.
+//!
+//! Windows et Linux : une entrée par jeton. Mac : une seule entrée pour tous
+//! (cf groupe.rs), et aucune de ces fonctions ne rend d'erreur.
 
 use keyring::Entry;
+
+use crate::plateforme;
+
+#[cfg(not(target_os = "macos"))]
+use self::{delete_slot as supprimer, read_slot as lire, write_slot as ecrire};
+#[cfg(target_os = "macos")]
+use mac::{ecrire, lire, supprimer};
 
 const SERVICE: &str = "fr.reborn-rp.launcher";
 
@@ -97,7 +107,10 @@ impl StorageError {
 fn describe_keyring(err: &keyring::Error) -> String {
     match err {
         keyring::Error::PlatformFailure(e) => {
-            format!("le coffre a échoué ({e}) — redémarre le launcher, puis ton PC si ça persiste")
+            format!(
+                "le coffre a échoué ({e}) — redémarre le launcher, puis {} si ça persiste",
+                plateforme::TON_ORDINATEUR
+            )
         }
         keyring::Error::NoStorageAccess(e) => {
             format!("accès au coffre refusé ({e}) — vérifie que ta session est déverrouillée")
@@ -130,16 +143,16 @@ impl SecretStore {
     }
 
     pub fn set(&self, key: SecretKey, value: &str) -> Result<(), StorageError> {
-        write_slot(key.name(), key.label(), value)
+        ecrire(key.name(), key.label(), value)
     }
 
     /// Retourne `Ok(None)` si la clé n'existe pas (premier lancement).
     pub fn get(&self, key: SecretKey) -> Result<Option<String>, StorageError> {
-        read_slot(key.name(), key.label())
+        lire(key.name(), key.label())
     }
 
     pub fn delete(&self, key: SecretKey) -> Result<(), StorageError> {
-        delete_slot(key.name(), key.label())
+        supprimer(key.name(), key.label())
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -182,18 +195,18 @@ impl SecretStore {
     /// OAuth interactif pour re-peupler ces slots.
     pub fn delete_account_tokens(&self, uuid: &str) -> Result<(), StorageError> {
         for slot in [AccountSlot::MicrosoftRefresh, AccountSlot::RebornRefresh] {
-            delete_slot(&format!("{}:{uuid}", slot.prefix()), slot.label())?;
+            supprimer(&format!("{}:{uuid}", slot.prefix()), slot.label())?;
         }
         Ok(())
     }
 }
 
 fn set_account(slot: AccountSlot, uuid: &str, value: &str) -> Result<(), StorageError> {
-    write_slot(&format!("{}:{uuid}", slot.prefix()), slot.label(), value)
+    ecrire(&format!("{}:{uuid}", slot.prefix()), slot.label(), value)
 }
 
 fn get_account(slot: AccountSlot, uuid: &str) -> Result<Option<String>, StorageError> {
-    read_slot(&format!("{}:{uuid}", slot.prefix()), slot.label())
+    lire(&format!("{}:{uuid}", slot.prefix()), slot.label())
 }
 
 fn entry(name: &str, label: &'static str) -> Result<Entry, StorageError> {
@@ -219,6 +232,50 @@ fn delete_slot(name: &str, label: &'static str) -> Result<(), StorageError> {
     match entry(name, label)?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(StorageError::keyring("de supprimer", label, e)),
+    }
+}
+
+/// Mac : mêmes fonctions, servies par l'entrée unique (cf groupe.rs).
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::{delete_slot, read_slot, write_slot, StorageError};
+    use crate::storage::groupe::{Coffre, Groupe};
+
+    /// Ce que contient l'entrée, pour les messages du journal.
+    const LABEL: &str = "les jetons de connexion";
+
+    struct Trousseau;
+
+    impl Coffre for Trousseau {
+        type Erreur = StorageError;
+
+        fn lire(&self, nom: &str) -> Result<Option<String>, StorageError> {
+            read_slot(nom, LABEL)
+        }
+
+        fn ecrire(&self, nom: &str, valeur: &str) -> Result<(), StorageError> {
+            write_slot(nom, LABEL, valeur)
+        }
+
+        fn supprimer(&self, nom: &str) -> Result<(), StorageError> {
+            delete_slot(nom, LABEL)
+        }
+    }
+
+    static GROUPE: Groupe<Trousseau> = Groupe::new(Trousseau, env!("CARGO_PKG_VERSION"));
+
+    pub fn ecrire(nom: &str, _label: &'static str, valeur: &str) -> Result<(), StorageError> {
+        GROUPE.ecrire(nom, valeur);
+        Ok(())
+    }
+
+    pub fn lire(nom: &str, _label: &'static str) -> Result<Option<String>, StorageError> {
+        Ok(GROUPE.lire(nom))
+    }
+
+    pub fn supprimer(nom: &str, _label: &'static str) -> Result<(), StorageError> {
+        GROUPE.supprimer(nom);
+        Ok(())
     }
 }
 

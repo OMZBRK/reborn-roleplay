@@ -40,6 +40,7 @@ use crate::launcher::{
     assets, emit_mods_purged, fabric, jvm, libraries, logs, mods as mods_inspect, mojang, paths,
     runtime, serialize_ipc_error,
 };
+use crate::plateforme;
 use crate::storage::prefs::{self, OnGameStart, Preferences};
 use crate::storage::secrets::SecretKey;
 
@@ -162,7 +163,7 @@ pub enum GameError {
     McSessionExpired { message: String },
     #[error("{message}")]
     McSessionUnreachable { message: String },
-    #[error("Lecture de ta session dans le coffre de Windows impossible ({message}) : déconnecte-toi puis reconnecte-toi.")]
+    #[error("Lecture de ta session dans {} impossible ({message}) : déconnecte-toi puis reconnecte-toi.", plateforme::COFFRE_SESSION)]
     Storage { message: String },
     #[error("{message}")]
     Io { message: String },
@@ -253,12 +254,14 @@ fn install_cause(e: impl Display, network: bool) -> String {
     }
 }
 
-/// Dossier de données du launcher (`%APPDATA%\RebornRoleplay`).
+/// Dossier de données du launcher (`%APPDATA%\RebornRoleplay`, ou
+/// `~/Library/Application Support/RebornRoleplay` sur Mac).
 pub(crate) fn data_dir() -> Result<PathBuf, GameError> {
     paths::game_dir().map_err(|e| GameError::Io {
         message: format!(
-            "Dossier de données du launcher introuvable ({}) : la variable d'environnement APPDATA est absente de ta session.",
-            cause(e)
+            "Dossier de données du launcher introuvable ({}) : {}.",
+            cause(e),
+            plateforme::DONNEES_INTROUVABLES
         ),
     })
 }
@@ -804,14 +807,16 @@ pub async fn launcher_stop_game(game: State<'_, GameState>) -> Result<(), GameEr
             game.stop_requested.store(false, Ordering::SeqCst);
             Err(GameError::Kill {
                 message: format!(
-                    "le processus Java (pid {pid}) refuse de se fermer ({e}). Ferme la fenêtre du jeu, ou termine « javaw.exe » dans le Gestionnaire des tâches."
+                    "le processus Java (pid {pid}) refuse de se fermer ({e}). Ferme la fenêtre du jeu, ou {}.",
+                    plateforme::TERMINER_JAVA
                 ),
             })
         }
         Err(_) => Err(GameError::Kill {
             message: format!(
-                "le processus Java (pid {pid}) ne s'est pas fermé après {} s. Termine « javaw.exe » dans le Gestionnaire des tâches.",
-                STOP_TIMEOUT.as_secs()
+                "le processus Java (pid {pid}) ne s'est pas fermé après {} s. {}.",
+                STOP_TIMEOUT.as_secs(),
+                plateforme::TERMINER_JAVA_MAJ
             ),
         }),
     }
@@ -1042,7 +1047,7 @@ async fn resolve_mc_token(auth: &AuthState) -> Result<String, GameError> {
     }
 }
 
-/// JWT Reborn lu dans le coffre de Windows.
+/// JWT Reborn lu dans le coffre du système.
 fn reborn_jwt(auth: &AuthState) -> Result<String, GameError> {
     auth.store
         .get(SecretKey::RebornAccessToken)
@@ -1196,8 +1201,9 @@ async fn write_token_file(path: &Path, session: &PlaySession) -> Result<(), Game
         .await
         .map_err(|e| GameError::Io {
             message: format!(
-                "Écriture du jeton de jeu dans {} impossible ({e}) : vérifie que ton antivirus ne bloque pas le dossier du launcher.",
-                path.display()
+                "Écriture du jeton de jeu dans {} impossible ({e}) : {}.",
+                path.display(),
+                plateforme::JETON_NON_ECRIT
             ),
         })?;
     tracing::info!(
@@ -1216,9 +1222,7 @@ fn spawn_error(java: &Path, e: &std::io::Error) -> GameError {
         std::io::ErrorKind::NotFound => {
             "Java est introuvable : lance « Réparer les fichiers du jeu » dans Paramètres › Jeu, puis relance."
         }
-        std::io::ErrorKind::PermissionDenied => {
-            "accès refusé : ton antivirus bloque probablement Java, ajoute le dossier du launcher à ses exceptions."
-        }
+        std::io::ErrorKind::PermissionDenied => plateforme::JAVA_REFUSE,
         _ => "relance le launcher ; si l'erreur persiste, lance « Réparer les fichiers du jeu » dans Paramètres › Jeu.",
     };
     GameError::Spawn {
@@ -1477,6 +1481,17 @@ fn alt_token_stem(mc_uuid: &str) -> String {
     format!(".reborn-play-token-alt-{id}")
 }
 
+/// Code de sortie du jeu. Sous unix, un processus tué par un signal n'en a
+/// pas : on rend 128 + n, comme un terminal (134 : arrêt brutal de Java, 137 :
+/// tué par le système), pour que l'écran de crash affiche un code utile.
+fn code_de_sortie(status: std::process::ExitStatus) -> Option<i32> {
+    #[cfg(unix)]
+    if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&status) {
+        return Some(128 + signal);
+    }
+    status.code()
+}
+
 /// Tâche propriétaire du processus : attend sa fin (ou une demande d'arrêt),
 /// vide le journal, libère l'état, émet `game:exited` (+ `game:crashed` si
 /// la sortie n'était ni volontaire ni propre) et ramène le launcher.
@@ -1506,9 +1521,9 @@ async fn await_game_end<R: Runtime>(
     if let Err(e) = &status {
         tracing::warn!("attente de la fin du jeu impossible : {e}");
     }
-    // `code()` est None quand le process a été tué par un signal (unix) ; on
-    // traite ce cas comme un échec sauf si l'arrêt était volontaire.
-    let code = status.ok().and_then(|s| s.code());
+    // None (statut illisible) est traité comme un échec, sauf si l'arrêt
+    // était volontaire.
+    let code = status.ok().and_then(code_de_sortie);
 
     // Laisse les pumps vider stdout/stderr (last-stderr.txt compris) et le
     // batcher émettre le dernier lot avant de conclure.

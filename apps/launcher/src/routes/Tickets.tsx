@@ -38,6 +38,7 @@ import {
   type TicketSummary,
 } from "../lib/content";
 import { formatIpcError } from "../lib/errors";
+import { TOUCHE } from "../lib/plateforme";
 import { useBadgesStore } from "../stores/badges-store";
 import { Mascotte } from "../components/Mascotte";
 import {
@@ -877,7 +878,7 @@ function ChatPane({
           onRetry={feed.refresh}
           onSend={handleSend}
           meLabel="Toi"
-          placeholder="Écris ta réponse (Ctrl+Entrée pour envoyer)"
+          placeholder={`Écris ta réponse (${TOUCHE}+Entrée pour envoyer)`}
           intro={
             <>
               Conversation reliée à un thread Discord. Les réponses du staff

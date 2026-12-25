@@ -37,7 +37,8 @@ pub struct LaunchConfig {
     /// Asset index version (ex: "17", "16", …).
     pub asset_index: String,
     /// RAM demandée pour la JVM en Mo (onglet Settings → Jeu, défaut 4096).
-    /// Bornée au lancement à [2048, RAM système − 2 Go] (cf `hardware::clamp_ram_mb`).
+    /// Bornée au lancement à [2048, RAM système − 2 Go, − 4 Go sur Mac] (cf
+    /// `hardware::clamp_ram_mb`).
     pub ram_mb: u32,
     /// Résolution X / Y de la fenêtre de jeu.
     pub width: u32,
@@ -442,8 +443,11 @@ mod tests {
         let mut cfg = sample_cfg();
         cfg.ram_mb = 8192;
         let argv = build_args(&cfg, Some(8_192));
-        assert!(has(&argv, "-Xmx6144M"), "{argv:?}");
-        assert!(has(&argv, "-Xms3072M"), "{argv:?}");
+        // Réserve plus grande sur Mac : valeurs testées dans hardware/mod.rs.
+        let max = hardware::max_ram_mb(Some(8_192)).unwrap();
+        assert!(max < cfg.ram_mb);
+        assert!(has(&argv, &format!("-Xmx{max}M")), "{argv:?}");
+        assert!(has(&argv, &format!("-Xms{}M", max / 2)), "{argv:?}");
     }
 
     #[test]

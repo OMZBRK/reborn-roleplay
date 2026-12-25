@@ -1,6 +1,6 @@
 [package]
 name = "launcher"
-version = "0.4.1"
+version = "0.4.2"
 description = "Reborn Roleplay launcher (Tauri 2 backend)"
 authors = ["Reborn Roleplay"]
 edition = "2021"
@@ -10,15 +10,15 @@ name = "launcher_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
 # tray-icon : icône dans la zone de notification Windows (src/tray.rs).
-tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
+tauri = { version = "2.13", features = ["protocol-asset", "tray-icon"] }
 tauri-plugin-opener = "2"
 # Auto-update du launcher : verifie la signature Ed25519 du release,
 # telecharge l'installer + restart. Endpoint + pubkey dans tauri.conf.json.
-tauri-plugin-updater = "2"
+tauri-plugin-updater = "2.14"
 tauri-plugin-process = "2"
 # Notifications OS natives (toast Windows en bas-droite, Notification Center
 # macOS, libnotify Linux). Utilise par UpdateController pour signaler une

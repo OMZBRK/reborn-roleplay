@@ -13,13 +13,16 @@
 #   - gh CLI authentifie (gh auth status)
 #   - manifest-uploader compile (cargo build --release dans
 #     packages/manifest-uploader)
-#   - Version dans 3 fichiers (package.json, tauri.conf.json, Cargo.toml)
-#     deja bumpee a la version cible AVANT lancement du script
+#   - Version dans 4 fichiers (package.json, tauri.conf.json, Cargo.toml,
+#     Cargo.lock) deja bumpee a la version cible AVANT lancement du script
 #
 # Usage :
 #   ./scripts/publish-launcher.ps1 -Version 0.3.2 -Notes "Hotfix XYZ"
 #
-# Sans -ApiBase, pointe sur prod (api.reborn-rp.com/v1).
+# Sans -ApiUrl, pointe sur prod (api.reborn-rp.com/v1).
+#
+# Version Mac, meme numero et meme release GitHub : publish-launcher-mac.ps1,
+# avant ou apres celui-ci.
 
 param(
     [Parameter(Mandatory=$true)]
@@ -95,9 +98,11 @@ try {
         "package.json" = (Get-Content (Join-Path $launcherDir "package.json") -Raw | ConvertFrom-Json).version
         "tauri.conf.json" = (Get-Content (Join-Path $launcherDir "src-tauri\tauri.conf.json") -Raw | ConvertFrom-Json).version
         "Cargo.toml" = [regex]::Match((Get-Content (Join-Path $launcherDir "src-tauri\Cargo.toml") -Raw), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
+        # La fabrication Mac construit avec --locked : elle refuse un Cargo.lock en retard.
+        "Cargo.lock" = [regex]::Match((Get-Content (Join-Path $launcherDir "src-tauri\Cargo.lock") -Raw), 'name = "launcher"\r?\nversion = "([^"]+)"').Groups[1].Value
     }
     foreach ($f in $versions.Keys) {
-        if ($versions[$f] -ne $Version) { throw "$f est en $($versions[$f]), attendu $Version : aligne les 3 fichiers avant de publier." }
+        if ($versions[$f] -ne $Version) { throw "$f est en $($versions[$f]), attendu $Version : aligne les 4 fichiers avant de publier." }
     }
 
     if (-not (Test-Path (Join-Path $launcherDir "node_modules"))) {
@@ -214,9 +219,25 @@ try {
     # argument distinct au binaire natif). On retombe sur le titre par defaut.
     $notesText = ($Notes | Out-String).Trim()
     if (-not $notesText) { $notesText = "Launcher v$Version" }
-    & gh release create $tag $exePath $sigPath --title $title --notes $notesText
-    if ($LASTEXITCODE -ne 0) {
-        throw "gh release create failed (peut-etre le tag existe deja ?)."
+    # La version Mac partage ce tag : si elle est passee avant, la release existe
+    # et on y ajoute l'exe. --latest : le bouton "Telecharger le launcher" de
+    # Discord ouvre releases/latest.
+    $oldEAP = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    $null = & gh release view $tag --json tagName 2>&1
+    $existe = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $oldEAP
+    if ($existe) {
+        & gh release upload $tag $exePath $sigPath
+        if ($LASTEXITCODE -ne 0) {
+            throw "gh release upload failed (l'exe de cette version est peut-etre deja en ligne : gh release view $tag)."
+        }
+        & gh release edit $tag --latest
+    } else {
+        & gh release create $tag $exePath $sigPath --title $title --notes $notesText --latest
+        if ($LASTEXITCODE -ne 0) {
+            throw "gh release create failed."
+        }
     }
 
     # ---------------------------------------------------------------
@@ -224,7 +245,7 @@ try {
     # ---------------------------------------------------------------
     $url = "https://github.com/OMZBRK/reborn-roleplay/releases/download/$tag/RebornLauncher_${Version}_x64-setup.exe"
     Write-Host "==> POST $ApiUrl/admin/releases" -ForegroundColor Cyan
-    & $uploader release `
+    & $uploader --api $ApiUrl release `
         --version $Version `
         --target $Target `
         --channel $Channel `
@@ -232,8 +253,8 @@ try {
         --signature $sigContent `
         --notes $notesText
     if ($LASTEXITCODE -ne 0) {
-        # La release GitHub existe deja : relancer tout le script echouerait sur le tag.
-        throw "manifest-uploader release failed. L'exe est en ligne : une fois la cause corrigee, relancer seulement :`n  & '$uploader' release --version $Version --target $Target --channel $Channel --url '$url' --signature (Get-Content '$sigPath' -Raw).Trim() --notes '$($notesText -replace "'", "''")'"
+        # La release GitHub existe deja : relancer tout le script echouerait sur l'exe deja en ligne.
+        throw "manifest-uploader release failed. L'exe est en ligne : une fois la cause corrigee, relancer seulement :`n  & '$uploader' --api $ApiUrl release --version $Version --target $Target --channel $Channel --url '$url' --signature (Get-Content '$sigPath' -Raw).Trim() --notes '$($notesText -replace "'", "''")'"
     }
 
     Write-Host ""

@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 import { Minus, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { estMac } from "../../lib/plateforme";
 import { isTauri } from "../../lib/tauri";
 
 // Contrôles fenêtre top-right (style Reborn). Pas de "maximize" : la
@@ -18,6 +19,10 @@ import { isTauri } from "../../lib/tauri";
 // Fermer : win.close() passe par CloseRequested côté Rust (src-tauri/src/
 // tray.rs), comme Alt+F4. Préférence closeToTray active (défaut) : la
 // fenêtre est cachée dans la zone de notification ; sinon le launcher quitte.
+//
+// Sur Mac, rien : les boutons rouge, jaune et vert du système sont en haut à
+// gauche (src-tauri/tauri.macos.conf.json), et la place leur est gardée écran
+// par écran dans globals.css (:root[data-os="mac"]).
 export function WindowControls() {
   async function run(action: "minimize" | "close") {
     if (!isTauri) return;
@@ -28,6 +33,8 @@ export function WindowControls() {
       console.warn(`[fenêtre] ${action === "minimize" ? "réduction" : "fermeture"} impossible :`, e);
     }
   }
+
+  if (estMac) return null;
 
   return (
     <div className="no-drag absolute right-1.5 top-1 z-50 flex items-center gap-0.5">

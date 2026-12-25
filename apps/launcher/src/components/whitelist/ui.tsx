@@ -9,10 +9,11 @@
 //   - âge en simple nombre, sans calendrier ;
 //   - message d'erreur clair sous le champ, à la sortie du champ.
 
-import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { AlertCircle, Check, ChevronDown, ChevronUp, Cloud, CloudOff, Loader2 } from "lucide-react";
 import type { Bornes } from "../../lib/candidature";
 import { cn } from "../../lib/cn";
+import { ORDI } from "../../lib/plateforme";
 import { Markdown } from "../Markdown";
 import { etatTexte, longueur, mots, nombre } from "./regles";
 
@@ -103,6 +104,7 @@ type ZoneProps = {
   valeur: string;
   onChange: (v: string) => void;
   onBlur?: () => void;
+  onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
   placeholder?: string;
   minLignes?: number;
   invalide?: boolean;
@@ -110,7 +112,7 @@ type ZoneProps = {
   className?: string;
 };
 
-export function ZoneTexte({ id, valeur, onChange, onBlur, placeholder, minLignes = 4, invalide, zoneRef, className }: ZoneProps) {
+export function ZoneTexte({ id, valeur, onChange, onBlur, onKeyDown, placeholder, minLignes = 4, invalide, zoneRef, className }: ZoneProps) {
   const local = useRef<HTMLTextAreaElement>(null);
   const ref = zoneRef ?? local;
 
@@ -139,6 +141,7 @@ export function ZoneTexte({ id, valeur, onChange, onBlur, placeholder, minLignes
       aria-invalid={invalide || undefined}
       onChange={(e) => onChange(e.target.value)}
       onBlur={onBlur}
+      onKeyDown={onKeyDown}
     />
   );
 }
@@ -387,7 +390,7 @@ export function Enregistrement({ etat }: { etat: EtatEnregistrement }) {
       {etat === "hors-ligne" && (
         <>
           <CloudOff size={13} aria-hidden />
-          Hors ligne — gardé sur ce PC
+          Hors ligne — gardé sur ce {ORDI}
         </>
       )}
       {etat === "echec" && (
@@ -405,7 +408,7 @@ export function Enregistrement({ etat }: { etat: EtatEnregistrement }) {
       {etat === "local" && (
         <>
           <Cloud size={13} aria-hidden />
-          Gardé sur ce PC
+          Gardé sur ce {ORDI}
         </>
       )}
     </span>

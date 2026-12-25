@@ -7,6 +7,7 @@ import {
   lireOptions,
   type CandidatureOptions,
 } from "../lib/candidature";
+import { ORDI } from "../lib/plateforme";
 import { useAuthStore } from "../stores/auth-store";
 import { useWhitelistStore } from "../stores/whitelist-store";
 import { SyncIndicator, useChatFeed } from "../components/chat/ChatThread";
@@ -143,7 +144,7 @@ export function Whitelist() {
             {aUneCopie && (
               <div className="cand-card">
                 <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-                  <WifiOff size={14} aria-hidden /> Ton brouillon est gardé sur ce PC
+                  <WifiOff size={14} aria-hidden /> Ton brouillon est gardé sur ce {ORDI}
                 </div>
                 <p className="mb-0 mt-1 text-[12.5px] leading-relaxed text-foreground-muted">
                   Tu peux continuer à le remplir hors ligne : il partira sur le serveur dès que la connexion revient.

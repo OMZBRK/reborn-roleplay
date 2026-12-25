@@ -9,13 +9,20 @@
 //   http://localhost:1420/?demo=off            (retour au mode navigateur)
 //   http://localhost:1420/?demo=maquette&ecran=L1   (maquettes, cf plus bas)
 //   http://localhost:1420/whitelist?demo=suivi&fige=1   (animations coupées)
+//   http://localhost:1420/?demo=accueil&os=mac  (le launcher tel que sur Mac)
+//
+// &os=mac : textes, place des boutons du système, chemins, machine et codes de
+// sortie d'un Mac (&os=windows pour revenir). &emplacement=dmg (ou
+// translocation) : launcher ouvert hors du dossier Applications. Cela montre les
+// textes et la mise en page, pas le rendu de Safari ; les trois boutons du
+// système, dessinés par macOS, ne sont pas simulés.
 //
 // &fige=1 : framer-motion et les animations CSS coupés, chaque bloc est
 // d'emblée dans son état final. Pour Edge sans fenêtre (--headless=new
 // --virtual-time-budget) : sans lui, les entrées animées (messages du fil,
 // cartes) restent figées à leur première image, invisibles.
 //
-// Le scénario est mémorisé en sessionStorage : il survit aux rechargements et
+// Le scénario (et le système) est mémorisé en sessionStorage : il survit aux rechargements et
 // aux navigations, jusqu'à ?demo=off ou la fermeture de l'onglet.
 //
 // Chargé par main.tsx (import dynamique derrière import.meta.env.DEV) AVANT
@@ -96,6 +103,7 @@ import type {
   VoixVue,
 } from "../lib/candidature";
 import type { MesPersonnages, PersonnageCompte } from "../lib/personnages";
+import konoha from "../assets/login/konoha_vrai.jpg";
 
 // ──────────────────────────────────────────────────────
 //  Scénarios
@@ -129,6 +137,46 @@ const SCENARIOS = {
 } as const;
 
 type Scenario = keyof typeof SCENARIOS;
+
+const OS_KEY = "reborn:demo-os";
+
+/** Valeur d'un paramètre d'adresse, retiré de l'adresse ; null s'il manque. */
+function prendreParametre(nom: string): string | null {
+  const params = new URLSearchParams(window.location.search);
+  const valeur = params.get(nom);
+  if (valeur === null) return null;
+  params.delete(nom);
+  const search = params.toString();
+  window.history.replaceState(
+    window.history.state,
+    "",
+    `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`,
+  );
+  return valeur.trim().toLowerCase();
+}
+
+/** &os=mac, ou choix déjà fait dans cet onglet. Lu au chargement du module :
+ *  les chemins et la machine en dépendent, et lib/plateforme.ts lit data-os. */
+function demanderMac(): boolean {
+  if ("__TAURI_INTERNALS__" in window) return false;
+  const os = prendreParametre("os");
+  try {
+    if (os === "mac") window.sessionStorage.setItem(OS_KEY, "mac");
+    else if (os !== null) window.sessionStorage.removeItem(OS_KEY);
+    return window.sessionStorage.getItem(OS_KEY) === "mac";
+  } catch {
+    return os === "mac";
+  }
+}
+
+const MAC = demanderMac();
+if (MAC) document.documentElement.dataset.os = "mac";
+
+/** Réponse de `launcher_emplacement` (Mac seulement). */
+const EMPLACEMENT = ((raison) =>
+  raison === "dmg" || raison === "translocation" ? { ok: false, raison } : { ok: true, raison: null })(
+  prendreParametre("emplacement"),
+);
 
 /** Scénarios « candidat » : compte PLAYER, candidature v2 et douane. */
 const CANDIDATS = new Set<Scenario>([
@@ -220,7 +268,11 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
 
-const DATA_DIR = "C:\\Users\\Kazuki\\AppData\\Roaming\\RebornRoleplay";
+const DATA_DIR = MAC
+  ? "/Users/kazuki/Library/Application Support/RebornRoleplay"
+  : "C:\\Users\\Kazuki\\AppData\\Roaming\\RebornRoleplay";
+/** Chemin sous DATA_DIR, avec le séparateur du système simulé. */
+const chemin = (...parties: string[]) => [DATA_DIR, ...parties].join(MAC ? "/" : "\\");
 const MANIFEST_VERSION = "3.1.149";
 const MC_VERSION = "26.2";
 
@@ -261,15 +313,25 @@ let prefs: Preferences = {
   closeToTray: true,
 };
 
-const SPECS: SystemSpecs = {
-  totalRamMb: 16_303,
-  freeRamMb: 8_912,
-  cpuBrand: "AMD Ryzen 7 5800X 8-Core Processor",
-  cpuCores: 16,
-  osName: "Windows 11 Pro",
-  recommendedRamMb: 4096,
-  maxRamMb: 14_255,
-};
+const SPECS: SystemSpecs = MAC
+  ? {
+      totalRamMb: 8192,
+      freeRamMb: 2_310,
+      cpuBrand: "Apple M1",
+      cpuCores: 8,
+      osName: "macOS 15.6",
+      recommendedRamMb: 3072,
+      maxRamMb: 4096,
+    }
+  : {
+      totalRamMb: 16_303,
+      freeRamMb: 8_912,
+      cpuBrand: "AMD Ryzen 7 5800X 8-Core Processor",
+      cpuCores: 16,
+      osName: "Windows 11 Pro",
+      recommendedRamMb: 4096,
+      maxRamMb: 14_255,
+    };
 
 const GAME_INFO: GameInfo = {
   installDir: DATA_DIR,
@@ -318,12 +380,23 @@ const MOD_FILES: Array<[file: string, id: string, version: string, mc: string, s
 
 const MODS: ModEntry[] = MOD_FILES.map(([fileName, modId, modVersion, mc, sizeBytes]) => ({
   fileName,
-  absolutePath: `${DATA_DIR}\\mods\\${fileName}`,
+  absolutePath: chemin("mods", fileName),
   modId,
   modVersion,
   minecraftConstraint: mc,
   sizeBytes,
   incompatibleWithTarget: false,
+}));
+
+/** Captures d'écran : le décor de la connexion sert d'image. */
+const CAPTURES: ScreenshotItem[] = [3, 26, 51].map((heures, i) => ({
+  fileName: `${localStamp(NOW - heures * HOUR, { date: "-", mid: "_", time: "." })}.png`,
+  path: konoha,
+  modifiedMs: NOW - heures * HOUR,
+  sizeBytes: 2_140_000 + i * 310_000,
+  width: 1920,
+  height: 1080,
+  favorite: i === 1,
 }));
 
 let optionalMods: OptionalMod[] = [
@@ -1374,7 +1447,7 @@ function crashSpecs(at: number): LogSpec[] {
     "\tat net.minecraft.client.renderer.entity.LivingEntityRenderer.render(LivingEntityRenderer.java:139)",
     "\tat net.minecraft.client.renderer.entity.EntityRenderDispatcher.render(EntityRenderDispatcher.java:187)",
   ];
-  const report = `${DATA_DIR}\\crash-reports\\crash-${localStamp(at, { date: "-", mid: "_", time: "." })}-client.txt`;
+  const report = chemin("crash-reports", `crash-${localStamp(at, { date: "-", mid: "_", time: "." })}-client.txt`);
   return [
     `[${TS}] [Render thread/ERROR] (Minecraft) Reported exception thrown!`,
     `net.minecraft.ReportedException: ${CRASH_DESCRIPTION}`,
@@ -1438,6 +1511,27 @@ function crashSpecs(at: number): LogSpec[] {
   ];
 }
 
+/** Plantage natif sur Mac : Java meurt sur un signal, sans rapport Minecraft. */
+function crashNatifSpecs(): LogSpec[] {
+  return [
+    "#",
+    "# A fatal error has been detected by the Java Runtime Environment:",
+    "#",
+    "#  SIGSEGV (0xb) at pc=0x000000019a3c51d0, pid=18432, tid=259",
+    "#",
+    "# JRE version: OpenJDK Runtime Environment Microsoft (25.0.1+8) (build 25.0.1+8-LTS)",
+    "# Java VM: OpenJDK 64-Bit Server VM Microsoft (mixed mode, compressed oops, g1 gc, bsd-aarch64)",
+    "# Problematic frame:",
+    "# C  [AppleMetalOpenGLRenderer+0x4f1d0]",
+    "#",
+    "# No core dump will be written. Core dumps have been disabled.",
+    "#",
+    "# An error report file with more information is saved as:",
+    `# ${chemin("hs_err_pid18432.log")}`,
+    "#",
+  ];
+}
+
 /** Ce que le LogAnalyzer Rust tire de ce rapport (MC_CRASH_REPORT, cf
  *  diagnostics.rs::crash_report : mêmes textes). */
 const CRASH_DIAGNOSTIC: GameDiagnostic = {
@@ -1467,7 +1561,9 @@ const game = {
 
 const LAUNCHED: LaunchedGame = {
   pid: 18432,
-  javaPath: `${DATA_DIR}\\runtime\\java-runtime-epsilon\\windows-x64\\java-runtime-epsilon\\bin\\javaw.exe`,
+  javaPath: MAC
+    ? chemin("runtime", "java-runtime-epsilon", "mac-os-arm64", "java-runtime-epsilon", "jre.bundle", "Contents", "Home", "bin", "java")
+    : chemin("runtime", "java-runtime-epsilon", "windows-x64", "java-runtime-epsilon", "bin", "javaw.exe"),
   minecraftVersion: MC_VERSION,
   fabricVersion: "0.19.3",
   // ?demo=douane : « douane » (posé par install()).
@@ -1576,19 +1672,21 @@ function endGame(): void {
 
 /** Crash : rapport dans le journal, diagnostic, puis game:exited et
  *  game:crashed dans le même ordre que await_game_end (game.rs). Un crash
- *  Minecraft sort avec System.exit(-1) : code -1 sous Windows. */
+ *  Minecraft sort avec System.exit(-1) : code -1 sous Windows. Sur Mac, on
+ *  montre un plantage natif : 139 = 128 + signal 11 (accès mémoire refusé). */
 function crashGame(): void {
   if (!game.running) return;
   clearGameTimers();
   const at = Date.now();
-  pushLines(materialize(crashSpecs(at), at - 400, at, game.levels));
-  emitEvent("game:diagnostic", CRASH_DIAGNOSTIC);
+  const exitCode = MAC ? 139 : -1;
+  pushLines(materialize(MAC ? crashNatifSpecs() : crashSpecs(at), at - 400, at, game.levels));
+  if (!MAC) emitEvent("game:diagnostic", CRASH_DIAGNOSTIC);
   window.setTimeout(() => {
     endGame();
-    emitEvent("game:exited", -1);
+    emitEvent("game:exited", exitCode);
     emitEvent("game:crashed", {
-      exitCode: -1,
-      stderrPath: `${DATA_DIR}\\logs\\last-crash.log`,
+      exitCode,
+      stderrPath: chemin("logs", "last-crash.log"),
       stderrTail: buffer
         .slice(-100)
         .map((l) => l.text)
@@ -2291,6 +2389,7 @@ interface Commands {
   me_mark_read: Badges;
   launcher_game_status: GameStatus;
   launcher_game_info: GameInfo;
+  launcher_emplacement: { ok: boolean; raison: string | null };
   launcher_check_update: UpdatePreview;
   launcher_apply_update: UpdateStatus;
   launcher_launch_game: LaunchedGame;
@@ -2509,6 +2608,7 @@ function createHandlers(scenario: Scenario): Handlers {
     // ── Jeu ──
     launcher_game_status: () => ({ running: game.running, pid: game.pid }),
     launcher_game_info: () => GAME_INFO,
+    launcher_emplacement: () => EMPLACEMENT,
     launcher_check_update: async () => {
       await wait(200);
       return UPDATE_PREVIEW;
@@ -2531,7 +2631,7 @@ function createHandlers(scenario: Scenario): Handlers {
       const stamp =
         `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}_` +
         `${pad(d.getUTCHours())}-${pad(d.getUTCMinutes())}-${pad(d.getUTCSeconds())}`;
-      return `${DATA_DIR}\\logs\\reborn-${stamp}.log`;
+      return chemin("logs", `reborn-${stamp}.log`);
     },
     launcher_mods_list: () => (scenario === "vide" ? [] : MODS),
     launcher_mods_purge: () => [],
@@ -2684,10 +2784,13 @@ function createHandlers(scenario: Scenario): Handlers {
       if (scenario === "erreurs") {
         throw ipcError(
           "io",
-          `Impossible de lire le dossier « ${DATA_DIR}\\screenshots » : Accès refusé. (os error 5) — accès refusé : vérifie que le dossier n'est pas en lecture seule ni bloqué par l'antivirus.`,
+          `Impossible de lire le dossier « ${chemin("screenshots")} » : ` +
+            (MAC
+              ? "Permission denied (os error 13) — accès refusé : vérifie que le dossier n'est pas en lecture seule."
+              : "Accès refusé. (os error 5) — accès refusé : vérifie que le dossier n'est pas en lecture seule ni bloqué par l'antivirus."),
         );
       }
-      return [];
+      return scenario === "vide" ? [] : CAPTURES;
     },
     screenshots_process_pending_shares: () => ({ shared: 0, failed: 0 }),
     shots_feed: () => {
@@ -2866,6 +2969,9 @@ function install(scenario: Scenario): void {
     { shouldMockEvents: true },
   );
   trackListeners();
+  // Pas de protocole « asset: » dans un navigateur : l'image est déjà une adresse.
+  (window as unknown as { __TAURI_INTERNALS__: { convertFileSrc: (p: string) => string } })
+    .__TAURI_INTERNALS__.convertFileSrc = (p) => p;
 
   const others = (Object.keys(SCENARIOS) as Scenario[]).filter((s) => s !== scenario).join(", ");
   console.info(

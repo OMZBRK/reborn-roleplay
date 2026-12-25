@@ -62,7 +62,7 @@ export type CharacterSex = "HOMME" | "FEMME";
 /** Où l'oral a été passé : en jeu (douane) ou hors jeu (transition, secours). */
 export type OralVia = "DOUANE" | "HORS_JEU";
 
-export type VoixType = "audio/webm" | "audio/ogg";
+export type VoixType = "audio/webm" | "audio/ogg" | "audio/mp4";
 
 export type Bornes = { min: number; max: number };
 
@@ -403,7 +403,7 @@ function typeDeBase(mime: string): string {
 /**
  * Dépose l'enregistrement vocal dans le brouillon (remplace le précédent).
  * Octets envoyés en corps brut (MediaRecorder en Opus : audio/webm ou
- * audio/ogg), durée en secondes entières (15 à 60, contrôlée par l'API).
+ * audio/ogg ; en AAC, audio/mp4, sur un Mac d'avant macOS 15.4), durée en secondes entières (15 à 60, contrôlée par l'API).
  */
 export async function deposerVoix(enregistrement: Blob, dureeSec: number): Promise<{ voix: VoixDeposee }> {
   const octets = new Uint8Array(await enregistrement.arrayBuffer());

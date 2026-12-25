@@ -12,7 +12,12 @@
     "opener:allow-open-path",
     {
       "identifier": "opener:allow-open-url",
-      "allow": [{ "url": "ms-settings:privacy-microphone" }]
+      "allow": [
+        { "url": "ms-settings:privacy-microphone" },
+        {
+          "url": "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+        }
+      ]
     },
     "updater:default",
     "process:allow-restart",

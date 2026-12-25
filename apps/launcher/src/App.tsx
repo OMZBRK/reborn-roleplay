@@ -6,11 +6,13 @@ import { Mascotte, type PoseMascotte } from "./components/Mascotte";
 import { ResumeSplash } from "./components/ResumeSplash";
 import { WindowControls } from "./components/shell/WindowControls";
 import { RouteErrorBoundary, RouteFallback } from "./components/shell/RouteBoundary";
+import { EmplacementMac } from "./components/system/EmplacementMac";
 import { UpdateController } from "./components/system/UpdateController";
 import { useAuthStore } from "./stores/auth-store";
 import { useSettingsStore } from "./stores/settings-store";
 import { resumeSession } from "./lib/auth";
 import { formatIpcError, isIpcErrorKind } from "./lib/errors";
+import { estMac } from "./lib/plateforme";
 
 // Pages chargées à la demande : le bundle de démarrage ne contient plus que
 // la coque (layout, sidebar, splash). Chaque page a son chunk ; `preload`
@@ -122,12 +124,15 @@ export function App() {
   // sans sidebar (login + resume), avec un spacer non-interactif au-dessus
   // de la sidebar sur les écrans auth pour ne pas avaler le clic du logo R.
   // WindowControls passent au-dessus en z-50 (cf composant).
+  // Mac : -webkit-app-region n'y existe pas, c'est data-tauri-drag-region qui
+  // déplace la fenêtre. Pas de spacer : la sidebar y commence plus bas, sous
+  // les boutons du système (globals.css), toute la bande sert donc à glisser.
   // Écran d'accueil (Player ID, cf docs/pilotage/DECISIONS.md) : comptes
   // Microsoft ET Discord requis. Tant que Discord n'est pas lié, le user
   // authentifié reste sur /login (étape 2 de la carte d'accueil).
   const needsDiscord = isAuthenticated && !user?.discord && !discordGateSkipped;
   const canEnter = isAuthenticated && !needsDiscord;
-  const showSidebarSpacer = canEnter && !isResuming && location.pathname !== "/login";
+  const showSidebarSpacer = !estMac && canEnter && !isResuming && location.pathname !== "/login";
 
   // Une fois dans le launcher, le reste des pages se charge au repos.
   useEffect(() => {
@@ -206,7 +211,10 @@ export function App() {
           aria-hidden
         >
           {showSidebarSpacer && <div style={{ width: SIDEBAR_WIDTH }} aria-hidden />}
-          <div className="drag-region pointer-events-auto flex-1" />
+          <div
+            className="drag-region pointer-events-auto flex-1"
+            data-tauri-drag-region={estMac ? "" : undefined}
+          />
         </div>
         <WindowControls />
 
@@ -217,6 +225,7 @@ export function App() {
             quand state.kind === 'idle'), donc zéro overhead visuel
             tant qu'aucune MAJ n'est dispo. */}
         <UpdateController />
+        {estMac && <EmplacementMac />}
       </div>
     </MotionConfig>
   );

@@ -1,4 +1,5 @@
 import { Bell } from "lucide-react";
+import { ORDI } from "../../lib/plateforme";
 import { useSettingsStore, type NotifChannel } from "../../stores/settings-store";
 import { Card, PrettySelect, Row, Toggle } from "./ui";
 
@@ -12,7 +13,7 @@ export function NotificationsTab() {
   return (
     <Card
       title="Notifications"
-      description="Choisis ce que tu veux recevoir et par quel canal. Enregistré sur ce PC pour l'instant : l'envoi par le serveur arrivera dans une prochaine version."
+      description={`Choisis ce que tu veux recevoir et par quel canal. Enregistré sur ce ${ORDI} pour l'instant : l'envoi par le serveur arrivera dans une prochaine version.`}
       icon={<Bell className="h-4 w-4" />}
     >
       <Row label="Whitelist" hint="Étapes de candidature et résultats.">

@@ -10,6 +10,8 @@
 // Jamais « Erreur » seul. A utiliser dans tous les catch qui affichent :
 //   catch (err) { setError(formatIpcError(err, "Impossible d'envoyer le message")); }
 
+import { selonOs } from "./plateforme";
+
 /** Forme d'une erreur IPC (contrat partage avec le Rust). `code` n'est
  *  renseigne que par certaines erreurs d'auth (Xbox / XSTS). */
 export type IpcError = { kind: string; message: string; code?: string | null };
@@ -54,11 +56,20 @@ const KINDS: Record<string, KindText> = {
   timeout: { text: "Le serveur a mis trop de temps à répondre.", hint: NET_HINT },
   io: {
     text: "Lecture ou écriture d'un fichier impossible.",
-    hint: "Vérifie que le dossier n'est ni en lecture seule, ni bloqué par l'antivirus ou OneDrive, puis réessaie.",
+    hint: selonOs(
+      "Vérifie que le dossier n'est ni en lecture seule, ni bloqué par l'antivirus ou OneDrive, puis réessaie.",
+      "Vérifie que le dossier n'est ni en lecture seule, ni bloqué par un antivirus ou iCloud, puis réessaie.",
+    ),
   },
   storage: {
-    text: "Le gestionnaire d'identifiants Windows est inaccessible.",
-    hint: "Redémarre le launcher ; si ça persiste, reconnecte-toi.",
+    text: selonOs(
+      "Le gestionnaire d'identifiants Windows est inaccessible.",
+      "Le trousseau du Mac est inaccessible.",
+    ),
+    hint: selonOs(
+      "Redémarre le launcher ; si ça persiste, reconnecte-toi.",
+      "Quitte le launcher (Cmd+Q), rouvre-le et choisis « Toujours autoriser » si macOS te demande l'accès au trousseau ; si ça persiste, reconnecte-toi.",
+    ),
   },
   internal: { text: "Erreur interne du launcher.", hint: STAFF_HINT },
   config: { text: "Le launcher est mal configuré.", hint: "Contacte le staff." },
@@ -148,7 +159,10 @@ const KINDS: Record<string, KindText> = {
   },
   kill: {
     text: "Impossible d'arrêter le jeu.",
-    hint: "Ferme la fenêtre du jeu, ou termine « javaw.exe » dans le Gestionnaire des tâches.",
+    hint: selonOs(
+      "Ferme la fenêtre du jeu, ou termine « javaw.exe » dans le Gestionnaire des tâches.",
+      "Ferme la fenêtre du jeu, ou force Java à quitter (Cmd+Option+Échap).",
+    ),
   },
   logs_empty: { text: "Aucun journal à exporter : lance le jeu au moins une fois." },
   alt_account: {
@@ -179,7 +193,10 @@ const KINDS: Record<string, KindText> = {
   },
   browser: {
     text: "Impossible d'ouvrir le navigateur.",
-    hint: "Vérifie qu'un navigateur par défaut est configuré dans Windows.",
+    hint: selonOs(
+      "Vérifie qu'un navigateur par défaut est configuré dans Windows.",
+      "Vérifie qu'un navigateur par défaut est choisi dans Réglages Système › Bureau et Dock.",
+    ),
   },
 
   // ── Réponses de l'API (contenu) ──

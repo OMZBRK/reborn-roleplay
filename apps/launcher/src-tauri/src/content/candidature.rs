@@ -38,8 +38,9 @@ const FORM_VERSION: u64 = 2;
 pub const EN_TETE_VOIX_TYPE: &str = "x-reborn-voix-type";
 pub const EN_TETE_VOIX_DUREE: &str = "x-reborn-voix-duree";
 
-/// Types acceptés par l'API (MediaRecorder en Opus).
-const VOIX_TYPES: [&str; 2] = ["audio/webm", "audio/ogg"];
+/// Types acceptés par l'API (MediaRecorder en Opus, ou en AAC dans un MP4 sur
+/// Mac : avant macOS 15.4, la page web ne sait enregistrer que cela).
+const VOIX_TYPES: [&str; 3] = ["audio/webm", "audio/ogg", "audio/mp4"];
 
 /// Garde-fou local, très au-dessus du plafond de l'API (1,5 Mo par défaut,
 /// réglable côté API) : on n'envoie pas des dizaines de Mo pour un refus.
@@ -299,7 +300,7 @@ pub async fn candidature_brouillon_effacer(
 /// Le front l'appelle en **corps brut** (`invoke` avec un `Uint8Array`, lu
 /// ici par `tauri::ipc::Request`, `InvokeBody::Raw`), jamais en tableau JSON
 /// de nombres (trois à quatre fois plus lourd). En-têtes IPC :
-/// [`EN_TETE_VOIX_TYPE`] (`audio/webm` ou `audio/ogg`) et
+/// [`EN_TETE_VOIX_TYPE`] (`audio/webm`, `audio/ogg` ou `audio/mp4`) et
 /// [`EN_TETE_VOIX_DUREE`] (secondes entières). Renvoie `{ voix }`.
 #[tauri::command]
 pub async fn candidature_voix_deposer(
@@ -854,6 +855,15 @@ mod tests {
                 .type_mime,
             "audio/ogg"
         );
+        // Mac : AAC dans un MP4, avec ou sans le codec.
+        for mp4 in ["audio/mp4", "audio/mp4;codecs=mp4a.40.2"] {
+            assert_eq!(
+                lire_voix(vec![1; 10], Some(mp4), Some("30"))
+                    .unwrap()
+                    .type_mime,
+                "audio/mp4"
+            );
+        }
 
         let err = lire_voix(vec![1; 10], Some("audio/mpeg"), Some("20")).unwrap_err();
         assert!(err.to_string().contains("« audio/mpeg »"));

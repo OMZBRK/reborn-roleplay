@@ -8,6 +8,8 @@
 
 use std::path::Path;
 
+#[cfg(any(target_os = "macos", test))]
+mod groupe;
 pub mod mod_prefs;
 pub mod prefs;
 pub mod secrets;
@@ -44,9 +46,7 @@ fn io_hint(err: &std::io::Error) -> &'static str {
         Some(39 | 112) if cfg!(windows) => " — le disque est plein : libère de la place puis réessaie.",
         Some(28) if cfg!(unix) => " — le disque est plein : libère de la place puis réessaie.",
         _ => match err.kind() {
-            std::io::ErrorKind::PermissionDenied => {
-                " — accès refusé : vérifie que le dossier n'est pas en lecture seule ni bloqué par l'antivirus."
-            }
+            std::io::ErrorKind::PermissionDenied => crate::plateforme::DOSSIER_REFUSE,
             _ => "",
         },
     }

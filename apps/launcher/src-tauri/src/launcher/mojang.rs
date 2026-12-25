@@ -25,6 +25,7 @@ use tokio::fs;
 use tokio::io::AsyncWriteExt;
 
 use super::runtime;
+use crate::plateforme;
 
 const VERSION_MANIFEST_V2: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 
@@ -81,10 +82,11 @@ pub enum MojangError {
         provided: u32,
     },
     #[error(
-        "Fichier « {what} » corrompu : SHA-1 attendu {}…, obtenu {}…. Un antivirus ou un proxy \
+        "Fichier « {what} » corrompu : SHA-1 attendu {}…, obtenu {}…. Un {} \
          altère peut-être les téléchargements — réessaie, puis lance « Réparer » si ça persiste.",
         short_hash(.expected),
-        short_hash(.actual)
+        short_hash(.actual),
+        plateforme::ALTERE_TELECHARGEMENTS
     )]
     HashMismatch {
         what: String,
@@ -140,8 +142,8 @@ pub(crate) fn describe_http_error(e: &reqwest::Error) -> String {
         format!("délai dépassé en contactant {host}{cause} — vérifie ta connexion internet")
     } else if e.is_connect() {
         format!(
-            "connexion impossible à {host}{cause} — vérifie ta connexion internet, ton pare-feu \
-             ou ton antivirus"
+            "connexion impossible à {host}{cause} — vérifie ta connexion internet{}",
+            plateforme::PARE_FEU
         )
     } else if e.is_body() || e.is_decode() {
         format!("réponse de {host} interrompue ou illisible{cause} — vérifie ta connexion internet")
@@ -175,10 +177,7 @@ pub(crate) fn describe_io_error(path: &Path, e: &std::io::Error) -> String {
         " — le fichier est utilisé par un autre programme (le jeu est peut-être encore ouvert)"
     } else {
         match e.kind() {
-            ErrorKind::PermissionDenied => {
-                " — un antivirus, un dossier en lecture seule ou un programme qui garde le fichier \
-                 ouvert bloque l'accès"
-            }
+            ErrorKind::PermissionDenied => plateforme::FICHIER_REFUSE,
             ErrorKind::StorageFull => " — le disque est plein : libère de l'espace puis relance",
             _ => "",
         }
@@ -969,7 +968,7 @@ mod tests {
         let err = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
         let msg = describe_io_error(Path::new("C:/jeu/mods/x.jar"), &err);
         assert!(msg.contains("C:/jeu/mods/x.jar"), "{msg}");
-        assert!(msg.contains("antivirus"), "{msg}");
+        assert!(msg.contains("lecture seule"), "{msg}");
     }
 
     #[test]

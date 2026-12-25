@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Fusionné par Tauri dans l'Info.plist du paquet Mac. macOS rattache le jeu
+     (Java) au launcher qui l'a lancé : ces phrases valent pour les deux.
+
+     Droits (Entitlements.plist, sans commentaire : l'outil de signature
+     d'Apple peut les refuser) : le micro suffit. Le code compilé à la volée et
+     les bibliothèques du jeu concernent Java, qui a sa propre signature : les
+     droits du launcher ne se transmettent pas à lui. -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>fr</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Reborn utilise ton micro pour la voix de ta candidature et le vocal en jeu.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Le jeu cherche les parties ouvertes sur ton réseau. Tu peux refuser : ça ne gêne pas pour jouer sur Reborn.</string>
+</dict>
+</plist>

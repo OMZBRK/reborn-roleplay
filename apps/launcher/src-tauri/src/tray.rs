@@ -1,4 +1,5 @@
-//! Zone de notification Windows (l'« icône cachée » près de l'horloge).
+//! Zone de notification Windows (l'« icône cachée » près de l'horloge), barre
+//! des menus sur Mac.
 //!
 //! - Icône de l'application, info-bulle « Reborn Launcher » (« Reborn
 //!   Launcher · en jeu » pendant une partie).
@@ -15,6 +16,9 @@
 //! - « Redémarrer le launcher » : avec la fermeture qui cache, « ferme et
 //!   relance » ne redémarre plus rien (la relance ramène le même processus,
 //!   instance unique) ; cette entrée repart d'un processus neuf.
+//! - Mac : icône d'une seule couleur, que le système teinte selon la barre.
+//!   Le bouton rouge et Cmd+W cachent la fenêtre ; l'icône du Dock la ramène
+//!   (`RunEvent::Reopen`, lib.rs) ; Cmd+Q quitte (menu_mac.rs).
 //! - Sortie : `cleanup_before_exit` de Tauri retire l'icône, y compris quand
 //!   l'installation d'une mise à jour termine le processus (le plugin updater
 //!   l'appelle avant son `std::process::exit`).
@@ -37,6 +41,7 @@ use tauri::{AppHandle, CloseRequestApi, Manager, Runtime, Window};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::launcher::GameState;
+use crate::plateforme;
 use crate::storage::prefs::{self, Preferences};
 
 const TRAY_ID: &str = "reborn-tray";
@@ -45,7 +50,12 @@ const MENU_OPEN: &str = "tray-open";
 const MENU_RESTART: &str = "tray-restart";
 const MENU_QUIT: &str = "tray-quit";
 const HINT_TITLE: &str = "Reborn Launcher";
-const HINT_BODY: &str = "Reborn tourne toujours : clique sur son icône, dans les icônes cachées (flèche ^ près de l'horloge), pour le rouvrir.";
+
+/// Icône de la barre des menus du Mac (44 px pour 22 points) : le relief du
+/// logo en noir sur fond transparent, le système n'en garde que l'opacité.
+#[cfg(any(target_os = "macos", test))]
+const ICONE_BARRE_DES_MENUS: tauri::image::Image<'_> =
+    tauri::include_image!("icons/barre-des-menus.png");
 
 /// Réglages lus par le gestionnaire de fermeture, qui est synchrone (pas de
 /// lecture disque à chaque clic sur la croix). Chargés au démarrage, mis à
@@ -116,6 +126,11 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(on_menu_event)
         .on_tray_icon_event(on_tray_icon_event);
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.icon_templated(ICONE_BARRE_DES_MENUS);
+    }
+    #[cfg(not(target_os = "macos"))]
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }
@@ -206,12 +221,14 @@ pub fn set_in_game<R: Runtime>(app: &AppHandle<R>, in_game: bool) {
 /// Vrai si l'icône est réellement enregistrée dans la zone de notification
 /// (icônes cachées comprises).
 ///
-/// `tray_by_id` ne suffit pas : sous Windows, tray-icon 0.23 renvoie Ok même
+/// `tray_by_id` ne suffit pas : sous Windows, tray-icon 0.27 renvoie Ok même
 /// quand l'ajout de l'icône (`Shell_NotifyIconW(NIM_ADD)`) échoue (Explorateur
 /// pas encore prêt ou occupé au démarrage, session RDP/RemoteApp) et attend
 /// le message `TaskbarCreated` pour réessayer ; Tauri garde alors l'icône.
 /// Remettre l'info-bulle (`NIM_MODIFY`) échoue tant qu'elle n'est pas
-/// enregistrée, et réussit quand elle est rangée dans les icônes cachées.
+/// enregistrée, et réussit quand elle est rangée dans les icônes cachées. Sur
+/// Mac, elle réussit toujours : même masquée par l'encoche, l'icône n'est pas
+/// le seul chemin, celle du Dock ramène la fenêtre.
 fn tray_icon_present<R: Runtime>(app: &AppHandle<R>, in_game: bool) -> bool {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return false;
@@ -265,7 +282,7 @@ fn show_hint<R: Runtime>(app: &AppHandle<R>) {
         .notification()
         .builder()
         .title(HINT_TITLE)
-        .body(HINT_BODY)
+        .body(plateforme::RESTE_OUVERT)
         .show()
     {
         // Pas mémorisé : elle sera retentée au prochain démarrage.
@@ -287,6 +304,14 @@ mod tests {
     fn tooltip_follows_game_state() {
         assert_eq!(tooltip(false), "Reborn Launcher");
         assert_eq!(tooltip(true), "Reborn Launcher · en jeu");
+    }
+
+    #[test]
+    fn menu_bar_icon_is_a_black_template() {
+        let icone = &ICONE_BARRE_DES_MENUS;
+        assert_eq!((icone.width(), icone.height()), (44, 44));
+        assert!(icone.rgba().chunks(4).all(|p| p[..3] == [0, 0, 0]));
+        assert!(icone.rgba().chunks(4).any(|p| p[3] == 255));
     }
 
     #[test]

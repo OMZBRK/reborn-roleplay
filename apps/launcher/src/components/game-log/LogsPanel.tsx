@@ -29,6 +29,7 @@ import {
   LOG_BUFFER_MAX,
   type LogLevel,
 } from "../../lib/logs";
+import { TOUCHE } from "../../lib/plateforme";
 import { isTauri } from "../../lib/tauri";
 import { useGameRunning, useGameWindowReady } from "../../stores/game-store";
 import {
@@ -486,7 +487,7 @@ function LogsDialog() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Rechercher (Ctrl+F)…"
+              placeholder={`Rechercher (${TOUCHE}+F)…`}
               aria-label="Rechercher dans le journal"
               spellCheck={false}
               className="min-w-0 flex-1 bg-transparent text-[12px] text-[var(--color-foreground)] outline-none placeholder:text-[var(--color-foreground-muted)]"

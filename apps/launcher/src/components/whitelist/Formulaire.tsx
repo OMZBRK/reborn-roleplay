@@ -46,6 +46,7 @@ import {
   type VoixVue,
 } from "../../lib/candidature";
 import { formatIpcError, ipcErrorKind } from "../../lib/errors";
+import { ORDI, selonOs } from "../../lib/plateforme";
 import { useAuthStore } from "../../stores/auth-store";
 import { useWhitelistStore } from "../../stores/whitelist-store";
 import { BarreCandidature } from "./Barre";
@@ -681,7 +682,7 @@ export function FormulaireCandidature({
       ? "Corrige les onglets rouverts puis renvoie. Le reste de ton dossier est gardé tel quel."
       : application
         ? "Nouvelle candidature complète. Ton dossier précédent est repris : relis tout, corrige ce qui doit l'être et enregistre une nouvelle voix."
-        : "Le passage obligé pour rejoindre Reborn. Une quinzaine de minutes ; tout s'enregistre au fil de l'eau, tu peux reprendre plus tard, même depuis un autre PC.";
+        : `Le passage obligé pour rejoindre Reborn. Une quinzaine de minutes ; tout s'enregistre au fil de l'eau, tu peux reprendre plus tard, même depuis un autre ${selonOs("PC", "ordinateur")}.`;
 
   return (
     <FormulaireCtx.Provider value={valeur}>
@@ -713,12 +714,12 @@ export function FormulaireCandidature({
               <CloudOff size={15} aria-hidden /> Deux versions de ton brouillon
             </div>
             <p className="cand-conflit-texte">
-              Celle de ce PC date du {quand(new Date(conflit.pcLe))}, celle du serveur du {quand(new Date(conflit.serveurLe))}.
+              Celle de ce {ORDI} date du {quand(new Date(conflit.pcLe))}, celle du serveur du {quand(new Date(conflit.serveurLe))}.
               Laquelle reprendre ? L'autre sera remplacée.
             </p>
             <div className="flex flex-wrap gap-3">
               <button type="button" className="cand-btn" onClick={() => choisirVersion("pc")}>
-                <Laptop size={14} aria-hidden /> Celle de ce PC
+                <Laptop size={14} aria-hidden /> Celle de ce {ORDI}
               </button>
               <button type="button" className="cand-btn" onClick={() => choisirVersion("serveur")}>
                 <Server size={14} aria-hidden /> Celle du serveur

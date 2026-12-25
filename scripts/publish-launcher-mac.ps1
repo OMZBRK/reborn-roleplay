@@ -1,0 +1,282 @@
+# publish-launcher-mac.ps1
+#
+# Publie la version Mac du launcher, construite par GitHub Actions (.github/workflows/launcher-mac.yml) :
+# un .dmg pour les Mac M1 et plus recents, un pour les Mac Intel. La cle de mise a jour ne quitte pas ce
+# PC : la machine GitHub construit ; ce script telecharge, controle, signe les deux archives, ajoute les
+# fichiers a la release vX.Y.Z (la MEME que Windows) puis declare darwin-aarch64 et darwin-x86_64 a l'API.
+#
+# Avant : le code est sur origin/main en version X.Y.Z, et la fabrication est verte :
+#   gh workflow run launcher-mac.yml --repo OMZBRK/reborn-roleplay --ref main
+# Pre-requis : gh connecte, secrets/ et .env, manifest-uploader compile, session staff Microsoft dans le
+# launcher.
+#
+# Usage :
+#   .\scripts\publish-launcher-mac.ps1 -Version 0.4.2 -Apercu        # telecharge et controle, c'est tout
+#   .\scripts\publish-launcher-mac.ps1 -Version 0.4.2 -Notes "..."
+#
+# -Apercu : ni signature, ni envoi, ni declaration.
+# Relancable : ce qui est deja en ligne et identique est saute ; un fichier different arrete tout.
+
+param(
+    [Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
+    [string]$Notes = "",
+    [switch]$Apercu
+)
+
+$ErrorActionPreference = "Stop"
+# PowerShell 5.1 : la barre de progression ralentit enormement Invoke-WebRequest.
+$ProgressPreference = "SilentlyContinue"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$Repo = "OMZBRK/reborn-roleplay"
+$ApiUrl = "https://api.reborn-rp.com/v1"
+$Tag = "v$Version"
+$EnLigne = "https://github.com/$Repo/releases/download/$Tag"
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+# Copie de travail (git worktree) : .env, secrets/ et l'uploader compile vivent dans le dossier principal.
+$Principal = $RepoRoot
+if (-not (Test-Path (Join-Path $RepoRoot "secrets"))) {
+    $commun = & git -C $RepoRoot rev-parse --path-format=absolute --git-common-dir
+    if ($commun) { $Principal = Split-Path -Parent $commun }
+}
+$Uploader = Join-Path $Principal "packages\manifest-uploader\target\release\manifest-uploader.exe"
+$Cle = Join-Path $Principal "secrets\tauri-updater.key"
+$CleManifest = Join-Path $Principal "secrets\manifest_ed25519_public.hex"
+$EnvFile = Join-Path $Principal ".env"
+$Tar = "$env:SystemRoot\System32\tar.exe"   # pas le tar de Git, qui lit "C:" comme un nom de machine
+
+function Step($msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
+function Invoke-Native([scriptblock]$cmd) {
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { $out = & $cmd 2>&1 | ForEach-Object { "$_" } | Out-String } finally { $ErrorActionPreference = $prev }
+    return $out
+}
+function Get-Sha($f) { (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() }
+# Lecture de l'API GitHub. $null = 404 ; toute autre panne arrete le script.
+function Get-GitHub([string]$chemin) {
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { $out = (& gh api $chemin 2>$null) -join "`n" } finally { $ErrorActionPreference = $prev }
+    if ($LASTEXITCODE -eq 0) { return ($out | ConvertFrom-Json) }
+    if ($out -match '"status":\s*"404"') { return $null }
+    throw "GitHub ne repond pas (gh auth status ?) : $chemin`n$out"
+}
+function Get-Fichier([string]$chemin, [string]$ref) {
+    $f = Get-GitHub "repos/$Repo/contents/${chemin}?ref=$ref"
+    if (-not $f) { throw "Absent de $ref : $chemin" }
+    return [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($f.content))
+}
+# Empreinte git du dossier apps/launcher : la meme = exactement le meme code.
+function Get-Empreinte([string]$ref) {
+    $apps = Get-GitHub "repos/$Repo/contents/apps?ref=$ref"
+    return ($apps | Where-Object { $_.name -eq "launcher" }).sha
+}
+# Ce que l'API propose vraiment a un Mac (route publique, sans jeton). $null = rien.
+function Get-Proposee([string]$arch, [string]$depuis) {
+    $r = Invoke-WebRequest -UseBasicParsing -Uri "$ApiUrl/launcher/update?current=$depuis&target=darwin&arch=$arch"
+    if ([int]$r.StatusCode -eq 204) { return $null }
+    return ($r.Content | ConvertFrom-Json)
+}
+# Le meme controle que le launcher avant d'installer : signature minisign du fichier par la cle publique.
+# Apostrophes seulement : PowerShell 5.1 casse les guillemets passes a un programme.
+$VerifJs = @'
+const c = require('crypto'), fs = require('fs');
+const ligne = (b64) => Buffer.from(Buffer.from(b64, 'base64').toString().split('\n')[1], 'base64');
+const pub = ligne(process.argv[1]), sig = ligne(process.argv[2]);
+const cle = { key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), pub.subarray(10)]), format: 'der', type: 'spki' };
+const somme = c.createHash('blake2b512').update(fs.readFileSync(process.argv[3])).digest();
+const ok = sig.subarray(0, 2).toString() === 'ED' && sig.subarray(2, 10).equals(pub.subarray(2, 10)) && c.verify(null, somme, cle, sig.subarray(10));
+process.exit(ok ? 0 : 1);
+'@
+function Test-Signature([string]$fichier, [string]$signature, [string]$pubkey) {
+    $null = Invoke-Native { node -e $VerifJs $pubkey $signature $fichier }
+    return ($LASTEXITCODE -eq 0)
+}
+
+foreach ($f in @($Cle, $CleManifest, $Uploader, $EnvFile)) { if (-not (Test-Path $f)) { throw "Absent : $f" } }
+
+# ---- 1. Le code de origin/main, puis sa fabrication de publication
+Step "Code de origin/main"
+$main = (Get-GitHub "repos/$Repo/commits/main").sha
+$conf = Get-Fichier "apps/launcher/src-tauri/tauri.conf.json" $main | ConvertFrom-Json
+$versions = [ordered]@{
+    "package.json"    = (Get-Fichier "apps/launcher/package.json" $main | ConvertFrom-Json).version
+    "tauri.conf.json" = $conf.version
+    "Cargo.toml"      = [regex]::Match((Get-Fichier "apps/launcher/src-tauri/Cargo.toml" $main), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
+    "Cargo.lock"      = [regex]::Match((Get-Fichier "apps/launcher/src-tauri/Cargo.lock" $main), 'name = "launcher"\r?\nversion = "([^"]+)"').Groups[1].Value
+}
+foreach ($f in $versions.Keys) {
+    if ($versions[$f] -ne $Version) { throw "Sur origin/main, $f est en $($versions[$f]), attendu $Version : monte la version et pousse d'abord." }
+}
+$empreinte = Get-Empreinte $main
+Write-Host "    $($main.Substring(0,8)), version $Version"
+
+$relance = "gh workflow run launcher-mac.yml --repo $Repo --ref main"
+$runs = Get-GitHub "repos/$Repo/actions/workflows/launcher-mac.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=10"
+$run = $null
+foreach ($r in @($runs.workflow_runs)) {
+    if (-not $r -or $r.conclusion -ne "success" -or $r.event -ne "workflow_dispatch" -or $r.head_branch -ne "main") { continue }
+    # Un commit de docs arrive depuis ne change pas le launcher : la fabrication reste bonne.
+    if ($r.head_sha -eq $main -or (Get-Empreinte $r.head_sha) -eq $empreinte) { $run = $r; break }
+}
+if (-not $run) { throw "Aucune fabrication de publication reussie pour ce code. Lance-la, attends le vert, puis recommence :`n  $relance" }
+Step "Fabrication $($run.id) (commit $($run.head_sha.Substring(0,8)))"
+
+# ---- 2. Telechargement et controle
+$Dossier = Join-Path $env:TEMP "reborn-launcher-mac-$Version-$($run.id)"
+$Sommes = Join-Path $Dossier "SHA256.txt"
+if (-not (Test-Path $Sommes)) {
+    if (Test-Path $Dossier) { Remove-Item $Dossier -Recurse -Force }
+    $out = Invoke-Native { gh run download $run.id --repo $Repo --name publication --dir $Dossier }
+    if ($LASTEXITCODE -ne 0) { throw "Telechargement en echec (GitHub ne garde les fichiers que 7 jours ; sinon : $relance) :`n$out" }
+}
+$attendues = @{}
+Get-Content $Sommes | ForEach-Object { if ($_ -match '^([0-9a-f]{64})\s+\*?(.+)$') { $attendues[$Matches[2].Trim()] = $Matches[1] } }
+
+# Processeur = octet 4 de l'en-tete Mach-O : 12 = Apple Silicon, 7 = Intel.
+$Macs = @(
+    [pscustomobject]@{ Arch = "aarch64"; Octet = 12; Dmg = "RebornLauncher_${Version}_mac-m1-et-plus.dmg"; Signature = "" },
+    [pscustomobject]@{ Arch = "x86_64";  Octet = 7;  Dmg = "RebornLauncher_${Version}_mac-intel.dmg"; Signature = "" }
+)
+foreach ($m in $Macs) { $m | Add-Member Tgz "RebornLauncher_${Version}_$($m.Arch).app.tar.gz" }
+
+$hex = [IO.File]::ReadAllText($CleManifest).Trim()
+foreach ($m in $Macs) {
+    foreach ($nom in @($m.Dmg, $m.Tgz)) {
+        $f = Join-Path $Dossier $nom
+        if (-not (Test-Path $f)) { throw "Absent de la fabrication : $nom" }
+        if ($attendues[$nom] -ne (Get-Sha $f)) { throw "$nom : somme SHA-256 differente, telechargement abime. Supprime $Dossier et recommence." }
+    }
+    # Format exige par la mise a jour sur Mac : tout sous RebornLauncher.app/, aucun fichier ._* d'Apple.
+    $tgz = Join-Path $Dossier $m.Tgz
+    $liste = @(& $Tar -tzf $tgz)
+    if ($LASTEXITCODE -ne 0 -or $liste[0] -ne "RebornLauncher.app/") { throw "$($m.Tgz) : archive illisible ou mal rangee." }
+    if (@($liste | Where-Object { $_ -notlike "RebornLauncher.app/*" -or $_ -match '(^|/)\._' }).Count) { throw "$($m.Tgz) : entree interdite." }
+    # Les valeurs inscrites viennent des reglages GitHub : la cle du manifest doit etre la NOTRE.
+    $x = Join-Path $Dossier "extrait"
+    New-Item -ItemType Directory -Force $x | Out-Null
+    & $Tar -xzf $tgz -C $x "RebornLauncher.app/Contents/MacOS/launcher"
+    if ($LASTEXITCODE -ne 0) { throw "$($m.Tgz) : programme introuvable." }
+    $octets = [IO.File]::ReadAllBytes((Join-Path $x "RebornLauncher.app\Contents\MacOS\launcher"))
+    Remove-Item $x -Recurse -Force
+    if ($octets[4] -ne $m.Octet) { throw "$($m.Tgz) : ce n'est pas le bon processeur." }
+    if (-not [Text.Encoding]::GetEncoding(28591).GetString($octets).Contains($hex)) {
+        throw "$($m.Tgz) n'a pas notre cle publique de manifest : relance scripts/regler-secrets-github.ps1, puis la fabrication."
+    }
+    Write-Host ("    ok {0} ({1:N1} Mo) et sa mise a jour ({2:N1} Mo)" -f $m.Dmg, ((Get-Item (Join-Path $Dossier $m.Dmg)).Length / 1MB), ((Get-Item $tgz).Length / 1MB))
+}
+
+# ---- 3. Ce qui est deja en ligne (lecture seule)
+Step "Deja en ligne"
+$rel = Get-GitHub "repos/$Repo/releases/tags/$Tag"
+$assets = @{}
+if ($rel) {
+    # Meme numero = meme code : ce que Windows a publie sous ce tag doit etre le meme launcher.
+    if ((Get-Empreinte $Tag) -ne $empreinte) { throw "apps/launcher differe entre $Tag et origin/main : monte la version des deux systemes." }
+    foreach ($a in $rel.assets) { $assets[$a.name] = $a.digest }
+    Write-Host "    release $Tag : $($assets.Count) fichier(s)"
+} else { Write-Host "    release $Tag : a creer" }
+foreach ($m in $Macs) {
+    foreach ($nom in @($m.Dmg, $m.Tgz)) {
+        if ($assets.ContainsKey($nom) -and $assets[$nom] -ne "sha256:$($attendues[$nom])") {
+            throw "$nom est deja en ligne avec un AUTRE contenu. Ne pas l'ecraser (la signature declaree ne correspondrait plus) : monte la version."
+        }
+    }
+    $la = Get-Proposee $m.Arch "0.0.0"
+    Write-Host "    darwin-$($m.Arch) : $(if ($la) { $la.version } else { 'rien' })"
+    if ($la -and [version]$la.version -gt [version]$Version) { throw "darwin-$($m.Arch) propose deja $($la.version), plus recent que $Version." }
+}
+if ($Apercu) {
+    Write-Host "-Apercu : rien n'est signe, envoye ni declare. Fichiers a essayer : $Dossier" -ForegroundColor Yellow
+    return
+}
+
+# ---- 4. Signature locale. Elle contient l'heure : celle deja en ligne est reprise, jamais refaite.
+Step "Signature des mises a jour (cle locale)"
+$mdp = ""
+Get-Content $EnvFile | ForEach-Object {
+    if ($_ -match '^\s*TAURI_SIGNING_PRIVATE_KEY_PASSWORD\s*=\s*(.*?)\s*$') { $mdp = $Matches[1].Trim('"') }
+}
+if (-not $mdp) { throw "TAURI_SIGNING_PRIVATE_KEY_PASSWORD absent du .env." }
+$cli = Join-Path $RepoRoot "apps\launcher"
+if (-not (Test-Path (Join-Path $cli "node_modules"))) { $cli = Join-Path $Principal "apps\launcher" }
+foreach ($m in $Macs) {
+    $tgz = Join-Path $Dossier $m.Tgz
+    $sig = "$tgz.sig"
+    if ($assets.ContainsKey("$($m.Tgz).sig")) {
+        Invoke-WebRequest -Uri "$EnLigne/$($m.Tgz).sig" -OutFile $sig -UseBasicParsing
+    } elseif (-not (Test-Path $sig)) {
+        $avant = @{ cle = $env:TAURI_SIGNING_PRIVATE_KEY; mdp = $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD }
+        # -f est refuse si TAURI_SIGNING_PRIVATE_KEY existe ; le mot de passe passe par l'environnement,
+        # pas par la ligne de commande.
+        Remove-Item Env:\TAURI_SIGNING_PRIVATE_KEY -ErrorAction SilentlyContinue
+        $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $mdp
+        Push-Location $cli
+        try { $out = Invoke-Native { pnpm exec tauri signer sign -f $Cle $tgz }; $code = $LASTEXITCODE }
+        finally {
+            Pop-Location
+            $env:TAURI_SIGNING_PRIVATE_KEY = $avant.cle
+            $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $avant.mdp
+        }
+        if ($code -ne 0 -or -not (Test-Path $sig)) { throw "Signature en echec :`n$out" }
+    }
+    $m.Signature = [IO.File]::ReadAllText($sig).Trim()
+    if (-not (Test-Signature $tgz $m.Signature $conf.plugins.updater.pubkey)) {
+        throw "$($m.Tgz) : signature refusee par la cle publique du launcher, les Mac refuseraient la mise a jour."
+    }
+    Write-Host "    ok $($m.Tgz).sig"
+}
+
+# ---- 5. Release GitHub : la meme que Windows, jamais d'ecrasement
+Step "Release GitHub $Tag"
+$texte = $Notes.Trim() -replace '"', "'"     # PowerShell 5.1 casse les guillemets passes a un programme
+if (-not $texte) { $texte = "Launcher $Tag" }
+$envoi = @()
+foreach ($m in $Macs) {
+    foreach ($nom in @($m.Dmg, $m.Tgz, "$($m.Tgz).sig")) {
+        if ($assets.ContainsKey($nom)) { Write-Host "    deja en ligne : $nom" } else { $envoi += (Join-Path $Dossier $nom) }
+    }
+}
+if (-not $rel) {
+    $out = Invoke-Native { gh release create $Tag @envoi --repo $Repo --target $run.head_sha --title "Launcher $Tag" "--notes=$texte" --latest }
+    if ($LASTEXITCODE -ne 0) { throw "gh release create en echec :`n$out" }
+} else {
+    if ($envoi.Count) {
+        $out = Invoke-Native { gh release upload $Tag @envoi --repo $Repo }
+        if ($LASTEXITCODE -ne 0) { throw "gh release upload en echec (relance ce script, il reprendra) :`n$out" }
+    }
+    # Le bouton Discord ouvre releases/latest : la release du launcher garde l'etiquette.
+    $out = Invoke-Native { gh release edit $Tag --repo $Repo --latest }
+    if ($LASTEXITCODE -ne 0) { Write-Host "    Etiquette Latest non posee : gh release edit $Tag --repo $Repo --latest" -ForegroundColor Yellow }
+}
+foreach ($m in $Macs) {
+    $tmp = Join-Path $Dossier "retour.tgz"
+    Invoke-WebRequest -Uri "$EnLigne/$($m.Tgz)" -OutFile $tmp -UseBasicParsing
+    $retour = Get-Sha $tmp; Remove-Item $tmp -Force
+    if ($retour -ne $attendues[$m.Tgz]) { throw "$($m.Tgz) : le fichier en ligne differe du fichier signe. Rien n'est declare a l'API." }
+}
+
+# ---- 6. API : une declaration par processeur. Seul compte ce qu'elle propose ensuite (201, ou 409 si deja faite).
+foreach ($m in $Macs) {
+    $cible = "darwin-$($m.Arch)"
+    $url = "$EnLigne/$($m.Tgz)"
+    $la = Get-Proposee $m.Arch "0.0.0"
+    if ($la -and $la.version -eq $Version) { $out = "" }
+    else {
+        Step "Declaration $cible"
+        $out = Invoke-Native { & $Uploader --api $ApiUrl release --version $Version --target $cible --channel stable --url $url --signature $m.Signature "--notes=$texte" }
+        $la = Get-Proposee $m.Arch "0.0.0"
+    }
+    if (-not $la -or $la.version -ne $Version) {
+        throw "Declaration $cible refusee (401 : reconnexion Microsoft dans le launcher ; puis relance ce script, il reprendra ici) :`n$out"
+    }
+    if ($la.url -ne $url -or $la.signature -ne $m.Signature) {
+        throw "$cible $Version est deja declare avec un autre fichier : supprime cette ligne (DELETE /v1/admin/releases/:id) ou monte la version."
+    }
+    if (Get-Proposee $m.Arch $Version) { throw "$cible : l'API propose une mise a jour a un launcher deja en $Version." }
+    Write-Host "    ok $cible"
+}
+Remove-Item $Dossier -Recurse -Force
+
+Write-Host ""
+Write-Host "Launcher Mac $Tag publie. A donner aux joueurs :" -ForegroundColor Green
+Write-Host "  Mac M1 et plus recent : $EnLigne/$($Macs[0].Dmg)" -ForegroundColor Green
+Write-Host "  Mac Intel             : $EnLigne/$($Macs[1].Dmg)" -ForegroundColor Green

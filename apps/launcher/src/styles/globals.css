@@ -365,7 +365,8 @@ body,
   background: var(--color-border-strong);
 }
 
-/* Drag region pour la barre de titre custom Tauri (frameless) */
+/* Drag region pour la barre de titre custom Tauri (frameless). WebView2
+   seulement : sur Mac, c'est data-tauri-drag-region qui agit (App.tsx). */
 .drag-region {
   -webkit-app-region: drag;
   app-region: drag;
@@ -672,6 +673,14 @@ body,
   backdrop-filter: blur(18px) saturate(1.1);
   border-right: 1px solid var(--color-border);
   box-shadow: 1px 0 0 0 var(--color-hairline), 24px 0 48px -32px rgba(0, 0, 0, 0.8);
+}
+
+/* Mac : les boutons rouge, jaune et vert du système flottent dans l'angle haut
+   gauche de la page (x 16 à 78, y 9 à 34 au plus selon macOS). Sur un petit
+   écran, la page est réduite (jusqu'à 0,8) mais pas eux : la place gardée
+   compte cette réduction, ici et dans la visionneuse de captures. */
+:root[data-os="mac"] .reborn-rail {
+  padding-top: 42px;
 }
 
 /* --- Lockup de marque --- */
@@ -5113,6 +5122,9 @@ select.tk-create-select {
   justify-content: flex-end;
   gap: 8px;
   padding: 14px 18px;
+}
+:root[data-os="mac"] .reborn-shots-lightbox-topbar {
+  padding-left: 104px;
 }
 .reborn-shots-lightbox-btn {
   display: inline-flex;

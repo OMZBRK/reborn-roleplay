@@ -4,6 +4,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { exportLogs } from "../../lib/logs";
 import { formatIpcError } from "../../lib/errors";
 import { cn } from "../../lib/cn";
+import { EXPLORATEUR, TOUCHE } from "../../lib/plateforme";
 import { useLogCounts, useLogsStore } from "../../stores/logs-store";
 import { useGameRunning } from "../../stores/game-store";
 import { openLogsPanel } from "../../components/game-log/logs-panel-store";
@@ -45,7 +46,7 @@ export function GameLogsCard() {
     try {
       await revealItemInDir(path);
     } catch (err) {
-      setError(formatIpcError(err, "Impossible d'afficher le fichier dans l'explorateur"));
+      setError(formatIpcError(err, `Impossible d'afficher le fichier dans ${EXPLORATEUR}`));
     }
   }
 
@@ -56,7 +57,7 @@ export function GameLogsCard() {
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
       setError(
-        "Copie dans le presse-papiers impossible : sélectionne le chemin et copie-le avec Ctrl+C.",
+        `Copie dans le presse-papiers impossible : sélectionne le chemin et copie-le avec ${TOUCHE}+C.`,
       );
     }
   }

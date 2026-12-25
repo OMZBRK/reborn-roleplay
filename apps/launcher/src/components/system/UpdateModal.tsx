@@ -6,6 +6,7 @@ import { Modal } from "./Modal";
 import type { UpdaterState } from "../../hooks/use-updater";
 import { isTauri } from "../../lib/tauri";
 import { formatIpcError } from "../../lib/errors";
+import { estMac } from "../../lib/plateforme";
 
 type Props = {
   state: UpdaterState;
@@ -90,6 +91,10 @@ export function UpdateModal({
           color: "var(--color-foreground-subtle)",
         };
 
+  // Mac : l'échec s'affiche en entier. La consigne y est la seule issue (dossier
+  // Applications, mot de passe) et ne tient pas toujours sur deux lignes.
+  const enEntier = estMac && isError;
+
   const percent = isDownloading
     ? Math.round(state.progress * 100)
     : isInstalling
@@ -111,11 +116,11 @@ export function UpdateModal({
 
       {/* 1. Bandeau — 2 lignes reservees quel que soit le texte. */}
       <div
-        className="mt-3 flex h-[46px] items-start gap-2 rounded-md border-l-2 px-3 py-2 text-[11.5px] leading-snug transition-colors"
+        className={`mt-3 flex ${enEntier ? "min-h-[46px]" : "h-[46px]"} items-start gap-2 rounded-md border-l-2 px-3 py-2 text-[11.5px] leading-snug transition-colors`}
         style={bannerStyle}
       >
         {isError && <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />}
-        <span className="line-clamp-2" title={bannerText}>
+        <span className={enEntier ? "[overflow-wrap:anywhere]" : "line-clamp-2"} title={bannerText}>
           {bannerText}
         </span>
       </div>

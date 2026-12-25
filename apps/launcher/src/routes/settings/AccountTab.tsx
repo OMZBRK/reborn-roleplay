@@ -4,6 +4,7 @@ import { Loader2, LogOut, ShieldCheck, Zap } from "lucide-react";
 import pkg from "../../../package.json";
 import { useAuthStore } from "../../stores/auth-store";
 import { logout } from "../../lib/auth";
+import { selonOs } from "../../lib/plateforme";
 import { Card, Row } from "./ui";
 
 export function AccountTab() {
@@ -66,7 +67,7 @@ export function AccountTab() {
       >
         <Row
           label="Déconnexion"
-          hint="Révoque ta session Reborn et vide les identifiants enregistrés dans Windows."
+          hint={`Révoque ta session Reborn et vide les identifiants enregistrés dans ${selonOs("Windows", "le trousseau du Mac")}.`}
         >
           <button
             type="button"

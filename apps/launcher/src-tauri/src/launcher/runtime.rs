@@ -22,6 +22,7 @@ use super::mojang::{
     describe_http_error, download_all, files_present, io_at, read_stamp, write_stamp, MojangError,
     RemoteFile, Stamp, METADATA_TIMEOUT,
 };
+use crate::plateforme;
 
 // Mojang fait tourner le hash de cette URL de temps en temps. Quand un
 // 404 est observé ici, récupérer la nouvelle valeur depuis
@@ -69,8 +70,9 @@ pub enum RuntimeError {
     #[error("Catalogue Java de Mojang illisible : {0} — mets à jour le launcher.")]
     Schema(String),
     #[error(
-        "Java est installé mais l'exécutable « {0} » est introuvable — ton antivirus l'a \
-         peut-être mis en quarantaine ; lance « Réparer »."
+        "Java est installé mais l'exécutable « {} » est introuvable{}.",
+        .0,
+        plateforme::JAVA_DISPARU
     )]
     MissingExecutable(String),
 }

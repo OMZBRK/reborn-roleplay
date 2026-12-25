@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
+import { estMac } from "../../lib/plateforme";
 import { Portal } from "./Portal";
 
 export type ModalVariant = "info" | "warning" | "danger";
@@ -62,6 +63,9 @@ export function Modal({ open, onClose, variant = "info", size = "md", children }
               if (onClose && e.target === e.currentTarget) onClose();
             }}
           >
+            {/* Mac : le voile couvre la bande de déplacement (App.tsx). Sans
+                celle-ci, impossible d'écarter la fenêtre pour voir le Finder. */}
+            {estMac && <div className="absolute inset-x-0 top-0 h-8" data-tauri-drag-region="" />}
             <motion.div
               key="modal-card"
               initial={{ scale: 0.94, opacity: 0, y: 8 }}

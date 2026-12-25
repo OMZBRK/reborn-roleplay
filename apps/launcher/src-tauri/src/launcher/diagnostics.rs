@@ -15,6 +15,8 @@
 
 use serde::Serialize;
 
+use crate::plateforme;
+
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Severity {
@@ -170,10 +172,10 @@ impl LogAnalyzer {
                 code: "MC_AUTH_INVALID",
                 severity: Severity::Fatal,
                 message: "Mojang refuse ta session Minecraft (jeton expiré ou utilisé ailleurs).".into(),
-                hint: Some(
-                    "Ferme le jeu, déconnecte-toi du launcher puis reconnecte-toi avec Microsoft. Évite de lancer le même compte sur deux PC."
-                        .into(),
-                ),
+                hint: Some(format!(
+                    "Ferme le jeu, déconnecte-toi du launcher puis reconnecte-toi avec Microsoft. Évite de lancer le même compte sur {}.",
+                    plateforme::DEUX_ORDINATEURS
+                )),
                 details: Some(line.to_string()),
             });
         }
@@ -184,11 +186,9 @@ impl LogAnalyzer {
             return Some(Diagnostic {
                 code: "AUDIO_UNAVAILABLE",
                 severity: Severity::Warning,
-                message: "Minecraft n'a pas pu ouvrir ta sortie audio : le jeu tourne sans son.".into(),
-                hint: Some(
-                    "Vérifie qu'un casque ou des haut-parleurs sont branchés et activés dans Windows, puis relance le jeu."
-                        .into(),
-                ),
+                message: "Minecraft n'a pas pu ouvrir ta sortie audio : le jeu tourne sans son."
+                    .into(),
+                hint: Some(plateforme::SORTIE_AUDIO.into()),
                 details: Some(line.to_string()),
             });
         }
@@ -205,11 +205,9 @@ impl LogAnalyzer {
             return Some(Diagnostic {
                 code: "GPU_DRIVER_ISSUE",
                 severity: Severity::Fatal,
-                message: "Ta carte graphique ou son pilote ne permet pas de lancer Minecraft.".into(),
-                hint: Some(
-                    "Mets à jour le pilote de ta carte graphique (NVIDIA / AMD / Intel) depuis le site du fabricant."
-                        .into(),
-                ),
+                message: "Ta carte graphique ou son pilote ne permet pas de lancer Minecraft."
+                    .into(),
+                hint: Some(plateforme::PILOTE_GRAPHIQUE.into()),
                 details: Some(line.to_string()),
             });
         }

@@ -9,7 +9,9 @@ import {
 import { useUpdateStore } from "../stores/update-store";
 import { useLaunchStore } from "../stores/launch-store";
 import { useGameStore } from "../stores/game-store";
+import { mauvaisEmplacement, useEmplacementStore } from "../stores/emplacement-store";
 import { formatIpcError } from "../lib/errors";
+import { estMac } from "../lib/plateforme";
 
 // Poll toutes les 30min — meme cadence que la version v1 de UpdateChecker
 // (qui etait une toast bottom-right). Le check echoue silencieusement si
@@ -33,6 +35,19 @@ export type UseUpdater = {
   ignoreVersion: () => void;
 };
 
+const REFUS_MAC =
+  "macOS a refusé l'installation : ferme le jeu, vérifie que Reborn est dans le dossier Applications, puis réessaie.";
+
+/** Échecs propres au Mac (tauri-plugin-updater, install_inner macOS). Lus en
+ *  premier : leurs textes citent des chemins, qui pourraient ressembler à une
+ *  des erreurs communes. */
+const ERREURS_MAC: [RegExp, string][] = [
+  [/restore the previous app/i, "Reborn n'a pas pu être remis en place : réinstalle-le depuis le site Reborn. Tes réglages sont gardés."],
+  [/read-only|same mount point|os error (30|18)(?!\d)/i, "Reborn ne peut pas se remplacer là où il est : glisse RebornLauncher dans le dossier Applications, quitte-le (Cmd+Q), puis ouvre-le depuis là."],
+  [/move the new app into place|authentication failed/i, "macOS n'a pas eu ton accord : réessaie, et saisis le mot de passe de ton Mac quand il le demande."],
+  [/operation not permitted|permission denied|os error (1|13)(?!\d)/i, REFUS_MAC],
+];
+
 // Choix de l'utilisateur sur la modale, persistes pour qu'elle ne revienne
 // pas a chaque demarrage ni a chaque poll de 30 min :
 //   - "Plus tard"          : silence SNOOZE_MS sur cette version ;
@@ -44,13 +59,14 @@ export type UseUpdater = {
 function describeUpdaterError(err: unknown, context?: string): string {
   const raw = (err instanceof Error ? err.message : typeof err === "string" ? err : "").trim();
   const known: [RegExp, string][] = [
+    ...(estMac ? ERREURS_MAC : []),
     [/signature|minisign|public key/i, "La signature de la mise à jour est invalide : ne l'installe pas et préviens le staff."],
     [/platform .* not found|platforms/i, "Aucune mise à jour publiée pour ce système : préviens le staff."],
     [/status:?\s*404|not found/i, "Le fichier de mise à jour est introuvable sur le serveur Reborn : réessaie plus tard."],
     [/status:?\s*5\d\d/i, "Le serveur de mises à jour a un problème : réessaie plus tard."],
     [/timed? ?out|timeout/i, "Le serveur de mises à jour met trop de temps à répondre : vérifie ta connexion puis réessaie."],
     [/error sending request|connect|dns|network|tcp|tls|certificate/i, "Impossible de joindre le serveur de mises à jour : vérifie ta connexion puis réessaie."],
-    [/access is denied|accès refusé|permission|os error 5(?!\d)/i, "Windows a refusé l'installation (accès refusé) : ferme le jeu et vérifie que ton antivirus ne bloque pas le launcher, puis réessaie."],
+    [/access is denied|accès refusé|permission|os error 5(?!\d)/i, estMac ? REFUS_MAC : "Windows a refusé l'installation (accès refusé) : ferme le jeu et vérifie que ton antivirus ne bloque pas le launcher, puis réessaie."],
   ];
   const hit = known.find(([re]) => re.test(raw));
   if (!hit) return formatIpcError(err, context);
@@ -136,11 +152,15 @@ export function useUpdater(): UseUpdater {
           return;
         }
         setAvailable(true);
+        // Mac mal range : l'installation echouerait. EmplacementMac l'explique
+        // deja au demarrage, on n'empile pas une seconde fenetre.
+        const malRange = await mauvaisEmplacement();
+        if (cancelled) return;
         // Version mise en "plus tard"/"ignoree", ou jeu en cours : pas de
         // modale, la pulse du logo suffit. Le poll suivant reessaiera.
         const inGame =
           useGameStore.getState().running || useLaunchStore.getState().phase === "running";
-        if (isSilenced(update.version) || inGame) {
+        if (isSilenced(update.version) || inGame || malRange) {
           setIgnored(true);
           return;
         }
@@ -214,6 +234,15 @@ export function useUpdater(): UseUpdater {
       }
     }
     if (!update) return;
+    // Mac : hors du dossier Applications, le launcher ne peut pas se remplacer.
+    // On montre quoi faire, sans télécharger pour rien.
+    const emplacement = await mauvaisEmplacement();
+    if (emplacement) {
+      setState({ kind: "idle" });
+      setIgnored(true);
+      useEmplacementStore.getState().montrer(emplacement.raison);
+      return;
+    }
     setState({ kind: "downloading", update, progress: 0, downloaded: 0, total: 0 });
     try {
       let downloaded = 0;

@@ -44,8 +44,14 @@ export default defineConfig(async () => ({
   },
 
   build: {
-    // WebView2 (Chromium récent) uniquement : pas de transpilation inutile.
-    target: "chrome120",
+    // Un moteur par système, pas de transpilation inutile : WebView2 (Chromium
+    // récent) sous Windows, WebKit sur Mac. Safari 16.4 = macOS 13.3, le
+    // minimum déclaré dans src-tauri/tauri.macos.conf.json. La variable est
+    // posée par le CLI Tauri pour beforeBuildCommand.
+    // CSS : ne pas écrire -webkit-backdrop-filter à la main. Tailwind l'ajoute
+    // à la construction ; écrit en double, il retire la forme sans préfixe, la
+    // seule que lit WebView2, et le flou disparaît sous Windows.
+    target: process.env.TAURI_ENV_PLATFORM === "darwin" ? "safari16.4" : "chrome120",
     // Builds de debug Tauri : sourcemaps + code lisible pour diagnostiquer.
     minify: process.env.TAURI_ENV_DEBUG ? false : ("esbuild" as const),
     sourcemap: Boolean(process.env.TAURI_ENV_DEBUG),

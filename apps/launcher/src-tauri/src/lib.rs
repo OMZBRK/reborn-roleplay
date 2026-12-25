@@ -6,9 +6,13 @@ mod content;
 mod discord_rpc;
 mod hardware;
 mod integrity;
+mod journal;
 mod launcher;
 mod manifest;
+#[cfg(target_os = "macos")]
+mod menu_mac;
 mod network;
+mod plateforme;
 mod single_instance;
 mod storage;
 mod tray;
@@ -147,13 +151,7 @@ pub fn run() {
         }
     }
 
-    // Logs structures — RUST_LOG=info,launcher_lib=debug pour le dev.
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
-        .try_init();
+    journal::init();
 
     // Instance unique : si un Reborn Launcher tourne déjà (souvent caché dans
     // la zone de notification), on ramène sa fenêtre et on s'arrête là, sans
@@ -168,8 +166,13 @@ pub fn run() {
         single_instance::Startup::Primary(instance) => Some(instance),
         single_instance::Startup::Unprotected => None,
     };
+    #[cfg(target_os = "macos")]
+    journal::repartir_de_zero();
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu_mac::creer);
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -205,6 +208,10 @@ pub fn run() {
                 if let Err(e) = win.show() {
                     tracing::error!("affichage de la fenêtre principale impossible : {e}");
                 }
+                // Après une mise à jour, Tauri relance l'application Mac en
+                // arrière-plan : on la ramène devant.
+                #[cfg(target_os = "macos")]
+                let _ = win.set_focus();
             }
             Ok(())
         })
@@ -291,10 +298,18 @@ pub fn run() {
             content::shots_toggle_like,
             hardware::system_specs_get,
             network::network_ping_health,
+            plateforme::launcher_emplacement,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            // Mac : clic sur l'icône du Dock, ou launcher relancé alors qu'il
+            // tourne déjà, fenêtre cachée.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                tray::show_main_window(app);
+                return;
+            }
             if let tauri::RunEvent::Exit = event {
                 on_exit(app);
             }

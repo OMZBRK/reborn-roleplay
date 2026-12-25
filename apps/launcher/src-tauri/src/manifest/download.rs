@@ -21,6 +21,7 @@ use tokio::io::AsyncWriteExt;
 
 use super::{ManifestFile, SignedManifest};
 use crate::launcher::mojang::{describe_http_error, describe_io_error, short_hash};
+use crate::plateforme;
 
 /// Concurrence maximale (cf §8.1 étape [4]).
 const MAX_CONCURRENT_DOWNLOADS: usize = 4;
@@ -68,10 +69,11 @@ pub enum DownloadError {
     },
     #[error(
         "Fichier « {path} » corrompu après téléchargement : SHA-256 attendu {}…, obtenu {}…. Un \
-         antivirus ou un proxy altère peut-être les téléchargements — réessaie ; si ça persiste, \
+         {} altère peut-être les téléchargements — réessaie ; si ça persiste, \
          préviens le staff (le manifest publié est peut-être incohérent).",
         short_hash(.expected),
-        short_hash(.actual)
+        short_hash(.actual),
+        plateforme::ALTERE_TELECHARGEMENTS
     )]
     HashMismatch {
         path: String,

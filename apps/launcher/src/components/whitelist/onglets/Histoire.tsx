@@ -7,17 +7,28 @@
 // aperçu de la mise en forme, tel que le staff le lira. Puis les objectifs
 // et le support visuel.
 
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Eye, PenLine } from "lucide-react";
+import { TOUCHE } from "../../../lib/plateforme";
 import { useFormulaire } from "../contexte";
 import { longueur, markdownSur, messageSupport, messageTexte } from "../regles";
 import { Champ, ChampTexte, Compteur, Facultatif, MarkdownSansLien, Section, ZoneTexte } from "../ui";
 
-type Outil = { id: string; libelle: string; titre: string; style?: string; avant: string; apres?: string; ligne?: boolean };
+type Outil = {
+  id: string;
+  libelle: string;
+  titre: string;
+  /** Lettre du raccourci annoncé par `titre` (avec Ctrl, ou Cmd sur Mac). */
+  touche?: string;
+  style?: string;
+  avant: string;
+  apres?: string;
+  ligne?: boolean;
+};
 
 const OUTILS: Outil[] = [
-  { id: "g", libelle: "G", titre: "Gras (Ctrl+B)", style: "font-bold", avant: "**", apres: "**" },
-  { id: "i", libelle: "I", titre: "Italique (Ctrl+I)", style: "italic", avant: "*", apres: "*" },
+  { id: "g", libelle: "G", titre: `Gras (${TOUCHE}+B)`, touche: "b", style: "font-bold", avant: "**", apres: "**" },
+  { id: "i", libelle: "I", titre: `Italique (${TOUCHE}+I)`, touche: "i", style: "italic", avant: "*", apres: "*" },
   { id: "s", libelle: "S", titre: "Barré", style: "line-through", avant: "~~", apres: "~~" },
 ];
 const OUTILS_LIGNE: Outil[] = [
@@ -62,6 +73,14 @@ export function OngletHistoire() {
       el.focus();
       el.setSelectionRange(curseur[0], curseur[1]);
     });
+  }
+
+  function raccourci(e: KeyboardEvent) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    const outil = OUTILS.find((o) => o.touche === e.key.toLowerCase());
+    if (!outil) return;
+    e.preventDefault();
+    appliquer(outil);
   }
 
   return (
@@ -134,6 +153,7 @@ export function OngletHistoire() {
               valeur={f.history}
               onChange={(v) => maj("history", v)}
               onBlur={() => setQuitte(true)}
+              onKeyDown={raccourci}
               minLignes={12}
               invalide={erreurHistoire !== null}
               placeholder="Raconte d'où vient ton personnage…"

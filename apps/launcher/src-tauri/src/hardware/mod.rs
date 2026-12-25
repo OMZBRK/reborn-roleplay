@@ -13,13 +13,36 @@ use serde::Serialize;
 use std::sync::OnceLock;
 use sysinfo::System;
 
+use crate::plateforme::MAC;
+
 /// RAM minimale allouée à la JVM (Mo) : en dessous, MC 26.x + les mods
 /// Reborn ne démarrent pas proprement.
 pub const MIN_RAM_MB: u32 = 2048;
-/// RAM allouée par défaut (Mo) — même valeur que `Preferences::default`.
+/// RAM allouée par défaut (Mo) — même valeur que `Preferences::default` (sur
+/// Mac, celle-ci part de [`recommended_ram_mb`]).
 pub const DEFAULT_RAM_MB: u32 = 4096;
-/// Mémoire laissée au système, au launcher et au navigateur (Mo).
-const SYSTEM_RESERVE_MB: u64 = 2048;
+
+/// Partage de la mémoire entre le système et le jeu.
+struct Partage {
+    /// Mémoire laissée au système, au launcher et au navigateur (Mo).
+    reserve_mb: u64,
+    /// Marge gardée sous le plafond par la valeur conseillée (Mo).
+    marge_mb: u32,
+}
+
+const PARTAGE_PC: Partage = Partage {
+    reserve_mb: 2048,
+    marge_mb: 0,
+};
+/// Un Mac partage sa mémoire avec la carte graphique, et le jeu consomme aussi
+/// hors du tas Java : 8 Go donnent 3 Go conseillés, 4 Go au plus. Estimation,
+/// à confirmer sur un vrai Mac de 8 Go.
+const PARTAGE_MAC: Partage = Partage {
+    reserve_mb: 4096,
+    marge_mb: 1024,
+};
+const PARTAGE: Partage = if MAC { PARTAGE_MAC } else { PARTAGE_PC };
+
 /// Plafond affiché quand la RAM système est inconnue (borne du curseur).
 const UNKNOWN_MAX_RAM_MB: u32 = 16_384;
 
@@ -32,10 +55,11 @@ pub struct SystemSpecs {
     pub cpu_cores: usize,
     pub os_name: String,
     /// RAM JVM recommandée : 4 Go, ramenée à (RAM système − 2 Go) sur les
-    /// petites machines, jamais sous 2 Go.
+    /// petites machines (− 5 Go sur Mac), jamais sous 2 Go.
     pub recommended_ram_mb: u32,
-    /// RAM JVM maximale autorisée : RAM système − 2 Go (plancher 2 Go). Au
-    /// lancement, un choix supérieur est ramené à cette valeur.
+    /// RAM JVM maximale autorisée : RAM système − 2 Go, − 4 Go sur Mac
+    /// (plancher 2 Go). Au lancement, un choix supérieur est ramené à cette
+    /// valeur.
     pub max_ram_mb: u32,
 }
 
@@ -59,7 +83,12 @@ pub fn system_specs_get() -> SystemSpecs {
         .unwrap_or_else(|| "Processeur inconnu".to_string());
     let cpu_cores = sys.cpus().len();
 
-    let os_name = System::name().unwrap_or_else(|| "Système inconnu".to_string());
+    // Sur Mac, `System::name` donne le nom du noyau (« Darwin »).
+    let os_name = if MAC {
+        "macOS".to_string()
+    } else {
+        System::name().unwrap_or_else(|| "Système inconnu".to_string())
+    };
     let os_version = System::os_version().unwrap_or_default();
     let os_label = if os_version.is_empty() {
         os_name
@@ -90,32 +119,45 @@ pub fn total_ram_mb() -> Option<u64> {
     })
 }
 
-/// Plafond de RAM JVM : RAM système − 2 Go, jamais sous [`MIN_RAM_MB`].
-/// `None` si la RAM système est inconnue (pas de plafond).
+/// Plafond de RAM JVM : RAM système − 2 Go (− 4 Go sur Mac), jamais sous
+/// [`MIN_RAM_MB`]. `None` si la RAM système est inconnue (pas de plafond).
 pub fn max_ram_mb(total_mb: Option<u64>) -> Option<u32> {
-    total_mb.map(|total| {
-        total
-            .saturating_sub(SYSTEM_RESERVE_MB)
-            .max(u64::from(MIN_RAM_MB))
-            .min(u64::from(u32::MAX)) as u32
-    })
+    PARTAGE.plafond(total_mb)
+}
+
+impl Partage {
+    fn plafond(&self, total_mb: Option<u64>) -> Option<u32> {
+        total_mb.map(|total| {
+            total
+                .saturating_sub(self.reserve_mb)
+                .max(u64::from(MIN_RAM_MB))
+                .min(u64::from(u32::MAX)) as u32
+        })
+    }
+
+    fn conseil(&self, total_mb: Option<u64>) -> u32 {
+        self.plafond(total_mb).map_or(DEFAULT_RAM_MB, |max| {
+            DEFAULT_RAM_MB.min(max.saturating_sub(self.marge_mb).max(MIN_RAM_MB))
+        })
+    }
+
+    fn borner(&self, demande_mb: u32, total_mb: Option<u64>) -> u32 {
+        let plancher = demande_mb.max(MIN_RAM_MB);
+        self.plafond(total_mb)
+            .map_or(plancher, |max| plancher.min(max))
+    }
 }
 
 /// RAM recommandée pour ce poste : [`DEFAULT_RAM_MB`], ramenée au plafond sur
 /// les petites machines. Exposée au front via `system_specs_get`.
 pub fn recommended_ram_mb() -> u32 {
-    recommended_for(total_ram_mb())
-}
-
-fn recommended_for(total_mb: Option<u64>) -> u32 {
-    max_ram_mb(total_mb).map_or(DEFAULT_RAM_MB, |max| DEFAULT_RAM_MB.min(max))
+    PARTAGE.conseil(total_ram_mb())
 }
 
 /// RAM effectivement passée à `-Xmx` : le choix utilisateur borné à
 /// [[`MIN_RAM_MB`], plafond]. Pure (la RAM totale est passée en paramètre).
 pub fn clamp_ram_mb(requested_mb: u32, total_mb: Option<u64>) -> u32 {
-    let floored = requested_mb.max(MIN_RAM_MB);
-    max_ram_mb(total_mb).map_or(floored, |max| floored.min(max))
+    PARTAGE.borner(requested_mb, total_mb)
 }
 
 #[cfg(test)]
@@ -124,35 +166,45 @@ mod tests {
 
     #[test]
     fn recommends_default_when_enough_ram() {
-        assert_eq!(recommended_for(Some(16_384)), 4_096);
-        assert_eq!(recommended_for(Some(6_144)), 4_096);
-        assert_eq!(recommended_for(None), 4_096);
+        assert_eq!(PARTAGE_PC.conseil(Some(16_384)), 4_096);
+        assert_eq!(PARTAGE_PC.conseil(Some(6_144)), 4_096);
+        assert_eq!(PARTAGE_PC.conseil(None), 4_096);
     }
 
     #[test]
     fn recommendation_leaves_2gb_to_the_system() {
-        assert_eq!(recommended_for(Some(5_120)), 3_072);
-        assert_eq!(recommended_for(Some(4_096)), 2_048);
+        assert_eq!(PARTAGE_PC.conseil(Some(5_120)), 3_072);
+        assert_eq!(PARTAGE_PC.conseil(Some(4_096)), 2_048);
     }
 
     #[test]
     fn recommendation_never_below_floor() {
-        assert_eq!(recommended_for(Some(3_000)), 2_048);
-        assert_eq!(recommended_for(Some(1_024)), 2_048);
+        assert_eq!(PARTAGE_PC.conseil(Some(3_000)), 2_048);
+        assert_eq!(PARTAGE_PC.conseil(Some(1_024)), 2_048);
     }
 
     #[test]
     fn max_is_total_minus_reserve_with_floor() {
-        assert_eq!(max_ram_mb(Some(16_384)), Some(14_336));
-        assert_eq!(max_ram_mb(Some(3_000)), Some(2_048));
-        assert_eq!(max_ram_mb(None), None);
+        assert_eq!(PARTAGE_PC.plafond(Some(16_384)), Some(14_336));
+        assert_eq!(PARTAGE_PC.plafond(Some(3_000)), Some(2_048));
+        assert_eq!(PARTAGE_PC.plafond(None), None);
     }
 
     #[test]
     fn clamp_caps_and_floors_user_choice() {
-        assert_eq!(clamp_ram_mb(8_192, Some(8_192)), 6_144);
-        assert_eq!(clamp_ram_mb(16_384, Some(32_768)), 16_384);
-        assert_eq!(clamp_ram_mb(1_024, Some(16_384)), 2_048);
-        assert_eq!(clamp_ram_mb(6_144, None), 6_144);
+        assert_eq!(PARTAGE_PC.borner(8_192, Some(8_192)), 6_144);
+        assert_eq!(PARTAGE_PC.borner(16_384, Some(32_768)), 16_384);
+        assert_eq!(PARTAGE_PC.borner(1_024, Some(16_384)), 2_048);
+        assert_eq!(PARTAGE_PC.borner(6_144, None), 6_144);
+    }
+
+    #[test]
+    fn mac_leaves_4gb_to_the_system() {
+        assert_eq!(PARTAGE_MAC.plafond(Some(8_192)), Some(4_096));
+        assert_eq!(PARTAGE_MAC.conseil(Some(8_192)), 3_072);
+        assert_eq!(PARTAGE_MAC.conseil(Some(16_384)), 4_096);
+        assert_eq!(PARTAGE_MAC.conseil(Some(4_096)), 2_048);
+        assert_eq!(PARTAGE_MAC.conseil(None), 4_096);
+        assert_eq!(PARTAGE_MAC.borner(8_192, Some(8_192)), 4_096);
     }
 }

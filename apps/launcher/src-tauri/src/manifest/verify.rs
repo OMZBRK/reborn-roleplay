@@ -15,6 +15,7 @@ use thiserror::Error;
 
 use super::{SignedManifest, PUBLIC_KEY_HEX};
 use crate::launcher::clock;
+use crate::plateforme;
 
 /// Tolérance d'horloge pour l'expiration : un PC en avance de quelques
 /// minutes ne doit pas bloquer le joueur.
@@ -30,7 +31,7 @@ pub enum ManifestVerifyError {
     SignatureFormat(String),
     #[error("sa date « {field} » est illisible (« {value} ») : préviens le staff")]
     BadDate { field: &'static str, value: String },
-    #[error("Le manifeste des mods a expiré le {expires_at} : relance le launcher plus tard ou préviens le staff. Vérifie aussi la date et l'heure de ton PC.")]
+    #[error("Le manifeste des mods a expiré le {expires_at} : relance le launcher plus tard ou préviens le staff. Vérifie aussi la date et l'heure de {}.", plateforme::TON_ORDINATEUR)]
     Expired { expires_at: String },
     #[error("Le serveur a renvoyé un manifeste des mods plus ancien (émis le {issued_at}) que celui déjà installé (émis le {last_accepted}) : retour en arrière refusé par sécurité. Réessaie plus tard ou préviens le staff.")]
     Rollback {

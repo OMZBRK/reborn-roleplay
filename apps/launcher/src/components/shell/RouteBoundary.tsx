@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { selonOs } from "../../lib/plateforme";
 import { Mascotte } from "../Mascotte";
 
 // Coque des pages chargées à la demande (App.tsx + AuthenticatedLayout) :
@@ -28,7 +29,10 @@ const CHUNK_ERROR_RE =
 export function describeRouteError(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error ?? "");
   if (CHUNK_ERROR_RE.test(raw)) {
-    return "Une partie du launcher n'a pas pu être chargée (fichier manquant ou bloqué, souvent par l'antivirus). Recharge le launcher ; si ça persiste, réinstalle-le depuis le site Reborn.";
+    return selonOs(
+      "Une partie du launcher n'a pas pu être chargée (fichier manquant ou bloqué, souvent par l'antivirus). Recharge le launcher ; si ça persiste, réinstalle-le depuis le site Reborn.",
+      "Une partie du launcher n'a pas pu être chargée (fichier manquant ou illisible). Recharge le launcher ; si ça persiste, réinstalle-le depuis le site Reborn.",
+    );
   }
   return "Cette page a planté. Réessaie, ou recharge le launcher.";
 }

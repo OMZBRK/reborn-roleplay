@@ -1,5 +1,16 @@
 # Launcher Reborn pour Mac : construit sur une machine Apple prêtée par GitHub (impossible depuis Windows).
-# Premier passage : compile, tests Rust, ouverture de l'application et capture d'écran.
+# Ne publie rien et ne signe pas la mise à jour : la clé reste sur le PC (scripts/publish-launcher-mac.ps1).
+#
+# Deux constructions séparées (Apple Silicon et Intel) : une application universelle redemande sans cesse le
+# micro (ticket Tauri 8041).
+#
+# Deux modes :
+#   push sur la branche  = ESSAI : se construit même si des valeurs manquent, fichiers dans l'artefact « essai » ;
+#   bouton « Run workflow » = PUBLICATION : refuse s'il manque une valeur, artefact « publication ».
+#
+# À régler une fois avec scripts/regler-secrets-github.ps1 (docs/operations/RELEASING.md) :
+#   variables : MANIFEST_PUBLIC_KEY_HEX, MS_CLIENT_ID, DISCORD_CLIENT_ID (publiques par nature)
+#   secrets   : REBORN_SERVER_HOST, REBORN_SERVER_PORT, REBORN_SERVER_DEV_HOST, REBORN_SERVER_DEV_PORT
 name: launcher-mac
 
 on:
@@ -17,10 +28,40 @@ concurrency:
   group: launcher-mac-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash # = bash -eo pipefail ; sur Mac c'est bash 3.2
+
 jobs:
-  essai:
-    runs-on: macos-latest
-    timeout-minutes: 40
+  tests:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/launcher
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/launcher/src-tauri
+      - name: Tests Rust
+        working-directory: apps/launcher
+        run: |
+          mkdir -p dist && echo '<!doctype html>' > dist/index.html
+          cd src-tauri && cargo test --lib --locked --no-fail-fast
+
+  construire:
+    name: construire (${{ matrix.nom }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: mac-m1-et-plus, arch: aarch64, lipo: arm64 }
+          - { nom: mac-intel, arch: x86_64, lipo: x86_64 }
+    runs-on: macos-26 # Apple Silicon pour les deux ; pas « latest », qui change de version tout seul
+    timeout-minutes: 35
+    env:
+      CIBLE: ${{ matrix.arch }}-apple-darwin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,43 +69,233 @@ jobs:
           sparse-checkout: |
             apps/launcher
             packages
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (version lue dans package.json)
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      - name: La machine
+        run: |
+          rustup target add "$CIBLE"
+          sw_vers -productVersion; xcodebuild -version; rustc --version
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/launcher/src-tauri
-      - name: La machine
-        run: |
-          sw_vers; uname -m; xcodebuild -version; rustc --version; node --version
-          system_profiler SPDisplaysDataType | head -30
-      - run: pnpm install --frozen-lockfile --filter @reborn/launcher
-      - name: Tests Rust
-        run: |
-          mkdir -p apps/launcher/dist && echo '<!doctype html>' > apps/launcher/dist/index.html
-          cd apps/launcher/src-tauri && cargo test --lib --no-fail-fast 2>&1 | tail -80
-          exit ${PIPESTATUS[0]}
-      - name: Application (essai, non optimisée)
-        if: always()
+          key: ${{ matrix.arch }}
+
+      - name: Une seule version dans les quatre fichiers
+        id: version
         working-directory: apps/launcher
-        run: pnpm exec tauri build --debug --bundles app
-      - name: Ouvrir et photographier
-        if: always()
         run: |
+          P=$(node -p "require('./package.json').version")
+          T=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          C=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' src-tauri/Cargo.toml | sed -n 1p)
+          L=$(awk '/^name = "launcher"$/ {getline; gsub(/version = |"/, ""); print}' src-tauri/Cargo.lock)
+          echo "package.json $P | tauri.conf.json $T | Cargo.toml $C | Cargo.lock $L"
+          [[ "$P" == "$T" && "$P" == "$C" && "$P" == "$L" ]] || { echo "::error::versions différentes"; exit 1; }
+          [[ "$P" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version X.Y.Z attendue, sans suffixe"; exit 1; }
+          echo "v=$P" >> "$GITHUB_OUTPUT"
+
+      - run: pnpm install --frozen-lockfile --filter @reborn/launcher
+
+      - name: Construire
+        working-directory: apps/launcher
+        env:
+          REBORN_API_URL_BUILD: https://api.reborn-rp.com/v1
+          MANIFEST_PUBLIC_KEY_HEX_BUILD: ${{ vars.MANIFEST_PUBLIC_KEY_HEX }}
+          MS_CLIENT_ID_BUILD: ${{ vars.MS_CLIENT_ID }}
+          DISCORD_CLIENT_ID_BUILD: ${{ vars.DISCORD_CLIENT_ID }}
+          REBORN_SERVER_HOST_BUILD: ${{ secrets.REBORN_SERVER_HOST }}
+          REBORN_SERVER_PORT_BUILD: ${{ secrets.REBORN_SERVER_PORT }}
+          REBORN_SERVER_DEV_HOST_BUILD: ${{ secrets.REBORN_SERVER_DEV_HOST }}
+          REBORN_SERVER_DEV_PORT_BUILD: ${{ secrets.REBORN_SERVER_DEV_PORT }}
+        run: |
+          # GitHub remplace une valeur absente par une chaîne VIDE, que option_env! prendrait telle quelle :
+          # on la retire, pour que le launcher la voie comme « non définie ».
+          manque=""
+          for n in MANIFEST_PUBLIC_KEY_HEX_BUILD MS_CLIENT_ID_BUILD DISCORD_CLIENT_ID_BUILD \
+                   REBORN_SERVER_HOST_BUILD REBORN_SERVER_PORT_BUILD \
+                   REBORN_SERVER_DEV_HOST_BUILD REBORN_SERVER_DEV_PORT_BUILD; do
+            if [[ -z "${!n}" ]]; then manque="$manque ${n%_BUILD}"; unset "$n"; fi
+          done
+          if [[ -n "$manque" && "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "::error::valeurs absentes du dépôt :$manque. Lance scripts/regler-secrets-github.ps1 puis recommence."
+            exit 1
+          elif [[ -n "$manque" ]]; then
+            echo "::warning title=Version d'essai::valeurs absentes :$manque. Le launcher s'ouvre, mais la connexion ou le jeu ne marcheront pas."
+          fi
+          cle="${MANIFEST_PUBLIC_KEY_HEX_BUILD:-}"
+          [[ -z "$cle" || "$cle" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "::error::MANIFEST_PUBLIC_KEY_HEX : 64 caractères hexadécimaux attendus"; exit 1; }
+
+          # hdiutil échoue parfois sur ces machines (« Resource busy ») : on refait alors l'emballage seul. Si c'est
+          # la compilation qui a échoué, il n'y a rien à emballer et l'étape échoue aussi.
+          pnpm exec tauri build --target "$CIBLE" --bundles app,dmg -- --locked || {
+            echo "::warning::premier essai en échec, nouvel emballage"
+            sleep 15
+            pnpm exec tauri bundle --target "$CIBLE" --bundles app,dmg
+          }
+
+      - name: Contrôler et emballer
+        env:
+          V: ${{ steps.version.outputs.v }}
+          CLE_MANIFEST: ${{ vars.MANIFEST_PUBLIC_KEY_HEX }}
+        run: |
+          B="apps/launcher/src-tauri/target/$CIBLE/release/bundle"
+          APP="$B/macos/RebornLauncher.app"
+          PL="$APP/Contents/Info.plist"
+          stop() { echo "::error::$1"; exit 1; }
+          lire() { plutil -extract "$1" raw -o - "$PL"; }
+
+          plutil -lint "$PL"; plutil -p "$PL"
+          [[ "$(lire CFBundleIdentifier)" == "fr.reborn-rp.launcher" ]] || stop "identifiant inattendu"
+          [[ "$(lire CFBundleShortVersionString)" == "$V" ]] || stop "version inattendue dans Info.plist"
+          [[ "$(lire LSMinimumSystemVersion)" == "13.3" ]] || stop "macOS minimum inattendu (13.3 dans tauri.macos.conf.json)"
+          lire NSMicrophoneUsageDescription || stop "phrase du micro absente (src-tauri/Info.plist) : ni voix de candidature, ni vocal en jeu"
+
+          BIN="$APP/Contents/MacOS/$(lire CFBundleExecutable)"
+          [[ "$(lipo -archs "$BIN")" == "${{ matrix.lipo }}" ]] || stop "processeur inattendu : $(lipo -archs "$BIN")"
+          if [[ -n "$CLE_MANIFEST" ]]; then
+            LC_ALL=C grep -aqF "$CLE_MANIFEST" "$BIN" || stop "clé publique du manifest absente du binaire"
+          fi
+
+          # Signature ad hoc du paquet ENTIER. « linker-signed » seul = « l'application est endommagée » chez le joueur.
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          SIG=$(codesign -dvv "$APP" 2>&1); echo "$SIG"
+          grep -q '^Signature=adhoc' <<< "$SIG" || stop "signature ad hoc attendue"
+          grep -q '^Identifier=fr.reborn-rp.launcher$' <<< "$SIG" || stop "paquet non signé (signingIdentity « - » absent)"
+          grep -q 'linker-signed' <<< "$SIG" && stop "signature de l'éditeur de liens seulement"
+          # Sans ce droit, le hardened runtime refuse le micro au launcher et au jeu.
+          codesign -d --entitlements - --xml "$APP" > /tmp/droits.plist
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.device.audio-input' /tmp/droits.plist)" == "true" ]] \
+            || stop "droit audio-input absent (src-tauri/Entitlements.plist)"
+          # Pour information : sans compte Apple, Gatekeeper refuse, d'où « Ouvrir quand même » chez le joueur.
+          spctl -a -t exec -vv "$APP" || echo "refus de Gatekeeper : normal sans compte Apple"
+
+          # Le .dmg : intact, application signée dedans, raccourci Applications.
+          DMG=$(ls "$B"/dmg/*.dmg)
+          hdiutil verify "$DMG"
+          M=$(mktemp -d); hdiutil attach "$DMG" -readonly -nobrowse -mountpoint "$M"
+          codesign --verify --deep --strict "$M/RebornLauncher.app"
+          [[ -L "$M/Applications" ]] || stop "raccourci Applications absent du dmg"
+          hdiutil detach "$M" || { sleep 5; hdiutil detach -force "$M"; }
+
+          # L'archive de mise à jour, au format lu par tauri-plugin-updater (install_inner macOS) : il retire le
+          # PREMIER élément de chaque chemin. Donc tout sous « RebornLauncher.app/ », jamais « ./ » ni « ._* ».
           mkdir -p sortie
-          APP=$(ls -d apps/launcher/src-tauri/target/debug/bundle/macos/*.app)
-          codesign -dv "$APP" 2>&1 | head -12 || true
-          plutil -p "$APP/Contents/Info.plist"
-          "$APP/Contents/MacOS/"* > sortie/journal.txt 2>&1 &
-          sleep 20
-          screencapture -x sortie/ecran.png || echo "capture refusée"
-          sleep 1; kill %1 || true
-          tail -60 sortie/journal.txt
+          TGZ="sortie/RebornLauncher_${V}_${{ matrix.arch }}.app.tar.gz"
+          COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf "$TGZ" -C "$B/macos" RebornLauncher.app
+          tar -tzf "$TGZ" > /tmp/liste.txt
+          [[ "$(sed -n 1p /tmp/liste.txt)" == "RebornLauncher.app/" ]] || stop "archive : première entrée inattendue"
+          grep -vE '^RebornLauncher\.app/' /tmp/liste.txt && stop "archive : entrée hors de RebornLauncher.app/"
+          grep -E '(^|/)\._' /tmp/liste.txt && stop "archive : fichiers ._ d'Apple"
+          # Même geste que le launcher installé : extraire sans le premier dossier, puis vérifier la signature.
+          mkdir -p /tmp/maj/RebornLauncher.app
+          tar -xzf "$TGZ" -C /tmp/maj/RebornLauncher.app --strip-components 1
+          codesign --verify --deep --strict /tmp/maj/RebornLauncher.app
+
+          cp "$DMG" "sortie/RebornLauncher_${V}_${{ matrix.nom }}.dmg"
+          for f in sortie/*; do
+            T=$(stat -f%z "$f"); echo "$f : $((T / 1024)) Ko"
+            [[ $T -gt 5000000 && $T -lt 60000000 ]] || stop "taille anormale : $f"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: partie-${{ matrix.arch }}
+          path: sortie
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  # Un seul paquet à télécharger, avec les sommes que publish-launcher-mac.ps1 contrôle.
+  rassembler:
+    needs: [tests, construire]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: partie-*
+          path: sortie
+          merge-multiple: true
+      - name: Sommes SHA-256
+        working-directory: sortie
+        run: |
+          sha256sum RebornLauncher_* > SHA256.txt; cat SHA256.txt
+          [[ $(wc -l < SHA256.txt) -eq 4 ]] || { echo "::error::quatre fichiers attendus"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.event_name == 'workflow_dispatch' && 'publication' || 'essai' }}
+          path: sortie
+          retention-days: ${{ github.event_name == 'workflow_dispatch' && 7 || 3 }}
+          compression-level: 0
+          if-no-files-found: error
+
+  # Ouvrir la vraie version sur chaque famille de Mac, depuis le .dmg, comme un joueur.
+  ouvrir:
+    name: ouvrir (${{ matrix.machine }})
+    needs: construire
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { machine: macos-15, arch: aarch64 }
+          - { machine: macos-26, arch: aarch64 }
+          - { machine: macos-15-intel, arch: x86_64 }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: partie-${{ matrix.arch }}
+          path: recu
+      - name: Installer, ouvrir, photographier, fermer
+        env:
+          HOTE: ${{ secrets.REBORN_SERVER_HOST }}
+          HOTE_DEV: ${{ secrets.REBORN_SERVER_DEV_HOST }}
+        run: |
+          uname -m; sw_vers -productVersion
+          mkdir -p sortie
+          APP=/Applications/RebornLauncher.app
+          M=$(mktemp -d); hdiutil attach recu/*.dmg -readonly -nobrowse -mountpoint "$M"
+          ditto "$M/RebornLauncher.app" "$APP"
+          hdiutil detach "$M" || { sleep 5; hdiutil detach -force "$M"; }
+          codesign --verify --deep --strict "$APP"
+
+          # « open » et non le binaire lancé depuis bash : c'est le geste du Finder, avec les droits du launcher.
+          en_vie() { pgrep -f "^$APP/Contents/MacOS/" > /dev/null; }
+          open --stdout "$PWD/sortie/sortie.txt" --stderr "$PWD/sortie/erreurs.txt" "$APP" || open "$APP" || true
+          sleep 25
+          vivant=oui; en_vie || vivant=non
+          screencapture -x "sortie/${{ matrix.machine }}.png" || echo "capture refusée"
+
+          if [[ $vivant == oui ]]; then
+            # En arrière-plan : si macOS demande une autorisation, la commande resterait bloquée.
+            osascript -e 'tell application id "fr.reborn-rp.launcher" to quit' > /dev/null 2>&1 &
+            for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do en_vie || break; sleep 1; done
+            if en_vie; then
+              echo "::warning::${{ matrix.machine }} : pas fermé en 15 s par « Quitter », arrêt forcé"
+              pkill -f "^$APP/Contents/MacOS/" || true
+            fi
+          else
+            sleep 10 # le temps que macOS écrive son rapport de plantage
+          fi
+
+          cp "$HOME/Library/Application Support/RebornRoleplay/logs/launcher.log" sortie/ \
+            || echo "::warning::${{ matrix.machine }} : journal launcher.log absent"
+          cp "$HOME"/Library/Logs/DiagnosticReports/launcher*.ips sortie/ 2> /dev/null || true
+
+          # Dépôt public : aucune adresse de serveur dans les fichiers rendus.
+          for f in sortie/*; do
+            [[ -f "$f" && "$f" != *.png ]] || continue
+            perl -pi -e 'for my $h (@ENV{qw(HOTE HOTE_DEV)}) { s/\Q$h\E/[serveur]/gi if $h }
+                         s/(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/[adresse]/g' "$f"
+            [[ "$f" == *.ips ]] || { echo "--- $f"; tail -60 "$f"; }
+          done
+          [[ $vivant == oui ]] || { echo "::error::${{ matrix.machine }} : le launcher s'est fermé tout seul"; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: essai-mac
+          name: ouverture-${{ matrix.machine }}
           path: sortie
           retention-days: 3
           if-no-files-found: warn

@@ -22,6 +22,7 @@ import {
   type StatutDecision,
 } from "../../lib/candidature";
 import { formatIpcError } from "../../lib/errors";
+import { TOUCHE } from "../../lib/plateforme";
 import { ChatThread, useChatFeed, type ChatMessage } from "../chat/ChatThread";
 import { DiscordGlyph } from "../home/FooterMega";
 import { openDiscordInvite } from "../home/DiscordCard";
@@ -204,7 +205,7 @@ function Fil({ ferme, approuve, envoyeLe }: { ferme: boolean; approuve: boolean;
           }}
           intro={envoyeLe ? `Candidature envoyée le ${quand(envoyeLe)}.` : "Candidature envoyée."}
           meLabel="Toi"
-          placeholder="Écris au staff… (Ctrl+Entrée pour envoyer)"
+          placeholder={`Écris au staff… (${TOUCHE}+Entrée pour envoyer)`}
           closedNotice={
             ferme ? (
               <div className="mb-5 rounded-md border border-border px-4 py-3 text-center text-[12.5px] text-foreground-muted">

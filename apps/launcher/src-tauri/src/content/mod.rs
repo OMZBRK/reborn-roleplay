@@ -13,6 +13,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::api::{ApiError, ApiUser, ShotView};
 use crate::auth::AuthState;
 use crate::launcher::paths::game_dir;
+use crate::plateforme;
 use crate::storage::describe_io_error;
 use crate::storage::prefs::{self, Preferences};
 use crate::storage::secrets::{SecretKey, StorageError};
@@ -873,8 +874,9 @@ pub async fn screenshots_open_folder<R: Runtime>(app: AppHandle<R>) -> Result<()
         .open_path(dir.to_string_lossy().to_string(), None::<String>)
         .map_err(|e| ContentError::Io {
             message: format!(
-                "Impossible d'ouvrir « {} » dans l'explorateur : {e}.",
-                dir.display()
+                "Impossible d'ouvrir « {} » dans {} : {e}.",
+                dir.display(),
+                plateforme::EXPLORATEUR
             ),
         })
 }

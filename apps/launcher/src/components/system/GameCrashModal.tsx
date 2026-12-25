@@ -5,6 +5,7 @@ import { Check, Copy, FolderOpen, Package, RefreshCw, ScrollText, X } from "luci
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Modal } from "./Modal";
 import { formatIpcError } from "../../lib/errors";
+import { estMac, selonOs } from "../../lib/plateforme";
 import { isTauri } from "../../lib/tauri";
 import { openLogsPanel } from "../game-log/logs-panel-store";
 import { useCrashStore, type GameCrashReport } from "../../stores/crash-store";
@@ -37,6 +38,18 @@ const WINDOWS_EXIT_CODES: Record<number, string> = {
   0xcfffffff: "arrêt forcé, Minecraft ne répondait plus et a été fermé",
 };
 
+// Codes de sortie sur Mac : 128 + le numéro du signal qui a fermé Java
+// (src-tauri/src/launcher/game.rs), convention des terminaux.
+const MAC_EXIT_CODES: Record<number, string> = {
+  132: "instruction non prise en charge par le processeur (mod ou Java incompatible)",
+  133: "arrêt critique de Java, souvent un mod ou le pilote graphique (mets macOS à jour)",
+  134: "arrêt critique de Java, souvent un mod ou le pilote graphique (mets macOS à jour)",
+  137: "macOS a fermé le jeu de force : mémoire saturée, ou « Forcer à quitter »",
+  138: "accès mémoire refusé, le plus souvent un mod ou le pilote graphique (mets macOS à jour)",
+  139: "accès mémoire refusé, le plus souvent un mod ou le pilote graphique (mets macOS à jour)",
+  143: "Minecraft a été fermé par macOS ou par le launcher",
+};
+
 /** Ligne « code de sortie » du rapport de crash, en clair.
  *  -1 est le code d'un crash Minecraft ordinaire : le jeu écrit son rapport
  *  puis appelle System.exit(-1). Windows le rend tel quel (-1), en non signé
@@ -50,6 +63,10 @@ function describeExitCode(code: number | null): string {
   }
   if (code === 0) return "Minecraft s'est fermé normalement (code 0).";
   if (code === 1) return "Minecraft s'est arrêté sur une erreur (code 1).";
+  if (estMac) {
+    const signal = MAC_EXIT_CODES[code];
+    return signal ? `Code de sortie ${code} : ${signal}.` : `Code de sortie ${code}.`;
+  }
   const unsigned = code >>> 0;
   const hex = `0x${unsigned.toString(16).toUpperCase()}`;
   const known = WINDOWS_EXIT_CODES[unsigned];
@@ -225,8 +242,12 @@ export function GameCrashModal({ report: reportProp, onClose, onRelaunch }: Prop
           </pre>
         ) : (
           <p className="mt-2 rounded-md border border-dashed border-[var(--color-border-strong)] p-3 text-xs leading-relaxed text-[var(--color-foreground-muted)]">
-            Le jeu n'a rien écrit avant de se fermer. Si ça se reproduit, vérifie que
-            l'antivirus ne bloque pas Java, puis ouvre un ticket.
+            Le jeu n'a rien écrit avant de se fermer. Si ça se reproduit, vérifie que{" "}
+            {selonOs(
+              "l'antivirus ne bloque pas Java",
+              "macOS n'a pas bloqué Java (Réglages Système › Confidentialité et sécurité)",
+            )}
+            , puis ouvre un ticket.
           </p>
         )}
         {logPath && (
@@ -238,7 +259,7 @@ export function GameCrashModal({ report: reportProp, onClose, onRelaunch }: Prop
               <button
                 type="button"
                 onClick={() => void revealLog()}
-                title="Afficher le fichier du journal dans l'Explorateur, pour le joindre à un ticket"
+                title={`Afficher le fichier du journal dans ${selonOs("l'Explorateur", "le Finder")}, pour le joindre à un ticket`}
                 className={`inline-flex flex-shrink-0 items-center gap-1 rounded px-1 text-[10.5px] text-[var(--color-foreground-subtle)] underline-offset-2 hover:text-[var(--color-foreground)] hover:underline ${FOCUS_RING}`}
               >
                 <FolderOpen className="h-3 w-3" />
