@@ -208,19 +208,24 @@ export function modeles(): Modele[] {
     {
       id: 'launcher',
       nom: 'Installation du launcher',
-      description: 'Étapes + bouton de téléchargement',
+      description: 'Étapes Windows et Mac + bouton de téléchargement',
       canal: 'annonces',
       couleur: '#D9A95E',
       blocs: [
         {
           texte:
-            '# Installer le launcher Reborn\n-# Windows 10 / 11 · les mises à jour suivantes se font toutes seules',
+            '# Installer le launcher Reborn\n-# Windows 10 / 11 et Mac (macOS 13.3 ou plus) · les mises à jour suivantes se font toutes seules',
         },
         { images: [] },
         { separateur: true },
         {
           texte:
             "**1 ·** Télécharge l'installateur avec le bouton ci-dessous.\n**2 ·** Lance-le. Si Windows affiche « Windows a protégé votre ordinateur » : *Informations complémentaires* → *Exécuter quand même*.\n**3 ·** Ouvre le launcher et connecte ton **compte Microsoft** (Minecraft Java doit être sur ce compte).\n**4 ·** Lie ton **compte Discord** (obligatoire).\n**5 ·** Pour accéder au serveur de dev, demande ton **accès staff** à la Direction.\n**6 ·** Clique sur **Jouer** : Minecraft, les mods et les ressources s'installent tout seuls.",
+        },
+        { separateur: true },
+        {
+          texte:
+            "## Sur Mac\nLes étapes 1 et 2 changent, le reste est pareil.\n**1 ·** Avec le même bouton, prends le fichier qui finit par **mac-m1-et-plus.dmg** (Mac M1 et plus récent) ou par **mac-intel.dmg** (Mac Intel). Pour savoir lequel tu as : menu Pomme → *À propos de ce Mac*. Ouvre le fichier et glisse RebornLauncher dans **Applications**.\n**2 ·** Ouvre-le depuis Applications. macOS le bloque la première fois : clique sur *OK* (ou *Terminé*), jamais sur la corbeille. Va dans *Réglages Système* → *Confidentialité et sécurité*, descends tout en bas et clique sur *Ouvrir quand même*.\nSi macOS parle du *trousseau*, tape le mot de passe de ton Mac et choisis *Toujours autoriser*.\n-# Mac Intel : on fait au mieux, Minecraft ne garantit plus ces Mac.",
         },
         {
           liens: [
