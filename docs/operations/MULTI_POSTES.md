@@ -85,11 +85,14 @@ pnpm install
   (`brew install --cask powershell`) ou faire les étapes à la main — elles sont détaillées
   dans [`RELEASING.md`](./RELEASING.md) et [`AUTO_UPDATE_TEST_PROTOCOL.md`](./AUTO_UPDATE_TEST_PROTOCOL.md).
 - **Le launcher se build en `.app`/`.dmg`, pas en `.exe`.** Le NSIS est Windows-only.
-  Un build macOS non signé déclenche Gatekeeper : `xattr -dr com.apple.quarantine` pour
-  tester en local. Une vraie distribution Mac demande un compte Apple Developer —
-  hors périmètre beta.
-- Le fix `-XstartOnFirstThread` (PR #7) est **indispensable** sur Mac : sans lui, GLFW
-  crashe à l'initialisation du rendu. Il est sur `main`.
+  Les versions données aux joueurs ne se construisent pas à la main : c'est GitHub Actions
+  (`.github/workflows/launcher-mac.yml`), puis `scripts/publish-launcher-mac.ps1` depuis le PC qui
+  a la clé, sans compte Apple ([`RELEASING.md`](./RELEASING.md), « Version Mac »).
+  Un `.app` construit sur le Mac s'y ouvre directement ; un `.dmg` téléchargé passe par
+  Réglages Système › Confidentialité et sécurité › « Ouvrir quand même »
+  ([guide joueur](../guides/INSTALLER_SUR_MAC.md)).
+- Le fix `-XstartOnFirstThread` (PR #7) est **indispensable** sur Mac : la fenêtre du jeu doit
+  naître sur le premier fil, avec SDL3 (26.3) comme avec GLFW avant. Il est sur `main`.
 
 ---
 

@@ -49,6 +49,12 @@
 | [`gameplay/EMOTES.md`](./gameplay/EMOTES.md) | Emotes RP (EmoteCraft) et leur distribution |
 | [`gameplay/ANIMATIONS_BASE.md`](./gameplay/ANIMATIONS_BASE.md) | Catalogue d'animations à produire |
 
+## Joueurs
+
+| Document | Pour |
+|---|---|
+| [`guides/INSTALLER_SUR_MAC.md`](./guides/INSTALLER_SUR_MAC.md) | Installer le launcher sur Mac : quel fichier prendre, première ouverture, micro, trousseau |
+
 ## Staff
 
 | Document | Pour |
@@ -87,7 +93,7 @@
 | [`operations/COMMUNICATION.md`](./operations/COMMUNICATION.md) | **Proposition** (19/10) : plan de communication et d'ouverture — positionnement, calendrier en phases, plateformes et 20 premiers contenus, Discord joueurs, kit et droits, organisation ; 8 questions |
 | [`operations/DISCORD_JOUEURS.md`](./operations/DISCORD_JOUEURS.md) | **Proposition v3** (19/10) du Discord joueurs « façon Ketto » : 2 catégories publiques, rôle `\| Whitelisté` seul, parcours launcher → oral → whitelist, délais de recandidature, messages fixes en cadre, audit + plan simulé, liste de ce qu'il faut coder |
 | [`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) | Opérations courantes du VPS : mods du manifest, rôles, env, logs, backups |
-| [`operations/RELEASING.md`](./operations/RELEASING.md) | Publier le launcher (auto-update Ed25519) |
+| [`operations/RELEASING.md`](./operations/RELEASING.md) | Publier le launcher, Windows et Mac (auto-update Ed25519) |
 | [`operations/AUTO_UPDATE_TEST_PROTOCOL.md`](./operations/AUTO_UPDATE_TEST_PROTOCOL.md) | Tester l'auto-update |
 | [`operations/DEPLOY.md`](./operations/DEPLOY.md) | Infra VPS (Docker + Caddy), premier déploiement |
 | [`operations/INSTALLATION_FROM_SCRATCH.md`](./operations/INSTALLATION_FROM_SCRATCH.md) | Monter une instance neuve (exemples génériques) |

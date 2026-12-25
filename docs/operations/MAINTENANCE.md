@@ -458,7 +458,7 @@ Quand tu push une modif côté API/bot/admin :
 ```bash
 ssh ubuntu@<IP_VPS>
 cd /opt/reborn
-sudo git pull
+sudo git pull --ff-only https://github.com/OMZBRK/reborn-roleplay.git main   # dépôt public ; « git@github.com » demande une clé que root n'a pas
 sudo docker compose -f infra/docker-compose.prod.yml up -d --build api
 # ou --build bot / --build admin selon ce qui a changé
 ```
@@ -475,7 +475,7 @@ un ancien bot face à la nouvelle API reçoit un 401.
 
 ```bash
 cd /opt/reborn
-sudo git pull
+sudo git pull --ff-only https://github.com/OMZBRK/reborn-roleplay.git main   # dépôt public ; « git@github.com » demande une clé que root n'a pas
 sudo docker compose -f infra/docker-compose.prod.yml build api bot admin
 sudo docker compose -f infra/docker-compose.prod.yml up -d api bot admin
 sudo docker compose -f infra/docker-compose.prod.yml run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
