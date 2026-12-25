@@ -1,0 +1,34 @@
+# RebornConsole — liaison entre la console du serveur et le panel staff.
+# Contrat : docs/design/PANEL_V3.md §6. Fichier lu au démarrage seulement.
+#
+# Serveur qui a déjà ShinobiCore : tout laisser vide. Chaque réglage vide est
+# repris de plugins/ShinobiCore/config.yml, section reborn (api-url, server-id,
+# game-secret).
+#
+# Une valeur qui contient « : » ou « # » se met entre guillemets.
+
+# Adresse de l'API, qui finit par /v1. Toujours en https hors de la machine locale.
+api-url: ''
+
+# Identifiant de ce serveur, le même que côté API : dev, prod, build…
+# Minuscules, chiffres et tirets, 32 caractères au plus. À défaut, la variable
+# d'environnement REBORN_SERVER_ID est lue.
+server-id: ''
+
+# Secret du jeu propre à ce serveur, le même que côté API, 32 caractères au moins.
+# La variable d'environnement REBORN_GAME_SECRET passe avant. Jamais écrit au
+# journal ; jamais de vraie valeur dans le dépôt.
+game-secret: ''
+
+# true : le panel peut envoyer des commandes. false : lecture seule.
+# Toute autre valeur qu'un vrai true (sans guillemets) vaut false.
+commandes: true
+
+# Commandes jamais lancées depuis le panel, quoi que dise l'API. La casse, la
+# barre oblique et le préfixe ne changent rien : « op » bloque aussi « /OP » et
+# « minecraft:op », seul, derrière « execute … run » ou derrière « sudo … ».
+# Les autres noms de la même commande sont bloqués avec elle : « lp » suffit
+# pour luckperms. Plusieurs mots sont possibles, par exemple : whitelist off
+toujours-refusees:
+  - op
+  - deop

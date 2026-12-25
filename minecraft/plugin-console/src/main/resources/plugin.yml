@@ -1,0 +1,23 @@
+# RebornConsole : relie la console du serveur au panel staff.
+# Aucune dépendance, même facultative : le plugin doit marcher sur le serveur
+# build et rester debout si ShinobiCore ne démarre pas.
+
+name: RebornConsole
+version: '${version}'
+main: fr.reborn.console.RebornConsole
+api-version: '26.3'
+# Chargé avant les mondes, pour voir aussi le démarrage des autres plugins.
+load: STARTUP
+authors: ['Reborn Team']
+description: 'Relie la console du serveur au panel staff.'
+
+commands:
+  rebornconsole:
+    description: "Dit si la console est reliée au panel, sans jamais montrer de secret."
+    usage: '/<command> etat'
+    permission: rebornconsole.etat
+
+permissions:
+  rebornconsole.etat:
+    description: "Voir l'état de la liaison avec le panel."
+    default: op

@@ -1,0 +1,8 @@
+# Gradle
+.gradle/
+build/
+
+# Éditeurs
+.idea/
+*.iml
+.vscode/
