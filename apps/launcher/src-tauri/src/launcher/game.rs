@@ -1422,19 +1422,27 @@ fn resolve_dev_server() -> Option<jvm::ServerAddress> {
     Some(jvm::ServerAddress { host, port })
 }
 
-/// Un compte est « staff » dès le grade HELPER (au-dessus de WHITELISTED).
+/// Un compte est « staff » s'il a un grade de l'équipe, du testeur au
+/// propriétaire (tout sauf PLAYER et WHITELISTED, cf schema.prisma).
 /// Débloque les features dev côté mod (sélecteur Build/Dev, 2e instance).
-/// Rôles API : PLAYER < WHITELISTED < HELPER < MODERATOR < WHITELIST_REVIEWER
-/// < ADMIN < OWNER (cf schema.prisma). On liste explicitement le staff pour
-/// éviter qu'un futur rôle non-staff passe par erreur.
+/// On liste explicitement le staff pour éviter qu'un futur rôle non-staff
+/// passe par erreur. Même liste que STAFF_ROLES (stores/auth-store.ts).
 fn is_staff_role(role: &str) -> bool {
     matches!(
         role,
-        "HELPER"
+        "TESTEUR"
+            | "BUILDER"
+            | "GRAPHISTE"
+            | "SCENARISTE"
+            | "COMMUNITY_MANAGER"
+            | "ANIMATEUR"
+            | "GAME_DESIGNER"
+            | "HELPER"
             | "MODELISATEUR"
             | "DEVELOPPEUR"
-            | "MODERATOR"
             | "WHITELIST_REVIEWER"
+            | "MODERATOR"
+            | "RESPONSABLE"
             | "ADMIN"
             | "OWNER"
     )
@@ -1611,6 +1619,32 @@ mod tests {
     fn redaction_handles_trailing_flag() {
         let out = redact_argv(&s(&["--accessToken"]));
         assert_eq!(out, s(&["--accessToken"]));
+    }
+
+    #[test]
+    fn staff_roles_are_the_whole_team_and_nobody_else() {
+        for role in [
+            "TESTEUR",
+            "BUILDER",
+            "GRAPHISTE",
+            "SCENARISTE",
+            "COMMUNITY_MANAGER",
+            "ANIMATEUR",
+            "GAME_DESIGNER",
+            "HELPER",
+            "MODELISATEUR",
+            "DEVELOPPEUR",
+            "WHITELIST_REVIEWER",
+            "MODERATOR",
+            "RESPONSABLE",
+            "ADMIN",
+            "OWNER",
+        ] {
+            assert!(is_staff_role(role), "{role}");
+        }
+        for role in ["PLAYER", "WHITELISTED", "", "builder", "INCONNU"] {
+            assert!(!is_staff_role(role), "{role}");
+        }
     }
 
     #[test]

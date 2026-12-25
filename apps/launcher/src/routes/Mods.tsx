@@ -35,7 +35,7 @@ import { useTauriEvent } from "../hooks/use-tauri-event";
 import { Mascotte } from "../components/Mascotte";
 import { ModCard } from "../components/mods/ModCard";
 import { ModsTabs, type ModsTab } from "../components/mods/ModsTabs";
-import { useAuthStore } from "../stores/auth-store";
+import { isStaffRole, useAuthStore } from "../stores/auth-store";
 import { useGameRunning } from "../stores/game-store";
 
 const FOCUS_RING =
@@ -45,19 +45,6 @@ function formatMb(bytes: number): string {
   const mb = bytes / (1024 * 1024);
   return `${mb.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Mo`;
 }
-
-// Grades « staff » — aligné avec is_staff_role() côté Rust (launcher/game.rs)
-// et STAFF_ROLES de BuilderButton. Sert à masquer les mods optionnels
-// réservés au staff (ex. Axiom, outil de build) aux joueurs normaux.
-const STAFF_ROLES = [
-  "HELPER",
-  "MODELISATEUR",
-  "DEVELOPPEUR",
-  "MODERATOR",
-  "WHITELIST_REVIEWER",
-  "ADMIN",
-  "OWNER",
-];
 
 // Préfixes de fichiers de mods optionnels réservés au staff. Purement un
 // filtre d'AFFICHAGE : Axiom sans permissions serveur ne peut rien casser,
@@ -97,7 +84,7 @@ export function Mods() {
   const [togglingFile, setTogglingFile] = useState<string | null>(null);
   const [optionalsError, setOptionalsError] = useState<string | null>(null);
   const user = useAuthStore((s) => s.user);
-  const isStaff = !!user && STAFF_ROLES.includes(user.role);
+  const isStaff = !!user && isStaffRole(user.role);
   const gameRunning = useGameRunning();
 
   const refreshSeq = useRef(0);

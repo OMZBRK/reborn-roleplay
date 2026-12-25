@@ -1,15 +1,11 @@
 import { useEffect, useState } from "react";
 import { Loader2, Users } from "lucide-react";
-import { useAuthStore } from "../../stores/auth-store";
+import { isStaffRole, useAuthStore } from "../../stores/auth-store";
 import { launchSecondInstance } from "../../lib/launcher";
 import { formatIpcError } from "../../lib/errors";
 
 const FOCUS_RING =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)]";
-
-/** Grades considérés « staff » (au-dessus de WHITELISTED). Doit rester aligné
- *  avec is_staff_role() côté Rust (launcher/game.rs). */
-const STAFF_ROLES = ["HELPER", "MODELISATEUR", "DEVELOPPEUR", "MODERATOR", "WHITELIST_REVIEWER", "ADMIN", "OWNER"];
 
 /**
  * Bouton dev « Lancer une 2e instance » — visible uniquement pour le staff.
@@ -44,7 +40,7 @@ export function SecondInstanceButton() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const isStaff = !!user && STAFF_ROLES.includes(user.role);
+  const isStaff = !!user && isStaffRole(user.role);
   if (!isStaff) return null;
 
   // Comptes alternatifs = enregistrés, hors compte courant. Comparaison d'UUID

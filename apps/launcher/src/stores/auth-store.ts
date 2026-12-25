@@ -8,13 +8,39 @@ export type DiscordLinkage = {
   linkedAt: string;
 };
 
+/** Grades de l'équipe, du testeur au propriétaire : la seule liste côté
+ *  frontend. Même liste que is_staff_role() côté Rust (launcher/game.rs). */
+const STAFF_ROLES = [
+  "TESTEUR",
+  "BUILDER",
+  "GRAPHISTE",
+  "SCENARISTE",
+  "COMMUNITY_MANAGER",
+  "ANIMATEUR",
+  "GAME_DESIGNER",
+  "HELPER",
+  "MODELISATEUR",
+  "DEVELOPPEUR",
+  "WHITELIST_REVIEWER",
+  "MODERATOR",
+  "RESPONSABLE",
+  "ADMIN",
+  "OWNER",
+] as const;
+
+export type Role = "PLAYER" | "WHITELISTED" | (typeof STAFF_ROLES)[number];
+
+export function isStaffRole(role: Role): boolean {
+  return (STAFF_ROLES as readonly Role[]).includes(role);
+}
+
 export type LauncherUser = {
   id: string;
   minecraftUuid: string;
   minecraftUsername: string;
   displayName: string | null;
   avatarUrl: string | null;
-  role: "PLAYER" | "WHITELISTED" | "HELPER" | "MODELISATEUR" | "DEVELOPPEUR" | "MODERATOR" | "WHITELIST_REVIEWER" | "ADMIN" | "OWNER";
+  role: Role;
   discord: DiscordLinkage | null;
 };
 
