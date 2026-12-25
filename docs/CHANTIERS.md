@@ -16,6 +16,8 @@
 ## 0. Où en est-on — en une minute
 
 - **Cap : bilan du 15 janvier 2027, puis Alpha 1 à Konoha** (nouveau calendrier, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis).
+- 🟢 **Panel staff v3 (25/12)** — nouvelle navigation, huit grades de plus, console des serveurs, page « Équipe et grades », téléphone.
+  Deux relectures de sécurité, essai avec une vraie base et un vrai serveur. Mise en ligne : [`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis.
 - 🟢 **Emplacements de techniques (24/12)** — huit techniques par personnage, posées dans la fiche hors combat ; les techniques de
   nature du combat s'apprennent par parchemin ou professeur. Publié sur le dev le 24/12 (`reborn-hud` 0.5.2, manifest 3.2.2),
   **livré éteint** (`/emplacements systeme on`). **Suite (25/12)** : emplacements de **tous rangs**, **aucun délai**, un jeton pour
@@ -215,13 +217,14 @@ lieux placés « à l'œil », à corriger en jeu (`/carte set`).
 | **Poste de garde** (panel staff en jeu) + Infirmerie | ✅ en prod (0.4.157 → 0.4.160) ; ⏳ casier dans l'API, synchro des grades staff panel → jeu | [`staff/GUIDE_STAFF_EN_JEU.md`](./staff/GUIDE_STAFF_EN_JEU.md) |
 | **Sélection / création de personnage en scène** | ✅ 0.4.167-0.4.168 ; ❓ palettes par clan ; vignettes de coiffures à agrandir | [`gameplay/PERSONNAGES.md`](./gameplay/PERSONNAGES.md) |
 | **Candidature v2, douane en jeu, « Mes personnages »** | ✅ en ligne et validée en jeu le 26/10 : launcher 0.3.48-0.3.49 (candidature v2, Mes personnages, serveur donné par l'API), API, panel v2, ShinobiCore + Guardian 0.2.0 sur le dev (douane active, `REBORN_SERVER_ID=dev`) ; ⏳ retirer les salons d'oral du Discord (lot L), douane à reporter sur la prod à la bascule | [`gameplay/CANDIDATURE_ET_DOUANE.md`](./gameplay/CANDIDATURE_ET_DOUANE.md) |
-| **Panel staff v2** (épuré, capacités par grade, devs et modélisateurs gardent fichiers, modèles et techniques) | ✅ en ligne depuis le 26/10 ; onglet Personnages de la fiche joueur codé le 26/10 (tous serveurs, non déployé) ; ❓ statistiques | [`design/PANEL_V2.md`](./design/PANEL_V2.md), [`technique/STATISTIQUES.md`](./technique/STATISTIQUES.md) |
+| **Panel staff v3** (navigation par métier, 8 grades de plus, console des serveurs, page Équipe, téléphone) | 🟢 codé, essayé avec une vraie base et un vrai serveur le 25/12, validé sur captures ; ⏳ mise en ligne, puis essai par le staff ; ❓ liste des joueurs présents dans la console, fichiers récents à l'accueil | [`design/PANEL_V3.md`](./design/PANEL_V3.md), [`technique/CONSOLE_SERVEUR.md`](./technique/CONSOLE_SERVEUR.md) |
+| Panel staff v2, remplacé par le v3 (épuré, capacités par grade, devs et modélisateurs gardent fichiers, modèles et techniques) | ✅ en ligne depuis le 26/10 ; onglet Personnages de la fiche joueur ; ❓ statistiques | [`design/PANEL_V2.md`](./design/PANEL_V2.md), [`technique/STATISTIQUES.md`](./technique/STATISTIQUES.md) |
 | **Missions / entraînements** | 💡 idées consolidées, pas de système en jeu (hors roadmap beta) | [`gameplay/MISSIONS.md`](./gameplay/MISSIONS.md) |
 | **Benchmark mods et serveurs RP** | ✅ étude du 12/10 (Nydo, Ninshu, Solve/FSC/Ketto/Zenkai) ; lots A→E proposés, ❓ décisions 11-16 ci-dessous | [`etudes/BENCHMARK_MODS_ET_SERVEURS.md`](./etudes/BENCHMARK_MODS_ET_SERVEURS.md) |
 | **Carte du monde, échoppe, Échap, sacoche** | ✅ ; ⏳ solde RBCoins réel et activations (boost Discord, stream…) ; liens X / YouTube à confirmer | [`technique/MOD_HUD.md`](./technique/MOD_HUD.md) |
 | **Météo client** (pluie, sable, brume) | ✅ 0.4.161-0.4.162 | `/meteo` |
 | **Launcher** | ✅ 0.3.49 (26/10 : candidature v2, « Mes personnages », serveur de connexion donné par l'API) ; ❓ bouton « Copier le lien » OAuth et/ou signature de code (Norton bloque le launcher non signé) | [`operations/RELEASING.md`](./operations/RELEASING.md) |
-| **Technique Creator** | 🟡 compilateur, éditeur panel, `requires:`, preview faits (Sprint 1 S1) | [`technique/AUDIT_TECHNIQUES_ET_CREATOR.md`](./technique/AUDIT_TECHNIQUES_ET_CREATOR.md) |
+| **Technique Creator** | ⛔ retiré du panel et de l'API le 25/12 (décision) : les techniques viennent de Reborn Combat ; les graphes restent en base | [`design/PANEL_V3.md`](./design/PANEL_V3.md) |
 | **Outillage 3D** (bbforge, plugins Blockbench) | 🟡 non commité | [`design/MODELES_3D.md`](./design/MODELES_3D.md) |
 | **Documentation** | ✅ restructurée le 12/10 | [`README.md`](./README.md) |
 | **Boards Trello / Miro** | ✅ synchronisés le 12/10 (cartes Done, descriptions réécrites, frames bilan et mort RP) | [`pilotage/BOARDS.md`](./pilotage/BOARDS.md) |

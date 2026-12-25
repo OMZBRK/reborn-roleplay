@@ -28,8 +28,8 @@ Since 26.x the Mojang client ships **deobfuscated** — Yarn is gone, there is n
 ## Workspace layout
 
 - `apps/launcher` — Tauri 2 + React 19 + TS desktop client
-- `apps/api` — NestJS 11 + Prisma + Postgres + Redis. Modules well beyond the original plan: `wiki`, `files`, `game`, `events`, `incidents`, `menu`, `oral-slots`, `security`, `shots`, `social`, `steam`, `upload`, `audit`, `play`, `shop`
-- `apps/admin` — Next.js staff panel, **live**: dashboard, whitelist, tickets, players, audit, anomalies, inbox, oral-slots, wiki + wiki/ideas, grade-scoped file manager, 2FA
+- `apps/api` — NestJS 11 + Prisma + Postgres + Redis. Modules well beyond the original plan: `console`, `wiki`, `files`, `game`, `events`, `incidents`, `menu`, `oral-slots`, `security`, `shots`, `social`, `steam`, `upload`, `audit`, `play`, `shop`
+- `apps/admin` — Next.js staff panel (v3, `docs/design/PANEL_V3.md`): home queue, players, applications, tickets, audit, security, server console, scoped file manager, wiki + ideas, Discord announcements, team & grades, 2FA. Access is decided by the API only (`apps/api/src/auth/capacites.ts`)
 - `apps/bot` — discord.js v14 bot (ESM strict). Slash commands AND an HTTP server on `:3001` for inbound webhooks from the API
 - `packages/manifest-signer` — TypeScript CLI that signs the launch manifest with Ed25519
 - `packages/manifest-uploader` — Rust CLI: reads the JWT from Windows Credential Manager, auto-refreshes, POSTs the signed manifest
@@ -39,6 +39,7 @@ Since 26.x the Mojang client ships **deobfuscated** — Yarn is gone, there is n
 - `minecraft/mod-ost` — Fabric client mod. Ogg Vorbis decoding (STBVorbis) + OpenAL playback
 - `minecraft/plugin-guardian` — Paper plugin (Java 25 + Gradle Kotlin DSL). Verifies the play-token at JOIN. Isolated from the pnpm monorepo (open standalone in IntelliJ)
 - `minecraft/plugin-ost` — Paper plugin (Java 25). OST broadcast + zone registry + late-join sync (`/ost play|playat|playglobal|stop`)
+- `minecraft/plugin-console` — Paper plugin (Java 25 + Gradle). Links the server console to the staff panel (`/v1/game/console/echange`, signed both ways); command rules are twins of `apps/api/src/console/console.regles.ts` (`docs/technique/CONSOLE_SERVEUR.md`)
 - `minecraft/shinobi/` — **seven Maven Paper/Purpur plugins**, aggregator POM at the root: `ShinobiCore` (characters, chakra, techniques, KO, progression, mobility, RP inventory, emotes), `ShinobiAbilities`, `ShinobiCombat`, `ShinobiLearning`, `ShinobiRadio`, `ShinobiSense`, `ShinobiTail`. `CombatPont` sits next to them but is **not** a plugin: `tools/combat-adapter` merges its classes into RebornCombat. This copy is authoritative — the old separate `ShinobiReborn` repo is history (ADR 0003)
 - `minecraft/server-config` — server.properties / MagicSpells / Nexo templates
 - `tools/blockbench-reborn-compositor`, `tools/blockbench-handpaint` — Blockbench plugins (skin compositor, hand-paint AO/Shade)

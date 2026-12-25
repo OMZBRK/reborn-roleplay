@@ -25,6 +25,7 @@
 | **ShinobiRadio** | `minecraft/shinobi/ShinobiRadio` | Maven | **`depend`** : ShinobiCore, **PlasmoVoice** (plugin serveur `spigot-2.1.17`) | Radio en escouades (14/10) : oreillette, escouades persistantes, addon serveur Plasmo Voice (activation et ligne « radio »), écoute staff — [`../gameplay/RADIO.md`](../gameplay/RADIO.md) |
 | **RebornGuardian** | `minecraft/plugin-guardian` | Gradle | — | Vérifie le play-token au JOIN (signature, UUID, portée `play` / `douane`, serveur visé `aud`), kick sinon ; pose la marque `reborn.scope` ; mode fermé sans secret — §5.4 |
 | **RebornOst** | `minecraft/plugin-ost` | Gradle | — | Diffusion des musiques (OST), zones, late-join |
+| **RebornConsole** | `minecraft/plugin-console` | Gradle | — | Relie la console du serveur au panel staff (lignes masquées, commandes signées) ; `/rebornconsole etat` (`rebornconsole.etat`, op) dit si la liaison marche — [`CONSOLE_SERVEUR.md`](./CONSOLE_SERVEUR.md) |
 
 > ⚠️ **Si ShinobiCore ne se charge pas, tous les autres plugins Shinobi tombent** en
 > `NoClassDefFoundError: com/reborn/shinobicore/...`. Première chose à vérifier au démarrage : la ligne

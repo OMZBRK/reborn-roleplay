@@ -1,5 +1,9 @@
 # Panel staff v2 — conception
 
+> **Remplacée en partie le 25/12 par [`PANEL_V3.md`](./PANEL_V3.md)**, qui fait foi pour la navigation (§3.1, §3.2), la table des
+> grades (§3.3), les couleurs et la typographie (§5.1 à §5.3), et qui ajoute la console, la page Équipe et les règles d'usage. Le
+> reste tient : principes, écrans, flux, vie privée, adresses des pages.
+
 > **Validé le 25/10 par l'utilisateur** (« ok pour le panel »), avec une exigence : **les développeurs et modélisateurs
 > gardent tous leurs accès de création** — gestion des fichiers du serveur (Nexo, creator-assets, emotes…), ajout de
 > modèles, **Techniques / spells** (Technique Creator, aperçu, déploiement avec récapitulatif) et le reste de la section

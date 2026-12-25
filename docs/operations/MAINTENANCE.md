@@ -468,6 +468,52 @@ docker réutilise l'image cachée et ton code ne sera pas pris en compte.
 
 ---
 
+## 11 bis. Panel v3 : mise en ligne et retour en arrière
+
+**Avant** : sauvegarde de la base (§10). L'API et le bot se reconstruisent **ensemble** : la signature des requêtes du bot a changé,
+un ancien bot face à la nouvelle API reçoit un 401.
+
+```bash
+cd /opt/reborn
+sudo git pull
+sudo docker compose -f infra/docker-compose.prod.yml build api bot admin
+sudo docker compose -f infra/docker-compose.prod.yml up -d api bot admin
+sudo docker compose -f infra/docker-compose.prod.yml run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
+sudo docker compose -f infra/docker-compose.prod.yml up -d --no-deps --force-recreate caddy   # le Caddyfile monté ne se relit pas seul
+```
+
+Les migrations `20261225120000_grades_equipe` et `20261225130000_session_double_auth` s'appliquent au démarrage de l'API. Elles
+n'effacent rien. Ensuite `pnpm bot:register` depuis un poste de développement, pour les nouveaux choix de `/role`.
+
+**Console des serveurs** : le plugin se pose après l'API ([`CONSOLE_SERVEUR.md`](../technique/CONSOLE_SERVEUR.md) §4). Le serveur dev
+marche sans réglage. Le serveur build demande son propre
+secret : `sudo bash infra/ajouter-serveur-jeu.sh build`, puis recréer l'API.
+
+**Pays des connexions** : `REBORN_GEO_IP` vaut 0 (éteint). À 1, l'API envoie l'adresse IP de chaque connexion à ip-api.com, un site
+extérieur, sans chiffrement.
+
+**Retour en arrière.** Tant que personne n'a reçu un des huit nouveaux grades, l'ancienne version marche sur la base migrée. Sinon,
+elle ne sait plus lire ces comptes. **Avant** de relancer l'ancienne version, dans `psql` :
+
+```sql
+CREATE TABLE "_grades_avant_retour" AS
+  SELECT id, role::text AS role FROM "User"
+  WHERE role::text IN ('TESTEUR','BUILDER','GRAPHISTE','SCENARISTE','COMMUNITY_MANAGER','ANIMATEUR','GAME_DESIGNER','RESPONSABLE');
+UPDATE "User" SET role = 'MODERATOR' WHERE role::text = 'RESPONSABLE';
+UPDATE "User" SET role = 'WHITELISTED' WHERE id IN (SELECT id FROM "_grades_avant_retour" WHERE role <> 'RESPONSABLE');
+```
+
+Au retour de la nouvelle version, rendre les grades :
+
+```sql
+UPDATE "User" u SET role = g.role::"Role" FROM "_grades_avant_retour" g WHERE u.id = g.id;
+DROP TABLE "_grades_avant_retour";
+```
+
+Ne jamais retirer les valeurs de l'enum `Role` ni la colonne `Session.doubleAuthLe` : l'ancienne version les ignore.
+
+---
+
 ## 12. Secrets à backup ailleurs (pertes = catastrophe)
 
 | Fichier | Localisation | Si perdu = |
