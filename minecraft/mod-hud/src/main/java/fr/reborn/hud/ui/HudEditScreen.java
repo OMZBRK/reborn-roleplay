@@ -752,6 +752,7 @@ public class HudEditScreen extends Screen {
         }
 
         if (rebornHasCtrlDown()) {
+            keyCode = fr.reborn.hud.keybind.Entrees.lettre(keyCode);
             if (keyCode == InputConstants.KEY_Z || keyCode == InputConstants.KEY_W) {
                 HudConfigSnapshot prev = history.undo(HudConfigSnapshot.capture(config));
                 if (prev != null) { prev.applyTo(config); showToast("Annulé (" + history.undoDepth() + " restants)"); }
@@ -820,8 +821,7 @@ public class HudEditScreen extends Screen {
 
     private static boolean rebornHasCtrlDown() {
         com.mojang.blaze3d.platform.Window w = Minecraft.getInstance().getWindow();
-        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
+        return fr.reborn.hud.keybind.Entrees.raccourciTenu();
     }
 
     // ─────────── Actions ───────────
@@ -892,7 +892,7 @@ public class HudEditScreen extends Screen {
             if (snap == null) { showToast("Config vide ou invalide"); return; }
             history.push(HudConfigSnapshot.capture(config));
             snap.applyTo(config);
-            showToast("Importé ✓ (Ctrl+Z pour annuler)");
+            showToast("Importé ✓ (" + fr.reborn.hud.keybind.Entrees.RACCOURCI + "+Z pour annuler)");
         } catch (RuntimeException e) {
             LOGGER.warn("import config echec : {}", e.getMessage());
             showToast("Échec import : " + e.getMessage());

@@ -272,7 +272,7 @@ final class GardePlaques {
     String pied() {
         if (sel.actif) return null;
         return switch (vue) {
-            case "editeur" -> "Ctrl + Entrée : poser  ·  Échap : retour à la liste";
+            case "editeur" -> fr.reborn.hud.keybind.Entrees.RACCOURCI + " + Entrée : poser  ·  Échap : retour à la liste";
             case "fiche" -> "Échap : retour à la liste";
             default -> "Clic : fiche  ·  F7 : fermer";
         };
@@ -1219,7 +1219,7 @@ final class GardePlaques {
         if (!actif() || !sel.actif) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return false;
-        double k = Math.max(1, mc.getWindow().getGuiScale()) * 2.5;
+        double k = Math.max(1, mc.getWindow().getGuiScale()) * 2.5 / Entrees.densite();
         if (!rotation) cacherCurseur(mc);
         mc.player.turn(dx * k, dy * k);
         return true;

@@ -230,7 +230,7 @@ public class StaffScreen extends Screen implements SaisieLibre {
             case "players" -> profileUuid != null ? (fiche.persos.detailOuvert() ? "Échap : retour aux personnages" : "Échap : retour à la liste")
                     : recherche.active() ? "Flèches : choisir  ·  Entrée : ouvrir  ·  Échap : effacer"
                     : "Clic : fiche  ·  Clic droit : actions  ·  F7 : fermer";
-            case "journal" -> "Ctrl + clic sur un N° : filtrer ce joueur";
+            case "journal" -> fr.reborn.hud.keybind.Entrees.RACCOURCI + " + clic sur un N° : filtrer ce joueur";
             case "outils" -> outilsVue.pied();
             case "douane" -> douaneVue.pied();
             default -> "Une alerte = un clic : « Y aller » vous téléporte";
@@ -1276,7 +1276,7 @@ public class StaffScreen extends Screen implements SaisieLibre {
                     continue;
                 }
                 if (h.action() != null) {
-                    if (e.hasControlDown() && journalVue.ctrlClic(x, y)) return true;
+                    if (e.hasControlDownWithQuirk() && journalVue.ctrlClic(x, y)) return true;
                     h.action().run();
                 } else {
                     StaffClient.toast(h.refus() != null ? h.refus() : "Ton grade ne permet pas cette action.");
@@ -1324,15 +1324,15 @@ public class StaffScreen extends Screen implements SaisieLibre {
             return true;
         }
         if (k == InputConstants.KEY_F7 && !saisie) { onClose(); return true; }
-        if (outilsVue.narrationVue.touche(k, e.hasShiftDown(), e.hasControlDown())) return true;
-        if (outilsVue.plaquesVue.touche(k, e.hasShiftDown(), e.hasControlDown())) return true;
-        if (outilsVue.portesVue.touche(k, e.hasControlDown())) return true;
+        if (outilsVue.narrationVue.touche(k, e.hasShiftDown(), e.hasControlDownWithQuirk())) return true;
+        if (outilsVue.plaquesVue.touche(k, e.hasShiftDown(), e.hasControlDownWithQuirk())) return true;
+        if (outilsVue.portesVue.touche(k, e.hasControlDownWithQuirk())) return true;
         if (!saisie && outilsVue.plaquesVue.deplacement(e, true)) return true;
         if (!saisie && outilsVue.portesVue.deplacement(e, true)) return true;
         if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
             if (formulaire.actif() && formulaire.entree()) return true;
-            if (!formulaire.actif() && !saisie && outilsVue.plaquesVue.entree(e.hasControlDown())) return true;
-            if ("douane".equals(tab) && !formulaire.actif() && douaneVue.entree(e.hasControlDown())) return true;
+            if (!formulaire.actif() && !saisie && outilsVue.plaquesVue.entree(e.hasControlDownWithQuirk())) return true;
+            if ("douane".equals(tab) && !formulaire.actif() && douaneVue.entree(e.hasControlDownWithQuirk())) return true;
             if ("players".equals(tab) && profileUuid == null && recherche.active() && recherche.entree()) return true;
             if (outilsVue.entree()) return true;
             if (journalVue.entree()) return true;

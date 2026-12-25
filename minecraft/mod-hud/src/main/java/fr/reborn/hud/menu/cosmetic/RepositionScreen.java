@@ -277,7 +277,7 @@ public class RepositionScreen extends Screen {
         else if (presetOpen) drawPresetList(ctx, f, mouseX, mouseY);
 
         DaKit.aides(ctx, f, fr.reborn.hud.menu.settings.ReglagesArt.PIECES, 0, 0, 120, 40, new String[][]{
-            {"Glisser", "orbiter"}, {"Molette", "zoom"}, {"Gizmo", "glisser un axe"}, {"Maj", "fin"}, {"Ctrl", "accroche"}},
+            {"Glisser", "orbiter"}, {"Molette", "zoom"}, {"Gizmo", "glisser un axe"}, {"Maj", "fin"}, {fr.reborn.hud.keybind.Entrees.RACCOURCI, "accroche"}},
             this.width / 2f + 190, barY - 10, 1f);
     }
 
@@ -829,8 +829,7 @@ public class RepositionScreen extends Screen {
 
     private static boolean ctrlOrAltDown() {
         com.mojang.blaze3d.platform.Window w = Minecraft.getInstance().getWindow();
-        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RCONTROL)
+        return fr.reborn.hud.keybind.Entrees.raccourciTenu()
             || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LALT)
             || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RALT);
     }

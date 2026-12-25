@@ -164,6 +164,7 @@ final class Editeur {
             default -> { }
         }
         if (!ctrl) return false;
+        key = fr.reborn.hud.keybind.Entrees.lettre(key);
         switch (key) {
             case InputConstants.KEY_A -> { ancre = 0; cur = txt.length(); return true; }
             case InputConstants.KEY_C, InputConstants.KEY_X -> {

@@ -325,7 +325,8 @@ public class ScreenshotEditorScreen extends Screen {
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         int keyCode = event.key(), scanCode = event.keycode(), modifiers = event.modifiers();
-        boolean ctrl = (modifiers & InputConstants.MOD_CONTROL) != 0;
+        boolean ctrl = event.hasControlDownWithQuirk();
+        if (ctrl) keyCode = fr.reborn.hud.keybind.Entrees.lettre(keyCode);
         if (ctrl && keyCode == InputConstants.KEY_Z) { undo(); return true; }
         if (ctrl && keyCode == InputConstants.KEY_Y) { redo(); return true; }
         return super.keyPressed(event);

@@ -409,7 +409,7 @@ final class GardePortes {
     String pied() {
         if (sel.actif) return null;
         return switch (vue) {
-            case "nouvelle" -> "Ctrl + Entrée : sceller  ·  Échap : retour à la liste";
+            case "nouvelle" -> fr.reborn.hud.keybind.Entrees.RACCOURCI + " + Entrée : sceller  ·  Échap : retour à la liste";
             case "fiche" -> "Échap : retour à la liste";
             case "suite", "leve" -> "Entrée : enregistrer  ·  Échap : retour à la fiche";
             case "nom" -> "Entrée : renommer  ·  Échap : retour à la fiche";
@@ -1483,7 +1483,7 @@ final class GardePortes {
         if (!actif() || !sel.actif) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return false;
-        double k = Math.max(1, mc.getWindow().getGuiScale()) * 2.5;
+        double k = Math.max(1, mc.getWindow().getGuiScale()) * 2.5 / Entrees.densite();
         if (!rotation) cacherCurseur(mc);
         mc.player.turn(dx * k, dy * k);
         return true;

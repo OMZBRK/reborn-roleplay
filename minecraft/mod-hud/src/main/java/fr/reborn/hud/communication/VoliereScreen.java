@@ -683,7 +683,7 @@ public final class VoliereScreen extends Screen implements SaisieLibre {
             if (onglet == 0) envoyer();
             return true;
         }
-        if (onglet == 0 && !transfert && focusTexte && CommClient.lettre.touche(k, e.hasShiftDown(), e.hasControlDown())) return true;
+        if (onglet == 0 && !transfert && focusTexte && CommClient.lettre.touche(k, e.hasShiftDown(), e.hasControlDownWithQuirk())) return true;
         return super.keyPressed(e);
     }
 

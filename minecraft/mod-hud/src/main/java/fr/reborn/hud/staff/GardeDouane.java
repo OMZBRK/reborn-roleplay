@@ -94,7 +94,7 @@ final class GardeDouane {
     String pied() {
         if (retraitU != null) return "Échap : annuler";
         if (dossierU == null) return "Clic : dossier  ·  Entrée : appeler le suivant  ·  F7 : fermer";
-        return "decision".equals(vue) ? "Échap : annuler  ·  Ctrl + Entrée : envoyer la décision"
+        return "decision".equals(vue) ? "Échap : annuler  ·  " + fr.reborn.hud.keybind.Entrees.RACCOURCI + " + Entrée : envoyer la décision"
                 : "Échap : retour à la file  ·  Clic sur un titre : replier ou déplier";
     }
 

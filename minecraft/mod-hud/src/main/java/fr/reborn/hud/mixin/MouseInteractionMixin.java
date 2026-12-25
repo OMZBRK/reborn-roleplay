@@ -35,7 +35,8 @@ public abstract class MouseInteractionMixin {
         // La position interne de MouseHandler (xpos / ypos) est restée à jour : pas de saut.
         if (fr.reborn.hud.concentration.ModeConcentration.rotation()) return;
         double sf = Minecraft.getInstance().getWindow().getGuiScale();
-        InteractionMode.INSTANCE.onMouseMove(dx, dy, sf);
+        double pt = fr.reborn.hud.keybind.Entrees.densite(); // Retina : la souris bouge en points, le curseur en pixels
+        InteractionMode.INSTANCE.onMouseMove(dx * pt, dy * pt, sf);
         // Garde la position interne de MouseHandler à jour → pas de saut caméra ensuite.
         this.xpos = cx;
         this.ypos = cy;

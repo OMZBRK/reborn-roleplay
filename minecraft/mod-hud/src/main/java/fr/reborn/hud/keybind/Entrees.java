@@ -2,6 +2,7 @@ package fr.reborn.hud.keybind;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.InputQuirks;
 import net.minecraft.client.input.KeyEvent;
 import org.lwjgl.sdl.SDLKeyboard;
 import org.lwjgl.sdl.SDLMouse;
@@ -22,6 +23,9 @@ import java.nio.FloatBuffer;
  * </ul>
  */
 public final class Entrees {
+
+    /** La touche des raccourcis (copier, coller, annuler…) : Cmd sur Mac, Ctrl ailleurs, comme dans les champs du jeu. */
+    public static final String RACCOURCI = InputQuirks.REPLACE_CTRL_KEY_WITH_CMD_KEY ? "Cmd" : "Ctrl";
 
     /** Au-dessus : touches sans caractère (SDLK_SCANCODE_MASK : F1, flèches, Maj…). */
     private static final int SANS_CARACTERE = 1 << 30;
@@ -59,6 +63,26 @@ public final class Entrees {
         return Character.toString(c);
     }
 
+    /** La touche des raccourcis ({@link #RACCOURCI}) est-elle enfoncée ? Pour un événement : {@code hasControlDownWithQuirk()}. */
+    public static boolean raccourciTenu() {
+        return InputQuirks.REPLACE_CTRL_KEY_WITH_CMD_KEY
+            ? touche(InputConstants.KEY_LGUI) || touche(InputConstants.KEY_RGUI)
+            : touche(InputConstants.KEY_LCONTROL) || touche(InputConstants.KEY_RCONTROL);
+    }
+
+    /**
+     * Pour les raccourcis à lettre : {@code KEY_A} si la touche porte un « a » sur le clavier du joueur, où qu'elle soit (en
+     * AZERTY, la position {@code KEY_A} porte un « q », et Cmd+Q quitte le jeu sur Mac). Les autres touches reviennent telles quelles.
+     */
+    public static int lettre(int scancode) {
+        return lettre(scancode, scancode > 0 ? keycode(scancode) : 0);
+    }
+
+    /** Sans SDL, pour les tests : {@code caractere} = ce que porte la touche. */
+    static int lettre(int scancode, int caractere) {
+        return caractere >= 'a' && caractere <= 'z' ? InputConstants.KEY_A + (caractere - 'a') : scancode;
+    }
+
     /** Événement clavier fabriqué (bancs) : même contenu que celui de {@code SDLEventHandler}. */
     public static KeyEvent evenement(int scancode, int modificateurs) {
         return new KeyEvent(scancode, keycode(scancode), modificateurs);
@@ -77,6 +101,12 @@ public final class Entrees {
     /** Pose le curseur dans la fenêtre du jeu. */
     public static void poserCurseur(double x, double y) {
         SDLMouse.SDL_WarpMouseInWindow(Minecraft.getInstance().getWindow().handle(), (float) x, (float) y);
+    }
+
+    /** Pixels par point de fenêtre : 2 sur un écran Retina (la souris bouge en points, l'interface compte en pixels), 1 sous Windows. */
+    public static double densite() {
+        double d = Minecraft.getInstance().getWindow().getPixelDensity();
+        return d > 0 ? d : 1;
     }
 
     /** Cache ou montre le curseur, sans le capturer. */

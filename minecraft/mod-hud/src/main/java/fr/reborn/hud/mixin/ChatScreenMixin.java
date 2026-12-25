@@ -179,7 +179,7 @@ public abstract class ChatScreenMixin {
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void reborn$searchKeys(net.minecraft.client.input.KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-        boolean ctrl = (event.modifiers() & com.mojang.blaze3d.platform.InputConstants.MOD_CONTROL) != 0;
+        boolean ctrl = event.hasControlDownWithQuirk();
         if (ChatPanel.searchKey(event.key(), ctrl)) cir.setReturnValue(true);
     }
 

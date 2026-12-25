@@ -473,7 +473,7 @@ public final class ClocheScreen extends Screen implements SaisieLibre {
             return true;
         }
         if (!focusTexte && recherche.isFocused() && recherche.keyPressed(e)) return true;
-        if (focusTexte && CommClient.annonce.touche(k, e.hasShiftDown(), e.hasControlDown())) return true;
+        if (focusTexte && CommClient.annonce.touche(k, e.hasShiftDown(), e.hasControlDownWithQuirk())) return true;
         return super.keyPressed(e);
     }
 

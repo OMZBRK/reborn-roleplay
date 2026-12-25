@@ -74,7 +74,7 @@ class GardeOutils {
             case "chat" -> null;
             case "cmds" -> "Clic : copier la commande, à coller dans le tchat";
             case "factions" -> factionsVue.pied();
-            case "narration" -> "Ctrl + Entrée : envoyer  ·  Échap : retour aux outils";
+            case "narration" -> fr.reborn.hud.keybind.Entrees.RACCOURCI + " + Entrée : envoyer  ·  Échap : retour aux outils";
             case "plaques" -> plaquesVue.pied();
             case "portes" -> portesVue.pied();
             default -> "Échap : retour aux outils";
@@ -280,7 +280,7 @@ class GardeOutils {
 
     private void copier(String cmd) {
         Minecraft.getInstance().keyboardHandler.setClipboard(cmd.startsWith("#") ? "#" : cmd);
-        StaffClient.toast(cmd + " · copiée, colle-la dans le tchat (Ctrl+V)");
+        StaffClient.toast(cmd + " · copiée, colle-la dans le tchat (" + fr.reborn.hud.keybind.Entrees.RACCOURCI + "+V)");
         RebornSounds.uiClick();
     }
 

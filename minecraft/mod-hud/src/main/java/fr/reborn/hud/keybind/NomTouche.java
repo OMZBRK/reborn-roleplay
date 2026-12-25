@@ -22,6 +22,9 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class NomTouche {
 
+    /** Clavier Apple : Option et Cmd, pas Alt et Win. */
+    private static final boolean MAC = net.minecraft.client.input.InputQuirks.REPLACE_CTRL_KEY_WITH_CMD_KEY;
+
     /** Contenu de la case : du texte, ou un pictogramme (souris : bouton gauche, droit, molette ; barre d'espace). */
     public static final int TEXTE = 0, SOURIS_G = 1, SOURIS_D = 2, SOURIS_M = 3, ESPACE = 4;
 
@@ -101,9 +104,9 @@ public final class NomTouche {
             case InputConstants.KEY_SPACE -> "Espace";
             case InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT -> "Maj";
             case InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL -> "Ctrl";
-            case InputConstants.KEY_LALT -> "Alt";
-            case InputConstants.KEY_RALT -> "Alt Gr";
-            case InputConstants.KEY_LGUI, InputConstants.KEY_RGUI -> "Win";
+            case InputConstants.KEY_LALT -> MAC ? "Option" : "Alt";
+            case InputConstants.KEY_RALT -> MAC ? "Option" : "Alt Gr";
+            case InputConstants.KEY_LGUI, InputConstants.KEY_RGUI -> MAC ? "Cmd" : "Win";
             case InputConstants.KEY_RETURN -> "Entrée";
             case InputConstants.KEY_BACKSPACE -> "Retour";
             case InputConstants.KEY_TAB -> "Tab";

@@ -252,8 +252,8 @@ public final class HudEditChrome {
         String[][] keys = {
             {"Échap",     "Fermer"},
             {"Shift",     "+ Drag"},
-            {"Ctrl+Z",    "Annuler"},
-            {"Ctrl+Clic", "Sélection multi."}
+            {fr.reborn.hud.keybind.Entrees.RACCOURCI + "+Z",    "Annuler"},
+            {"Maj+Clic", "Sélection multi."}
         };
         String meta = totalElements + " éléments · " + modifiedElements + " modifiés";
 
