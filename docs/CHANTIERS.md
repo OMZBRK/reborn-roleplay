@@ -16,17 +16,17 @@
 ## 0. Où en est-on — en une minute
 
 - **Cap : bilan du 15 janvier 2027, puis Alpha 1 à Konoha** (nouveau calendrier, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis).
-- 🟢 **Panel staff v3 (25/12)** — nouvelle navigation, huit grades de plus, console des serveurs, page « Équipe et grades », téléphone.
-  Deux relectures de sécurité, essai avec une vraie base et un vrai serveur. Mise en ligne : [`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis.
-- 🟢 **Créatures dans le panel (26/12)** — sanglier et loup blanc, posés et réglés depuis la page « Créatures » : placer, retirer,
-  apparitions automatiques par habitat, zones interdites, plafonds. Livrées **en pause, aucun monde autorisé**. 30 créatures
-  coûtent moins que 30 cochons sur une puce Intel. **Reste** : l'essai à deux joueurs et
-  les dégâts à régler ([`technique/CREATURES.md`](./technique/CREATURES.md) §9).
 - 🟢 **Fluidité du jeu (26/12)** — `reborn-hud` 0.5.6 : météo jusqu'à deux fois plus rapide sans changer d'aspect, qualité « Petit PC »,
   30 images par seconde quand le jeu est derrière une autre fenêtre, jar de 13 Mo au lieu de 31. Distant Horizons reste le premier
   coupable des lenteurs ([`technique/MOD_HUD.md`](./technique/MOD_HUD.md) §1 duodecies). **Reste** : mesurer en ville, avec des joueurs.
 - 🟢 **Lumière améliorée (26/12)** — le mod Reborn Light, livré à tous et **éteint** : « Normale » ou « Améliorée » dans Paramètres ›
   Graphismes. Notre météo reste la seule. Rien sur Mac Intel ([`technique/LUMIERE.md`](./technique/LUMIERE.md)).
+- 🟢 **Créatures dans le panel (26/12)** — sanglier et loup blanc, posés et réglés depuis la page « Créatures » : placer, retirer,
+  apparitions automatiques par habitat, zones interdites, plafonds. Livrées **en pause, aucun monde autorisé**. 30 créatures
+  coûtent moins que 30 cochons sur une puce Intel. **Reste** : l'essai à deux joueurs et
+  les dégâts à régler ([`technique/CREATURES.md`](./technique/CREATURES.md) §9).
+- 🟢 **Panel staff v3 (25/12)** — nouvelle navigation, huit grades de plus, console des serveurs, page « Équipe et grades », téléphone.
+  Deux relectures de sécurité, essai avec une vraie base et un vrai serveur. Mise en ligne : [`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis.
 - 🟢 **Launcher plus léger (26/12)** — 0.4.3, prête à publier. Accueil de 4,7 % à 0,4 % du processeur, de 6,9 % à 0,4 % une fois
   réduit ; la page dort quand la fenêtre est cachée ; Distant Horizons et les shaders sont signalés comme lourds
   ([`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md)). Reste : le retour d'un joueur sur puce intégrée AMD.
