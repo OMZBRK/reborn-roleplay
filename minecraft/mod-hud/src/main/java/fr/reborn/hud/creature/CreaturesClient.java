@@ -109,11 +109,13 @@ public final class CreaturesClient {
         ClientLevel m = Minecraft.getInstance().level;
         if (m == monde) return;
         TABLE.clear();
+        PROCHES.vider(0);
         monde = m;
     }
 
     static void vider() {
         TABLE.clear();
+        PROCHES.vider(0);
         monde = null;
     }
 

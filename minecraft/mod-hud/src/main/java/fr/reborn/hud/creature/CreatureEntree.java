@@ -4,6 +4,8 @@ import fr.reborn.hud.creature.CreatureAnimation.Nom;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 
+import java.util.Arrays;
+
 /** Ce que le client sait d'une créature : son espèce, son action, sa vitesse. Une par numéro d'entité. */
 public final class CreatureEntree {
 
@@ -82,6 +84,7 @@ public final class CreatureEntree {
         Proches(int place) { rang = new CreatureEntree[place]; }
 
         void vider(int max) {
+            Arrays.fill(rang, null);   // une case oubliée garderait en mémoire tout le monde qu'on vient de quitter
             this.max = Math.min(max, rang.length);
             n = 0;
         }
