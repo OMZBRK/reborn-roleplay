@@ -193,3 +193,8 @@ supportée par la JDK) ; la lecture côté Rust reste tolérante de toute façon
 - **Ordre des flags** : un flag expérimental placé avant
   `-XX:+UnlockExperimentalVMOptions` fait échouer le démarrage de la JVM (test
   `unlock_precedes_experimental_flags`).
+- **Mac Intel : OpenGL imposé** (`--graphicsBackend opengl`, `jvm.rs::moteur_impose`). Au réglage par défaut, 26.3 interroge
+  Vulkan avant d'afficher avec OpenGL. Sur le Mac Intel prêté par GitHub, cette question tue le jeu avant sa fenêtre (code 134,
+  `abort` dans Metal, appelé par MoltenVK), **même sans aucun mod**. Avec OpenGL imposé, menu et monde solo passent avec tous nos
+  mods (26/12/2026). En échange, le réglage « API graphique » du jeu n'a plus d'effet sur ces Mac. Rien n'est imposé ailleurs.
+  L'essai qui le vérifie : `essai_mac.rs`, lancé par `.github/workflows/launcher-mac-jeu.yml`.

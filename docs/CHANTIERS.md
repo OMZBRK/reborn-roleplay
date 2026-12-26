@@ -19,8 +19,9 @@
 - 🟢 **Panel staff v3 (25/12)** — nouvelle navigation, huit grades de plus, console des serveurs, page « Équipe et grades », téléphone.
   Deux relectures de sécurité, essai avec une vraie base et un vrai serveur. Mise en ligne : [`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis.
 - 🟡 **Launcher sur Mac (25/12)** — version 0.4.2 écrite, avec sa fabrication sur GitHub (deux fichiers : Mac M1 et plus récent, Mac
-  Intel) et son script de publication. **Rien n'est publié, et rien n'a été essayé par un joueur sur un vrai Mac.** Les Mac installés
-  en 0.3.40 ne peuvent plus jouer : le manifest exige la 0.4.0. **Attend l'utilisateur** : mettre l'API à jour (voix de la candidature
+  Intel) et son script de publication. **Rien n'est publié, et rien n'a été essayé par un joueur sur un vrai Mac.** Sur
+  les Mac prêtés par GitHub (26/12), le launcher s'ouvre, se met à jour seul, et Minecraft avec nos mods atteint un monde solo. Les
+  Mac installés en 0.3.40 ne peuvent plus jouer : le manifest exige la 0.4.0. **Attend l'utilisateur** : mettre l'API à jour (voix de la candidature
   sur les Mac plus anciens), poser les réglages GitHub, fabriquer, essayer le `.dmg` sur un Mac, publier
   ([`operations/RELEASING.md`](./operations/RELEASING.md) « La suite de commandes », [guide joueur](./guides/INSTALLER_SUR_MAC.md)).
 - 🟢 **Emplacements de techniques (24/12)** — huit techniques par personnage, posées dans la fiche hors combat ; les techniques de
