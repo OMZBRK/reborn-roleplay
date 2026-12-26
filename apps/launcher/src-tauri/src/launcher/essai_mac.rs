@@ -665,6 +665,9 @@ struct Atelier {
     fin: Instant,
 }
 
+/// Essai témoin : Minecraft et Fabric, dossier de mods vide.
+const SANS_MODS: &str = "sans-mods";
+
 struct Bilan {
     phase: Phase,
     demande: Option<&'static str>,
@@ -709,7 +712,8 @@ impl Atelier {
         commande("osascript", &["-e", &script]).await;
     }
 
-    /// Lance le jeu une fois, comme « Jouer », et suit ce qui se passe.
+    /// Lance le jeu une fois, comme « Jouer », et suit ce qui se passe. `demande` :
+    /// un moteur graphique imposé, ou [`SANS_MODS`].
     async fn essayer(&self, phase: Phase, demande: Option<&'static str>) -> Bilan {
         let nom = match demande {
             Some(m) => format!("{}-{m}", phase.nom()),
@@ -745,7 +749,11 @@ impl Atelier {
             &jetons,
             &format!("http://{}:{}", NULLE_PART.0, NULLE_PART.1),
         );
-        if let Some(moteur) = demande {
+        if demande == Some(SANS_MODS) {
+            let vide = self.dir.join("mods-aucun");
+            std::fs::create_dir_all(&vide).expect("dossier de mods vide");
+            argv.insert(0, format!("-Dfabric.modsFolder={}", vide.display()));
+        } else if let Some(moteur) = demande {
             argv.extend(["--graphicsBackend".into(), moteur.into()]);
         }
         let mut java = Command::new(&self.setup.java_path);
@@ -812,6 +820,16 @@ impl Atelier {
             }
 
             let fin = match phase {
+                // Sans nos mods, pas de repère du menu : une fenêtre ouverte qui
+                // tient suffit à dire que Minecraft marche ici.
+                Phase::Menu if demande == Some(SANS_MODS) => {
+                    if journal.moteur.is_some() {
+                        au_menu.get_or_insert(t);
+                    }
+                    au_menu
+                        .filter(|m| t > *m + Duration::from_secs(20))
+                        .map(|_| Fin::Arrete)
+                }
                 Phase::Menu if journal.menu.is_some_and(|m| t > m + Duration::from_secs(5)) => {
                     if au_menu.is_none() {
                         // Écran d'accroche, une touche, le menu, puis la capture du jeu (F2).
@@ -865,8 +883,14 @@ impl Atelier {
         }
         if fin == Fin::Seul && code != Some(0) {
             self.photo(&format!("{nom}-fin")).await;
-            // Le temps que macOS écrive son rapport de plantage.
-            tokio::time::sleep(Duration::from_secs(8)).await;
+            // Le temps que macOS écrive son rapport de plantage : souvent plus de
+            // dix secondes sur ces machines, et sans lui on ne sait rien.
+            for _ in 0..12 {
+                tokio::time::sleep(Duration::from_secs(4)).await;
+                if self.ramasser(&nom, horloge).is_some() {
+                    break;
+                }
+            }
         }
         std::fs::write(self.brut.join(format!("journal-{nom}.txt")), &texte).expect("journal");
         let plantage = self.ramasser(&nom, horloge);
@@ -887,7 +911,7 @@ impl Atelier {
     }
 
     /// Copie captures du jeu et rapports de plantage de cet essai ; rend le
-    /// « Problematic frame » si la JVM elle-même a planté.
+    /// « Problematic frame » de la JVM, ou à défaut la cause vue par macOS.
     fn ramasser(&self, nom: &str, depuis: SystemTime) -> Option<String> {
         let rapports_apple = std::env::var("HOME")
             .map(|h| Path::new(&h).join("Library/Logs/DiagnosticReports"))
@@ -912,6 +936,10 @@ impl Atelier {
                 if prefixe == "hs_err_pid" {
                     let rapport = std::fs::read(f.path()).unwrap_or_default();
                     cadre = cadre_du_plantage(&String::from_utf8_lossy(&rapport));
+                } else if suffixe == ".ips" && cadre.is_none() {
+                    cadre = std::fs::read_to_string(f.path())
+                        .ok()
+                        .and_then(|t| cause_apple(&t));
                 }
             }
         }
@@ -931,6 +959,36 @@ impl Atelier {
         }
         bilans
     }
+}
+
+/// Cause d'un arrêt brutal lue dans un rapport de macOS (`.ips` : une ligne
+/// d'en-tête, puis un JSON). La JVM n'écrit rien elle-même quand une bibliothèque
+/// du système appelle `abort` (code 134).
+fn cause_apple(rapport: &str) -> Option<String> {
+    let json: serde_json::Value = serde_json::from_str(rapport.split_once('\n')?.1).ok()?;
+    let mut morceaux: Vec<String> = json["asi"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .flat_map(|(_, lignes)| lignes.as_array().into_iter().flatten())
+        .filter_map(|l| l.as_str())
+        .map(|l| l.chars().take(300).collect())
+        .collect();
+    let images = json["usedImages"].as_array();
+    let fil = json["faultingThread"].as_u64().unwrap_or(0) as usize;
+    let mut pile = Vec::new();
+    for appel in json["threads"][fil]["frames"].as_array()?.iter().take(24) {
+        let image = appel["imageIndex"]
+            .as_u64()
+            .and_then(|i| images?.get(i as usize)?["name"].as_str())
+            .unwrap_or("?");
+        pile.push(format!(
+            "{image} {}",
+            appel["symbol"].as_str().unwrap_or("?")
+        ));
+    }
+    morceaux.push(pile.join(" < "));
+    Some(morceaux.join(" | "))
 }
 
 /// Où la JVM a planté, avec la bibliothèque d'affichage qui l'y a menée s'il y
@@ -1006,6 +1064,22 @@ async fn jouer() {
     };
 
     let mut bilans = atelier.avec_repli(Phase::Menu, None).await;
+    // Fermé avant même d'ouvrir une fenêtre : est-ce nous, ou Minecraft sur cette
+    // machine ? Le même jeu sans aucun mod tranche. Puis nos mods en OpenGL, sans
+    // laisser Minecraft interroger Vulkan.
+    if bilans.last().is_some_and(ferme_sans_fenetre) {
+        let temoin = atelier.essayer(Phase::Menu, Some(SANS_MODS)).await;
+        let sans_nous = ferme_sans_fenetre(&temoin);
+        bilans.push(temoin);
+        bilans.push(atelier.essayer(Phase::Menu, Some("opengl")).await);
+        if sans_nous {
+            for b in bilans.iter_mut().filter(|b| ferme_sans_fenetre(b)) {
+                if let Verdict::ANous(t) = &b.verdict {
+                    b.verdict = Verdict::CarteGraphique(format!("sans aucun mod non plus ; {t}"));
+                }
+            }
+        }
+    }
     let menu = bilans.last().expect("un essai");
     if menu.verdict == Verdict::Reussi && atelier.reste() > Duration::from_secs(90) {
         let moteur = menu.demande;
@@ -1024,8 +1098,16 @@ async fn jouer() {
 
 // ────────────────────────────── Le résumé ──────────────────────────────
 
+/// Le dernier essai de cette phase, sans compter le témoin sans mods.
 fn dernier(bilans: &[Bilan], phase: Phase) -> Option<&Bilan> {
-    bilans.iter().rfind(|b| b.phase == phase)
+    bilans
+        .iter()
+        .rfind(|b| b.phase == phase && b.demande != Some(SANS_MODS))
+}
+
+/// Sorti tout seul sans avoir ouvert le moindre moteur graphique.
+fn ferme_sans_fenetre(b: &Bilan) -> bool {
+    b.fin == Fin::Seul && b.code != Some(0) && b.journal.moteur.is_none()
 }
 
 /// Annotations GitHub. Rend ce qui doit mettre l'essai au rouge : nos défauts,
@@ -1135,7 +1217,11 @@ fn resumer(bilans: &[Bilan], ids: &[String], xmx: u32, conseil: u32) -> String {
             r,
             "| {}{} ({} s) | {} | {} (résidente {}) | {} | {} | {arret}, code {} | {} |",
             b.phase.nom(),
-            b.demande.map_or(String::new(), |m| format!(", {m} forcé")),
+            match b.demande {
+                None => String::new(),
+                Some(SANS_MODS) => ", témoin sans aucun mod".into(),
+                Some(m) => format!(", {m} forcé"),
+            },
             b.duree.as_secs(),
             cellule(&moteur),
             go(b.memoire.empreinte),
@@ -1321,6 +1407,28 @@ fn memoire_de_macos_en_mo() {
     assert_eq!(en_mo("512K-"), Some(0));
     assert_eq!(en_mo("MEM"), None);
     assert_eq!(en_mo(""), None);
+}
+
+#[test]
+fn cause_lue_dans_le_rapport_de_macos() {
+    let ips = r#"{"app_name":"java"}
+{"asi":{"libsystem_c.dylib":["abort() called"]},"faultingThread":1,
+ "usedImages":[{"name":"libsystem_kernel.dylib"},{"name":"libMoltenVK.dylib"}],
+ "threads":[{"frames":[]},{"frames":[{"imageIndex":0,"symbol":"__pthread_kill"},{"imageIndex":1}]}]}"#;
+    let cause = cause_apple(ips).expect("cause");
+    assert_eq!(
+        cause,
+        "abort() called | libsystem_kernel.dylib __pthread_kill < libMoltenVK.dylib ?"
+    );
+    assert_eq!(cause_apple("pas un rapport"), None);
+    let v = juger(
+        Phase::Menu,
+        &Journal::default(),
+        Fin::Seul,
+        Some(134),
+        Some(&cause),
+    );
+    assert!(matches!(v, Verdict::CarteGraphique(_)), "{v:?}");
 }
 
 #[test]
