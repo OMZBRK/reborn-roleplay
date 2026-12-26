@@ -1191,15 +1191,26 @@ L'id (`renard`) est le même partout : nom du JSON, du PNG et du fichier de rég
 
 ---
 
-## 9. Pas encore vérifié
+## 9. Vérifié, et pas encore
 
-- **Droit de distribuer** le sanglier et le loup reçus : leurs fichiers portent la trace d'un pack tiers. Rien n'est
-  publié avant une réponse.
-- **Poids** des deux modèles reçus : 1 472 et 3 232 sommets après conversion (1 968 et 3 552 reçus), encore plus que les
-  1 000 conseillés. Le banc décide ; aller plus bas demande de retirer des cubes dans Blockbench.
-- **Dessin** avec Sodium, Iris, EntityCulling, EMF et ETF ensemble, et sur Mac. Les mixins se posent bien à côté des leurs
-  (essai sans ouvrir le jeu) ; personne n'a encore vu l'image.
-- **Dégâts** : l'ordre entre notre réécriture, la difficulté, la garde de RebornCombat et la protection de ShinobiCore.
+**Vérifié le 26/12**, sur un serveur local avec un vrai client et tous les mods du jeu :
+
+- **Images par seconde**, puce Intel Iris Xe, 1920 × 1080, moteur OpenGL : 28,6 avec 30 créatures, 26,6 avec 30 cochons, 28 à 30
+  sans rien. Mémoire jetée par image : moins qu'avec les cochons. Les trois seuils du §8 passent.
+- **Serveur** : 16 loups en chasse ajoutent environ 0,7 ms par tick (3,9 ms contre 3,2), 0,2 ms quand le joueur est perché
+  hors d'atteinte. 60 créatures à la fois : pas mesuré, un seul joueur ne peut pas en réunir autant.
+- **En jeu** : sanglier frappé qui prévient, charge, blesse (8 PV par coup) et meurt ; loups qui grognent, chassent et mordent ;
+  joueur à terre laissé tranquille ; interface de combat qui s'ouvre.
+
+**Droit de distribuer** le sanglier et le loup reçus : confirmé par l'utilisateur le 26/12.
+
+**Pas encore** :
+
+- **Poids** des deux modèles : 1 472 et 3 232 sommets, plus que les 1 000 conseillés. Le banc passe quand même ; aller plus bas
+  demande de retirer des cubes dans Blockbench.
+- **Sur Mac**, et sur un PC de 4 Go.
+- **Avec un pack de shaders Iris** allumé.
 - **Équilibre** : toutes les valeurs de vie et de dégâts sont des estimations.
+- **À deux joueurs ou plus** : meute partagée, garde et parade de RebornCombat sur une morsure.
 - **Reprise après une pause** ouverte à tous ceux qui voient la page, duel et prison laissés tranquilles : choix de ce
   contrat, à confirmer.

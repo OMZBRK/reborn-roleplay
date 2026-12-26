@@ -777,7 +777,7 @@ Le combat d'armes est un mod à part (`reborn-combat`), jamais une dépendance :
 - **Mixins** : `reborn-hud.armes.mixins.json`, facultatif (`required: false`), cibles en `@Pseudo`, posé par `ArmesMixins`
   seulement si `reborn-combat` est chargé.
 
-## 1 decies. Créatures (26/12, pas encore vues en jeu)
+## 1 decies. Créatures (26/12, 0.5.6)
 
 Le contrat (canal, format des modèles, bornes, seuils) est dans `CREATURES.md` §1, §2 et §8. Ici, seulement où regarder dans
 le mod.
@@ -801,8 +801,8 @@ le mod.
   distance ne correspond pas (portrait dans un menu).
 - **Nom** : relevé au-dessus du modèle quand il dépasse l'animal d'origine.
 - **Coût mesuré hors du jeu** (processeur seul, PC de développement, 30 animaux dont 24 détaillés, moitié sangliers moitié
-  loups) : environ 0,3 à 0,5 ms par image contre 0,04 à 0,08 pour 30 cochons ; aucune mémoire jetée par notre dessin. Cela ne
-  remplace pas le banc en jeu sur un petit PC.
+  loups) : environ 0,3 à 0,5 ms par image contre 0,04 à 0,08 pour 30 cochons ; aucune mémoire jetée par notre dessin. En
+  jeu sur une puce Intel, 30 créatures coûtent moins que 30 cochons (`CREATURES.md` §9).
 
 ## 1 undecies. Reborn Light (26/12, 0.5.6)
 

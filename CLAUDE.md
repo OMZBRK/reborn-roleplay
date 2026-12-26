@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-`reborn-roleplay` is a pnpm monorepo that hosts the entire ecosystem of a Minecraft RP server — desktop launcher, web API, Discord bot, staff panel, the Fabric client mods, the Paper server plugins (including the seven Shinobi gameplay plugins), and the Blockbench/publishing tooling.
+`reborn-roleplay` is a pnpm monorepo that hosts the entire ecosystem of a Minecraft RP server — desktop launcher, web API, Discord bot, staff panel, the Fabric client mods, the Paper server plugins (including the eight Shinobi gameplay plugins), and the Blockbench/publishing tooling.
 
 **Start every session with `docs/REPRISE_DE_SESSION.md`** (French). It tells you what to read, how the user
 works, the non-negotiable rules and the local toolchain, so the user never has to repeat the context. In short:
@@ -39,8 +39,8 @@ Since 26.x the Mojang client ships **deobfuscated** — Yarn is gone, there is n
 - `minecraft/mod-ost` — Fabric client mod. Ogg Vorbis decoding (STBVorbis) + OpenAL playback
 - `minecraft/plugin-guardian` — Paper plugin (Java 25 + Gradle Kotlin DSL). Verifies the play-token at JOIN. Isolated from the pnpm monorepo (open standalone in IntelliJ)
 - `minecraft/plugin-ost` — Paper plugin (Java 25). OST broadcast + zone registry + late-join sync (`/ost play|playat|playglobal|stop`)
-- `minecraft/plugin-console` — Paper plugin (Java 25 + Gradle). Links the server console to the staff panel (`/v1/game/console/echange`, signed both ways); command rules are twins of `apps/api/src/console/console.regles.ts` (`docs/technique/CONSOLE_SERVEUR.md`)
-- `minecraft/shinobi/` — **seven Maven Paper/Purpur plugins**, aggregator POM at the root: `ShinobiCore` (characters, chakra, techniques, KO, progression, mobility, RP inventory, emotes), `ShinobiAbilities`, `ShinobiCombat`, `ShinobiLearning`, `ShinobiRadio`, `ShinobiSense`, `ShinobiTail`. `CombatPont` sits next to them but is **not** a plugin: `tools/combat-adapter` merges its classes into RebornCombat. This copy is authoritative — the old separate `ShinobiReborn` repo is history (ADR 0003)
+- `minecraft/plugin-console` — Paper plugin (Java 25 + Gradle). Links the server console to the staff panel (`/v1/game/console/echange`, signed both ways); command rules are twins of `apps/api/src/console/console.regles.ts` (`docs/technique/CONSOLE_SERVEUR.md`). Since 1.1.0 it also carries other plugins' data and orders (`apps/api/src/pont`)
+- `minecraft/shinobi/` — **eight Maven Paper/Purpur plugins**, aggregator POM at the root: `ShinobiCore` (characters, chakra, techniques, KO, progression, mobility, RP inventory, emotes), `ShinobiAbilities`, `ShinobiCombat`, `ShinobiLearning`, `ShinobiRadio`, `ShinobiSense`, `ShinobiTail`, `ShinobiCreatures` (wildlife driven from the staff panel, `docs/technique/CREATURES.md`). `CombatPont` and `PanelPont` sit next to them but are **not** plugins: `tools/combat-adapter` merges the first into RebornCombat, the second only holds the interface that RebornConsole exposes. This copy is authoritative — the old separate `ShinobiReborn` repo is history (ADR 0003)
 - `minecraft/server-config` — server.properties / MagicSpells / Nexo templates
 - `tools/blockbench-reborn-compositor`, `tools/blockbench-handpaint` — Blockbench plugins (skin compositor, hand-paint AO/Shade)
 - `tools/combat-adapter` — Java CLI that turns the combat developer's two jars into `reborn-combat` (client mod) and `RebornCombat` (plugin). Neither the jars nor any decompiled code ever enter this public repo (`docs/technique/INTEGRATION_COMBAT.md`)

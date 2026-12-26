@@ -18,6 +18,12 @@
 - **Cap : bilan du 15 janvier 2027, puis Alpha 1 à Konoha** (nouveau calendrier, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis).
 - 🟢 **Panel staff v3 (25/12)** — nouvelle navigation, huit grades de plus, console des serveurs, page « Équipe et grades », téléphone.
   Deux relectures de sécurité, essai avec une vraie base et un vrai serveur. Mise en ligne : [`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis.
+- 🟢 **Créatures dans le panel (26/12)** — sanglier et loup blanc, posés et réglés depuis la page « Créatures » : placer, retirer,
+  apparitions automatiques par habitat, zones interdites, plafonds. Livrées **en pause, aucun monde autorisé**. 30 créatures
+  coûtent moins que 30 cochons sur une puce Intel. **Reste** : l'essai à deux joueurs et
+  les dégâts à régler ([`technique/CREATURES.md`](./technique/CREATURES.md) §9).
+- 🟢 **Lumière améliorée (26/12)** — le mod Reborn Light, livré à tous et **éteint** : « Normale » ou « Améliorée » dans Paramètres ›
+  Graphismes. Notre météo reste la seule. Rien sur Mac Intel ([`technique/LUMIERE.md`](./technique/LUMIERE.md)).
 - ✅ **Launcher sur Mac (26/12)** — 0.4.2 publiée en même temps que Windows, deux fichiers : Mac M1 et plus récent, Mac Intel.
   Essayée par l'utilisateur sur un Mac M1 : connexion, partie, vocal. **Pas encore vu par un joueur** : un Mac Intel, et la
   mise à jour depuis la 0.3.40. Pas de compte Apple : « Ouvrir quand même » à la première ouverture
@@ -268,6 +274,7 @@ lieux placés « à l'œil », à corriger en jeu (`/carte set`).
 | `minecraft/shinobi/ShinobiSense/…/ByakuganVision.java` | tourne sur le dev, non commité | Le commiter (session Byakugan) |
 | `scripts/publish-mod-manifest.ps1` (réécrit pour la 26.2) | non commité | `chore(scripts)` séparé ; mettre à jour sa référence à `PUBLISH_PREFLIGHT.md` ; **ajouter `--latest=false` à son `gh release create`** (il prend l'étiquette Latest du launcher) |
 | `ShinobiCore/plugin.yml` : description de `/staffchat` tronquée (un `#` lu comme commentaire) | corrigée le 12/10 dans le dépôt | Part avec le prochain déploiement de ShinobiCore |
+| `KoManager` (ShinobiCore) : `ko-state.yml` écrit sur le fil principal à chaque mise à terre, et personnage enregistré deux fois | trouvé le 26/12, ancien, petit à-coup possible en combat à plusieurs | Écrire hors du fil principal, une seule fois |
 | Pack Nexo et datapack `reborn_effets` du dev | seulement dans `Downloads` | Les versionner dans `minecraft/server-config/` |
 | `tools/map-render`, `tools/ui-art` | outils de génération utilisés en octobre | Vérifier qu'ils sont commités |
 | Mot de passe SFTP du dev | passé en clair dans plusieurs conversations | **Le changer** sur Minestrator, puis mettre à jour le keyring |
