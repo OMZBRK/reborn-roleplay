@@ -672,6 +672,10 @@ public final class RebornHudClient implements ClientModInitializer {
         fr.reborn.hud.creature.CreaturesClient.init();
         fr.reborn.hud.creature.CreaturesDebug.init();
 
+        // Reborn Light (mod à part, facultatif) : voile du soleil selon notre météo, page « Lumière » des Paramètres.
+        // Inscrit après la météo : il lit son intensité du tick. Inerte sans lui (docs/technique/LUMIERE.md).
+        fr.reborn.hud.lumiere.LumiereLien.init();
+
         // Marche sur l'eau (canal reborn:eau depuis ShinobiAbilities, 15/10) : surface solide pour le joueur local quand
         // le serveur le permet, petites flaques à chaque pas vues de tous (eau/Ondes, eau/EauRendu).
         fr.reborn.hud.eau.MarcheEauClient.init();
@@ -830,6 +834,8 @@ public final class RebornHudClient implements ClientModInitializer {
         fr.reborn.hud.audit.ConcentrationPreview.init();
         fr.reborn.hud.audit.FeaturePreview.init();
         fr.reborn.hud.audit.PanoramaBench.init();
+        fr.reborn.hud.audit.PerfBanc.init();      // banc de mesure (REBORN_PERF_BANC=1, dev)
+        fr.reborn.hud.audit.LumiereDebug.init();  // captures lumière Normale / Améliorée (REBORN_LUMIERE_DEBUG=1, dev)
         fr.reborn.hud.menu.esc.EscDebug.init();   // banc du menu Échap (REBORN_ESC_DEBUG, dev uniquement)
         fr.reborn.hud.audit.Lot3Debug.init();   // banc du lot 3 : Paramètres, touches, rappels (REBORN_LOT3_DEBUG, dev)
         fr.reborn.hud.menu.character.SceneMockups.init();

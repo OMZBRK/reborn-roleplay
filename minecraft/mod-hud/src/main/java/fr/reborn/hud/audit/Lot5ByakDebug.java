@@ -687,6 +687,16 @@ public final class Lot5ByakDebug {
 
     /* ================================================================ décors */
 
+    /** Champ, rue et forêt autour d'une origine donnée : aussi le décor du banc de la lumière ({@link LumiereDebug}). */
+    static void decor(Minecraft mc, int x, int y, int z) {
+        ox = x;
+        oy = y;
+        oz = z;
+        batirChamp(mc);
+        batirRue(mc);
+        batirForet(mc);
+    }
+
     private static void cmd(Minecraft mc, String f, Object... a) {
         mc.player.connection.sendCommand(String.format(Locale.ROOT, f, a));
     }

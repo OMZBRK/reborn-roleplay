@@ -62,13 +62,21 @@ public final class MeteoClient {
         return (float) (6.0 * Math.exp(4.0 * Math.log(2.0) * (1.0 - Math.max(0f, Math.min(1f, i)))));
     }
 
+    /** Heure figée par les bancs de captures, pour comparer deux images à rafale égale. NaN en jeu. */
+    public static double heureFigee = Double.NaN;
+
+    /** Secondes qui font vivre les rafales et le vent. */
+    private static double horloge() {
+        return Double.isNaN(heureFigee) ? System.currentTimeMillis() / 1000.0 : heureFigee;
+    }
+
     /** Brume : 1 au ras du sol, diminue quand le joueur s'élève au-dessus du sol (lissé). */
     private static float facteurHauteur = 1f;
 
     /** Intensité effective (après fondus et variations ; la brume se dissipe en altitude), 0..1. */
     public static float intensite() {
         if (intensite <= 0f) return 0f;
-        double t = System.currentTimeMillis() / 1000.0;
+        double t = horloge();
         float vie = (float) (0.88 + 0.08 * Math.sin(t * 0.37) + 0.05 * Math.sin(t * 1.13 + 1.7));
         float h = type == BRUME ? facteurHauteur : 1f;
         return Math.min(1f, intensite * vie * h);
@@ -76,7 +84,7 @@ public final class MeteoClient {
 
     /** Direction du vent (radians, plan horizontal) : tourne lentement autour d'une direction moyenne. */
     private static double angleVent() {
-        double t = System.currentTimeMillis() / 1000.0;
+        double t = horloge();
         return 0.6 + 0.35 * Math.sin(t * 0.05) + 0.12 * Math.sin(t * 0.31);
     }
 
@@ -245,7 +253,7 @@ public final class MeteoClient {
      */
     private static void embruns(Minecraft mc, float i, net.minecraft.util.RandomSource rnd) {
         if (mc.particleEngine == null) return;
-        double t = System.currentTimeMillis() / 1000.0;
+        double t = horloge();
         double ang = 0.6 + 0.35 * Math.sin(t * 0.05) + 0.12 * Math.sin(t * 0.31);
         double vx = Math.cos(ang), vz = Math.sin(ang);
         int n = Math.round(2 + 10 * i);
@@ -282,6 +290,11 @@ public final class MeteoClient {
         double d = 0.5 - Math.cos(f * Math.PI) / 2.0;
         double a = (f * 2.0 + d) / 3.0 * Math.PI * 2.0;                     // angle céleste (0 = midi)
         float sx = (float) -Math.sin(a), sy = (float) Math.cos(a), sz = 0f;
+        float pente = fr.reborn.hud.lumiere.LumiereLien.inclinaison();      // lumière améliorée : son soleil penche vers le sud
+        if (pente != 0f) {
+            sz = fr.reborn.hud.lumiere.LumiereRegles.sudPenche(sy, pente);
+            sy = fr.reborn.hud.lumiere.LumiereRegles.hautPenche(sy, pente);
+        }
         var cam = mc.gameRenderer.mainCamera();
         var fw = cam.forwardVector(); var up = cam.upVector(); var le = cam.leftVector();
         float df = sx * fw.x() + sy * fw.y() + sz * fw.z();

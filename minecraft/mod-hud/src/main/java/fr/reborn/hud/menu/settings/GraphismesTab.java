@@ -1,5 +1,7 @@
 package fr.reborn.hud.menu.settings;
 
+import fr.reborn.hud.lumiere.LumiereLien;
+import fr.reborn.hud.menu.Colors;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.GraphicsPreset;
 import net.minecraft.client.Minecraft;
@@ -7,8 +9,12 @@ import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.server.level.ParticleStatus;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+
 /**
- * Onglet GRAPHISMES (gabarit o2 du lot 3) : Affichage, Rendu, Effets. Remplace l'onglet Vidéo et les options vidéo de
+ * Onglet GRAPHISMES (gabarit o2 du lot 3) : Affichage, Rendu, Effets, et Lumière si Reborn Light est installé. Remplace l'onglet Vidéo et les options vidéo de
  * Minecraft (CADRAGE §8.2, §8.4) : <b>uniquement des réglages réellement câblés</b> sur {@code mc.options}, plus la
  * « Taille des menus Reborn » ({@link RebornPrefs#menusPetits}, lue par {@code ui/MenuScale}).
  */
@@ -21,10 +27,15 @@ public final class GraphismesTab {
     private static final String[] FPS_LIB = {"30 i/s", "60 i/s", "120 i/s", "144 i/s", "240 i/s", "Sans limite"};
 
     public static OngletPages onglet() {
-        return new OngletPages(
+        List<OngletPages.Page> pages = new ArrayList<>(List.of(
             new OngletPages.Page("Affichage", new PageReglages(GraphismesTab::affichage), GraphismesTab::resetAffichage),
             new OngletPages.Page("Rendu", new PageReglages(GraphismesTab::rendu), GraphismesTab::resetRendu),
-            new OngletPages.Page("Effets", new PageReglages(GraphismesTab::effets), GraphismesTab::resetEffets));
+            new OngletPages.Page("Effets", new PageReglages(GraphismesTab::effets), GraphismesTab::resetEffets)));
+        // en dernier : les rangs des autres pages ne bougent pas, que le mod soit là ou non
+        if (LumiereLien.present()) {
+            pages.add(new OngletPages.Page("Lumière", new PageReglages(GraphismesTab::lumiere), LumiereLien::reinitialiser));
+        }
+        return new OngletPages(pages.toArray(OngletPages.Page[]::new));
     }
 
     private static Options options() {
@@ -176,6 +187,75 @@ public final class GraphismesTab {
         o.vignette().set(true);
         o.hideLightningFlash().set(false);
         o.save();
+    }
+
+    // ─── Lumière (Reborn Light, mod à part) ──────────────
+    /** Rang de la page, quand le mod est là (bancs). */
+    public static final int LUMIERE = 3;
+
+    /** État du mod à la dernière mise en page : les lignes en dépendent, et il peut changer seul (pack de shaders, panne). */
+    private record EtatLumiere(boolean disponible, String raison, int niveau, List<String> reglages) {
+        static EtatLumiere lire() {
+            return new EtatLumiere(LumiereLien.disponible(), LumiereLien.raison(), LumiereLien.niveau(),
+                Stream.of(LumiereLien.OMBRES, LumiereLien.LAMPES, LumiereLien.LUEUR, LumiereLien.NETTETE)
+                    .filter(cle -> LumiereLien.reglage(cle) >= 0).toList());
+        }
+    }
+
+    private static EtatLumiere etatLumiere;
+    /** Page ouverte, le mod n'est relu que quatre fois par seconde : cette page est refaite à chaque image. */
+    private static final long RELIRE_NANOS = 250_000_000L;
+    private static long lumiereLue;
+
+    /**
+     * « Normale » (le mod dort, rien n'est calculé) ou « Améliorée ». Les autres réglages ne se montrent qu'en Améliorée,
+     * et seulement ceux que le mod connaît.
+     * Hors service, la ligne est grise et son aide dit pourquoi. Si Améliorée était choisie, elle reste cliquable : le joueur
+     * peut revenir sur Normale, au lieu de garder un choix qui échoue à chaque lancement.
+     */
+    private static void lumiere(PageReglages p) {
+        long t = System.nanoTime();
+        if (p.miseEnPage() || etatLumiere == null) {
+            etatLumiere = EtatLumiere.lire();
+            lumiereLue = t;
+        } else if (t - lumiereLue >= RELIRE_NANOS) {
+            lumiereLue = t;
+            if (!EtatLumiere.lire().equals(etatLumiere)) SectionedTab.demanderRafraichir();
+        }
+        EtatLumiere e = etatLumiere;
+
+        if (!e.disponible() && e.niveau() == LumiereLien.NORMALE) {
+            p.grise = true;
+            p.valueRow("Lumière", e.raison().isEmpty() ? "La lumière améliorée ne marche pas sur cet ordinateur." : e.raison(),
+                "Normale", Colors.FOREGROUND_MUTED);
+            return;
+        }
+        // une raison (pack de shaders allumé, arrêt après une erreur) passe devant l'aide habituelle
+        p.choix("Lumière", e.raison().isEmpty() ? "Plus belle, mais plus lourde. Garde Normale sur un petit PC." : e.raison(),
+            new SegmentedControl.Option[] {
+                new SegmentedControl.Option("normale", "Normale"),
+                new SegmentedControl.Option("amelioree", "Améliorée"),
+            },
+            e.niveau() == LumiereLien.NORMALE ? "normale" : "amelioree",
+            v -> {
+                LumiereLien.niveau("amelioree".equals(v) ? LumiereLien.AMELIOREE : LumiereLien.NORMALE);
+                SectionedTab.demanderRafraichir();
+            });
+        p.note("Changer de lumière refait le terrain autour de toi : une courte saccade est normale.");
+        if (e.niveau() == LumiereLien.NORMALE || !e.disponible()) return;
+
+        if (e.reglages().contains(LumiereLien.OMBRES)) {
+            p.bascule("Ombres du soleil", "Les arbres et les toits font de l'ombre au sol.",
+                LumiereLien.reglage(LumiereLien.OMBRES) > 0, v -> LumiereLien.reglage(LumiereLien.OMBRES, v ? 1 : 0));
+        }
+        curseurLumiere(p, "Force des lampes", "Torches et lanternes. 100 % par défaut.", LumiereLien.LAMPES, 150);
+        curseurLumiere(p, "Lueur", "Éclat de ce qui brille. 100 % par défaut.", LumiereLien.LUEUR, 150);
+        curseurLumiere(p, "Netteté", "Contours plus marqués. 0 % par défaut : rien d'ajouté.", LumiereLien.NETTETE, 100);
+    }
+
+    private static void curseurLumiere(PageReglages p, String nom, String aide, String cle, int max) {
+        if (!etatLumiere.reglages().contains(cle)) return;
+        p.curseur(nom, aide, Math.max(0, LumiereLien.reglage(cle)), 0, max, "%", v -> LumiereLien.reglage(cle, v));
     }
 
     // ─── Outils ──────────────────────────────────────────
