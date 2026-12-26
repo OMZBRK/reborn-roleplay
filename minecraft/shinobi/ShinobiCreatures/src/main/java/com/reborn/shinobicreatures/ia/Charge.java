@@ -97,7 +97,7 @@ final class Charge implements Special {
     private boolean touche(Location ici) {
         double dx = cible.getX() - ici.getX(), dz = cible.getZ() - ici.getZ();
         double portee = c.espece().largeur() / 2 + 1.15;
-        return dx * dx + dz * dz < portee * portee && Math.abs(cible.getY() - ici.getY()) < 2;
+        return dx * dx + dz * dz < portee * portee && Math.abs(cible.getY() - ici.getY()) < 2 && m.hasLineOfSight(cible);
     }
 
     private void frapper() {

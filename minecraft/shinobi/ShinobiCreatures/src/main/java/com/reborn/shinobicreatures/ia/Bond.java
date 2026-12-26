@@ -40,7 +40,8 @@ final class Bond implements Special {
             Gestes.faceA(m, cible);
         } else if (a == ACCROUPI) {
             sauter();
-        } else if (!mordu && m.getLocation().distanceSquared(cible.getLocation()) < PORTEE * PORTEE) {
+        } else if (!mordu && m.getLocation().distanceSquared(cible.getLocation()) < PORTEE * PORTEE
+                && m.hasLineOfSight(cible)) {
             mordu = true;
             if (milieu.cibles().permiseMaintenant(m, cible)) {
                 c.crier(c.espece().sons().attaque());

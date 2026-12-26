@@ -188,6 +188,65 @@ class CerveauTest {
         assertEquals(Cerveau.Etat.CALME, s.cerveau().etat());
     }
 
+    /* ================================================================ chemins */
+
+    @Test
+    void unJoueurImmobileNeFaitChercherQuUnChemin() {
+        Creature s = poser(Faux.espece("sanglier", "type: charge", "type: aucune"), 0, 0);
+        s.cerveau().blessee(joueur.player, tick);
+        for (int i = 0; i < 200; i++) tick();
+        assertEquals(1, corps.getFirst().recherches);
+        joueur.x = 8;
+        jusqua(10, () -> corps.getFirst().recherches == 2);
+    }
+
+    /** Perché et remuant : sans cette pause, une meute chercherait en vain toutes les demi-secondes. */
+    @Test
+    void sansCheminElleEspaceSesRecherches() {
+        Creature s = poser(Faux.espece("sanglier", "type: charge", "type: aucune"), 0, 0);
+        corps.getFirst().mene = false;
+        joueur.y = 70;
+        s.cerveau().blessee(joueur.player, tick);
+        for (int i = 0; i < 200; i++) {
+            joueur.x = i % 20 < 10 ? 10 : 7;
+            if (i % 5 == 0) corps.getFirst().chemin = false;   // arrivée au pied du mur
+            tick();
+        }
+        int n = corps.getFirst().recherches;
+        assertTrue(n >= 4 && n <= 5, n + " recherches en 200 ticks");
+    }
+
+    @Test
+    void uneMeuteQuiLacheNePartPasDUnSeulCoup() {
+        Espece e = Faux.espece("loup_blanc", "type: bond", "type: aucune");
+        for (int i = 0; i < 10; i++) poser(e, 4, i - 5);   // assez près pour devoir s'éloigner
+        jusqua(80, () -> creatures.stream().allMatch(c -> c.cerveau().etat() == Cerveau.Etat.CHASSE));
+        for (int i = 0; i < 20; i++) tick();
+        int avant = corps.stream().mapToInt(c -> c.recherches).sum();
+        etats.vital = Vital.INCONSCIENT;
+        int pire = 0;
+        for (int i = 0; i < 15; i++) {
+            tick();
+            int n = corps.stream().mapToInt(c -> c.recherches).sum();
+            pire = Math.max(pire, n - avant);
+            avant = n;
+        }
+        assertTrue(creatures.stream().allMatch(c -> c.cerveau().etat() == Cerveau.Etat.FUITE));
+        assertEquals(1, pire);
+    }
+
+    /** La portée passe à travers une porte fermée ; le coup, non. */
+    @Test
+    void unePorteFermeePendantLeCoupProtege() {
+        Creature s = poser(Faux.espece("sanglier", "type: charge", "type: aucune"), 0, 0);
+        joueur.x = 1.5;
+        s.cerveau().blessee(joueur.player, tick);
+        jusqua(10, () -> s.action() == Action.ATTAQUE);
+        corps.getFirst().voit = false;
+        for (int i = 0; i < 60; i++) tick();
+        assertEquals(300, joueur.vie);
+    }
+
     /* ================================================================ cible interdite */
 
     @Test
@@ -210,6 +269,7 @@ class CerveauTest {
         assertEquals(Cerveau.Etat.FUITE, loup.cerveau().etat());
         assertEquals(Action.RIEN, loup.action());
         assertNull(corps.getFirst().cible);
+        jusqua(10, () -> corps.getFirst().but != null);
         assertTrue(corps.getFirst().but.getX() < 0);
         etats.vital = Vital.VALIDE;   // relevé tout de suite : la trêve tient quand même
         loup.cerveau().blessee(joueur.player, tick);

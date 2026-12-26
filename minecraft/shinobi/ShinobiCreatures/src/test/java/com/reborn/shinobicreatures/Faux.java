@@ -187,6 +187,10 @@ public final class Faux {
         public boolean auSol = true;
         public boolean valide = true;
         public boolean chemin;
+        /** Le chemin trouvé arrive jusqu'au but. */
+        public boolean mene = true;
+        /** Chemins cherchés : ce qui coûte le plus cher au serveur. */
+        public int recherches;
         public boolean enLaisse;
         public Location but;
         public Object poursuit;
@@ -204,10 +208,13 @@ public final class Faux {
             p.put("stopPathfinding", a -> { chemin = false; but = null; poursuit = null; return null; });
             p.put("moveTo", a -> {
                 chemin = true;
+                recherches++;
                 but = a[0] instanceof Location l ? l.clone() : null;
                 poursuit = a[0] instanceof Player ? a[0] : null;
                 return true;
             });
+            p.put("getCurrentPath", a -> chemin
+                    ? objet(Pathfinder.PathResult.class, Map.of("canReachFinalPoint", b -> mene)) : null);
             Pathfinder chemins = objet(Pathfinder.class, p);
             Map<String, Reponse> r = new HashMap<>();
             r.put("getUniqueId", a -> id);

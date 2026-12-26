@@ -197,6 +197,7 @@ public final class ShinobiCreatures extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void mondeDecharge(WorldUnloadEvent e) {
         lecture++;
+        troupe.retirer(c -> c.corps().getWorld().equals(e.getWorld()));
         zones.mondeParti(e.getWorld().getName());
     }
 

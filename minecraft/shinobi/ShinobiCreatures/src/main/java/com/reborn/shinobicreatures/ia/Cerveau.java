@@ -1,5 +1,6 @@
 package com.reborn.shinobicreatures.ia;
 
+import com.destroystokyo.paper.entity.Pathfinder;
 import com.reborn.shinobicreatures.espece.Espece;
 import com.reborn.shinobicreatures.espece.Espece.Caractere;
 import com.reborn.shinobicreatures.monde.Creature;
@@ -34,6 +35,13 @@ public final class Cerveau {
     private static final double ERRANCE = 8;
     /** Dans une zone interdite, elle cherche un chemin vers le bord à ce rythme. */
     private static final int SORTIE = 40;
+    /** Aucun chemin n'atteint le joueur (perché, porte fermée) : elle n'en cherche un autre qu'après ce temps. */
+    private static final int SANS_CHEMIN = 40;
+    /** Au-delà, un chemin toutes les {@link #LOIN_TICKS} suffit. */
+    private static final double LOIN = 12;
+    private static final int LOIN_TICKS = 20;
+
+    private static int naissances;
 
     private final Creature c;
     private final Mob m;
@@ -58,6 +66,9 @@ public final class Cerveau {
     private int prochainCri;
     private boolean attaque;
     private int debutAttaque;
+    /** Où était la cible au dernier chemin cherché, et quand on a le droit d'en chercher un autre. */
+    private Location visee;
+    private int prochainChemin;
 
     /** Fuite : de quoi elle s'éloigne, et jusqu'à quand. */
     private Location danger;
@@ -69,7 +80,7 @@ public final class Cerveau {
         this.m = c.corps();
         this.e = c.espece();
         this.milieu = milieu;
-        this.decalage = Math.floorMod(c.id().hashCode(), 40);
+        this.decalage = naissances++ % 40;   // chacune son tour : une meute née ensemble ne réfléchit pas ensemble
     }
 
     public Etat etat() { return etat; }
@@ -247,8 +258,20 @@ public final class Cerveau {
             arreter();
             m.lookAt(cible);
         } else {
-            m.getPathfinder().moveTo(cible, e.combat().poursuite());
+            poursuivre(t, d2);
         }
+    }
+
+    /** Chercher un chemin est ce qui coûte le plus cher : seulement si la cible a bougé, et rarement si rien n'y mène. */
+    private void poursuivre(int t, double d2) {
+        Pathfinder chemins = m.getPathfinder();
+        Location la = cible.getLocation();
+        if (t < prochainChemin || visee != null && chemins.hasPath() && visee.distanceSquared(la) <= 1) return;
+        visee = la;
+        chemins.moveTo(cible, e.combat().poursuite());
+        Pathfinder.PathResult trouve = chemins.getCurrentPath();
+        boolean mene = trouve != null && trouve.canReachFinalPoint();
+        prochainChemin = t + (!mene ? SANS_CHEMIN : d2 > carre(LOIN) ? LOIN_TICKS : 0);
     }
 
     private boolean peutTenterSpecial(int t, double d2) {
@@ -264,7 +287,7 @@ public final class Cerveau {
         int moitie = e.durees().attaque() / 2;
         if (age < moitie) {
             Gestes.faceA(m, cible);
-        } else if (age == moitie && aPortee(portee() + 0.4)) {
+        } else if (age == moitie && aPortee(portee() + 0.4) && m.hasLineOfSight(cible)) {
             if (!milieu.cibles().permiseMaintenant(m, cible)) {
                 lacher(t);
                 return;
@@ -321,8 +344,7 @@ public final class Cerveau {
         if (p != null && p.isOnline() && p.getWorld().equals(m.getWorld())) {
             danger = p.getLocation();
             fuiteA = t + ELOIGNEMENT;
-            etat = Etat.FUITE;
-            fuir(t);
+            etat = Etat.FUITE;   // elle part à son tour de réfléchir : toute la meute lâche au même tick
         } else {
             etat = Etat.CALME;
         }
@@ -343,6 +365,8 @@ public final class Cerveau {
 
     private void arreter() {
         m.getPathfinder().stopPathfinding();
+        visee = null;
+        prochainChemin = 0;
     }
 
     /* ================================================================ coups reçus */
