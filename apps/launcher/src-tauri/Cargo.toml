@@ -43,7 +43,7 @@ url = "2"
 hex = "0.4"
 
 # Secure local storage for refresh tokens (Windows Credential Manager / macOS Keychain / Secret Service)
-keyring = { version = "3", features = ["windows-native", "apple-native", "linux-native-sync-persistent"] }
+keyring = { version = "3", features = ["windows-native", "linux-native-sync-persistent"] }
 
 # Error handling + logging
 thiserror = "2"
@@ -83,9 +83,8 @@ discord-rich-presence = "0.2"
 # networks, components) pour reduire le binaire — on ne lit que RAM + CPU.
 sysinfo = { version = "0.32", default-features = false, features = ["system", "disk"] }
 
-# Mac : effacer une entrée du trousseau sans la relire (src/storage/secrets.rs)
-# et reconnaître un disque en lecture seule (src/plateforme.rs). Déjà tirées par
-# keyring et tokio : rien de plus à compiler.
+# Mac : vider le trousseau des anciennes versions (src/storage/secrets.rs) et
+# reconnaître un disque en lecture seule (src/plateforme.rs).
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
 security-framework = "3"

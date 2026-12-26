@@ -30,7 +30,7 @@ pub const RESTE_OUVERT: &str = selon(
 // L'ordinateur et ses outils.
 pub const TON_ORDINATEUR: &str = selon("ton PC", "ton Mac");
 pub const DEUX_ORDINATEURS: &str = selon("deux PC", "deux ordinateurs");
-pub const COFFRE_SESSION: &str = selon("le coffre de Windows", "le trousseau du Mac");
+pub const COFFRE_SESSION: &str = selon("le coffre de Windows", "le dossier du launcher");
 pub const EXPLORATEUR: &str = selon("l'explorateur", "le Finder");
 pub const PROGRAMMES_QUI_BLOQUENT: &str = selon("antivirus, explorateur", "antivirus, Finder");
 pub const DONNEES_INTROUVABLES: &str = selon(

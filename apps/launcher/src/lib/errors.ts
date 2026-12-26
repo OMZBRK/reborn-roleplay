@@ -64,11 +64,11 @@ const KINDS: Record<string, KindText> = {
   storage: {
     text: selonOs(
       "Le gestionnaire d'identifiants Windows est inaccessible.",
-      "Le trousseau du Mac est inaccessible.",
+      "Ta connexion enregistrée est inaccessible.",
     ),
     hint: selonOs(
       "Redémarre le launcher ; si ça persiste, reconnecte-toi.",
-      "Quitte le launcher (Cmd+Q), rouvre-le et choisis « Toujours autoriser » si macOS te demande l'accès au trousseau ; si ça persiste, reconnecte-toi.",
+      "Quitte le launcher (Cmd+Q) et rouvre-le ; si ça persiste, reconnecte-toi.",
     ),
   },
   internal: { text: "Erreur interne du launcher.", hint: STAFF_HINT },

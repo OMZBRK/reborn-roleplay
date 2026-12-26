@@ -67,7 +67,7 @@ export function AccountTab() {
       >
         <Row
           label="Déconnexion"
-          hint={`Révoque ta session Reborn et vide les identifiants enregistrés dans ${selonOs("Windows", "le trousseau du Mac")}.`}
+          hint={`Révoque ta session Reborn et vide les identifiants enregistrés ${selonOs("dans Windows", "sur ton Mac")}.`}
         >
           <button
             type="button"

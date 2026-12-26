@@ -2,17 +2,17 @@
 //!
 //! Référence : PLAN_CONCEPTION_LAUNCHER.md §4.5.
 //!
-//! Implémentation actuelle : `keyring` (Windows Credential Manager / macOS
-//! Keychain / Secret Service Linux). Migration future possible vers
-//! Tauri Stronghold pour un coffre chiffré par mot de passe local.
+//! `keyring` sur Windows (Gestionnaire d'identification) et Linux (Secret
+//! Service) ; un fichier privé sur Mac, où le trousseau redemanderait le mot de
+//! passe après chaque mise à jour (cf session_mac.rs).
 
 use std::path::Path;
 
-#[cfg(any(target_os = "macos", test))]
-mod groupe;
 pub mod mod_prefs;
 pub mod prefs;
 pub mod secrets;
+#[cfg(any(target_os = "macos", test))]
+mod session_mac;
 
 pub use secrets::SecretStore;
 

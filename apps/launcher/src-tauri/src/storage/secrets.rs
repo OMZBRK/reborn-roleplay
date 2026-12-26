@@ -3,9 +3,10 @@
 //! Les messages d'erreur nomment le jeton concerné (« jeton de session
 //! Reborn »…) et la cause système, jamais sa valeur.
 //!
-//! Windows et Linux : une entrée par jeton. Mac : une seule entrée pour tous
-//! (cf groupe.rs), et aucune de ces fonctions ne rend d'erreur.
+//! Windows et Linux : une entrée par jeton. Mac : un fichier privé, pas le
+//! trousseau (cf session_mac.rs), et aucune de ces fonctions ne rend d'erreur.
 
+#[cfg(not(target_os = "macos"))]
 use keyring::Entry;
 
 use crate::plateforme;
@@ -20,8 +21,6 @@ const SERVICE: &str = "fr.reborn-rp.launcher";
 /// Nom du coffre d'identifiants de l'OS, pour les messages.
 const VAULT: &str = if cfg!(windows) {
     "Gestionnaire d'identification Windows"
-} else if cfg!(target_os = "macos") {
-    "Trousseau macOS"
 } else {
     "trousseau du système (Secret Service)"
 };
@@ -92,6 +91,7 @@ pub enum StorageError {
 }
 
 impl StorageError {
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     fn keyring(action: &'static str, label: &'static str, source: keyring::Error) -> Self {
         Self::Keyring {
             action,
@@ -209,16 +209,19 @@ fn get_account(slot: AccountSlot, uuid: &str) -> Result<Option<String>, StorageE
     lire(&format!("{}:{uuid}", slot.prefix()), slot.label())
 }
 
+#[cfg(not(target_os = "macos"))]
 fn entry(name: &str, label: &'static str) -> Result<Entry, StorageError> {
     Entry::new(SERVICE, name).map_err(|e| StorageError::keyring("d'accéder à", label, e))
 }
 
+#[cfg(not(target_os = "macos"))]
 fn write_slot(name: &str, label: &'static str, value: &str) -> Result<(), StorageError> {
     entry(name, label)?
         .set_password(value)
         .map_err(|e| StorageError::keyring("d'enregistrer", label, e))
 }
 
+#[cfg(not(target_os = "macos"))]
 fn read_slot(name: &str, label: &'static str) -> Result<Option<String>, StorageError> {
     match entry(name, label)?.get_password() {
         Ok(v) => Ok(Some(v)),
@@ -236,90 +239,104 @@ fn delete_slot(name: &str, label: &'static str) -> Result<(), StorageError> {
     }
 }
 
-/// Mac : mêmes fonctions, servies par l'entrée unique (cf groupe.rs).
+/// Mac : mêmes fonctions, servies par le fichier de session (cf session_mac.rs).
 #[cfg(target_os = "macos")]
 mod mac {
-    use keyring::macos::decode_error;
-    use security_framework::item::{ItemClass, ItemSearchOptions, Reference, SearchResult};
+    use std::path::PathBuf;
+    use std::sync::{Mutex, PoisonError};
+
+    use security_framework::base::Result as TrousseauResult;
+    use security_framework::item::{ItemClass, ItemSearchOptions, Limit, Reference, SearchResult};
     use security_framework::os::macos::keychain::{SecKeychain, SecPreferencesDomain};
 
-    use super::{read_slot, write_slot, StorageError, SERVICE};
-    use crate::storage::groupe::{Coffre, Groupe};
+    use super::{StorageError, SERVICE};
+    use crate::storage::session_mac::Session;
 
-    /// Ce que contient l'entrée, pour les messages du journal.
-    const LABEL: &str = "les jetons de connexion";
-
-    struct Trousseau;
-
-    impl Coffre for Trousseau {
-        type Erreur = StorageError;
-
-        fn lire(&self, nom: &str) -> Result<Option<String>, StorageError> {
-            read_slot(nom, LABEL)
-        }
-
-        fn ecrire(&self, nom: &str, valeur: &str) -> Result<(), StorageError> {
-            write_slot(nom, LABEL, valeur)
-        }
-
-        fn supprimer(&self, nom: &str) -> Result<(), StorageError> {
-            effacer(nom).map_err(|e| StorageError::keyring("de supprimer", LABEL, e))
-        }
-    }
-
-    /// Efface une entrée sans ouvrir son contenu, donc sans nouvelle demande de
-    /// macOS (même chemin que `security delete-generic-password`).
-    ///
-    /// Pas `delete_credential` de keyring : il relit le mot de passe d'abord et
-    /// ignore un échec. Pas `SecItemDelete` non plus : il refuse une entrée
-    /// créée par une application d'un autre nom (errSecInvalidOwnerEdit).
-    pub(super) fn effacer(nom: &str) -> keyring::Result<()> {
-        // Le trousseau où keyring range ses entrées.
-        let trousseau =
-            SecKeychain::default_for_domain(SecPreferencesDomain::User).map_err(decode_error)?;
-        let mut recherche = ItemSearchOptions::new();
-        recherche
-            .keychains(&[trousseau])
-            .class(ItemClass::generic_password())
-            .service(SERVICE)
-            .account(nom)
-            .load_refs(true);
-        let chercher = || match recherche.search().map_err(decode_error) {
-            Err(keyring::Error::NoEntry) => Ok(Vec::new()),
-            resultat => resultat,
-        };
-
-        for trouvee in chercher()? {
-            if let SearchResult::Ref(Reference::KeychainItem(entree)) = trouvee {
-                entree.delete();
-            }
-        }
-        // `delete` ne rend pas le code de macOS : seule la disparition de
-        // l'entrée prouve l'effacement.
-        if chercher()?.is_empty() {
-            Ok(())
-        } else {
-            Err(keyring::Error::PlatformFailure(
-                "macOS a gardé l'entrée".into(),
-            ))
-        }
-    }
-
-    static GROUPE: Groupe<Trousseau> = Groupe::new(Trousseau, env!("CARGO_PKG_VERSION"));
+    static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 
     pub fn ecrire(nom: &str, _label: &'static str, valeur: &str) -> Result<(), StorageError> {
-        GROUPE.ecrire(nom, valeur);
+        avec(|s| s.ecrire(nom, valeur));
         Ok(())
     }
 
     pub fn lire(nom: &str, _label: &'static str) -> Result<Option<String>, StorageError> {
-        Ok(GROUPE.lire(nom))
+        Ok(avec(|s| s.lire(nom)))
     }
 
     pub fn supprimer(nom: &str, _label: &'static str) -> Result<(), StorageError> {
-        GROUPE.supprimer(nom);
+        avec(|s| s.supprimer(nom));
         Ok(())
     }
+
+    fn avec<T>(action: impl FnOnce(&mut Session) -> T) -> T {
+        let mut verrou = SESSION.lock().unwrap_or_else(PoisonError::into_inner);
+        action(verrou.get_or_insert_with(ouvrir))
+    }
+
+    fn ouvrir() -> Session {
+        let (session, premier) = Session::ouvrir(chemin());
+        // Jusqu'à la 0.4.1, les jetons étaient dans le trousseau : on n'y laisse
+        // rien. Une seule fois : le fichier, même vide, marque que c'est fait.
+        if premier && session.enregistrer() {
+            match vider_trousseau(SERVICE) {
+                Ok(0) => {}
+                Ok(n) => {
+                    tracing::info!("session : {n} ancienne(s) entrée(s) du trousseau effacée(s)")
+                }
+                Err(e) => tracing::warn!("session : anciennes entrées du trousseau gardées ({e})"),
+            }
+        }
+        session
+    }
+
+    /// `~/Library/Application Support/fr.reborn-rp.launcher/session`.
+    fn chemin() -> Option<PathBuf> {
+        let dossier = PathBuf::from(std::env::var_os("HOME")?);
+        Some(
+            dossier
+                .join("Library/Application Support")
+                .join(SERVICE)
+                .join("session"),
+        )
+    }
+
+    /// Efface les entrées d'un service sans lire leur contenu, et sans jamais
+    /// rien demander au joueur : ce que macOS ne laisse pas faire en silence
+    /// reste en place. Rend le nombre d'entrées disparues.
+    ///
+    /// Les jetons ne sont pas repris : les lire ferait demander le mot de passe
+    /// du Mac, une fois par entrée. Se reconnecter une fois est plus simple.
+    ///
+    /// Pas `SecItemDelete` : il refuse une entrée créée par une application
+    /// d'un autre nom (errSecInvalidOwnerEdit).
+    pub(super) fn vider_trousseau(service: &str) -> TrousseauResult<usize> {
+        let _silence = SecKeychain::disable_user_interaction()?;
+        let trousseau = SecKeychain::default_for_domain(SecPreferencesDomain::User)?;
+        let mut recherche = ItemSearchOptions::new();
+        recherche
+            .keychains(&[trousseau])
+            .class(ItemClass::generic_password())
+            .service(service)
+            .load_refs(true)
+            .limit(Limit::All);
+        let chercher = || match recherche.search() {
+            Err(e) if e.code() == INTROUVABLE => Ok(Vec::new()),
+            resultat => resultat,
+        };
+
+        let trouvees = chercher()?;
+        let avant = trouvees.len();
+        for trouvee in trouvees {
+            if let SearchResult::Ref(Reference::KeychainItem(entree)) = trouvee {
+                entree.delete();
+            }
+        }
+        // `delete` ne rend pas le code de macOS : on recompte.
+        Ok(avant.saturating_sub(chercher()?.len()))
+    }
+
+    /// errSecItemNotFound.
+    const INTROUVABLE: i32 = -25300;
 }
 
 #[cfg(test)]
@@ -339,19 +356,22 @@ mod tests {
         assert!(!msg.contains("secret-ultra-sensible"));
     }
 
-    /// Dans le vrai trousseau : c'est macOS qui dit si l'entrée a disparu.
+    /// Dans le vrai trousseau : c'est macOS qui dit si les entrées ont disparu.
     #[cfg(target_os = "macos")]
     #[test]
-    fn effacer_retire_l_entree_du_trousseau() {
-        let nom = format!("essai:{}", uuid::Uuid::new_v4());
-        write_slot(&nom, "l'essai", "valeur").unwrap();
-        assert_eq!(
-            read_slot(&nom, "l'essai").unwrap().as_deref(),
-            Some("valeur")
-        );
-        mac::effacer(&nom).unwrap();
-        assert_eq!(read_slot(&nom, "l'essai").unwrap(), None);
-        // Déjà absente : pas une erreur.
-        mac::effacer(&nom).unwrap();
+    fn vider_le_trousseau_n_efface_que_nos_entrees() {
+        use security_framework::os::macos::keychain::SecKeychain;
+
+        let service = format!("fr.reborn-rp.essai.{}", uuid::Uuid::new_v4());
+        let voisin = format!("{service}.voisin");
+        let trousseau = SecKeychain::default().unwrap();
+        for (service, nom) in [(&service, "a"), (&service, "b:u1"), (&voisin, "a")] {
+            trousseau
+                .set_generic_password(service, nom, b"valeur")
+                .unwrap();
+        }
+        assert_eq!(mac::vider_trousseau(&service).unwrap(), 2);
+        assert_eq!(mac::vider_trousseau(&service).unwrap(), 0);
+        assert_eq!(mac::vider_trousseau(&voisin).unwrap(), 1);
     }
 }

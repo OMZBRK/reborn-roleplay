@@ -4,7 +4,8 @@
 #   1. l'ancien launcher, installé depuis le .dmg dans /Applications, se met à jour par son bouton « Installer » ;
 #   2. archive abîmée, puis archive coupée : l'ancien doit rester intact, se rouvrir, et réussir ensuite ;
 #   3. le .dmg marqué comme un vrai téléchargement (quarantaine) : ce que fait Gatekeeper, puis la mise à jour ;
-#   4. pour information : la protection « Gestion des apps » de cette machine, et la demande du trousseau.
+#   4. la connexion : aucun mot de passe demandé, ni en venant d'un ancien launcher, ni après la mise à jour ;
+#   5. pour information : la protection « Gestion des apps » de cette machine.
 #
 # Usage : essai-mac.sh <dossier de fabriquer.sh> <dossier rendu>
 # Un contrôle raté est noté et la suite continue ; code 1 à la fin s'il y en a au moins un.
@@ -334,7 +335,7 @@ passage_quarantaine() {
 # « Gestion des apps » ne joue pas sur cette machine, et l'essai ci-dessus ne prouve rien à son sujet.
 temoin_gestion_des_apps() {
   local cible="/Applications/Google Chrome.app/Contents/essai-reborn" debut
-  titre "4. Pour information : témoin « Gestion des apps », puis trousseau"
+  titre "5. Pour information : témoin « Gestion des apps »"
   debut=$(date '+%Y-%m-%d %H:%M:%S')
   osacompile -o "$T/Temoin.app" \
     -e 'try' \
@@ -346,7 +347,7 @@ temoin_gestion_des_apps() {
     -e "do shell script \"echo \" & quoted form of r & \" > '$T/temoin.txt'\"" || { info "témoin non fabriqué"; return; }
   borne 30 open "$T/Temoin.app"
   attendre 15 test -s "$T/temoin.txt"
-  capture 4-temoin
+  capture 5-temoin
   if [[ -s "$T/temoin.txt" ]]; then
     info "une autre application qui écrit dans Chrome est $(cat "$T/temoin.txt")"
   else
@@ -356,34 +357,49 @@ temoin_gestion_des_apps() {
   fenetre fermer
   pkill -f "$T/Temoin.app"
   sudo rm -f "$cible"
-  journal_macos "$debut" 4-temoin
+  journal_macos "$debut" 5-temoin
 }
 
-# Un joueur connecté a ses jetons dans le trousseau. On y pose de faux jetons au nom de l'ancien launcher, qui les
-# reprend à son compte (storage/groupe.rs) ; après la mise à jour, macOS doit redemander le mot de passe.
-passage_trousseau() {
-  local coffre="$T/essai.keychain" empreinte_app
-  local jetons='{"version":"0.0.0","jetons":{"reborn_refresh_token":"essai"},"repris":["reborn_refresh_token","reborn_access_token","ms_refresh_token"]}'
+# La connexion est dans un fichier privé (storage/session_mac.rs), pas dans le trousseau : ni l'arrivée depuis un
+# ancien launcher, ni une mise à jour ne doivent faire demander le mot de passe du Mac.
+pas_de_demande() {
+  local vu
+  vu=$(fenetre dialogues 2>&1) || { echo "fenêtres de macOS illisibles : $vu"; return 1; }
+  ! grep SecurityAgent <<< "$vu"
+}
+trousseau_vide() { ! security find-generic-password -s "$ID" "$T/essai.keychain"; }
+session_privee() { egal "$(stat -f '%Lp %Su' "$HOME/Library/Application Support/$ID/session")" "600 $(id -un)"; }
+passage_connexion() {
+  local coffre="$T/essai.keychain" nom
+  titre "4. Connexion gardée sans mot de passe"
   repere
   mode bonne
   installer_depuis_dmg || return
-  empreinte_app=$(codesign -dvvv "$APP" 2>&1 | sed -n 's/^CDHash=//p')
+  rm -f "$HOME/Library/Application Support/$ID/session"
   security create-keychain -p essai "$coffre"
   security set-keychain-settings "$coffre"
   security unlock-keychain -p essai "$coffre"
   security list-keychains -d user -s "$coffre" login.keychain
   security default-keychain -d user -s "$coffre"
-  security add-generic-password -s "$ID" -a jetons -w "$jetons" -T "$APP" "$coffre"
-  security set-generic-password-partition-list -s "$ID" -a jetons -S "cdhash:$empreinte_app" -k essai "$coffre" > /dev/null 2>&1
-  ouvrir || { info "trousseau : le launcher ne s'ouvre pas"; return; }
-  sleep 6
-  capture 5-trousseau-avant
-  dialogues "trousseau, avant la mise à jour"
+  # Un Mac resté en 0.3.40 : une entrée par jeton, créée par une autre application que celle-ci.
+  for nom in ms_refresh_token reborn_access_token reborn_refresh_token; do
+    security add-generic-password -s "$ID" -a "$nom" -w essai -T /usr/bin/true "$coffre"
+  done
+  if trousseau_vide > /dev/null 2>&1; then rate "faux jetons non posés dans le trousseau, l'essai ne prouve rien"; fi
+
+  ouvrir || { rate "le launcher ne s'ouvre pas"; return; }
+  controle "venu d'un ancien launcher : ses jetons sont effacés du trousseau" attendre 20 trousseau_vide
+  sleep 4
+  capture 4-connexion-avant
+  controle "venu d'un ancien launcher : aucun mot de passe demandé" pas_de_demande
+  controle "fichier de session réservé au compte du joueur" session_privee
   attendre 30 affiche "Mise à jour disponible"
-  mettre_a_jour 5-trousseau
+  mettre_a_jour 4-connexion || return
   sleep 5
-  capture 5-trousseau-apres
-  dialogues "trousseau, après la mise à jour"
+  capture 4-connexion-apres
+  controle "après la mise à jour : aucun mot de passe demandé" pas_de_demande
+  controle "après la mise à jour : fichier de session toujours réservé au joueur" session_privee
+  controle "après la mise à jour : rien de nouveau dans le trousseau" trousseau_vide
 }
 
 # ---- L'essai
@@ -410,9 +426,9 @@ attendre 15 grep -q "serveur pret" "$DEMANDES" || { rate "le serveur d'essai ne 
 passage_normal
 passage_echecs
 passage_quarantaine
+passage_connexion
 POUR_INFORMATION=oui
 temoin_gestion_des_apps
-passage_trousseau
 
 # ---- Journaux rendus, sans adresse (dépôt public)
 cp "$HOME/Library/Application Support/RebornRoleplay/logs/launcher.log" "$S/launcher.txt" 2> /dev/null
