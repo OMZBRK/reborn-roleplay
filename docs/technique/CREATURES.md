@@ -562,6 +562,10 @@ contenu d'origine, donc **sans créatures**. Dans les deux cas, `alerte` le dit 
   souvent un toit ou une route, donc un sommet de roche nue reste vide. Un toit d'herbe, une cour en terre ou une cave en
   pierre brute ne se distinguent pas de la nature : seule une zone interdite les protège.
 - **RebornCombat inchangé.** Étourdie (`isAware()` faux), la créature n'agit plus et le client reçoit l'action 6.
+- **Chemins.** Chercher un chemin est ce qui coûte le plus cher au serveur. En chasse, une créature n'en cherche un que si
+  le joueur a bougé de plus d'un bloc ; si aucun chemin ne l'atteint (perché, porte fermée), pas avant 2 s. Les créatures
+  réfléchissent chacune à leur tour, même quand toute une meute lâche sa cible au même instant.
+- **Un coup ne traverse rien** : coup, charge et bond demandent que la créature voie le joueur au moment de toucher.
 - **Comptage léger.** Un registre des créatures vivantes, rangé par case de 64 × 64. Le plafond par joueur se vérifie
   **seulement au moment d'une apparition** : on compte à moins de 64 blocs de la place, puis à moins de 64 blocs de chaque
   joueur proche de la place (ses animaux peuvent être de l'autre côté). Chaque compte ne lit que 9 cases. Aucune boucle régulière ne compare toutes les créatures à tous les joueurs.
@@ -1075,7 +1079,12 @@ message de double authentification avec son bouton, règles de `docs/design/PANE
   Commun (valeur exacte dans « Plus de réglages »), habitat, taille de groupe, repeuplement. Un seul bouton
   « Enregistrer » pour tout l'onglet. Puis les plafonds, les mondes autorisés et les zones interdites. Au-dessus de 8 par
   joueur, la page prévient : « Au-delà de 8, les petits PC souffrent. »
-- **Suivi d'un ordre** : « Envoi », puis la phrase du serveur. Sans issue après 45 s : « Sans réponse ».
+- **Suivi d'un ordre** : « Envoi », puis la phrase du serveur. Sans issue après 45 s, ou si la réponse à l'envoi se perd :
+  « Sans réponse », avec la consigne de vérifier avant de recommencer (l'ordre est peut-être parti).
+- **Réseau faible** : une lecture dure 8 s au plus, un envoi 15 s. Un raté isolé ne ferme rien ; deux de suite, un délai
+  dépassé ou un refus ferment les boutons.
+- **Ouverture de la page** : l'état gardé par l'API peut dater de la veille. Tant que le neuf n'est pas là, il est grisé avec
+  « Mise à jour en cours ». La pause est proposée même sans aucun état.
 - **Réglages changés par quelqu'un d'autre** : la saisie n'est pas perdue. La page montre le nouveau réglage et propose de
   reprendre la sienne.
 - **Autres états** : `absent`, « Créatures n'est pas installé sur ce serveur. » ; `console_ancienne`, « RebornConsole est

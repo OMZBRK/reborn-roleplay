@@ -11,7 +11,7 @@ dépendance : il marche aussi sur le serveur build, et si ShinobiCore ne démarr
 
 ## Installer
 
-1. Déposer `reborn-console-<version>.jar` dans `plugins/`, redémarrer.
+1. Retirer l'ancien `reborn-console-*.jar` de `plugins/`, déposer `reborn-console-<version>.jar`, redémarrer.
 2. Serveur avec ShinobiCore déjà relié à l'API : rien à régler. Sinon, remplir `plugins/RebornConsole/config.yml`
    (`api-url`, `server-id`, et le secret, de préférence par la variable `REBORN_GAME_SECRET`).
 3. `/rebornconsole etat` (op) dit si la liaison marche et quels modules sont branchés, sans montrer de secret.

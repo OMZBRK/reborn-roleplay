@@ -133,7 +133,8 @@ et réessaie seul. Après la mise à jour, chacun se reconnecte une fois au pane
 
 **Serveur dev** (il a ShinobiCore, déjà relié à l'API) :
 
-1. poser `reborn-console-<version>.jar` dans `plugins/` et redémarrer ;
+1. retirer l'ancien `reborn-console-*.jar` de `plugins/` (son nom porte la version : le nouveau ne l'écrase pas), poser
+   `reborn-console-<version>.jar` et redémarrer ;
 2. ne rien écrire dans `plugins/RebornConsole/config.yml` : adresse, identifiant et secret sont repris de ShinobiCore ;
 3. `/rebornconsole etat` doit répondre « relié ».
 

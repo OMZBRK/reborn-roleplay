@@ -67,3 +67,6 @@ coverage/
 
 # Shinobi (Maven) build artifacts
 minecraft/shinobi/**/target/
+
+# Modèles de créatures reçus : jamais dans ce dépôt public (docs/technique/CREATURES.md)
+minecraft/server-config/nexo/pack/assets/reborn/creatures/

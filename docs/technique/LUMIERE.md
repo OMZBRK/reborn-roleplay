@@ -92,6 +92,10 @@ d'entente : une ligne au journal, la page « Lumière » disparaît, rien d'autr
 
 Changer cette liste demande de changer `PROTOCOLE` **des deux côtés**.
 
+**Retour en arrière.** Le mod se réveille seul au démarrage si le joueur avait choisi « Améliorée », même sans `reborn-hud`
+pour l'éteindre. Tant que `reborn-light` est dans le manifest, ne pas remettre en ligne un `reborn-hud` d'avant la 0.5.6. S'il
+le faut, publier dans le même manifest un `reborn-light` neutralisé : version supérieure, ni entrée ni mixin.
+
 ## 4. Côté `reborn-hud`
 
 - **`lumiere/LumiereLien`** : le pont. En Normale, il ne calcule rien et n'appelle pas le mod. En Améliorée, à chaque tick, il
