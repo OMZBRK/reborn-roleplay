@@ -19,6 +19,7 @@ export type ClePage =
   | 'securite'
   | 'journal'
   | 'console'
+  | 'creatures'
   | 'fichiers'
   | 'wiki'
   | 'idees'
@@ -151,6 +152,15 @@ export const GROUPES: readonly GroupeNav[] = [
         icone: 'square-terminal',
         capacites: ['console.voir'],
         touche: 'k',
+      },
+      {
+        cle: 'creatures',
+        label: 'Créatures',
+        phrase: 'Voir la faune, faire apparaître, mettre en pause.',
+        href: '/creatures',
+        icone: 'paw-print',
+        capacites: ['creatures.voir'],
+        touche: 'r',
       },
       {
         cle: 'fichiers',

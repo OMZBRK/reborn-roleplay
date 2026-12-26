@@ -148,6 +148,7 @@ function Anciennete({ e }: { e: ElementFile }) {
 const RACCOURCIS: readonly ClePage[] = [
   'joueurs',
   'console',
+  'creatures',
   'fichiers',
   'annonces',
   'wiki',

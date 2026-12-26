@@ -22,6 +22,9 @@ const STAFF_COMMUN: Capacite[] = [
   'wiki.editer',
 ];
 const CONSOLE: Capacite[] = ['console.voir', 'console.executer'];
+/** Créatures (CREATURES.md §5.1). */
+const CREATURES_POSER: Capacite[] = ['creatures.voir', 'creatures.poser'];
+const CREATURES_REGLER: Capacite[] = ['creatures.voir', 'creatures.regler'];
 const RECRUTEUR: Capacite[] = [
   ...STAFF_COMMUN,
   'joueurs.voir',
@@ -40,12 +43,14 @@ const MODERATEUR: Capacite[] = [
   'reponses-types.gerer',
   'equipe.voir',
   ...CONSOLE,
+  ...CREATURES_POSER,
 ];
 const RESPONSABLE: Capacite[] = [
   ...MODERATEUR,
   'prises.forcer',
   'audit.voir',
   'discord.publier',
+  'creatures.regler',
 ];
 const ZONES_DEV: Capacite[] = [
   'fichiers.nexo',
@@ -91,11 +96,17 @@ const ATTENDU: Record<Role, Capacite[]> = {
     'discord.publier',
     'pilotage.analyses',
   ],
-  [Role.ANIMATEUR]: [...STAFF_COMMUN, 'joueurs.voir', 'sanctions.voir'],
+  [Role.ANIMATEUR]: [
+    ...STAFF_COMMUN,
+    'joueurs.voir',
+    'sanctions.voir',
+    ...CREATURES_POSER,
+  ],
   [Role.GAME_DESIGNER]: [
     ...STAFF_COMMUN,
     'tickets.bug',
     'pilotage.analyses',
+    ...CREATURES_REGLER,
   ],
   [Role.HELPER]: [
     ...STAFF_COMMUN,
@@ -115,6 +126,7 @@ const ATTENDU: Record<Role, Capacite[]> = {
     ...STAFF_COMMUN,
     'tickets.bug',
     ...CONSOLE,
+    ...CREATURES_REGLER,
     ...ZONES_DEV,
     'fichiers.ecrire',
   ],
@@ -239,6 +251,27 @@ describe('capacités — un grade de l’équipe n’a que ce que dit la fiche (
       Role.RESPONSABLE,
       Role.ADMIN,
       Role.OWNER,
+    ]);
+  });
+
+  it('créatures : poser pour l’animation et la modération, régler pour les grades techniques', () => {
+    const PLUS = [Role.RESPONSABLE, Role.ADMIN, Role.OWNER];
+    expect(gradesAyant(['creatures.voir'])).toEqual([
+      Role.ANIMATEUR,
+      Role.GAME_DESIGNER,
+      Role.DEVELOPPEUR,
+      Role.MODERATOR,
+      ...PLUS,
+    ]);
+    expect(gradesAyant(['creatures.poser'])).toEqual([
+      Role.ANIMATEUR,
+      Role.MODERATOR,
+      ...PLUS,
+    ]);
+    expect(gradesAyant(['creatures.regler'])).toEqual([
+      Role.GAME_DESIGNER,
+      Role.DEVELOPPEUR,
+      ...PLUS,
     ]);
   });
 });

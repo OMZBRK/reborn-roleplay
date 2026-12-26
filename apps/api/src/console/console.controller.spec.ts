@@ -14,6 +14,8 @@ import type { RequestUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RebornValidationPipe } from '../common/pipes/validation.pipe';
 import { GameSignatureService } from '../game/game-signature.service';
+import { JournalServeurs } from '../pont/pont.journal';
+import { PontService } from '../pont/pont.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConsoleJeuController } from './console-jeu.controller';
 import { ConsolePanelController } from './console-panel.controller';
@@ -61,6 +63,8 @@ describe('Console (HTTP)', () => {
       controllers: [ConsoleJeuController, ConsolePanelController],
       providers: [
         ConsoleService,
+        JournalServeurs,
+        PontService,
         { provide: PrismaService, useValue: prisma },
         { provide: AuditService, useValue: { log, logStrict: log } },
         {
@@ -158,6 +162,8 @@ describe('Console (HTTP)', () => {
         ecoute: false,
         depuis: 0,
         prochainMs: 5000,
+        // Proposé même à un plugin qui ne le connaît pas : il l'ignore.
+        pont: { version: 1, suivis: [], ordres: [] },
       },
     });
     expect(vide.signature).toBe(vide.attendue);
@@ -210,6 +216,25 @@ describe('Console (HTTP)', () => {
       { resultats: undefined },
     ]) {
       expect((await echanger({ ...VIDE, ...faux })).statut).toBe(400);
+    }
+  });
+
+  it('pont illisible : ignoré, les lignes de l’échange sont gardées', async () => {
+    const session = randomUUID();
+    const n = 1;
+    for (const pont of [
+      null,
+      'x',
+      { version: 7 },
+      { version: 1, modules: 3 },
+    ]) {
+      const res = await echanger({
+        ...VIDE,
+        session,
+        lignes: [{ n, t: 1, niveau: 'INFO', texte: 'gardée' }],
+        pont,
+      });
+      expect(res).toMatchObject({ statut: 200, json: { depuis: 1 } });
     }
   });
 

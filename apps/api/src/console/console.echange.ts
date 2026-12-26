@@ -1,7 +1,9 @@
+import type { ReponsePont } from '../pont/pont.echange';
 import { masquer } from './console.masque';
 
 /**
- * Contrat de `POST /v1/game/console/echange` (PANEL_V3 §6.1, protocole 1) :
+ * Contrat de `POST /v1/game/console/echange` (PANEL_V3 §6.1, protocole 1 ; objet
+ * `pont` : CREATURES.md §4 et pont/pont.echange.ts) :
  * types et lecture tolérante de ce que le serveur de jeu envoie. Une ligne ou
  * un chiffre illisible est écarté seul : la console sert surtout quand quelque
  * chose va mal, elle ne doit pas se couper pour un champ manquant.
@@ -45,6 +47,18 @@ export const ISSUES_PLUGIN = [
 ] as const;
 export type IssuePlugin = (typeof ISSUES_PLUGIN)[number];
 
+/**
+ * Où en est une commande ou un ordre du pont. `expiree` : jamais parti.
+ * `sans_reponse` : remis au serveur, qui n'a rien rendu (normal pour `stop`), ou
+ * API redémarrée entre-temps.
+ */
+export type EtatCommande =
+  | 'attente'
+  | 'remise'
+  | IssuePlugin
+  | 'expiree'
+  | 'sans_reponse';
+
 export interface ResultatCommande {
   id: string;
   etat: IssuePlugin;
@@ -68,11 +82,17 @@ export interface ReponseEchange {
   ecoute: boolean;
   depuis: number;
   prochainMs: number;
+  /** Toujours là : RebornConsole n'envoie le sien que s'il l'a vu dans la réponse d'avant. */
+  pont: ReponsePont;
 }
 
-type Brut = Record<string, unknown>;
+/** Objet JSON reçu, dont rien n'est encore vérifié. */
+export type Brut = Record<string, unknown>;
 
-const nombre = (v: unknown): number | null =>
+export const estObjet = (v: unknown): v is Brut =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+export const nombre = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) ? v : null;
 
 /**
@@ -80,7 +100,7 @@ const nombre = (v: unknown): number | null =>
  * gardés. Une moitié de caractère (coupe au milieu d'un emoji) est retirée :
  * Postgres la refuserait au journal.
  */
-function texte(v: unknown, max: number): string {
+export function texte(v: unknown, max: number): string {
   if (typeof v !== 'string') return '';
   return (
     v

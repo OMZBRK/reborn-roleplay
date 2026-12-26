@@ -1,0 +1,368 @@
+/* Créatures (docs/technique/CREATURES.md §5.6). Couleurs : jetons du kit seulement (app/globals.css). */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.page > :global(.ph) {
+  margin-bottom: 0;
+}
+.attente {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 20px;
+  color: var(--color-fg-2);
+}
+
+/* ---------- État en tête ---------- */
+.etat {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+/* Dernier état connu, plus suivi en direct. */
+.etat[data-coupe] {
+  opacity: 0.6;
+}
+.case {
+  min-width: 0;
+  padding: 10px 20px 12px;
+}
+.case + .case {
+  border-left: 1px solid var(--color-border);
+}
+.case dt {
+  font-size: 13px;
+  color: var(--color-fg-3);
+}
+.case dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.case b {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-fg);
+}
+.case[data-ton='attention'] :is(b, dd > span) {
+  color: var(--color-warning);
+}
+.etat :global(.badge-dot[data-ton='attention']) {
+  background: var(--color-warning);
+}
+
+/* ---------- Suivi d'un ordre ---------- */
+.suivi {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-fg-2);
+}
+.suivi > :first-child {
+  flex: none;
+  margin-top: 2px;
+}
+.suivi[data-ton='succes'] > svg {
+  color: var(--color-success);
+}
+.suivi[data-ton='attention'] > svg {
+  color: var(--color-warning);
+}
+.suivi[data-ton='danger'] > svg {
+  color: var(--color-danger-text);
+}
+.ordres {
+  display: flex;
+  flex-direction: column;
+}
+.ordres > li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.ordres > li:first-child {
+  padding-top: 0;
+}
+.ordres > li:last-child {
+  border-bottom: 0;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--color-fg-3);
+}
+.meta :global(.badge) {
+  white-space: normal;
+}
+
+/* ---------- En jeu ---------- */
+.enJeu {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.enJeu[data-seul='true'] {
+  grid-template-columns: minmax(0, 640px);
+}
+.formulaire,
+.fiche {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.especes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.especes > label[data-ferme] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.rang {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.coordonnees,
+.coin {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.coin {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.coin > legend {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-fg-2);
+}
+.envoi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 20px;
+}
+.presentes > li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.presentes > li:first-child {
+  padding-top: 0;
+}
+.compte {
+  min-width: 34px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+  text-align: right;
+  color: var(--color-fg);
+  font-variant-numeric: tabular-nums;
+}
+.piedCarte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding-top: 16px;
+}
+.piedCarte > :global(.btn) {
+  margin-left: auto;
+}
+
+/* ---------- Nombre avec « moins » et « plus » ---------- */
+.pas {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pas > :global(.input) {
+  width: 64px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.unite {
+  margin-left: 4px;
+  font-size: 13px;
+  color: var(--color-fg-3);
+}
+
+/* ---------- Apparitions ---------- */
+.resume {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+}
+.deux {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  align-items: start;
+  gap: 16px;
+}
+.mondes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+.mondes > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.zones > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.modifs {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.fiche {
+  gap: 14px;
+  margin-bottom: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+.fiche:last-child {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+.ficheTete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ficheTete > h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-fg);
+}
+.plus {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 13px;
+  color: var(--color-fg-2);
+}
+.plus:hover {
+  color: var(--color-fg);
+}
+
+@media (max-width: 1023px) {
+  .enJeu,
+  .deux {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .page {
+    gap: 12px;
+  }
+  /* Le choix du serveur et ses boutons, sur une rangée ; son nom long seulement s'il est seul. */
+  .page[data-choix='true'] > :global(.ph) > :first-child {
+    display: none;
+  }
+  .page > :global(.ph) > :global(.ph-act) {
+    width: 100%;
+    gap: 8px;
+  }
+  .page > :global(.ph) .pause {
+    flex: 1 0 auto;
+    padding: 0 10px;
+  }
+  .page > :global(.ph) .pause > svg {
+    display: none;
+  }
+  .etat {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .case {
+    padding: 8px 12px 10px;
+  }
+  .case:first-child {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .case:first-child dt {
+    display: none;
+  }
+  .case:first-child dd {
+    flex: 1;
+    justify-content: space-between;
+  }
+  .case:nth-child(2) {
+    border-left: 0;
+  }
+  .case b {
+    font-size: 15px;
+  }
+  .especes,
+  .rangLong {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rang {
+    gap: 12px;
+  }
+  .rangLong {
+    gap: 18px;
+  }
+  .rangNombre {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .rangNombre > :last-child {
+    flex: 1 1 110px;
+  }
+  .pas > :global(.input) {
+    width: 56px;
+  }
+  .envoi > :global(.btn) {
+    width: 100%;
+  }
+  .mondes > label {
+    min-height: 44px;
+  }
+}

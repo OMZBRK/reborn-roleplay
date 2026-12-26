@@ -79,6 +79,7 @@ import {
   type TicketDemo,
 } from './scene';
 import { consoleDemo } from './console';
+import { creaturesDemo } from './creatures';
 import { contenuDemo, RefusContenu } from './contenu';
 import GRADES_API from './grades.json';
 
@@ -849,6 +850,7 @@ function router(methode: string, chemin: string, p: URLSearchParams, corps: Corp
 
   if (a === 'admin') {
     if (b === 'console') return consoleDemo(methode, seg, p, corps, gradeSimule(), MOI_PSEUDO);
+    if (b === 'creatures') return creaturesDemo(methode, seg, p, corps, peut, MOI_PSEUDO);
     // Candidatures
     if (b === 'whitelist') {
       if (!c && methode === 'GET') return listeCandidatures(p);

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  Allow,
   ArrayMaxSize,
   IsArray,
   IsBoolean,
@@ -44,6 +45,14 @@ export class EchangeConsoleDto {
   @ArrayMaxSize(200, { message: 'resultats : 200 au plus par envoi.' })
   @IsObject({ each: true, message: 'resultats : objets attendus.' })
   resultats!: Record<string, unknown>[];
+
+  /**
+   * Modules branchés sur RebornConsole (1.1.0 et plus). Admis tel quel, sans
+   * contrôle ici : illisible, il est ignoré et la console continue
+   * (pont/pont.echange.ts).
+   */
+  @Allow()
+  pont?: unknown;
 }
 
 /** GET /v1/admin/console/:serveur/lignes */

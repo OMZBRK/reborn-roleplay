@@ -165,6 +165,7 @@ export const FAMILLES_AUDIT: ReadonlyArray<{ prefixe: string; label: string }> =
   { prefixe: 'files', label: 'Fichiers' },
   { prefixe: 'abilities', label: 'Techniques' },
   { prefixe: 'console', label: 'Console' },
+  { prefixe: 'creatures', label: 'Créatures' },
   { prefixe: 'discord', label: 'Annonces Discord' },
   { prefixe: 'release', label: 'Versions du launcher' },
   { prefixe: 'manifest', label: 'Manifeste du jeu' },
@@ -244,6 +245,13 @@ const ACTIONS: Record<string, string> = {
   'console.commande': 'Commande envoyée à un serveur',
   'console.issue': 'Issue d’une commande de la console',
   'console.refus': 'Commande de la console refusée',
+  'creatures.apparaitre': 'Créatures posées',
+  'creatures.retirer': 'Créatures retirées',
+  'creatures.pause': 'Apparitions en pause ou relancées',
+  'creatures.plafonds': 'Plafonds de créatures changés',
+  'creatures.mondes': 'Mondes des créatures changés',
+  'creatures.regles': 'Apparitions de créatures changées',
+  'creatures.issue': 'Issue d’un ordre sur les créatures',
 };
 
 /**
@@ -286,6 +294,7 @@ const RECHARGES: Record<string, string> = {
 export function libelleCible(genre: string, id: string): string | null {
   if (genre === 'user') return null;
   if (genre === 'console') return `Console ${libelleServeur(id)}`;
+  if (genre === 'creatures') return `Créatures ${libelleServeur(id)}`;
   if (genre === 'reload') return RECHARGES[id] ?? 'Plugin';
   return CIBLES[genre] ?? 'Autre élément';
 }

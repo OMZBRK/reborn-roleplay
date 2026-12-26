@@ -191,6 +191,24 @@ const TABLE = {
   'console.voir': CONSOLE,
   /** Console : envoyer les commandes de son grade (console.regles.ts tranche). */
   'console.executer': CONSOLE,
+  /**
+   * Créatures (docs/technique/CREATURES.md §5.1) : voir la page de tous les
+   * serveurs, et mettre les apparitions en pause ou les relancer.
+   */
+  'creatures.voir': [
+    Role.ANIMATEUR,
+    Role.GAME_DESIGNER,
+    Role.DEVELOPPEUR,
+    ...MODERATEUR_ET_PLUS,
+  ],
+  /** Créatures : faire apparaître et retirer. */
+  'creatures.poser': [Role.ANIMATEUR, ...MODERATEUR_ET_PLUS],
+  /** Créatures : plafonds, mondes, apparitions par groupe de biomes. */
+  'creatures.regler': [
+    Role.GAME_DESIGNER,
+    Role.DEVELOPPEUR,
+    ...RESPONSABLE_ET_PLUS,
+  ],
 
   // Contenu
   /** Wiki et Idées : lire, écrire. */

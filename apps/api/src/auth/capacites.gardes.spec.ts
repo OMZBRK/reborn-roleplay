@@ -2,6 +2,7 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';
 import { AdminController } from '../admin/admin.controller';
+import { CreaturesController } from '../creatures/creatures.controller';
 import { FilesController } from '../files/files.controller';
 import { WikiController } from '../wiki/wiki.controller';
 import { DouaneAdminController } from '../douane/douane-admin.controller';
@@ -204,6 +205,40 @@ describe('gardes — panel /admin', () => {
     for (const m of methodes) {
       expect(passe(Role.PLAYER, A, m)).toBe(false);
       expect(passe(Role.WHITELISTED, A, m)).toBe(false);
+    }
+  });
+});
+
+describe('gardes — créatures (CREATURES.md §5.2)', () => {
+  const C = CreaturesController as Classe;
+
+  it('voir et mettre en pause : tous ceux qui ont la page', () => {
+    for (const m of ['lister', 'voir', 'ordres', 'pause']) {
+      expect(gradesQuiPassent(C, m)).toEqual([
+        Role.ANIMATEUR,
+        Role.GAME_DESIGNER,
+        Role.DEVELOPPEUR,
+        ...MODERATEUR_ET_PLUS,
+      ]);
+    }
+  });
+
+  it('faire apparaître et retirer : animateur, modérateur et au-dessus', () => {
+    for (const m of ['apparaitre', 'retirer']) {
+      expect(gradesQuiPassent(C, m)).toEqual([
+        Role.ANIMATEUR,
+        ...MODERATEUR_ET_PLUS,
+      ]);
+    }
+  });
+
+  it('régler : game designer, développeur, responsable et au-dessus', () => {
+    for (const m of ['plafonds', 'mondes', 'regles']) {
+      expect(gradesQuiPassent(C, m)).toEqual([
+        Role.GAME_DESIGNER,
+        Role.DEVELOPPEUR,
+        ...RESPONSABLE_ET_PLUS,
+      ]);
     }
   });
 });

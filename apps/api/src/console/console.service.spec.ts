@@ -4,13 +4,17 @@ import { randomUUID } from 'node:crypto';
 import type { LogInput } from '../audit/audit.service';
 import type { RequestUser } from '../auth/current-user.decorator';
 import {
-  COMMANDES_PAR_MINUTE,
-  ConsoleService,
   DELAI_RETOUR_MS,
   EN_LIGNE_MS,
   EXPIRATION_MS,
-  FILE_MAX,
   REGARD_MS,
+} from '../pont/pont.delais';
+import { JournalServeurs } from '../pont/pont.journal';
+import { PontService } from '../pont/pont.service';
+import {
+  COMMANDES_PAR_MINUTE,
+  ConsoleService,
+  FILE_MAX,
   TAMPON_LIGNES,
 } from './console.service';
 import type { EchangeConsoleDto } from './dto/console.dto';
@@ -86,10 +90,13 @@ describe('ConsoleService', () => {
         await log(e);
       },
     };
+    const signature = { serveursConnus: ['dev', 'build'] };
+    const file = new JournalServeurs(audit as never);
     service = new ConsoleService(
       prisma as never,
-      audit as never,
-      { serveursConnus: ['dev', 'build'] } as never,
+      file,
+      signature as never,
+      new PontService(prisma as never, file, signature as never),
     );
   });
 

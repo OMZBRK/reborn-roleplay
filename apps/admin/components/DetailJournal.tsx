@@ -1,16 +1,19 @@
 import { ISSUES } from '@/components/console/types';
+import { nomEspece } from '@/components/creatures/types';
 import { dateHeure } from '@/lib/format';
 import { LIBELLES_GRADES, LIBELLE_STATUT_TICKET, libelleServeur } from '@/lib/libelles';
 import { STATUT_PHASE } from '@/lib/statuts';
 
 /** Nom français des clés inscrites au journal par l'API ; une clé inconnue s'affiche telle quelle. */
 const CLES: Record<string, string> = {
+  action: 'Ordre',
   annuleesSansPenalite: 'Sans pénalité',
   apres: 'Après',
   avant: 'Avant',
   calledAt: 'Appelé le',
   canal: 'Salon',
   capacite: 'Capacité',
+  changements: 'Changements',
   channel: 'Canal',
   commande: 'Commande',
   connue: 'Adresse connue',
@@ -21,8 +24,10 @@ const CLES: Record<string, string> = {
   deployed: 'Techniques déployées',
   detail: 'Détail',
   discordMessageId: 'Message Discord',
+  dureeMin: 'Durée (min)',
   ecritForce: 'Écrit validé d’office',
   endAt: 'Fin',
+  espece: 'Créature',
   examinateurIds: 'Examinateurs',
   files: 'Fichiers',
   force: 'De force',
@@ -30,18 +35,22 @@ const CLES: Record<string, string> = {
   globalStatus: 'Candidature',
   hrpAvant: 'HRP, avant',
   issue: 'Résultat',
+  lieu: 'Lieu',
   longueur: 'Longueur',
   manquees: 'Absents',
   minecraftVersion: 'Version de Minecraft',
   motif: 'Motif',
   motifHorsJeu: 'Motif privé',
   newStatus: 'Nouveau statut',
+  nombre: 'Nombre',
   notesPrivees: 'Notes privées',
+  origine: 'Lesquelles',
   oralARepasserLeve: 'Oral à repasser levé',
   oralAvant: 'Oral, avant',
   oralPassedAtAvant: 'Oral réussi le',
   partie: 'Partie',
   parties: 'Parties',
+  pause: 'En pause',
   phaseApres: 'Phase, après',
   phaseAvant: 'Phase, avant',
   ping: 'Mention',
@@ -54,6 +63,7 @@ const CLES: Record<string, string> = {
   reloaded: 'Rechargé',
   reservationId: 'Réservation',
   resultat: 'Décision',
+  resume: 'Résumé',
   retardMaxMin: 'Retard admis (min)',
   reviewNotes: 'Message au candidat',
   roleApres: 'Nouveau grade',
@@ -78,6 +88,7 @@ const CLES: Record<string, string> = {
   url: 'Adresse',
   vers: 'Nouveau grade',
   version: 'Version',
+  versionBase: 'Réglages partis de la version',
   written: 'Fichiers écrits',
   writtenApproved: 'Écrit validé',
 };
@@ -93,13 +104,27 @@ const VALEURS: Record<string, string> = {
   PENDING: 'En attente',
 };
 
+/** Codes des créatures : des mots trop courants pour être traduits partout. */
+const VALEURS_PAR_CLE: Record<string, Record<string, string>> = {
+  action: {
+    apparaitre: 'Faire apparaître',
+    retirer: 'Retirer',
+    pause: 'Pause',
+    plafonds: 'Plafonds',
+    mondes: 'Mondes',
+    regles: 'Apparitions',
+  },
+  origine: { toutes: 'Toutes', auto: 'Apparues seules', staff: 'Posées par le staff' },
+};
+
 function dire(cle: string, v: unknown): string | null {
   if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
   if (typeof v === 'number') return v.toLocaleString('fr-FR');
   if (typeof v !== 'string') return null;
   if (cle === 'server' || cle === 'serveur') return libelleServeur(v);
   if (/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(v)) return dateHeure(v);
-  return VALEURS[v] ?? v;
+  if (cle === 'espece') return nomEspece(v);
+  return VALEURS_PAR_CLE[cle]?.[v] ?? VALEURS[v] ?? v;
 }
 
 /** Détail d'une entrée du journal : nom et valeur en français, le code brut pour ce que le panel ne connaît pas. */
@@ -131,10 +156,42 @@ export function DetailJournal({ valeur }: { valeur: unknown }) {
 }
 
 function Valeur({ cle, v }: { cle: string; v: unknown }) {
+  if (cle === 'espece' && v === null) return <>Toutes</>;
   if (v === null || v === undefined || v === '') return <span className="text-fg-3">—</span>;
+  if (cle === 'changements' && Array.isArray(v)) return <Changements l={v as Changement[]} />;
+  if (cle === 'lieu' && typeof v === 'object') return <>{direLieu(v as Record<string, unknown>)}</>;
   const textes = (Array.isArray(v) ? v : [v]).map((x) => dire(cle, x));
   if (textes.every((t) => t !== null)) return <span className="whitespace-pre-wrap">{textes.join(', ') || '—'}</span>;
   return <Brut v={v} />;
+}
+
+interface Changement {
+  champ: string;
+  avant: unknown;
+  apres: unknown;
+}
+
+/** « Forêts, Sanglier : quantité », puis la valeur d'avant et celle d'après. */
+function Changements({ l }: { l: Changement[] }) {
+  const dit = (v: unknown) => (v === null || v === undefined || v === '' ? 'rien' : String(v));
+  return (
+    <ul className="flex w-full flex-col gap-2">
+      {l.map((c, i) => (
+        <li key={i}>
+          <div className="text-fg-2">{c.champ}</div>
+          <div>
+            {dit(c.avant)} <span className="text-fg-3">→</span> {dit(c.apres)}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** « Près de Lysandre, à 12 blocs », « world : 120, 70, -45 ». */
+function direLieu(l: Record<string, unknown>): string {
+  if (l.type === 'joueur') return `Près de ${String(l.pseudo ?? 'un joueur')}, à ${String(l.distance)} blocs`;
+  return `${String(l.monde)} : ${String(l.x)}, ${l.y === null || l.y === undefined ? 'au sol' : String(l.y)}, ${String(l.z)}`;
 }
 
 const Brut = ({ v }: { v: unknown }) => (

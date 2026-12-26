@@ -11,7 +11,6 @@ import {
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { AuditService, type LogInput } from '../audit/audit.service';
 import type { RequestUser } from '../auth/current-user.decorator';
 import {
   manqueDoubleAuth,
@@ -20,13 +19,21 @@ import {
 } from '../auth/double-auth';
 import { LimiteurDebit } from '../game/game-signature';
 import { GameSignatureService } from '../game/game-signature.service';
+import {
+  DELAI_RETOUR_MS,
+  EN_LIGNE_MS,
+  EXPIRATION_MS,
+  REGARD_MS,
+} from '../pont/pont.delais';
+import { JournalServeurs } from '../pont/pont.journal';
+import { PontService } from '../pont/pont.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   lireEtat,
   lireLigne,
   lireResultat,
+  type EtatCommande,
   type EtatServeur,
-  type IssuePlugin,
   type LigneConsole,
   type ReponseEchange,
 } from './console.echange';
@@ -43,31 +50,12 @@ import type {
   LignesConsoleQueryDto,
 } from './dto/console.dto';
 
-/** Un serveur est en ligne si sa dernière nouvelle a moins de 15 s. */
-export const EN_LIGNE_MS = 15_000;
-/** Une commande qui n'est pas partie en 30 s ne part plus. */
-export const EXPIRATION_MS = 30_000;
-/** Délai laissé, après l'expiration, au retour d'une commande déjà remise. */
-export const DELAI_RETOUR_MS = 15_000;
-/** La page interroge chaque seconde : au-delà, plus personne ne regarde. */
-export const REGARD_MS = 10_000;
 /** Lignes gardées en mémoire par serveur. */
 export const TAMPON_LIGNES = 2_000;
 /** Commandes en attente au plus par serveur. */
 export const FILE_MAX = 50;
 /** Commandes par minute et par compte. */
 export const COMMANDES_PAR_MINUTE = 20;
-
-/**
- * Où en est une commande. `expiree` : jamais partie. `sans_reponse` : remise au
- * serveur, qui n'a rien rendu (normal pour `stop`), ou API redémarrée entre-temps.
- */
-export type EtatCommande =
-  | 'attente'
-  | 'remise'
-  | IssuePlugin
-  | 'expiree'
-  | 'sans_reponse';
 
 interface Commande {
   id: string;
@@ -138,13 +126,12 @@ export class ConsoleService {
   /** Dernière demande de lignes par serveur ; survit à un redémarrage du serveur. */
   private readonly regards = new Map<string, number>();
   private readonly limiteur = new LimiteurDebit();
-  /** Écritures au journal, l'une après l'autre : chaque entrée porte le hachage de la précédente. */
-  private journal: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly audit: AuditService,
+    private readonly journal: JournalServeurs,
     private readonly signature: GameSignatureService,
+    private readonly pont: PontService,
   ) {}
 
   // ──────────────────────────── Serveur de jeu ────────────────────────────
@@ -175,6 +162,7 @@ export class ConsoleService {
     }
     this.solderEchues(id, s, t);
 
+    const { pont, presse } = this.pont.echanger(id, dto.session, dto.pont);
     const ecoute = t - (this.regards.get(id) ?? 0) < REGARD_MS;
     const commandes = [...s.file.values()].filter((c) => c.expireA > t);
     // Redonnées jusqu'à leur issue, au cas où la réponse se perdrait : le plugin
@@ -191,7 +179,8 @@ export class ConsoleService {
       maintenant: t,
       ecoute,
       depuis,
-      prochainMs: ecoute ? 1_000 : 5_000,
+      prochainMs: ecoute || presse ? 1_000 : 5_000,
+      pont,
     };
   }
 
@@ -251,7 +240,7 @@ export class ConsoleService {
     etat: EtatCommande,
     detail: string | null,
   ): void {
-    void this.noter({
+    void this.journal.noter({
       actorId: c.acteurId,
       action: 'console.issue',
       targetEntity: cible(id),
@@ -331,7 +320,7 @@ export class ConsoleService {
       );
     }
     if (!jugement.ok) {
-      await this.noter({
+      await this.journal.noter({
         actorId: user.sub,
         action: 'console.refus',
         targetEntity: cible(id),
@@ -378,7 +367,7 @@ export class ConsoleService {
     this.exigerVisible(role, id);
     // Les issues en cours d'écriture d'abord : sinon une commande soldée à
     // l'instant paraîtrait sans réponse.
-    await this.journal;
+    await this.journal.aJour();
     const envois = await this.prisma.auditLog.findMany({
       where: { action: 'console.commande', targetEntity: cible(id) },
       orderBy: { createdAt: 'desc' },
@@ -479,26 +468,16 @@ export class ConsoleService {
     };
   }
 
-  private noter(entree: LogInput): Promise<void> {
-    this.journal = this.journal.then(() => this.audit.log(entree));
-    return this.journal;
-  }
-
   /** Écrit l'envoi au journal, ou lève 503. */
   private async inscrire(id: string, c: Commande): Promise<void> {
-    const ecriture = this.journal.then(() =>
-      this.audit.logStrict({
+    try {
+      await this.journal.inscrire({
         actorId: c.acteurId,
         action: 'console.commande',
         targetEntity: cible(id),
         metadata: { id: c.id, commande: masquerCommande(c.commande) },
         source: 'panel',
-      }),
-    );
-    // La suite du journal n'attend que la fin de cette écriture, réussie ou non.
-    this.journal = ecriture.catch(() => undefined);
-    try {
-      await ecriture;
+      });
     } catch (e) {
       this.logger.error(`journal indisponible : ${(e as Error).message}`);
       throw new ServiceUnavailableException(

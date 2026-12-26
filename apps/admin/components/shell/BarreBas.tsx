@@ -8,7 +8,16 @@ import { pageCourante, pagesPermises, type ClePage } from '@/lib/navigation';
 import { Icone } from '@/components/ui/Icone';
 
 /** Pages les plus utiles au pouce, par ordre de préférence : les deux premières permises sont affichées. */
-const AU_POUCE: readonly ClePage[] = ['candidatures', 'tickets', 'console', 'joueurs', 'fichiers', 'wiki', 'idees'];
+const AU_POUCE: readonly ClePage[] = [
+  'candidatures',
+  'tickets',
+  'console',
+  'creatures',
+  'joueurs',
+  'fichiers',
+  'wiki',
+  'idees',
+];
 
 /** Barre du bas, téléphone seulement : Accueil, deux pages du grade, Rechercher, Menu (le tiroir). */
 export function BarreBas({ onRechercher, onMenu }: { onRechercher: () => void; onMenu: () => void }) {

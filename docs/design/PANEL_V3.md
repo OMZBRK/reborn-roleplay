@@ -13,7 +13,7 @@
 
 ## 1. Ce qui ne change pas
 
-- **Aucune adresse ne change** : le bot et le jeu y renvoient. Deux adresses s'ajoutent : `/console` et `/equipe`.
+- **Aucune adresse ne change** : le bot et le jeu y renvoient. Trois adresses s'ajoutent : `/console`, `/equipe` et `/creatures` (§6.5).
 - **Aucune fonction ne disparaît** : chaque bouton, filtre, raccourci, fenêtre et export de la v2 existe encore.
 - Même format : barre de navigation à gauche, contenu à droite, tableaux, fiches à onglets, thème sombre.
 - Le panel ne montre que ce que le grade permet, et l'API refuse de toute façon le reste.
@@ -28,7 +28,7 @@ chaque page, sous des titres simples. Un grade ne voit que ses lignes : un build
 | — | **Accueil** (`/dashboard`) |
 | **Joueurs** | Joueurs (`/players`) · Candidatures (`/whitelist`) · Douane (`/douane`) · Anciens créneaux (`/oral-slots`) |
 | **Modération** | Tickets (`/tickets`) · Sécurité (`/anomalies`) · Journal (`/audit`) |
-| **Serveur** | **Console** (`/console`) · Fichiers (`/files`) |
+| **Serveur** | **Console** (`/console`) · **Créatures** (`/creatures`) · Fichiers (`/files`) |
 | **Contenu** | Wiki (`/wiki`) · Idées (`/wiki/ideas`) · Annonces Discord (`/discord`) |
 | **Équipe** | **Équipe et grades** (`/equipe`) · Statistiques (`/pilotage`) |
 | pied de barre | Réglages (`/settings`) |
@@ -92,11 +92,11 @@ viennent de la table**, jamais du rang.
 | `GRAPHISTE` | Graphiste | Graphiste, Animateur 3D | écriture : `plugins/Nexo/pack` et ressources du créateur (`plugins/ShinobiCore/creator-assets`) ; lecture : `items` et `glyphs` de Nexo ; rechargement Nexo ; wiki et idées, statistiques de base |
 | `SCENARISTE` | Scénariste | Scénariste, Traducteur | wiki et idées, suppression comprise, statistiques de base |
 | `COMMUNITY_MANAGER` | Community manager | Community Manager | annonces Discord (tous les salons), wiki et idées, statistiques détaillées |
-| `ANIMATEUR` | Animateur | MJ, Animateur | fiches joueurs (sans IP), casier en lecture, wiki et idées, statistiques de base |
-| `GAME_DESIGNER` | Game designer | Game Designer | tickets « Bug », wiki et idées, statistiques détaillées |
-| `RESPONSABLE` | Responsable | Responsables et Leads | tout ce qu'a un modérateur, plus : reprendre un dossier pris, annonces Discord, journal, console (lecture et commandes de modération) |
+| `ANIMATEUR` | Animateur | MJ, Animateur | fiches joueurs (sans IP), casier en lecture, **créatures** (voir, mettre en pause, faire apparaître, retirer), wiki et idées, statistiques de base |
+| `GAME_DESIGNER` | Game designer | Game Designer | tickets « Bug », **créatures** (voir, mettre en pause, régler), wiki et idées, statistiques détaillées |
+| `RESPONSABLE` | Responsable | Responsables et Leads | tout ce qu'a un modérateur, plus : reprendre un dossier pris, annonces Discord, journal, console (lecture et commandes de modération), réglages des créatures |
 
-Les grades existants gardent tout ce qu'ils ont. S'ajoute la console (§6). Un grade nouveau n'a **rien** par défaut : chaque
+Les grades existants gardent tout ce qu'ils ont. S'ajoutent la console (§6) et les créatures (§6.5). Un grade nouveau n'a **rien** par défaut : chaque
 accès est écrit dans la table de l'API (`apps/api/src/auth/capacites.ts`), et un test compare la table à cette fiche.
 
 **Fichiers** (`apps/api/src/files/files.scopes.ts`) : le droit d'écrire se donne dossier par dossier. Un objet Nexo peut lancer
@@ -235,6 +235,29 @@ La console vaut ce que vaut la connexion : un jeton volé, celui du launcher com
   connexions suspectes marche donc au panel. `/v1/auth/*` : 60 requêtes par minute et par adresse, `/auth/me` à part
   (`debit-connexion.ts`). Une adresse de réseau local n'est pas limitée : ce serait celle du proxy.
 - 5 000 connexions Discord en attente au plus. La page de retour du launcher n'écrit rien de l'adresse et n'accepte aucun script.
+
+### 6.5 Créatures (`/creatures`, `components/creatures/`)
+
+Le contrat entier est dans [`../technique/CREATURES.md`](../technique/CREATURES.md) §5. Même modèle que la console : un serveur à la
+fois (`?serveur=dev`), état relu chaque seconde tant que l'onglet est visible, double authentification pour tout geste.
+
+| Capacité | Donne | Grades |
+|---|---|---|
+| `creatures.voir` | la page, et le bouton « Mettre en pause » ou « Relancer » | Animateur, Game designer, Développeur, Modérateur, Responsable, Administrateur, Propriétaire |
+| `creatures.poser` | faire apparaître, retirer | Animateur, Modérateur, Responsable, Administrateur, Propriétaire |
+| `creatures.regler` | apparitions, plafonds, mondes, zones interdites | Game designer, Développeur, Responsable, Administrateur, Propriétaire |
+
+- **En jeu** : combien il y en a, par créature, et le formulaire. Le bouton dit ce qu'il fait : « Faire apparaître 3 loups blancs ».
+  La phrase du serveur s'affiche à côté du geste ; sans réponse au bout de 45 s, la page le dit.
+- **Apparitions** : une ligne par groupe de biomes, puis les plafonds et les mondes. Tout se prépare sur la page ; une seule barre
+  « Enregistrer » (Ctrl S) liste ce qui change et l'envoie, un ordre par partie. Un refus au milieu garde le reste de la saisie.
+- **Deux personnes à la fois** : la page montre les réglages de l'autre et garde la saisie de côté. « Reprendre ma saisie » repose
+  dessus seulement ce que l'on avait changé, créature par créature (`reglages.ts`, `fusionner`).
+- Un droit manquant enlève le geste ; un serveur hors ligne le grise et laisse son dernier état. Un jeu figé alors que
+  RebornConsole répond encore : la page dit depuis quand, et grise l'état.
+- La liste des joueurs présents n'est envoyée qu'aux grades qui ont `creatures.poser`.
+- **Noms des biomes** : `components/creatures/biomes.ts`, tirés du français de Minecraft 26.3. À relire à chaque version du jeu.
+- **Démo** : `/creatures?creatures=…`, liste en tête de `dev/demo/creatures.ts`.
 
 ## 7. Sécurité et vitesse, sur tout le panel
 
