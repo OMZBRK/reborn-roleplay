@@ -225,7 +225,7 @@ export function modeles(): Modele[] {
         { separateur: true },
         {
           texte:
-            "## Sur Mac\nLes étapes 1 et 2 changent, le reste est pareil.\n**1 ·** Avec le même bouton, prends le fichier qui finit par **mac-m1-et-plus.dmg** (Mac M1 et plus récent) ou par **mac-intel.dmg** (Mac Intel). Pour savoir lequel tu as : menu Pomme → *À propos de ce Mac*. Ouvre le fichier et glisse RebornLauncher dans **Applications**.\n**2 ·** Ouvre-le depuis Applications. macOS le bloque la première fois : clique sur *OK* (ou *Terminé*), jamais sur la corbeille. Va dans *Réglages Système* → *Confidentialité et sécurité*, descends tout en bas et clique sur *Ouvrir quand même*.\nSi macOS parle du *trousseau*, tape le mot de passe de ton Mac et choisis *Toujours autoriser*.\n-# Mac Intel : on fait au mieux, Minecraft ne garantit plus ces Mac.",
+            "## Sur Mac\nLes étapes 1 et 2 changent, le reste est pareil.\n**1 ·** Avec le même bouton, prends le fichier qui finit par **mac-m1-et-plus.dmg** (Mac M1 et plus récent) ou par **mac-intel.dmg** (Mac Intel). Pour savoir lequel tu as : menu Pomme → *À propos de ce Mac*. Ouvre le fichier et glisse RebornLauncher dans **Applications**.\n**2 ·** Ouvre-le depuis Applications. macOS le bloque la première fois : clique sur *OK* (ou *Terminé*), jamais sur la corbeille. Va dans *Réglages Système* → *Confidentialité et sécurité*, descends tout en bas et clique sur *Ouvrir quand même*.\n-# Mac Intel : on fait au mieux, Minecraft ne garantit plus ces Mac.",
         },
         {
           liens: [
