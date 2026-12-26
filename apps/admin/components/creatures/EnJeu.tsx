@@ -120,8 +120,9 @@ function FenetreRetirer({
 }) {
   const mele = compte.auto > 0 && compte.staff > 0;
   const [choix, setChoix] = useState<Origine>('toutes');
-  // Une seule provenance : rien à choisir.
-  const origine = mele ? choix : 'toutes';
+  // Une seule provenance : rien à choisir. Que des créatures apparues seules : celles qu'un collègue poserait
+  // le temps que l'ordre arrive ne sont pas annoncées ici, elles restent.
+  const origine = mele ? choix : compte.staff > 0 ? 'toutes' : 'auto';
   const n = origine === 'toutes' ? total(compte) : compte[origine];
   const options: Array<{ valeur: Origine; titre: string; n: number }> = [
     { valeur: 'toutes', titre: 'Toutes', n: total(compte) },

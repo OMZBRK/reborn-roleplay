@@ -154,6 +154,9 @@ function UnServeur({
   const ferme = !enLigne || !!erreur;
   /** Le jeu ne tourne plus, alors que RebornConsole, sur son fil à part, répond toujours. */
   const retardMs = !ferme && reponse && reponse.retardMs >= RETARD_FIGE_MS ? reponse.retardMs : null;
+  /** Personne ne regardait : l'état gardé par l'API date, le neuf arrive. Comparé à son heure, pas à celle du téléphone. */
+  const vieux =
+    !!reponse?.etatA && !!reponse.derniereNouvelle && reponse.derniereNouvelle - reponse.etatA >= RETARD_FIGE_MS;
   /** Droit du grade ET double authentification : sinon le geste n'est pas montré. */
   const permis = (c: 'creatures.voir' | 'creatures.poser' | 'creatures.regler') => peut(c) && raison === null;
   // Une panne est retentée toute seule ; un refus (grade changé, serveur retiré) dit pourquoi.
@@ -185,6 +188,18 @@ function UnServeur({
         // Personne ne regardait : le serveur envoie son état à son prochain passage (5 s au plus).
         <div className={styles.attente} role="status">
           <span className="spin" aria-hidden /> Les créatures arrivent dans quelques secondes.
+          {/* Le geste d'urgence n'attend pas l'état. */}
+          {presence.installation === 'oui' && permis('creatures.voir') && (
+            <Button
+              taille="sm"
+              icone="pause"
+              enCours={suivis.pause?.ton === 'cours'}
+              disabled={ferme}
+              onClick={() => void agir('pause', 'pause', { pause: true })}
+            >
+              Mettre en pause
+            </Button>
+          )}
         </div>
       ) : (
         <EmptyState
@@ -196,7 +211,13 @@ function UnServeur({
     }
     return (
       <>
-        <Bandeau etat={etat} detail={detail} etatA={reponse.etatA} coupe={ferme || retardMs !== null} />
+        <Bandeau
+          etat={etat}
+          detail={detail}
+          etatA={reponse.etatA}
+          coupe={ferme || retardMs !== null || vieux}
+          attendu={vieux && !ferme && retardMs === null}
+        />
         {etat.alerte && <Callout ton="attention">{etat.alerte}</Callout>}
         {detail?.regles.mondes.length === 0 && (
           <Callout>

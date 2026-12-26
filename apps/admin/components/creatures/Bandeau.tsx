@@ -20,12 +20,15 @@ export function Bandeau({
   detail,
   etatA,
   coupe,
+  attendu,
 }: {
   etat: EtatFaune;
   detail: Detail | null;
   etatA: number | null;
   /** Dernier état connu, plus suivi en direct : il est grisé. */
   coupe: boolean;
+  /** Il date, et le neuf est en route. */
+  attendu: boolean;
 }) {
   const { auto, staff } = etat.presentes;
   const plafonds = detail?.regles.plafonds;
@@ -34,7 +37,7 @@ export function Bandeau({
   const staffPlein = !!detail && staff >= detail.limites.staff;
   return (
     <dl className={`card ${styles.etat}`} data-coupe={coupe || undefined}>
-      <Case label="Apparitions" note={etatA !== null && vu(etatA)}>
+      <Case label="Apparitions" note={attendu ? 'Mise à jour en cours' : etatA !== null && vu(etatA)}>
         <span className="badge-dot" data-ton={etat.pause ? 'attention' : sansMonde ? undefined : 'succes'} aria-hidden />
         {etat.pause ? 'En pause' : sansMonde ? 'Aucun monde choisi' : 'En marche'}
       </Case>

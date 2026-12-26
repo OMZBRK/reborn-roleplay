@@ -13,6 +13,9 @@ const RYTHME_MS = 1_000;
 /** Serveur hors ligne : inutile d'insister. */
 const RYTHME_HORS_LIGNE_MS = 3_000;
 const REPRISES_MS = [2_000, 4_000, 8_000, 10_000];
+/** Un réseau perdu sans coupure nette laisserait la requête, et la page, en suspens. */
+const LECTURE_MAX_MS = 8_000;
+const ENVOI_MAX_MS = 15_000;
 /** 30 s de vie, plus 15 s pour l'issue : au-delà, elle ne viendra plus. */
 const SANS_REPONSE_MS = 45_000;
 
@@ -34,7 +37,7 @@ export interface Flux {
   reponse: ReponseServeur | null;
   /** Dernier détail reçu : l'API ne le renvoie que s'il change. */
   detail: Detail | null;
-  /** Dernier échec, effacé à la première réponse. */
+  /** Deuxième échec de suite, délai dépassé ou refus ; effacé à la première réponse. Un raté isolé ne ferme rien. */
   erreur: unknown;
 }
 
@@ -94,7 +97,7 @@ export function useCreatures(serveur: string) {
       let suivant = RYTHME_MS;
       try {
         const qs = empreinte ? `?${new URLSearchParams({ empreinte })}` : '';
-        const r = await api<ReponseServeur>(chemin(serveur) + qs);
+        const r = await api<ReponseServeur>(chemin(serveur) + qs, { signal: AbortSignal.timeout(LECTURE_MAX_MS) });
         if (!vivant) return;
         echecs = 0;
         // Sans empreinte, l'API ne connaît plus ce serveur : elle vient de redémarrer. Le détail suivra.
@@ -104,10 +107,11 @@ export function useCreatures(serveur: string) {
         if (!r.enLigne) suivant = RYTHME_HORS_LIGNE_MS;
       } catch (e) {
         if (!vivant) return;
-        setFlux((f) => ({ ...f, erreur: e }));
-        solder([]);
         // Session expirée, grade changé ou serveur retiré : insister n'y changera rien.
-        if (e instanceof ApiError && [401, 403, 404].includes(e.status)) return;
+        const refus = e instanceof ApiError && [401, 403, 404].includes(e.status);
+        if (refus || echecs > 0 || e instanceof DOMException) setFlux((f) => ({ ...f, erreur: e }));
+        solder([]);
+        if (refus) return;
         suivant = REPRISES_MS[Math.min(echecs++, REPRISES_MS.length - 1)]!;
       } finally {
         enVol = false;
@@ -130,7 +134,11 @@ export function useCreatures(serveur: string) {
   const envoyer = useCallback(
     async (action: ActionOrdre, donnees: object): Promise<Issue> => {
       try {
-        const { id } = await api<{ id: string }>(`${chemin(serveur)}/${action}`, { method: 'POST', body: donnees });
+        const { id } = await api<{ id: string }>(`${chemin(serveur)}/${action}`, {
+          method: 'POST',
+          body: donnees,
+          signal: AbortSignal.timeout(ENVOI_MAX_MS),
+        });
         void qc.invalidateQueries({ queryKey: [...CLE_CREATURES, serveur, 'ordres'] });
         const issue = new Promise<Issue>((finir) => attendus.current.set(id, { depuis: Date.now(), finir }));
         relancer.current();
@@ -138,7 +146,11 @@ export function useCreatures(serveur: string) {
       } catch (e) {
         // Double authentification échue, plugin retiré : la liste des serveurs redit pourquoi.
         if (codeRefus(e)) void qc.invalidateQueries({ queryKey: CLE_CREATURES, exact: true });
-        const passager = e instanceof ApiError && (e.status === 409 || e.status === 429);
+        // La réponse s'est perdue, pas forcément l'ordre : recommencer tout de suite poserait la meute deux fois.
+        if (!(e instanceof ApiError) || (e.status >= 500 && !codeRefus(e))) {
+          return { ok: false, ton: 'attention', texte: SANS_REPONSE };
+        }
+        const passager = e.status === 409 || e.status === 429;
         return { ok: false, ton: passager ? 'attention' : 'danger', texte: messageErreur(e) };
       }
     },

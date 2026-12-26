@@ -84,7 +84,7 @@ const APPARITION = ['espece', 'quantite', 'habitat', 'groupeMin', 'groupeMax', '
 const ZONE = ['nom', 'monde', 'x1', 'z1', 'x2', 'z2'] as const;
 /** Même contenu, quel que soit l'ordre des champs dans le JSON reçu. */
 const cleApparition = (a: Apparition) => JSON.stringify(APPARITION.map((c) => a[c]));
-const cleZone = (z: ZoneInterdite) => JSON.stringify(ZONE.map((c) => z[c]));
+export const cleZone = (z: ZoneInterdite) => JSON.stringify(ZONE.map((c) => z[c]));
 const clesTriees = <T>(l: readonly T[], cle: (x: T) => string) => l.map(cle).sort().join('\n');
 const memes = <T>(a: readonly T[] = [], b: readonly T[] = [], cle: (x: T) => string) =>
   clesTriees(a, cle) === clesTriees(b, cle);

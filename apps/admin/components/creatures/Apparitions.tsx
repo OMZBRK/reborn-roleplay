@@ -14,7 +14,7 @@ import styles from './creatures.module.css';
 import { FenetreZone } from './FenetreZone';
 import { LigneSuivi } from './Ordres';
 import { Pas } from './Pas';
-import { BORNES, JOUEUR_CONSEILLE, groupeChange, resumerGroupe, type Saisie } from './reglages';
+import { BORNES, JOUEUR_CONSEILLE, cleZone, groupeChange, resumerGroupe, type Saisie } from './reglages';
 import { TiroirGroupe } from './TiroirGroupe';
 import type { Catalogue, Regles, ZoneInterdite } from './types';
 import type { Reglages } from './useReglages';
@@ -43,8 +43,8 @@ export function Apparitions({
   ferme: boolean;
 }) {
   const [ouvert, setOuvert] = useState<string | null>(null);
-  /** Zone interdite ouverte : son rang, ou une nouvelle. */
-  const [zone, setZone] = useState<number | 'nouvelle' | null>(null);
+  /** Zone interdite ouverte, ou une nouvelle. Pas son rang : un collègue peut enregistrer une autre liste entre-temps. */
+  const [zone, setZone] = useState<ZoneInterdite | 'nouvelle' | null>(null);
   const saisie = r.affichee;
   const enPlace = r.enPlace;
   const modifiable = peutRegler && !ferme && !r.etape;
@@ -224,7 +224,7 @@ export function Apparitions({
                       </div>
                       {peutRegler && (
                         <>
-                          <Mot disabled={!modifiable} onClick={() => setZone(i)} aria-label={`Modifier ${z.nom}`}>
+                          <Mot disabled={!modifiable} onClick={() => setZone(z)} aria-label={`Modifier ${z.nom}`}>
                             Modifier
                           </Mot>
                           <Mot
@@ -302,11 +302,14 @@ export function Apparitions({
       )}
       {zone !== null && (
         <FenetreZone
-          zone={zone === 'nouvelle' ? null : (saisie.zonesInterdites[zone] ?? null)}
+          zone={zone === 'nouvelle' ? null : zone}
           mondes={mondes}
           onFermer={() => setZone(null)}
           onValider={(z) => {
-            changerZones((l) => (zone === 'nouvelle' ? [...l, z] : l.map((x, i) => (i === zone ? z : x))));
+            changerZones((l) => {
+              const i = zone === 'nouvelle' ? -1 : l.findIndex((x) => cleZone(x) === cleZone(zone));
+              return i < 0 ? [...l, z] : l.map((x, j) => (j === i ? z : x));
+            });
             setZone(null);
           }}
         />

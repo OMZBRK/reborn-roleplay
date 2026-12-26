@@ -20,6 +20,8 @@ interface FetchOptions {
   body?: unknown;
   /** Set false to bypass the bearer header (used by login flows). */
   authenticated?: boolean;
+  /** Délai maximal de la requête. Ne coupe jamais la prolongation de session : le jeton déjà changé serait perdu. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -195,6 +197,7 @@ async function fetchAuthentifie(
             ? (opts.body as FormData)
             : JSON.stringify(opts.body),
       cache: 'no-store',
+      signal: opts.signal,
     });
   };
 

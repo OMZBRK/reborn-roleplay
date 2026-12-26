@@ -41,7 +41,10 @@ export function useReglages(
     if (!regles || etape || regles === base) return;
     if (base && saisie && regles.version !== base.version) {
       const avant = saisieDe(base);
-      if (ordresDe(avant, saisie).length > 0) setACote({ avant, mienne: saisie });
+      // Déjà en place : c'est notre enregistrement, dont la réponse s'était perdue.
+      if (ordresDe(avant, saisie).length > 0 && ordresDe(saisieDe(regles), saisie).length > 0) {
+        setACote((c) => ({ avant, mienne: c ? fusionner(c.avant, c.mienne, saisie) : saisie }));
+      }
       setSaisie(null);
       setEchec(null);
     }
@@ -117,7 +120,7 @@ export function useReglages(
     },
     enregistrer,
     reprendre: () => {
-      if (aCote && depart) setSaisie(fusionner(aCote.avant, aCote.mienne, saisieDe(depart)));
+      if (aCote && affichee) setSaisie(fusionner(aCote.avant, aCote.mienne, affichee));
       setACote(null);
     },
     oublier: () => setACote(null),
