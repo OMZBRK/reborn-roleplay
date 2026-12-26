@@ -2,7 +2,7 @@
 
     python tools/creatures/verifier.py <dossier>/assets/reborn/creatures/sanglier.json
 
-Le PNG est cherché à sa place dans le pack : ../textures/creature/<id>.png. Les bornes sont celles du §2.3 de
+Le PNG est cherché à sa place dans le pack : à côté du JSON, <id>.png. Les bornes sont celles du §2.3 de
 docs/technique/CREATURES.md ; le mod les applique dans fr.reborn.hud.creature.CreatureLecteur. Si l'une change, les
 trois changent ensemble.
 """
@@ -230,7 +230,7 @@ def verifier(chemin: Path) -> dict:
         modele = json.loads(chemin.read_text(encoding="utf-8"))
     except (ValueError, UnicodeDecodeError) as erreur:
         raise Refus(f"JSON illisible ({erreur})") from None
-    png = chemin.parent.parent / "textures" / "creature" / f"{chemin.stem}.png"
+    png = chemin.with_suffix(".png")
     taille = None
     if png.is_file():
         with Image.open(png) as image:

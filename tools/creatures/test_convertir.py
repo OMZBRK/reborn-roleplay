@@ -65,7 +65,7 @@ class Exemple(AvecModele):
         texte, texture, _, _ = convertir.convertir(EXEMPLE, "cube", RECETTE)
         base = ICI / "exemple" / "assets" / "reborn"
         self.assertEqual(texte, (base / "creatures" / "cube.json").read_text(encoding="utf-8"))
-        with Image.open(base / "textures" / "creature" / "cube.png") as image:
+        with Image.open(base / "creatures" / "cube.png") as image:
             self.assertEqual(texture.tobytes(), image.convert("RGBA").tobytes())
         verifier.verifier(base / "creatures" / "cube.json")
 

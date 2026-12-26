@@ -90,7 +90,7 @@ class CreatureLecteurTest {
         assertEquals(44, CreatureEspece.faces(e.detail));
         assertTrue(CreatureEspece.faces(e.simple) < 44 && CreatureEspece.faces(e.simple) > 0);
         assertEquals(1, e.regard);
-        assertEquals("reborn:textures/creature/cube.png", e.texture.toString());
+        assertEquals("reborn:creatures/cube.png", e.texture.toString());
         assertNotNull(e.animation(Nom.MARCHE));
         assertNull(e.animation(Nom.REPOS));
         assertEquals(1 / 16f, e.echelle);

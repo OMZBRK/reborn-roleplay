@@ -74,7 +74,7 @@ final class CreatureEspece {
         return haut * echelle;
     }
 
-    static Identifier texture(String id) { return Identifier.fromNamespaceAndPath("reborn", "textures/creature/" + id + ".png"); }
+    static Identifier texture(String id) { return Identifier.fromNamespaceAndPath("reborn", "creatures/" + id + ".png"); }
 
     private static CreatureAnimation ou(CreatureAnimation a, CreatureAnimation b) { return a != null ? a : b; }
 

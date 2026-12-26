@@ -1011,9 +1011,8 @@ def main(arguments: list[str] | None = None) -> int:
         return 1
     base = options.sortie / "assets" / "reborn"
     (base / "creatures").mkdir(parents=True, exist_ok=True)
-    (base / "textures" / "creature").mkdir(parents=True, exist_ok=True)
     (base / "creatures" / f"{options.id}.json").write_text(texte, encoding="utf-8", newline="\n")
-    texture.save(base / "textures" / "creature" / f"{options.id}.png", optimize=True)
+    texture.save(base / "creatures" / f"{options.id}.png", optimize=True)
     print(f"Créature {options.id} : {verifier.resume(bilan)}")
     for note in notes:
         print(f"  {note}")

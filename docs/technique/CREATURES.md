@@ -102,8 +102,12 @@ Deux fichiers par espèce, dans le **pack de ressources du serveur** :
 
 ```text
 assets/reborn/creatures/<id>.json
-assets/reborn/textures/creature/<id>.png
+assets/reborn/creatures/<id>.png
 ```
+
+Le PNG est **à côté du JSON, pas dans `textures/`** : à la fabrication du pack, Nexo renomme les textures dont ses objets se
+servent (réglage `Pack.obfuscation`, allumé par défaut). `creatures/` lui est inconnu : il le recopie octet pour octet (essayé
+le 26/12 avec Nexo 1.31).
 
 Le mod lit tout le dossier `creatures` de l'espace de noms `reborn` **au rechargement des ressources**, et nulle part
 ailleurs. Ajouter une créature ne demande donc ni code ni publication du mod.
@@ -233,7 +237,7 @@ l'animal vanilla s'affiche, les autres espèces marchent.
 python tools/creatures/convertir.py <entree> --id sanglier --recette <recette.json> --sortie <dossier hors dépôt>
 ```
 
-La sortie a la forme du pack : `assets/reborn/creatures/<id>.json` et `assets/reborn/textures/creature/<id>.png`.
+La sortie a la forme du pack : `assets/reborn/creatures/<id>.json` et `<id>.png`, côte à côte.
 L'outil **refuse** d'écrire dans le dépôt, sauf avec `--exemple`.
 
 **Entrées**
@@ -1184,7 +1188,6 @@ L'id (`renard`) est le même partout : nom du JSON, du PNG et du fichier de rég
   publié avant une réponse.
 - **Poids** des deux modèles reçus : 1 472 et 3 232 sommets après conversion (1 968 et 3 552 reçus), encore plus que les
   1 000 conseillés. Le banc décide ; aller plus bas demande de retirer des cubes dans Blockbench.
-- **Pack Nexo** : que le dossier `creatures/` et les textures gardent leur nom dans le pack envoyé aux joueurs.
 - **Dessin** avec Sodium, Iris, EntityCulling, EMF et ETF ensemble, et sur Mac. Les mixins se posent bien à côté des leurs
   (essai sans ouvrir le jeu) ; personne n'a encore vu l'image.
 - **Dégâts** : l'ordre entre notre réécriture, la difficulté, la garde de RebornCombat et la protection de ShinobiCore.
