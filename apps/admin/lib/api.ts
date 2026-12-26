@@ -114,6 +114,15 @@ function messageErreur(parsed: unknown, status: number): string {
   return status >= 500 ? MESSAGE_SERVEUR_INDISPONIBLE : 'Erreur inattendue.';
 }
 
+/** Attend sans couper : passé le délai, la promesse continue seule (la session prolongée est bien enregistrée). */
+function auPlusTard<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((oui, non) => {
+    if (signal.aborted) return non(signal.reason);
+    signal.addEventListener('abort', () => non(signal.reason), { once: true });
+    p.then(oui, non);
+  });
+}
+
 /**
  * Thin fetch wrapper for the staff panel. Attaches the JWT from localStorage,
  * parses JSON, throws `ApiError` on non-2xx. Sur 401 d'une requête
@@ -206,7 +215,7 @@ async function fetchAuthentifie(
   // Access token expiré → refresh silencieux + retry unique. On ne tente jamais
   // de refresh sur l'endpoint /auth/refresh lui-même (garde anti-boucle).
   if (res.status === 401 && authed && path !== '/auth/refresh') {
-    const refreshed = await tryRefresh();
+    const refreshed = await (opts.signal ? auPlusTard(tryRefresh(), opts.signal) : tryRefresh());
     if (refreshed) {
       res = await doFetch();
     } else {

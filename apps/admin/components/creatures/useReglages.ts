@@ -40,13 +40,18 @@ export function useReglages(
     // Pendant un enregistrement, c'est lui qui suit les versions.
     if (!regles || etape || regles === base) return;
     if (base && saisie && regles.version !== base.version) {
-      const avant = saisieDe(base);
-      // Déjà en place : c'est notre enregistrement, dont la réponse s'était perdue.
-      if (ordresDe(avant, saisie).length > 0 && ordresDe(saisieDe(regles), saisie).length > 0) {
-        setACote((c) => ({ avant, mienne: c ? fusionner(c.avant, c.mienne, saisie) : saisie }));
+      const [avant, neufs] = [saisieDe(base), saisieDe(regles)];
+      // Tout ce qui a changé est déjà dans la saisie : c'est notre enregistrement, dont une réponse s'était perdue.
+      const laNotre = ordresDe(fusionner(avant, neufs, saisie), saisie).length === 0;
+      if (!laNotre && ordresDe(avant, saisie).length > 0) {
+        // Le dernier geste gagne : la saisie du moment passe par-dessus celle qui attendait déjà.
+        setACote((c) => ({ avant, mienne: c ? fusionner(avant, saisie, fusionner(c.avant, c.mienne, avant)) : saisie }));
       }
-      setSaisie(null);
-      setEchec(null);
+      // Reste à envoyer : la saisie continue, sur les réglages neufs.
+      if (!laNotre || ordresDe(neufs, saisie).length === 0) {
+        setSaisie(null);
+        setEchec(null);
+      }
     }
     setBase(regles);
   }, [regles, base, saisie, etape]);
@@ -120,7 +125,9 @@ export function useReglages(
     },
     enregistrer,
     reprendre: () => {
-      if (aCote && affichee) setSaisie(fusionner(aCote.avant, aCote.mienne, affichee));
+      if (aCote && enPlace && affichee) {
+        setSaisie(fusionner(enPlace, affichee, fusionner(aCote.avant, aCote.mienne, enPlace)));
+      }
       setACote(null);
     },
     oublier: () => setACote(null),
