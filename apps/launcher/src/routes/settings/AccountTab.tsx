@@ -4,7 +4,6 @@ import { Loader2, LogOut, ShieldCheck, Zap } from "lucide-react";
 import pkg from "../../../package.json";
 import { useAuthStore } from "../../stores/auth-store";
 import { logout } from "../../lib/auth";
-import { selonOs } from "../../lib/plateforme";
 import { Card, Row } from "./ui";
 
 export function AccountTab() {
@@ -61,13 +60,13 @@ export function AccountTab() {
 
       <Card
         title="Session"
-        description="Supprime les jetons locaux et révoque la session côté serveur. Tu devras te reconnecter avec Microsoft pour relancer le jeu."
+        description="Ferme ta session Reborn sur tous tes appareils."
         icon={<LogOut className="h-4 w-4" />}
         accent="danger"
       >
         <Row
           label="Déconnexion"
-          hint={`Révoque ta session Reborn et vide les identifiants enregistrés ${selonOs("dans Windows", "sur ton Mac")}.`}
+          hint="Ton compte reste proposé à l'écran de connexion. Pour l'effacer de cet ordinateur, clique sur la croix à côté de son nom."
         >
           <button
             type="button"

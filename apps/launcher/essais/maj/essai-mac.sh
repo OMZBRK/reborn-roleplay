@@ -393,10 +393,14 @@ passage_connexion() {
   capture 4-connexion-avant
   controle "venu d'un ancien launcher : aucun mot de passe demandé" pas_de_demande
   controle "fichier de session réservé au compte du joueur" session_privee
+  # Un joueur connecté : la version neuve doit retrouver ce jeton et s'en servir. L'ancienne, ouverte sans jeton, n'écrit
+  # plus rien. Le format est écrit ici en dur exprès : le changer déconnecterait les joueurs.
+  printf '[["reborn_refresh_token","essai"]]' > "$HOME/Library/Application Support/$ID/session"
   attendre 30 affiche "Mise à jour disponible"
   mettre_a_jour 4-connexion || return
   sleep 5
   capture 4-connexion-apres
+  controle "après la mise à jour : la connexion est retrouvée" attendre 20 a_vu "/v1/auth/refresh"
   controle "après la mise à jour : aucun mot de passe demandé" pas_de_demande
   controle "après la mise à jour : fichier de session toujours réservé au joueur" session_privee
   controle "après la mise à jour : rien de nouveau dans le trousseau" trousseau_vide

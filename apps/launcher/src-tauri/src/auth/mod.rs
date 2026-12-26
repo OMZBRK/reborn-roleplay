@@ -656,14 +656,23 @@ pub async fn auth_login_with_saved_account(
 /// "Oublier ce compte" depuis le carousel : supprime les slots keyring
 /// per-uuid (refresh MS + refresh API) pour qu'un futur clic sur la carte
 /// re-bascule en OAuth interactif (chemin `NoStoredCredentials` cote
-/// frontend). Les slots legacy ne sont PAS touches : si le compte oublie
-/// se trouve aussi etre le user actuellement connecte via try_resume, sa
-/// session courante reste intacte — l'oubli est purement "scoped au
-/// carousel". Le retrait de l'entree saved-accounts.json est fait cote
-/// frontend via le store Zustand (removeSavedAccount).
+/// frontend). Tant qu'un user est connecte, les slots legacy ne sont PAS
+/// touches : si c'est lui le compte oublie, sa session courante reste
+/// intacte. Le retrait de l'entree saved-accounts.json est fait cote frontend
+/// via le store Zustand (removeSavedAccount).
 #[tauri::command]
 pub async fn auth_forget_account(state: State<'_, AuthState>, uuid: String) -> AuthResult<()> {
-    state.inner().store.delete_account_tokens(&uuid)?;
+    let store = state.store;
+    store.delete_account_tokens(&uuid)?;
+    // Personne n'est connecté (API injoignable au démarrage, par exemple) : les
+    // slots legacy peuvent être ceux du compte oublié, et le reconnecteraient
+    // tout seuls au prochain lancement. S'ils sont à un autre compte, celui-ci
+    // garde ses slots per-uuid et revient d'un clic sur sa carte.
+    if state.current_user().await.is_none() {
+        store.delete(SecretKey::MicrosoftRefresh)?;
+        store.delete(SecretKey::RebornAccessToken)?;
+        store.delete(SecretKey::RebornRefreshToken)?;
+    }
     Ok(())
 }
 

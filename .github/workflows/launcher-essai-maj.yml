@@ -15,6 +15,7 @@ on:
     paths:
       - ".github/workflows/launcher-essai-maj.yml"
       - "apps/launcher/essais/maj/**"
+      - "apps/launcher/src-tauri/src/storage/**"
   workflow_dispatch:
 
 permissions:

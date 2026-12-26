@@ -118,7 +118,10 @@ fn remplacer(chemin: &Path, octets: &[u8]) -> std::io::Result<()> {
 
     let ecrit = options.open(&provisoire).and_then(|mut fichier| {
         fichier.write_all(octets)?;
-        fichier.sync_all()
+        // Un dossier personnel sur un partage réseau refuse cette demande alors
+        // que les octets sont bien écrits : ce n'est pas un échec.
+        let _ = fichier.sync_all();
+        Ok(())
     });
     let resultat = ecrit.and_then(|()| std::fs::rename(&provisoire, chemin));
     if resultat.is_err() {
