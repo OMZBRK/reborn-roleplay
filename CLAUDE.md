@@ -145,7 +145,7 @@ Publishing (from the repo root — read `docs/operations/PUBLICATION.md` first):
 ### Three-layer launcher with the frontend behind an IPC boundary
 
 1. **React frontend** in `apps/launcher/src/` — UI only. **Never speaks HTTP directly** (`PLAN §3.1`). Every external call goes through `lib/tauri.ts::invoke()` to a typed wrapper in `lib/auth.ts`, `lib/launcher.ts`, `lib/content.ts`, or `lib/prefs.ts`.
-2. **Rust backend** in `apps/launcher/src-tauri/src/` — exposes `#[tauri::command]` fns that are the only API surface the WebView sees. Holds the JWT and refresh tokens in the OS keyring, downloads files, spawns the JVM, runs the FS watcher.
+2. **Rust backend** in `apps/launcher/src-tauri/src/` — exposes `#[tauri::command]` fns that are the only API surface the WebView sees. Holds the JWT and refresh tokens in the OS keyring (a private file on Mac), downloads files, spawns the JVM, runs the FS watcher.
 3. **NestJS API** in `apps/api/src/` — JWT-protected REST endpoints prefixed with `/v1`. Authoritative for users, sessions, manifest, whitelist, tickets, lore, etc.
 
 When adding a feature that needs API data: add the NestJS endpoint, then a method on `ApiClient` in `src-tauri/src/api/mod.rs` (use the generic `get_json`/`post_json`/`patch_json`/`delete_no_content` helpers — they already attach the bearer), then a `#[tauri::command]` in `src-tauri/src/content/mod.rs` (or a new module), then register it in `src-tauri/src/lib.rs::run()`'s `generate_handler!` array, then a typed wrapper in the frontend's `src/lib/`. Don't shortcut the frontend HTTP — it breaks the security model.

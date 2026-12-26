@@ -121,7 +121,8 @@ locale. Si un doute : `git ls-files --eol` doit montrer `i/lf` sur tous les fich
 - **Les caches de build** : `build/`, `target/`, `node_modules/`, `.gradle/`. Ils se
   reconstruisent, ne pas chercher à les synchroniser.
 - **Le JWT staff** du `manifest-uploader`, stocké dans le gestionnaire d'identifiants
-  Windows. Sur une machine neuve, il se recrée au premier login du launcher.
+  Windows. Sur un PC Windows neuf, il se recrée au premier login du launcher. **Pas sur Mac** : le launcher y garde sa connexion
+  dans un fichier privé que `manifest-uploader` ne lit pas ; publier depuis le PC.
 
 ---
 

@@ -44,6 +44,7 @@ Un Mac prêté par une école ou une entreprise peut interdire cette étape.
 | macOS demande | Réponds |
 |---|---|
 | L'accès au **micro** | **Autoriser**, pour la voix de ta candidature et le vocal en jeu. |
+| Les **notifications** | Comme tu veux : elles annoncent surtout les mises à jour. |
 | L'accès au **réseau local** | Comme tu veux, ça ne change rien pour jouer sur Reborn. |
 
 Tu as refusé le micro ? Réglages Système › Confidentialité et sécurité › **Micro**, active RebornLauncher, puis rouvre-le.
@@ -52,8 +53,9 @@ Ensuite, connecte ton compte Microsoft, lie ton Discord et clique sur **Jouer**.
 
 ## Après une mise à jour
 
-Le launcher se met à jour tout seul, tu n'as pas à refaire l'installation. macOS peut seulement te redemander le micro
-(**Autoriser**) : pour lui, c'est une nouvelle application.
+Le launcher se met à jour tout seul, tu n'as pas à refaire l'installation. macOS peut te reposer ses questions (micro :
+**Autoriser** ; notifications et réseau local : comme tu veux), car pour lui c'est une nouvelle application. Il ne demande un mot de
+passe que si Reborn a été installé depuis un autre compte du Mac, ou si le tien n'est pas administrateur.
 
 **Tu avais l'ancien launcher Mac ?** Reconnecte ton compte Microsoft une fois. Ensuite, le launcher s'en souvient.
 
