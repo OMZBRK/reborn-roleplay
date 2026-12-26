@@ -12,6 +12,7 @@
 
 | Version | Manifest | Date | Contenu | Commit(s) |
 |---|---|---|---|---|
+| 0.5.5 | 3.2.5 | 26/12 | Raccourcis avec Cmd et souris Retina sur Mac, raccourcis à lettre justes en AZERTY | `c562d232` |
 | 0.5.0 | 3.2.0 | 24/12 | Minecraft 26.3 ; cohabitation avec Reborn Combat 2.45.0 | `24dee9b` |
 | 0.4.198 | 3.1.156 | 05/11 | Vitals compacts hors combat, bloc complet en combat (replié après 8 s), filet rouge sous 25 %, préférence « Vitals toujours détaillés » ; retours du lot 3 : Stream qui défile, vraie identité (plus la fiche de démo), « Serveur x.y.z », lien direct vers les options de Minecraft | `b186f8a`, `a169fac` |
 | 0.4.196 | 3.1.155 | 05/11 | Game Plan n° 17 lot 3 « Échap et touches » : Échap e5 (colonne de Ketto, cartes à la Zenkai, Boutique en vitrine, Récompenses, Stream / Dev blog / Discord), Paramètres au format de Ketto (5 onglets, sous-liste, Réinitialiser la section, Taille des menus Reborn, options Minecraft redirigées), Concentration Y, Couper le micro I, touches Plasmo fusionnées, migration 4, écran des touches avec conflits, rappels déplaçables, macrons dans ArcadePix | `b8526ed` |
