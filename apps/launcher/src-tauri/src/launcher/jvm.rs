@@ -228,6 +228,10 @@ fn build_args(cfg: &LaunchConfig, total_ram_mb: Option<u64>) -> Vec<String> {
         args.push(flag.into());
         args.push(value);
     }
+    if let Some(moteur) = moteur_impose(std::env::consts::OS, std::env::consts::ARCH) {
+        args.push(MOTEUR_GRAPHIQUE.into());
+        args.push(moteur.into());
+    }
 
     // NB : plus de `--quickPlayMultiplayer` ici. On veut afficher le main
     // menu Reborn au lancement plutôt que de connecter directement le
@@ -236,6 +240,21 @@ fn build_args(cfg: &LaunchConfig, total_ram_mb: Option<u64>) -> Vec<String> {
     // « Espace » du menu qui déclenche la connexion.
 
     args
+}
+
+/// Argument de Minecraft qui impose un moteur d'affichage.
+pub const MOTEUR_GRAPHIQUE: &str = "--graphicsBackend";
+
+/// Moteur imposé au jeu : OpenGL sur les Mac Intel, rien ailleurs.
+///
+/// Au réglage par défaut, 26.3 interroge d'abord Vulkan (« est-il disponible ? »)
+/// puis affiche avec OpenGL de toute façon. Sur un Mac Intel, cette simple question
+/// peut tuer le jeu avant sa fenêtre : `abort` dans Metal, appelé par MoltenVK, code
+/// 134, même sans aucun mod (essais GitHub du 26/12/2026). Imposer OpenGL garde le
+/// même affichage et saute la question ; en échange, le choix de Vulkan dans les
+/// options du jeu y est sans effet. Les Mac M1 et plus passent sans ça.
+fn moteur_impose(os: &str, arch: &str) -> Option<&'static str> {
+    (os == "macos" && arch == "x86_64").then_some("opengl")
 }
 
 /// Profil mémoire + GC « client » (justification flag par flag dans
@@ -382,6 +401,20 @@ mod tests {
             has(&argv, "-Dreborn.server.port=25565"),
             "argv doit porter le sysprop port"
         );
+    }
+
+    #[test]
+    fn opengl_impose_sur_mac_intel_seulement() {
+        assert_eq!(moteur_impose("macos", "x86_64"), Some("opengl"));
+        for (os, arch) in [
+            ("macos", "aarch64"),
+            ("windows", "x86_64"),
+            ("linux", "x86_64"),
+        ] {
+            assert_eq!(moteur_impose(os, arch), None, "{os} {arch}");
+        }
+        let ici = has(&argv(&sample_cfg()), MOTEUR_GRAPHIQUE);
+        assert_eq!(ici, cfg!(all(target_os = "macos", target_arch = "x86_64")));
     }
 
     #[test]

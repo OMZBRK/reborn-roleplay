@@ -754,7 +754,11 @@ impl Atelier {
             std::fs::create_dir_all(&vide).expect("dossier de mods vide");
             argv.insert(0, format!("-Dfabric.modsFolder={}", vide.display()));
         } else if let Some(moteur) = demande {
-            argv.extend(["--graphicsBackend".into(), moteur.into()]);
+            // Minecraft refuse l'argument en double : celui du launcher s'efface.
+            if let Some(i) = argv.iter().position(|a| a == jvm::MOTEUR_GRAPHIQUE) {
+                argv.drain(i..i + 2);
+            }
+            argv.extend([jvm::MOTEUR_GRAPHIQUE.into(), moteur.into()]);
         }
         let mut java = Command::new(&self.setup.java_path);
         // L'environnement d'une application ouverte depuis le Finder : ni les
