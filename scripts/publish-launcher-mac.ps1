@@ -52,6 +52,22 @@ function Invoke-Native([scriptblock]$cmd) {
     try { $out = & $cmd 2>&1 | ForEach-Object { "$_" } | Out-String } finally { $ErrorActionPreference = $prev }
     return $out
 }
+# Notre cle publique est-elle dans le programme ? D'un seul bloc (Mac M1), ou en huit morceaux de 8 caracteres
+# cote a cote dans le code (Mac Intel : le compilateur la decoupe).
+function Test-CleInscrite([byte[]]$octets, [string]$cle) {
+    $b = [Text.Encoding]::GetEncoding(28591).GetString($octets)
+    $o = [StringComparison]::Ordinal
+    if ($b.IndexOf($cle, $o) -ge 0) { return $true }
+    $morceaux = @(0..7 | ForEach-Object { $cle.Substring($_ * 8, 8) })
+    $i = $b.IndexOf($morceaux[0], $o)
+    while ($i -ge 0) {
+        $d = [Math]::Max(0, $i - 256)
+        $zone = $b.Substring($d, [Math]::Min(520, $b.Length - $d))
+        if (-not @($morceaux | Where-Object { $zone.IndexOf($_, $o) -lt 0 }).Count) { return $true }
+        $i = $b.IndexOf($morceaux[0], $i + 1, $o)
+    }
+    return $false
+}
 function Get-Sha($f) { (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() }
 # Lecture de l'API GitHub. $null = 404 ; toute autre panne arrete le script.
 function Get-GitHub([string]$chemin) {
@@ -203,7 +219,7 @@ foreach ($m in $Macs) {
     $octets = [IO.File]::ReadAllBytes((Join-Path $x "RebornLauncher.app\Contents\MacOS\launcher"))
     Remove-Item $x -Recurse -Force
     if ($octets[4] -ne $m.Octet) { throw "$($m.Tgz) : ce n'est pas le bon processeur." }
-    if (-not [Text.Encoding]::GetEncoding(28591).GetString($octets).Contains($hex)) {
+    if (-not (Test-CleInscrite $octets $hex)) {
         throw "$($m.Tgz) n'a pas notre cle publique de manifest : relance scripts/regler-secrets-github.ps1, puis la fabrication."
     }
     Write-Host ("    ok {0} ({1:N1} Mo) et sa mise a jour ({2:N1} Mo)" -f $m.Dmg, ((Get-Item (Join-Path $Dossier $m.Dmg)).Length / 1MB), ((Get-Item $tgz).Length / 1MB))
