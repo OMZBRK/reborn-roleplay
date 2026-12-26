@@ -107,6 +107,13 @@ rencontré : `Window.setWindowed` change la taille du rendu aussitôt, l'échell
 suivant. Seuls les bancs l'appellent : ils passent par **`audit/FenetreBanc.taille`**. Contrôlé le 23/12 avec `REBORN_AUDIT=1` :
 75 écrans et états du HUD en 854 × 480, 45 en 640 × 480, sans arrêt. Tout nouvel écran avec découpe se teste à ces tailles.
 
+### Captures d'écran noires avec Distant Horizons
+
+Relire une texture de **profondeur** (`copyTextureToBuffer`) coupe la lecture des couleurs du cadre partagé, et le jeu ne la
+rallume pas. Distant Horizons lit la profondeur à chaque image : F2 et le Mode Photo échouent alors (« Couldn't perform
+copyTobuffer… GL error 1282 ») et l'image est noire. **`LectureCouleurMixin`** (reborn-hud 0.5.6) rallume la lecture. Une
+capture se teste donc **avec le pack complet**, pas seulement avec nos mods.
+
 ---
 
 ## 4. Autres changements d'API

@@ -73,6 +73,7 @@
 | [`technique/MIGRATION_26.3.md`](./technique/MIGRATION_26.3.md) | **en ligne depuis le 24/12** : passage en 26.3 (SDL3, renderpearl, shaders), versions, ordre de bascule |
 | [`technique/INTEGRATION_COMBAT.md`](./technique/INTEGRATION_COMBAT.md) | **en ligne depuis le 24/12** : brancher le système de combat sur ShinobiCore (`CombatService`), noms, défauts à corriger, livrer une version |
 | [`technique/AJOUTER_UNE_TECHNIQUE.md`](./technique/AJOUTER_UNE_TECHNIQUE.md) | Une page pour ceux qui font les techniques du combat : où elles vont, rang, essai libre |
+| [`technique/LUMIERE.md`](./technique/LUMIERE.md) | Reborn Light, la lumière améliorée : ce qu'on garde du mod, ce qu'on a coupé, son entente avec `reborn-hud`, prendre une nouvelle livraison, **banc de mesure** |
 | [`technique/SPEC_STATS_SERVICE.md`](./technique/SPEC_STATS_SERVICE.md) | Spécification du `StatsService` |
 | [`technique/ETATS_JOUEUR.md`](./technique/ETATS_JOUEUR.md) | **Conception (non codée)** des états du joueur : inventaire du code et des clans, couches, modificateurs, matrice, « contourne X », migration |
 | [`technique/AUDIT_TECHNIQUES_ET_CREATOR.md`](./technique/AUDIT_TECHNIQUES_ET_CREATOR.md) | Système de techniques et Technique Creator |
