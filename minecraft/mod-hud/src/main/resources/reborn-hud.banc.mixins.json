@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "fr.reborn.hud.mixin.banc",
+  "plugin": "fr.reborn.hud.audit.BancMixins",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ImageBancMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

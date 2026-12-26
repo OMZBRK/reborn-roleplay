@@ -39,6 +39,8 @@ public abstract class SectionedTab implements SettingsTab {
     protected static final int CONTROL_W = 200;
     /** Hauteur des widgets posés par {@link #row} (curseur, segments, touche), centrés sur la ligne. */
     protected static final int WIDGET_H = 24;
+    /** Hauteur d'une {@link #note}. */
+    protected static final int NOTE_H = 18;
 
     private static final int AIDE = DaKit.argb(0xC2B59A, 0.85f);
     private static final int VOILE_SURVOL = DaKit.argb(0x2A161A, 0.55f);
@@ -183,6 +185,9 @@ public abstract class SectionedTab implements SettingsTab {
     protected boolean nouveau;
     private static DaKit.Etiq etiqNouveau;
 
+    /** Libellé de la prochaine ligne en gris (réglage hors service, son aide dit pourquoi) ; remis à faux après la ligne. */
+    protected boolean grise;
+
     /** Voile de survol, libellé (Inter 9 crème) et aide (Inter 7), puis le filet de séparation. */
     private void libelle(String label, String hint) {
         int y = cursorY;
@@ -192,13 +197,15 @@ public abstract class SectionedTab implements SettingsTab {
         }
         int place = Math.max(40, reglageCourant() - originX - 12);
         float ym = hint != null ? y + 11 : y + 16;
-        int lw = DaKit.inter9(ctx, tr, DaKit.inter(DaKit.ellipse(tr, label, place)), originX, ym, DaKit.CREME, 0);
+        int lw = DaKit.inter9(ctx, tr, DaKit.inter(DaKit.ellipse(tr, label, place)), originX, ym,
+            grise ? DaKit.NEUTRE_TXT : DaKit.CREME, 0);
         if (nouveau) etiquetteNouveau(originX + lw + 6, ym);
         if (hint != null) {
             String h = DaKit.ellipse(tr, hint, Math.round(place / DaKit.S7));
             DaKit.inter7(ctx, tr, DaKit.inter(h), originX, y + 23, aideAlerte ? DaKit.ROUGE_CLAIR : AIDE, 0);
         }
         aideAlerte = false;
+        grise = false;
         ctx.fill(originX, y + ROW_H - 2, originX + width + 4, y + ROW_H - 1, DaKit.SEP);
     }
 
@@ -283,6 +290,21 @@ public abstract class SectionedTab implements SettingsTab {
         ligne++;
         cursorY += ROW_H;
     }
+
+    /** Phrase d'aide seule, sur toute la largeur de la colonne (sous une ligne dont l'aide n'a plus de place). */
+    protected void note(String texte) {
+        if (pass == Pass.RENDER) {
+            DaKit.inter7(ctx, tr, DaKit.inter(DaKit.ellipse(tr, texte, Math.round(width / DaKit.S7))), originX,
+                cursorY + NOTE_H / 2f - 1, AIDE, 0);
+        }
+        cursorY += NOTE_H;
+    }
+
+    /**
+     * Passe de mise en page (les réglages sont créés) et non de dessin. Une page dont les lignes dépendent d'un état qui
+     * peut changer tout seul relève cet état ici, et s'y tient pour dessiner : libellés et réglages restent en face.
+     */
+    protected boolean miseEnPage() { return pass == Pass.LAYOUT; }
 
     /** Bouton pleine largeur (action) : bouton-plaque laqué, flèche d'or. */
     protected void actionButton(String label, Runnable action) {

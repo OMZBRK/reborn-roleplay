@@ -16,7 +16,8 @@
   },
   "mixins": [
     "reborn-hud.mixins.json",
-    "reborn-hud.armes.mixins.json"
+    "reborn-hud.armes.mixins.json",
+    "reborn-hud.banc.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=${loader_version}",

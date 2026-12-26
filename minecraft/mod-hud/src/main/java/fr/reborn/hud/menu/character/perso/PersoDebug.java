@@ -134,6 +134,16 @@ public final class PersoDebug {
         ClientTickEvents.END_CLIENT_TICK.register(PersoDebug::tick);
     }
 
+    /** Création ouverte à l'étape Apparence, personnage de la maquette ; sert au banc de la lumière ({@code audit/LumiereDebug}). */
+    public static void ouvrirCreation(Minecraft mc) {
+        PersoCreationScreen sc = new PersoCreationScreen();
+        mc.setScreenAndShow(sc);
+        PersoSons.voixCoupee = true;
+        sc.debugEtat(0, 2, 0, "Ren Hyūga", 16, 172, 4, 0, 1, 2, 0);
+        sc.debugEtape(6);
+        PersoSons.voixCoupee = !PersoSons.VOIX;
+    }
+
     private static void tick(Minecraft mc) {
         if (mc.player == null || mc.level == null) { t = -1; return; }
         t++;

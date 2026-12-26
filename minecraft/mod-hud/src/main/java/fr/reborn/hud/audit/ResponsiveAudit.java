@@ -190,6 +190,16 @@ public final class ResponsiveAudit {
         screen("menu_echap", () -> new PauseScreen(true));
         screen("menu_options", () -> new net.minecraft.client.gui.screens.options.OptionsScreen(null, Minecraft.getInstance().options));
         screen("menu_config", () -> new fr.reborn.hud.menu.screens.ConfigShellScreen(null));
+        if (fr.reborn.hud.lumiere.LumiereLien.installe()) {   // page Lumière, avec toutes ses lignes puis avec une seule
+            for (int n : new int[] {fr.reborn.hud.lumiere.LumiereLien.AMELIOREE, fr.reborn.hud.lumiere.LumiereLien.NORMALE}) {
+                screen("menu_config_lumiere_" + (n == 0 ? "normale" : "amelioree"), () -> {
+                    fr.reborn.hud.lumiere.LumiereLien.niveau(n);
+                    return new fr.reborn.hud.menu.screens.ConfigShellScreen(null,
+                        fr.reborn.hud.menu.screens.ConfigShellScreen.Onglet.GRAPHISMES,
+                        fr.reborn.hud.menu.settings.GraphismesTab.LUMIERE);
+                });
+            }
+        }
         screen("menu_hud_edit", () -> new fr.reborn.hud.ui.HudEditScreen(null));
         screen("menu_hud_aide", () -> new fr.reborn.hud.ui.HudHelpScreen(null));
         screen("menu_chat_reglages", () -> new fr.reborn.hud.chat.ChatSettingsScreen(null));

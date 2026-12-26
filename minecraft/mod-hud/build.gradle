@@ -25,8 +25,10 @@ loom {
     runs {
         configureEach {
             vmArgs '-XX:StackShadowPages=32', '--add-exports', 'java.base/jdk.internal.misc=ALL-UNNAMED'
-            // Essai avec Reborn Combat : -PcombatJar=<chemin du jar adapté>. Ce jar n'entre jamais dans le dépôt.
-            if (project.hasProperty('combatJar')) vmArgs "-Dfabric.addMods=${project.property('combatJar')}"
+            // Essai avec Reborn Combat (-PcombatJar=<jar adapté>) ou Reborn Light (-PlumiereJar=<jar>), ensemble ou
+            // séparément. Ces jars n'entrent jamais dans le dépôt.
+            def autresMods = ['combatJar', 'lumiereJar'].findAll { project.hasProperty(it) }.collect { project.property(it) }
+            if (autresMods) vmArgs "-Dfabric.addMods=${autresMods.join(File.pathSeparator)}"
         }
     }
 }
