@@ -128,7 +128,8 @@ export class StaffMediaPublicController {
     res.setHeader('Content-Type', staffMediaMime(id));
     res.setHeader('Cache-Control', 'private, max-age=3600');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.sendFile(this.media.path(id), (err) => {
+    // « .staff-media » commence par un point : sans « allow », Express répond 404.
+    res.sendFile(this.media.path(id), { dotfiles: 'allow' }, (err) => {
       if (err && !res.headersSent) res.status(404).end();
     });
   }
