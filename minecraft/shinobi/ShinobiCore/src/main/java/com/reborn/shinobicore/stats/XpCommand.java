@@ -43,6 +43,7 @@ public final class XpCommand implements TabExecutor {
                 String why = args.length > 3 ? String.join(" ", java.util.Arrays.copyOfRange(args, 3, args.length)) : "staff";
                 int lvl = plugin.progression().grant(t, n, why);
                 if (lvl < 0) { s.sendMessage("§cAucun personnage actif."); return true; }
+                plugin.characterRepository().save(plugin.characters().getActive(t.getUniqueId()));
                 s.sendMessage("§a" + (n >= 0 ? "+" : "") + (int) n + " XP à " + t.getName() + " (" + why + ") · niveau " + lvl + ".");
             }
             case "niveau" -> {

@@ -34,9 +34,12 @@ public class CharacterAutoSave {
 
     private static final long DEFAULT_SECONDS = 60L;
 
+    /** Serveur qui rame : un tour de sauvegarde sur trois, soit trois minutes perdues au pire. */
+    private static final int TOURS_SOUS_CHARGE = 3;
+
     private final ShinobiCore plugin;
     private BukkitTask task;
-    private int tranches = 1, tranche;
+    private int tranches = 1, tranche, tour;
 
     public CharacterAutoSave(ShinobiCore plugin) {
         this.plugin = plugin;
@@ -77,12 +80,13 @@ public class CharacterAutoSave {
 
     private void tick() {
         tranche = (tranche + 1) % tranches;
-        // TPS-aware deferral via the shared Tps helper — if the server
-        // is already lagging, skip this round so we don't pile a YAML
-        // serialise/dispatch onto an already-stressed tick. The next
-        // periodic call catches up once TPS recovers; graceful
-        // shutdown still flushes everything via flushAll().
-        if (com.reborn.shinobicore.util.Tps.shouldDefer()) {
+        if (tranche == 0) tour++;
+        // TPS-aware deferral via the shared Tps helper — a lagging server
+        // saves one round out of three instead of piling a YAML
+        // serialise/dispatch onto every stressed tick. Never all of them:
+        // presence XP is written nowhere else, a crash would lose it.
+        // Graceful shutdown still flushes everything via flushAll().
+        if (tour % TOURS_SOUS_CHARGE != 0 && com.reborn.shinobicore.util.Tps.shouldDefer()) {
             plugin.getLogger().fine("Auto-save skipped this round (TPS="
                     + String.format("%.1f", com.reborn.shinobicore.util.Tps.current())
                     + ").");
