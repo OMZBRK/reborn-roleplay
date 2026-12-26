@@ -12,6 +12,7 @@ Le serveur de jeu **appelle** l'API ; personne n'appelle le serveur. Ni port ouv
 | Qui voit quoi, qui envoie quoi | `apps/api/src/console/console.regles.ts` |
 | Masquage des IP et des secrets | `apps/api/src/console/console.masque.ts` (et `Masquage.java` côté plugin) |
 | Signature des requêtes et des réponses | `apps/api/src/game/game-signature.ts` |
+| Pont : les autres plugins dans le même échange | `apps/api/src/pont/` et `fr.reborn.console.pont` côté plugin (§6) |
 
 ---
 
@@ -31,6 +32,8 @@ Le serveur de jeu **appelle** l'API ; personne n'appelle le serveur. Ni port ouv
 - **Commandes** : redonnées à chaque échange jusqu'à leur issue, au cas où une réponse se perdrait. Le plugin ne rejoue pas un
   `id` déjà vu. Un changement de `session` vide la file et le tampon : rien n'est exécuté après un redémarrage.
 - **`proprietaire`**, dans chaque commande : vrai si elle vient du propriétaire. Absent, le plugin le tient pour faux.
+- **`pont`** : la part des autres plugins (§6). L'API le joint à chaque réponse ; illisible dans une requête, il est ignoré.
+- **`prochainMs`** : 1 000 si une page regarde la console ou un module du pont, ou si un ordre attend ; sinon 5 000.
 
 Tout tient en mémoire (2 000 lignes et 50 commandes par serveur) : redémarrer l'API vide le tampon, et le plugin redonne ses
 500 dernières lignes à la prochaine écoute. Une seule instance de l'API.
@@ -118,7 +121,8 @@ suite** ; la lecture s'arrête avec son jeton, 15 minutes au plus. Pour l'exiger
 
 **Journal** : `console.commande` (envoi), `console.issue` (fin), `console.refus` (essai interdit), cible `console:<serveur>`,
 commande masquée. L'envoi est écrit **avant** que la commande entre en file ; si le serveur tombe pendant l'écriture, l'issue est
-`expiree`. Les écritures se suivent une à une, car chaque entrée du journal porte le hachage de la précédente.
+`expiree`. Les écritures se suivent une à une, car chaque entrée du journal porte le hachage de la précédente ; celles du pont
+passent par la même file (`pont/pont.journal.ts`).
 
 ## 4. Installer sur un serveur
 
@@ -160,6 +164,28 @@ voient le serveur.
 | `stop` finit en « sans réponse » | possible : le serveur s'est arrêté avant de répondre |
 | Le journal se vide sans cesse | deux serveurs ont le même `server-id` |
 | Des numéros de ligne manquent | plus de 500 lignes sont passées pendant que personne ne regardait |
+| « RebornConsole est à mettre à jour » (page Créatures) | version 1.0.0 : trois échanges de suite sans `pont`. Un serveur 1.1.0 qui démarre, lui, dit `pret: false` |
+| « Le jeu ne répond plus depuis … » (page Créatures) | le fil principal est figé ou rame ; RebornConsole, sur son fil à part, répond toujours. La page Console n'a pas cet avertissement |
+| « … n'est pas installé sur ce serveur » | le plugin du module est absent ou arrêté : `/rebornconsole etat` donne les modules branchés |
+| « Les ordres du panel sont coupés sur ce serveur » | `commandes: false` dans `plugins/RebornConsole/config.yml` : il coupe aussi les ordres |
 
 **Charge** : chaque échange écrit un nonce en base (`GameRequestNonce`). La purge des 5 min efface ceux de plus de 3 min : au
 rythme d'un échange par seconde, environ 480 lignes par serveur au plus haut (720 à la limite de débit).
+
+## 6. Pont : les autres plugins
+
+Depuis RebornConsole **1.1.0**, un plugin peut montrer un état au panel et recevoir des ordres précis (jamais une commande en
+texte) par ce même échange : même secret, même signature, toujours protocole `1`. Premier module : `creatures`. Le contrat
+complet, avec l'interface Java et le tableau des versions, est dans [`CREATURES.md`](CREATURES.md) §4 et §5.
+
+- **Côté serveur**, RebornConsole offre `PontPanel` par le ServicesManager de Bukkit ; le plugin y branche un `ModulePanel`.
+  Tout ce qui touche au jeu passe par le fil principal, une fois par seconde au plus. L'âge de ce relevé part avec lui.
+- **Côté API**, `PontService` garde états, ordres et issues en mémoire, sans rien savoir de leur contenu. Un module du panel a son
+  dossier (`apps/api/src/creatures/`) : routes, bornes, résumé et avant / après du journal.
+- **Un ordre** vit 30 s, est redonné jusqu'à son issue et n'est jamais exécuté deux fois. 20 en attente par serveur ; 128 Ko
+  d'ordres par réponse, le reste attend l'échange suivant, car le plugin refuse une réponse de plus de 256 Ko.
+- **Anciennes versions** : la 1.0.0 ignore `pont` ; la 1.1.0 n'en envoie que si la dernière réponse en contenait un. Si l'API
+  revient en arrière, un seul échange est refusé (400), puis la console reprend. Donc l'API d'abord, puis le plugin.
+
+**Ajouter un module** : un `ModulePanel` dans le plugin ; côté API, un dossier avec son `ModulePont` (nom, titre, actions) et son
+contrôleur sous `/v1/admin/`, avec une capacité, la double authentification et `PontService.envoyer`.

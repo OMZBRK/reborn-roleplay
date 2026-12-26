@@ -23,6 +23,7 @@
 | **ShinobiSense** | `minecraft/shinobi/ShinobiSense` | Maven | ShinobiCore, ShinobiAbilities, ShinobiTail | Perception : radar de chakra, genjutsu, dōjutsu ; le **Byakugan** est repris par ShinobiCore depuis le lot 5 (§4 duodecies) |
 | **ShinobiTail** | `minecraft/shinobi/ShinobiTail` | Maven | ShinobiCore | Démons à queues : rage, corruption, monde intérieur, transformation |
 | **ShinobiRadio** | `minecraft/shinobi/ShinobiRadio` | Maven | **`depend`** : ShinobiCore, **PlasmoVoice** (plugin serveur `spigot-2.1.17`) | Radio en escouades (14/10) : oreillette, escouades persistantes, addon serveur Plasmo Voice (activation et ligne « radio »), écoute staff — [`../gameplay/RADIO.md`](../gameplay/RADIO.md) |
+| **ShinobiCreatures** | `minecraft/shinobi/ShinobiCreatures` | Maven | **`depend`** : ShinobiCore ; `softdepend` : RebornConsole | Faune (sanglier, loup blanc) : apparitions par biome, comportement et combat, réglés depuis le panel. Livré éteint — [`CREATURES.md`](./CREATURES.md) |
 | **RebornGuardian** | `minecraft/plugin-guardian` | Gradle | — | Vérifie le play-token au JOIN (signature, UUID, portée `play` / `douane`, serveur visé `aud`), kick sinon ; pose la marque `reborn.scope` ; mode fermé sans secret — §5.4 |
 | **RebornOst** | `minecraft/plugin-ost` | Gradle | — | Diffusion des musiques (OST), zones, late-join |
 | **RebornConsole** | `minecraft/plugin-console` | Gradle | — | Relie la console du serveur au panel staff (lignes masquées, commandes signées) ; `/rebornconsole etat` (`rebornconsole.etat`, op) dit si la liaison marche — [`CONSOLE_SERVEUR.md`](./CONSOLE_SERVEUR.md) |
@@ -167,6 +168,7 @@ Résolution commune : `character/PlayerIds` (`online(sender, arg)` = le joueur q
 | ShinobiLearning | `/squad` | `equipe`, `team` | `shinobilearning.use` | Équipe Genin, transmission sensei |
 | ShinobiSense | `/sense [suppress]` | `sentir`, `perception` | `shinobisense.use` | Percevoir le chakra alentour |
 | ShinobiTail | `/tail` | `biju`, `bijuu` | `shinobitail.use` | Démons à queues : statut + outils MJ |
+| ShinobiCreatures | `/shinobicreatures recharger\|etat` | — | `shinobicreatures.admin` | Relit `config.yml` et `creatures/*.yml`, ou montre l'état. Tout le reste se règle sur le panel |
 | RebornOst | `/ost play\|playat\|playglobal\|stop` | — | `reborn.ost.broadcast` | Diffusion musicale |
 
 ### 2.4 ShinobiRadio (`/radio`, 14/10)
@@ -250,6 +252,7 @@ Admin. Qui sonne, qui écrit au palais, qui prend à une volière : seuils et dr
 | `shinobilearning.instructor` | Instructeur de l'académie |
 | `shinobisense.dojutsu.any` | Tous les dōjutsu, quel que soit le clan |
 | `shinobitail.gm`, `shinobitail.admin` | Maître du jeu des démons à queues |
+| `shinobicreatures.admin` (op) | `/shinobicreatures` : relire les fichiers des créatures, voir leur état |
 | `shinobiradio.use` | Radio (escouades, oreillette) — tous par défaut |
 | `shinobiradio.artisan` | Réparer une oreillette coupée (`/radio reparer`) — OP par défaut, à donner aux artisans |
 | `pv.activation.radio` | Activation « radio » de Plasmo Voice (déclarée par ShinobiRadio, **tous** par défaut ; les conditions RP sont vérifiées à chaque paquet) |
@@ -293,6 +296,7 @@ Convention : charge utile = **JSON UTF-8 brut** (sans préfixe de longueur), sau
 | `reborn:shop` | ⇄ | `shop.ShopManager` | `menu/shop/ShopPayload` | **Ancienne échoppe** (plus ouverte par l'Échap depuis le 15/10) : `open` et `equip:` restent ; les achats `buy*` sont refusés quand les boutiques-lieux tournent (« L'échoppe a déménagé ») |
 | `reborn:map` | ⇄ | `map.MapChannel` | `map/MapPayload` | Carte du monde |
 | `reborn:meteo` | S → C | `meteo.MeteoCommand` | `meteo/MeteoPayload` | Météo visuelle : `byte type` (0 clair, 1 pluie, 2 sable, 3 brume, **4 blizzard, 5 tempête de sable** — 15/10) + `float intensité` 0..1 ; renvoyé à chaque changement de la météo **effective** du joueur (zones). Un mod antérieur ignore 4 et 5 (clair) ; le mod récent ignore d'éventuels octets en plus |
+| `reborn:creatures` | S → C | `shinobicreatures.reseau.Diffusion` | paquet `creature` | Espèce et action d'une créature, 41 octets au plus, **binaire** ([`CREATURES.md`](./CREATURES.md) §1) |
 | `reborn:typing` | ⇄ | `chat.TypingManager` | `chat/TypingPayload` | Indicateur « en train d'écrire » |
 | `reborn:me` | S → C | `character.command.MeCommand` | `chat/MePayload` (31/10) | Bulle du `/me` au-dessus de la tête : un message par destinataire (proches qui voient l'auteur), détail ci-dessous |
 | `reborn:emote` | ⇄ | `emote.EmoteManager` | `emote/EmotePayload` | Jouer une emote (visible par les proches) |
@@ -2204,6 +2208,8 @@ le bloc sous `mobility:`, puis `/sa reload` (pris en compte en 5 ticks, permis r
 - **ShinobiSense** : `sense`, `genjutsu`, `dojutsu` (dont `byakugan`). Le Byakugan se règle désormais dans `ShinobiCore/config.yml`, `dojutsu.byakugan` (§4 duodecies.4) ; la section `dojutsu.byakugan` de ShinobiSense ne sert plus aux clans repris.
 - **ShinobiTail** : `triggers`, `rage`, `corruption`, `control-window`, `inner-world`, `fake-body`,
   `final-stage`, `aura`, `union`, `stage-power`, `messages`.
+- **ShinobiCreatures** : `ia`, `apparition`, `sols`, `sols-souterrains`, `staff`, et une espèce par fichier dans `creatures/` — tout est au
+  [`CREATURES.md`](./CREATURES.md) §3.
 - **ShinobiRadio** : `escouade` (`taille-max` 8, `distance` 3, `invitation-secondes` 10, `dissolution-jours` 30,
   `nom-max` 24), `oreillette` (`ids` [oreillette], `emplacement` BOUCLE, `id-nexo` oreillette), `voix`
   (`chuchote-blocs` 4 — chuchoté autour de qui parle **à la radio** ; `a-terre-blocs` 0 — 31/10, rayon du chuchoté
@@ -2343,6 +2349,8 @@ La réponse de `POST /v1/play/session` porte aussi `scope` et `aud`, pour le lau
 | `shelves.yml`, `bindings.yml` | Abilities | Étagères d'apprentissage, liaisons de touches |
 | `mobility-paths.yml`, `mobility-unlocks.yml`, `parkours.yml`, `trails.yml` | Abilities | Voies et déblocages de mobilité, parcours, pistes |
 | `beasts.yml` | Tail | Démons à queues |
+| `creatures/<id>.yml` | Creatures | Une espèce par fichier, écrit à la main, jamais réécrit par le plugin |
+| `regles.json`, `regles.bonne.json` | Creatures | Réglages du panel (pause, plafonds, mondes, zones interdites, apparitions) et leur dernière bonne copie. Un fichier abîmé est gardé sous `regles.abime-<date>.json` |
 | `escouades.yml` | Radio | `prochain-numero` (oreillettes, jamais réutilisé) ; `escouades.<uuid>` : `nom`, `createur` (perso), `cree-le`, `derniere-connexion`, `oreillettes-exclues`, `membres.<perso>` : `compte`, `nom`, `ajoute-par`, `depuis`, `oreillette` (n°), `prise`. Écriture atomique, toutes les ~20 s et à l'arrêt |
 
 ---

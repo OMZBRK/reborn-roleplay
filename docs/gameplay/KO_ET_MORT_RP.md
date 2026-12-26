@@ -196,7 +196,10 @@ quelqu'un l'a soigné sur place.
   régénérait la vie ; c'est coupé). `ko.pv-persistants: false` réactive la régénération.
 - Le **repos** rend des PV, mais **jusqu'à 30 % seulement**. Au-delà, il faut un médic. Ainsi, personne ne
   reste bloqué à 5 % s'il n'y a pas de médic connecté, mais revenir à pleine forme demande une scène.
-- Les mobs (MythicMobs uniquement, pas de faune vanilla) suivent la même règle.
+- Les coups des mobs suivent la même règle : MythicMobs (boss), et la faune de ShinobiCreatures (sanglier, loup). Pas de
+  faune vanilla.
+- Une créature de la faune **laisse tranquille** un joueur à terre : elle s'éloigne et ne vise plus personne pendant 8 s.
+  Pareil en duel, en prison, porté ou attaché ([`technique/CREATURES.md`](../technique/CREATURES.md) §3.4).
 
 ---
 
