@@ -179,9 +179,10 @@ public class TabListManager implements Listener {
         WorldPlace place = placeFor(p.getWorld().getName());
         ShinobiCharacter c = plugin.characters().getActiveOrLastSeen(p.getUniqueId());
 
-        Component header = buildHeader(place, c);
-        Component footer = buildFooter(p, c);
-        p.sendPlayerListHeaderAndFooter(header, footer);
+        // Le mod remplace la liste de Minecraft dès qu'il reçoit la nôtre : inutile de lui bâtir l'en-tête et le pied.
+        if (!p.getListeningPluginChannels().contains(CLIENT_CHANNEL)) {
+            p.sendPlayerListHeaderAndFooter(buildHeader(place, c), buildFooter(p, c));
+        }
 
         // Nourrit le tablist custom du mod client (ignoré si le client ne l'a pas).
         pushClientFeed(p, c);

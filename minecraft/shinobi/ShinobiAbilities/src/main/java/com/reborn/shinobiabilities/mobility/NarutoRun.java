@@ -298,11 +298,12 @@ public final class NarutoRun {
     private void applyModifierAt(Player p, double mult) {
         AttributeInstance inst = p.getAttribute(Attribute.MOVEMENT_SPEED);
         if (inst == null) return;
-        removeModifier(p); // never stack
         // Voie du Flux owns movement speed via its own (momentum-scaled) modifier;
         // applying ours on top would double the speed. Stay state-only here.
-        if (isFlux(p)) return;
-        double scalar = Math.max(0.0, mult - 1.0);
+        double scalar = isFlux(p) ? 0.0 : Math.max(0.0, mult - 1.0);
+        if (scalar > 0.0 && MobilityPathTwoModule.deja(inst, Keys.key(KEY_NAME), scalar,
+                AttributeModifier.Operation.MULTIPLY_SCALAR_1)) return;
+        removeModifier(p); // never stack
         if (scalar <= 0.0) return;
         inst.addTransientModifier(new AttributeModifier(
                 Keys.key(KEY_NAME), scalar,

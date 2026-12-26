@@ -125,12 +125,13 @@ public final class MobilityPathTwoModule implements Listener {
         if (p == null || !p.isOnline()) return false;
         GameMode gm = p.getGameMode();
         if (gm != GameMode.SURVIVAL && gm != GameMode.ADVENTURE) return false;
+        // En premier : une lecture de table écarte les joueurs des autres voies avant le calcul complet de leur état.
+        if (paths.pathOf(p) != MobilityPaths.Path.TWO) return false;
         if (core.ko() != null && core.ko().isKo(p.getUniqueId())) return false;
         if (core.ko() != null && core.ko().isImpaired(p.getUniqueId())) return false;   // ATA
         if (core.ko() != null && core.ko().mobilityDenial(p.getUniqueId()) != null) return false;   // étourdi, garde, gel…
         if (core.surcharge(p)) return false;   // sacoche trop lourde (palier « Surchargé »)
-        if (p.isInWater()) return false;   // Voie du Flux & Naruto Run stand down in water
-        return paths.pathOf(p) == MobilityPaths.Path.TWO;
+        return !p.isInWater();   // Voie du Flux & Naruto Run stand down in water
     }
 
     private boolean running(Player p) { return narutoRun != null && narutoRun.isActive(p); }
@@ -690,10 +691,18 @@ public final class MobilityPathTwoModule implements Listener {
 
     private void setMod(Player p, Attribute attr, NamespacedKey key, double amount, AttributeModifier.Operation op) {
         AttributeInstance inst = p.getAttribute(attr);
-        if (inst == null) return;
+        if (inst == null || amount != 0.0 && deja(inst, key, amount, op)) return;
         removeMod(inst, key);
         if (amount == 0.0) return;
         inst.addTransientModifier(new AttributeModifier(key, amount, op, EquipmentSlotGroup.ANY));
+    }
+
+    /** Même modificateur déjà posé : le retirer pour le remettre enverrait un paquet à tous les voisins, à chaque tick. */
+    static boolean deja(AttributeInstance inst, NamespacedKey key, double amount, AttributeModifier.Operation op) {
+        for (AttributeModifier mod : inst.getModifiers()) {
+            if (key.equals(mod.getKey())) return mod.getOperation() == op && Math.abs(mod.getAmount() - amount) < 1e-4;
+        }
+        return false;
     }
 
     private void removeMod(AttributeInstance inst, NamespacedKey key) {

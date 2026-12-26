@@ -89,14 +89,14 @@ public final class MobilityListener implements Listener {
         if (gm != GameMode.SURVIVAL && gm != GameMode.ADVENTURE) return null;
         ShinobiCharacter c = Players.active(core.characters(), p);
         if (c == null) return null;
+        // Path gate — the Voie du Chakra kit only works once Path One is learned
+        // (a fresh character knows no mobility at all). Before the state checks: it is a table lookup, they are not.
+        if (paths.get(c.id()) != MobilityPaths.Path.ONE) return null;
         if (core.ko() != null && core.ko().isKo(p.getUniqueId())) return null;
         // ATA (PainRP) : trop blessé pour le kit de mobilité.
         if (core.ko() != null && core.ko().isImpaired(p.getUniqueId())) return null;
         // Étourdi, en garde, gelé, porté, mode staff… (ShinobiCore, ETATS_JOUEUR §9 étape 0).
         if (core.ko() != null && core.ko().mobilityDenial(p.getUniqueId()) != null) return null;
-        // Path gate — the Voie du Chakra kit only works once Path One is learned
-        // (a fresh character knows no mobility at all).
-        if (paths.get(c.id()) != MobilityPaths.Path.ONE) return null;
         return c;
     }
 

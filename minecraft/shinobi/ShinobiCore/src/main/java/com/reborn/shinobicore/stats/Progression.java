@@ -89,7 +89,9 @@ public final class Progression implements Listener {
         if (level >= cfg.maxLevel()) xp = Math.min(xp, need(level));
         c.setExperience(Math.max(0, xp));
         c.setLevel(level);
-        plugin.characterRepository().save(c);
+        // Un gain ordinaire marque le personnage modifié : la sauvegarde automatique le prend dans la minute. L'écrire ici
+        // sauvait tout le monde deux fois par minute, dans le même tick.
+        if (level != before) plugin.characterRepository().save(c);
         // Journal universel (14/10) : chaque changement de niveau ; chaque gain d'XP si journal.xp (bavard).
         if (level != before || plugin.getConfig().getBoolean("journal.xp", false)) {
             com.reborn.shinobicore.journal.Journal.entree(com.reborn.shinobicore.api.JournalService.Categorie.JOUEUR,

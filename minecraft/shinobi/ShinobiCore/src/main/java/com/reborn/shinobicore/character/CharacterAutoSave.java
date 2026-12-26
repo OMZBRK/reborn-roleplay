@@ -25,6 +25,10 @@ import org.bukkit.scheduler.BukkitTask;
  * {@code config.yml}; defaults to 60s. The task starts on
  * {@link #start()} and cancels on {@link #stop()}; a value of {@code <= 0}
  * disables it (voluntary-only saves).
+ *
+ * <p>Les joueurs sont répartis sur l'intervalle, une tranche par seconde
+ * (d'après leur UUID) : tous dans le même tick, le serveur marquait un
+ * à-coup chaque minute.
  */
 public class CharacterAutoSave {
 
@@ -32,6 +36,7 @@ public class CharacterAutoSave {
 
     private final ShinobiCore plugin;
     private BukkitTask task;
+    private int tranches = 1, tranche;
 
     public CharacterAutoSave(ShinobiCore plugin) {
         this.plugin = plugin;
@@ -44,8 +49,8 @@ public class CharacterAutoSave {
             plugin.getLogger().info("Character auto-save disabled (character.auto-save-seconds <= 0).");
             return;
         }
-        long ticks = seconds * 20L;
-        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, ticks, ticks);
+        tranches = (int) Math.min(seconds, 3600L);
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         plugin.getLogger().info("Character auto-save running every " + seconds + "s.");
     }
 
@@ -65,7 +70,13 @@ public class CharacterAutoSave {
 
     /* ----------------------------------------------------------- internals */
 
+    /** Seconde de l'intervalle, de 0 à {@code tranches} - 1, où ce joueur est sauvé. */
+    static int trancheDe(java.util.UUID id, int tranches) {
+        return Math.floorMod(id.hashCode(), tranches);
+    }
+
     private void tick() {
+        tranche = (tranche + 1) % tranches;
         // TPS-aware deferral via the shared Tps helper — if the server
         // is already lagging, skip this round so we don't pile a YAML
         // serialise/dispatch onto an already-stressed tick. The next
@@ -78,6 +89,7 @@ public class CharacterAutoSave {
             return;
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
+            if (trancheDe(p.getUniqueId(), tranches) != tranche) continue;
             try {
                 snapshot(p);
             } catch (Throwable ex) {
