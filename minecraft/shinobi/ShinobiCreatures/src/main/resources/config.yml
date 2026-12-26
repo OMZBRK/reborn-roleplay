@@ -1,0 +1,51 @@
+# ShinobiCreatures : réglages techniques. Ce fichier s'écrit à la main, le plugin ne le réécrit jamais.
+# Les mondes, les plafonds et les apparitions se règlent sur le panel, page « Créatures » (regles.json).
+# Les espèces sont dans le dossier creatures/, un fichier par espèce.
+# Une valeur hors bornes est ramenée à la borne, avec une ligne au journal.
+version: 1
+
+# Rythme. Les distances sont en blocs, les durées en ticks (20 = 1 s) sauf mention.
+ia:
+  distance-reveil: 48        # 16 à 96. Plus loin de tout joueur, la créature ne réfléchit plus.
+  ticks-reflexion: 10        # 5 à 40. Recherche de cible et de chemin.
+
+apparition:
+  zones-par-tick: 3          # 1 à 10
+  distance-min: 32           # 24 à 64. Jamais plus près d'un joueur.
+  distance-sans-vue: 64      # 24 à 96. Entre les deux, seulement hors de vue.
+  essais: 12                 # 1 à 32. Places essayées avant d'abandonner.
+  nouvel-essai-secondes: 30  # 10 à 600. Après un abandon.
+
+# Sols des apparitions automatiques à ciel ouvert. Ni planches, ni tuiles, ni pierre : pas de loup sur un toit ou une
+# route pavée. Un toit d'herbe ou une cour en terre, eux, ressemblent à la nature : pour un village, tracer une zone
+# interdite sur le panel.
+sols:
+  - GRASS_BLOCK
+  - DIRT
+  - COARSE_DIRT
+  - ROOTED_DIRT
+  - PODZOL
+  - MYCELIUM
+  - MOSS_BLOCK
+  - MUD
+  - SAND
+  - RED_SAND
+  - SNOW_BLOCK
+
+# Sols des apparitions souterraines : là où n'arrive aucune lumière du ciel. Une cave en pierre brute ressemble à une
+# grotte : là aussi, zone interdite.
+sols-souterrains:
+  - STONE
+  - DEEPSLATE
+  - TUFF
+  - GRANITE
+  - DIORITE
+  - ANDESITE
+  - GRAVEL
+  - DIRT
+  - MOSS_BLOCK
+  - MUD
+  - SAND
+
+staff:
+  duree-minutes: 30          # 5 à 120. Vie d'une créature posée par le staff, si l'ordre n'en dit rien.

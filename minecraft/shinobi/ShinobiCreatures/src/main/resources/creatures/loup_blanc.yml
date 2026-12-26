@@ -1,0 +1,45 @@
+# Loup blanc : agressif. Il grogne d'abord, puis attaque ; les loups proches viennent aider celui qu'on frappe.
+version: 1
+nom: Loup blanc
+pluriel: Loups blancs
+feminin: false               # pour écrire « 3 loups blancs posés »
+
+entite: PIG                  # animal vanilla de base : PIG, WOLF, COW ou POLAR_BEAR
+vie: 45                      # 1 à 1000
+degats: 6                    # 0 à 60. PV réellement perdus, sans armure ni parade.
+vitesse: 0.30                # 0.05 à 0.6
+taille: 1.1                  # 0.5 à 3
+caractere: agressif          # passif (fuit), neutre (riposte) ou agressif
+
+combat:
+  detection: 16              # 0 à 32 blocs. Sert au caractère agressif.
+  abandon-distance: 24       # 8 à 48 blocs
+  abandon-ticks: 400         # 100 à 2400
+  poursuite: 1.5             # 1 à 2.5. Multiplie la vitesse en chasse, ou en fuite pour un passif.
+  recharge-ticks: 40         # 20 à 200, entre deux coups
+  appel-rayon: 15            # 0 à 24 blocs. Les semblables à cette distance viennent aider.
+  appel-nombre: 7            # 0 à 7
+
+special:
+  type: bond                 # aucune, charge ou bond
+  degats: 10                 # 0 à 80
+  recharge-ticks: 100        # 60 à 1200
+  portee-min: 4              # 2 à 24 blocs
+  portee-max: 9
+
+animations:                  # durées côté serveur, en ticks
+  avertissement: 48          # grogne sur place avant d'attaquer (0 : attaque tout de suite)
+  attaque: 16                # le coup tombe à la moitié
+  preparation: 20            # avant la charge
+  charge: 30                 # course la plus longue
+  bond: 21                   # accroupi compris
+  etourdi: 40                # sonnée après une charge dans un mur
+
+sons:
+  ambiance:      { son: entity.wolf.ambient, volume: 1.0, hauteur: 0.8 }
+  blessure:      { son: entity.wolf.hurt, volume: 1.0, hauteur: 0.8 }
+  mort:          { son: entity.wolf.death, volume: 1.0, hauteur: 0.8 }
+  attaque:       { son: entity.wolf.growl, volume: 1.0, hauteur: 0.8 }
+  avertissement: { son: entity.wolf.growl, volume: 1.0, hauteur: 0.8 }
+
+butin: []                    # vide par défaut. Forme : { objet: "nexo:viande", min: 1, max: 2, chance: 0.5 }

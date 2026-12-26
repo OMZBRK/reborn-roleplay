@@ -1,0 +1,47 @@
+# Sanglier : tranquille, il riposte si on le frappe et sait charger.
+# Pour faire une autre créature, copie ce fichier sous un autre nom (minuscules, chiffres et _), puis tape
+# /shinobicreatures recharger. Pas de tabulation. Le modèle porte le même nom dans le pack de ressources.
+version: 1
+nom: Sanglier
+pluriel: Sangliers
+feminin: false               # pour écrire « 3 sangliers posés »
+
+entite: PIG                  # animal vanilla de base : PIG, WOLF, COW ou POLAR_BEAR
+vie: 40                      # 1 à 1000
+degats: 8                    # 0 à 60. PV réellement perdus, sans armure ni parade.
+vitesse: 0.25                # 0.05 à 0.6
+taille: 1.25                 # 0.5 à 3
+caractere: neutre            # passif (fuit), neutre (riposte) ou agressif
+
+combat:
+  detection: 0               # 0 à 32 blocs. Sert au caractère agressif.
+  abandon-distance: 24       # 8 à 48 blocs
+  abandon-ticks: 400         # 100 à 2400
+  poursuite: 1.5             # 1 à 2.5. Multiplie la vitesse en chasse, ou en fuite pour un passif.
+  recharge-ticks: 50         # 20 à 200, entre deux coups
+  appel-rayon: 0             # 0 à 24 blocs. Les semblables à cette distance viennent aider.
+  appel-nombre: 0            # 0 à 7
+
+special:
+  type: charge               # aucune, charge ou bond
+  degats: 15                 # 0 à 80
+  recharge-ticks: 160        # 60 à 1200
+  portee-min: 6              # 2 à 24 blocs
+  portee-max: 16
+
+animations:                  # durées côté serveur, en ticks
+  avertissement: 0           # grogne sur place avant d'attaquer (0 : attaque tout de suite)
+  attaque: 16                # le coup tombe à la moitié
+  preparation: 20            # avant la charge
+  charge: 30                 # course la plus longue
+  bond: 21                   # accroupi compris
+  etourdi: 40                # sonnée après une charge dans un mur
+
+sons:
+  ambiance:      { son: entity.pig.ambient, volume: 1.0, hauteur: 0.7 }
+  blessure:      { son: entity.pig.hurt, volume: 1.0, hauteur: 0.7 }
+  mort:          { son: entity.pig.death, volume: 1.0, hauteur: 0.7 }
+  attaque:       { son: entity.pig.hurt, volume: 1.0, hauteur: 0.6 }
+  avertissement: { son: "", volume: 1.0, hauteur: 1.0 }
+
+butin: []                    # vide par défaut. Forme : { objet: "nexo:viande", min: 1, max: 2, chance: 0.5 }

@@ -1,0 +1,17 @@
+name: ShinobiCreatures
+version: ${project.version}
+main: com.reborn.shinobicreatures.ShinobiCreatures
+api-version: '26.3'
+authors: [Reborn]
+description: "Faune du serveur Reborn : apparitions par biome, comportement et combat, réglés depuis le panel."
+depend: [ShinobiCore]
+softdepend: [RebornConsole]
+commands:
+  shinobicreatures:
+    description: "Créatures : relire les fichiers des espèces, voir l'état. Tout le reste se règle sur le panel."
+    usage: "/<command> <recharger|etat>"
+    permission: shinobicreatures.admin
+permissions:
+  shinobicreatures.admin:
+    description: "Relire les fichiers des créatures et voir leur état."
+    default: op
