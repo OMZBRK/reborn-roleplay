@@ -16,6 +16,7 @@ mod plateforme;
 mod single_instance;
 mod storage;
 mod tray;
+mod veille;
 
 #[tauri::command]
 fn ping() -> &'static str {
@@ -215,10 +216,21 @@ pub fn run() {
             }
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            tauri::WindowEvent::CloseRequested { api, .. } => {
                 tray::on_close_requested(window, api);
             }
+            // Réduire ou rouvrir une fenêtre change sa taille. On demande si elle
+            // est réduite : sans bordure, elle n'annonce pas une taille nulle.
+            tauri::WindowEvent::Resized(_) => {
+                let app = tauri::Manager::app_handle(window);
+                if window.is_minimized().unwrap_or(false) {
+                    veille::endormir(app);
+                } else if window.is_visible().unwrap_or(true) {
+                    veille::reveiller(app);
+                }
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             ping,

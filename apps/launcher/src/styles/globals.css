@@ -290,10 +290,20 @@ body,
   }
 }
 
-/* --- Jeu en cours ---
+/* --- Jeu en cours, et repos ---
    AuthenticatedLayout pose data-game="running" sur <html> pendant une
    partie : le launcher est réduit, inutile de repeindre en boucle ses halos
    et pulses et de prendre du GPU à Minecraft.
+   lib/repos.ts pose data-repos quand la fenêtre n'est pas devant, ou quand
+   personne n'a touché à rien depuis 20 s : même effet.
+
+   Une boucle décorative n'anime QUE transform et opacity : la carte
+   graphique s'en charge seule. Un box-shadow animé fait repeindre la page à
+   chaque image (5 % de processeur en continu sur une puce intégrée). Et elle
+   avance par paliers (steps, environ 20 par seconde, que l'œil ne voit pas
+   sur un mouvement aussi lent) : sinon la fenêtre entière est refaite à la
+   cadence de l'écran, jusqu'à 165 fois par seconde. La courbe est dans les
+   points clés, puisque steps() remplace l'accélération.
 
    On ne fige QUE les boucles décoratives infinies, listées une par une :
      - .reborn-pulse-glow         halo du bouton JOUER ;
@@ -314,14 +324,14 @@ body,
    feraient croire à un launcher planté.
 
    Nouvelle boucle décorative infinie : l'ajouter à cette liste. */
-:root[data-game="running"] :is(
+:root:is([data-game="running"], [data-repos]) :is(.reborn-splash-chevron, .wl-tab-pulse),
+:root:is([data-game="running"], [data-repos]) .reborn-pulse-glow::before,
+:root:is([data-game="running"], [data-repos]) :is(
     .reborn-pulse-glow,
     .reborn-rail-mark--pulse,
     .reborn-rail-user-status,
-    .reborn-splash-chevron,
-    .wl-tab-pulse,
     .reborn-map-roadmap-step--active .reborn-map-roadmap-dot
-  ) {
+  )::after {
   animation-play-state: paused;
 }
 
@@ -633,25 +643,39 @@ body,
     );
 }
 
-/* Pulse glow — pour CTA principal en idle (ex: bouton JOUER).
-   Désactivé via animation: none au hover par le composant. */
-@keyframes reborn-pulse-glow {
-  0%,
-  100% {
-    box-shadow: var(--shadow-glow-accent);
-  }
-  50% {
-    box-shadow:
-      0 0 44px 2px var(--color-accent-glow-strong),
-      0 0 10px 0 rgba(230, 57, 80, 0.85);
-  }
+/* Pulse glow — pour CTA principal en idle (ex: bouton JOUER). Deux halos déjà
+   peints, le calme et le fort, en fondu l'un sur l'autre. Au survol : un seul,
+   fixe. L'élément doit être positionné. */
+@keyframes reborn-fondu {
+  0%, 100% { opacity: 1; }
+  12.5%, 87.5% { opacity: 0.85; }
+  25%, 75% { opacity: 0.5; }
+  37.5%, 62.5% { opacity: 0.15; }
+  50% { opacity: 0; }
 }
-.reborn-pulse-glow {
-  animation: reborn-pulse-glow 2.4s ease-in-out infinite;
+.reborn-pulse-glow::before,
+.reborn-pulse-glow::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--shadow-glow-accent);
+  animation: reborn-fondu 2.4s steps(6) infinite;
+}
+.reborn-pulse-glow::after {
+  box-shadow:
+    0 0 44px 2px var(--color-accent-glow-strong),
+    0 0 10px 0 rgba(230, 57, 80, 0.85);
+  opacity: 0;
+  animation-delay: -1.2s;
 }
 .reborn-pulse-glow:hover {
-  animation: none;
   box-shadow: var(--shadow-glow-accent-strong);
+}
+.reborn-pulse-glow:hover::before,
+.reborn-pulse-glow:hover::after {
+  content: none;
 }
 
 /* ============================================================
@@ -670,7 +694,6 @@ body,
   background:
     linear-gradient(180deg, rgba(48, 24, 29, 0.5) 0%, transparent 22%),
     var(--color-surface-glass);
-  backdrop-filter: blur(18px) saturate(1.1);
   border-right: 1px solid var(--color-border);
   box-shadow: 1px 0 0 0 var(--color-hairline), 24px 0 48px -32px rgba(0, 0, 0, 0.8);
 }
@@ -727,12 +750,21 @@ body,
     0 0 0 1px var(--color-accent-soft),
     0 8px 18px -6px rgba(176, 28, 50, 0.6);
 }
-@keyframes reborn-rail-mark-pulse {
-  0%, 100% { box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.22), 0 0 0 0 var(--color-accent-glow), 0 8px 18px -6px rgba(176, 28, 50, 0.6); }
-  50%      { box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.22), 0 0 0 7px rgba(176, 28, 50, 0), 0 8px 20px -6px rgba(176, 28, 50, 0.75); }
+.reborn-rail-brand {
+  isolation: isolate;
 }
 .reborn-rail-mark--pulse {
-  animation: reborn-rail-mark-pulse 1.8s ease-in-out infinite;
+  position: relative;
+}
+.reborn-rail-mark--pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-accent-glow);
+  --onde: 1.35;
+  animation: reborn-onde 1.8s steps(5) infinite;
 }
 .reborn-rail-brand-text {
   display: flex;
@@ -911,6 +943,7 @@ body,
 }
 .reborn-rail-user-avatar {
   position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -933,7 +966,22 @@ body,
   border-radius: var(--radius-full);
   background: var(--color-success);
   border: 2px solid var(--color-surface);
-  animation: reborn-online-ring-pulse 2.2s ease-out infinite;
+}
+/* Onde verte autour de la pastille : derrière elle (l'avatar isole). */
+.reborn-rail-user-status::after,
+.reborn-map-roadmap-step--active .reborn-map-roadmap-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  background: rgba(22, 163, 74, 0.55);
+  --onde: 2;
+  animation: reborn-onde 2.2s steps(5) infinite;
+}
+.reborn-rail-user-status::after {
+  inset: -2px;
+  --onde: 1.8;
 }
 .reborn-rail-user-meta {
   display: flex;
@@ -1021,13 +1069,20 @@ body,
   color: var(--color-danger);
 }
 
-/* Pulse ring vert pour le dot de statut online. */
-@keyframes reborn-online-ring-pulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55);
+/* Onde qui s'élargit en s'effaçant (pastille « en ligne », logo du rail).
+   --onde : sa taille au plus large. */
+@keyframes reborn-onde {
+  12.5%, 87.5% {
+    transform: scale(calc(1 + (var(--onde) - 1) * 0.38));
+    opacity: 0.62;
+  }
+  25%, 75% {
+    transform: scale(calc(1 + (var(--onde) - 1) * 0.68));
+    opacity: 0.32;
   }
   50% {
-    box-shadow: 0 0 0 4px rgba(22, 163, 74, 0);
+    transform: scale(var(--onde));
+    opacity: 0;
   }
 }
 
@@ -1113,6 +1168,17 @@ body,
   display: block;
   width: 100%;
   height: 100%;
+}
+/* La boucle animée, posée sur l'image fixe : elle la cache dès sa première image. */
+.reborn-mascotte canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
+.reborn-mascotte .reborn-mascotte-cachee {
+  visibility: hidden;
 }
 /* Ombre au sol à part : même cadre, entre le halo et l'image. */
 .reborn-mascotte .reborn-mascotte-ombre {
@@ -1326,13 +1392,11 @@ body,
 
 /* Scroll chevron */
 @keyframes reborn-bob {
-  0%,
-  100% {
-    transform: translate(-50%, 0);
-  }
-  50% {
-    transform: translate(-50%, -6px);
-  }
+  0%, 100% { transform: translate(-50%, 0); }
+  12.5%, 87.5% { transform: translate(-50%, -0.9px); }
+  25%, 75% { transform: translate(-50%, -3px); }
+  37.5%, 62.5% { transform: translate(-50%, -5.1px); }
+  50% { transform: translate(-50%, -6px); }
 }
 .reborn-splash-chevron {
   position: absolute;
@@ -1345,13 +1409,11 @@ body,
   border-radius: 50%;
   background: rgba(20, 24, 32, 0.6);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   display: grid;
   place-items: center;
   color: var(--color-foreground-subtle);
   cursor: pointer;
-  animation: reborn-bob 2.4s var(--ease-in-out) infinite;
+  animation: reborn-bob 2.4s steps(4) infinite;
 }
 .reborn-splash-chevron:hover {
   color: var(--color-foreground);
@@ -5978,6 +6040,7 @@ select.tk-create-select {
   max-width: 820px;
 }
 .reborn-map-roadmap-step {
+  isolation: isolate;
   flex: 1;
   display: flex;
   align-items: flex-start;
@@ -6002,8 +6065,7 @@ select.tk-create-select {
 }
 .reborn-map-roadmap-step--active .reborn-map-roadmap-dot {
   background: var(--color-accent);
-  box-shadow: 0 0 8px var(--color-accent-glow);
-  animation: reborn-online-ring-pulse 2.2s ease-out infinite;
+  position: relative;
 }
 .reborn-map-roadmap-title {
   font-size: var(--text-xs);

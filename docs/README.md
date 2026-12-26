@@ -69,6 +69,7 @@
 | [`technique/PLUGINS_REFERENCE.md`](./technique/PLUGINS_REFERENCE.md) | **Annuaire** : commandes, permissions, canaux réseau, config, fichiers de données |
 | [`technique/CONSOLE_SERVEUR.md`](./technique/CONSOLE_SERVEUR.md) | Console des serveurs dans le panel : contrat API ⇄ plugin `RebornConsole`, qui envoie quoi, installation, dépannage |
 | [`technique/CREATURES.md`](./technique/CREATURES.md) | **Contrat (26/12, en cours de code)** des créatures : canal vers le mod, format des modèles, fichiers du plugin, pont avec le panel, routes, qui fait quoi, recette d'ajout, essais |
+| [`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md) | Ce que consomme l'interface du launcher : mesures, règles d'animation, veille |
 | [`technique/MOD_HUD.md`](./technique/MOD_HUD.md) | Le mod client : packages, touches, taille des menus, **banc de captures**, pièges 26.2 |
 | [`technique/MIGRATION_26.2.md`](./technique/MIGRATION_26.2.md) | Version précédente : versions, API 26.2, recette de build |
 | [`technique/MIGRATION_26.3.md`](./technique/MIGRATION_26.3.md) | **en ligne depuis le 24/12** : passage en 26.3 (SDL3, renderpearl, shaders), versions, ordre de bascule |

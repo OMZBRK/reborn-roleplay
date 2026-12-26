@@ -43,6 +43,7 @@ use tauri_plugin_notification::NotificationExt;
 use crate::launcher::GameState;
 use crate::plateforme;
 use crate::storage::prefs::{self, Preferences};
+use crate::veille;
 
 const TRAY_ID: &str = "reborn-tray";
 const MAIN_WINDOW: &str = "main";
@@ -197,6 +198,7 @@ pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
     let Some(win) = app.get_webview_window(MAIN_WINDOW) else {
         return;
     };
+    veille::reveiller(app);
     // Dans cet ordre : `set_focus` n'agit que sur une fenêtre visible et non
     // réduite.
     if let Err(e) = win.show() {
@@ -270,6 +272,7 @@ pub fn on_close_requested<R: Runtime>(window: &Window<R>, api: &CloseRequestApi)
         tracing::warn!("fenêtre impossible à cacher dans la zone de notification : {e}");
         return;
     }
+    veille::endormir(app);
     if !state.hint_shown.swap(true, Ordering::SeqCst) {
         show_hint(app);
     }
