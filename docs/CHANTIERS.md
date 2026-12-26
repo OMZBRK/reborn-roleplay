@@ -18,6 +18,9 @@
 - **Cap : bilan du 15 janvier 2027, puis Alpha 1 à Konoha** (nouveau calendrier, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis).
 - 🟢 **Panel staff v3 (25/12)** — nouvelle navigation, huit grades de plus, console des serveurs, page « Équipe et grades », téléphone.
   Deux relectures de sécurité, essai avec une vraie base et un vrai serveur. Mise en ligne : [`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis.
+- 🟢 **Launcher plus léger (26/12)** — 0.4.3, prête à publier. Accueil de 4,7 % à 0,4 % du processeur, de 6,9 % à 0,4 % une fois
+  réduit ; la page dort quand la fenêtre est cachée ; Distant Horizons et les shaders sont signalés comme lourds
+  ([`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md)). Reste : le retour d'un joueur sur puce intégrée AMD.
 - ✅ **Launcher sur Mac (26/12)** — 0.4.2 publiée en même temps que Windows, deux fichiers : Mac M1 et plus récent, Mac Intel.
   Essayée par l'utilisateur sur un Mac M1 : connexion, partie, vocal. **Pas encore vu par un joueur** : un Mac Intel, et la
   mise à jour depuis la 0.3.40. Pas de compte Apple : « Ouvrir quand même » à la première ouverture
