@@ -13,6 +13,7 @@ import com.reborn.shinobicreatures.monde.Registre;
 import com.reborn.shinobicreatures.regles.Regles;
 import com.reborn.shinobicreatures.regles.ZoneInterdite;
 import com.reborn.shinobicreatures.reseau.Action;
+import org.bukkit.Location;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -214,6 +215,32 @@ class CerveauTest {
         }
         int n = corps.getFirst().recherches;
         assertTrue(n >= 4 && n <= 5, n + " recherches en 200 ticks");
+    }
+
+    /** Un joueur contre un mur ou en plein saut : le chemin finit à côté, ce qui suffit pour frapper. */
+    @Test
+    void unCheminQuiFinitACoteNeLaPlantePas() {
+        Creature s = poser(Faux.espece("sanglier", "type: charge", "type: aucune"), 0, 0);
+        Faux.Corps m = corps.getFirst();
+        m.mene = false;
+        m.fin = new Location(monde.world, 9, 64, 0);
+        s.cerveau().blessee(joueur.player, tick);
+        jusqua(10, () -> m.recherches == 1);
+        joueur.x = 8;
+        jusqua(10, () -> m.recherches == 2);
+    }
+
+    /** Le jeu refuse de chercher un chemin en l'air : elle réessaie au tour suivant, pas deux secondes plus tard. */
+    @Test
+    void enLAirElleAttendSonTourSansEtrePunie() {
+        Creature s = poser(Faux.espece("sanglier", "type: charge", "type: aucune"), 0, 0);
+        Faux.Corps m = corps.getFirst();
+        m.auSol = false;
+        s.cerveau().blessee(joueur.player, tick);
+        for (int i = 0; i < 10; i++) tick();
+        assertEquals(0, m.recherches);
+        m.auSol = true;
+        jusqua(10, () -> m.recherches == 1);
     }
 
     @Test

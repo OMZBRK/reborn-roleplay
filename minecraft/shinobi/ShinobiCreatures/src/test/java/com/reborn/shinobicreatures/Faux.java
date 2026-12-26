@@ -189,6 +189,8 @@ public final class Faux {
         public boolean chemin;
         /** Le chemin trouvé arrive jusqu'au but. */
         public boolean mene = true;
+        /** Dernier point du chemin trouvé. */
+        public Location fin;
         /** Chemins cherchés : ce qui coûte le plus cher au serveur. */
         public int recherches;
         public boolean enLaisse;
@@ -214,7 +216,8 @@ public final class Faux {
                 return true;
             });
             p.put("getCurrentPath", a -> chemin
-                    ? objet(Pathfinder.PathResult.class, Map.of("canReachFinalPoint", b -> mene)) : null);
+                    ? objet(Pathfinder.PathResult.class, Map.of("canReachFinalPoint", b -> mene, "getFinalPoint", b -> fin))
+                    : null);
             Pathfinder chemins = objet(Pathfinder.class, p);
             Map<String, Reponse> r = new HashMap<>();
             r.put("getUniqueId", a -> id);

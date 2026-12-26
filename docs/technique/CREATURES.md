@@ -563,7 +563,7 @@ contenu d'origine, donc **sans créatures**. Dans les deux cas, `alerte` le dit 
   pierre brute ne se distinguent pas de la nature : seule une zone interdite les protège.
 - **RebornCombat inchangé.** Étourdie (`isAware()` faux), la créature n'agit plus et le client reçoit l'action 6.
 - **Chemins.** Chercher un chemin est ce qui coûte le plus cher au serveur. En chasse, une créature n'en cherche un que si
-  le joueur a bougé de plus d'un bloc ; si aucun chemin ne l'atteint (perché, porte fermée), pas avant 2 s. Les créatures
+  le joueur a bougé de plus d'un bloc ; si aucun chemin ne finit à une case de lui (perché, porte fermée), pas avant 2 s. Les créatures
   réfléchissent chacune à leur tour, même quand toute une meute lâche sa cible au même instant.
 - **Un coup ne traverse rien** : coup, charge et bond demandent que la créature voie le joueur au moment de toucher.
 - **Comptage léger.** Un registre des créatures vivantes, rangé par case de 64 × 64. Le plafond par joueur se vérifie

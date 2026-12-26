@@ -267,11 +267,23 @@ public final class Cerveau {
         Pathfinder chemins = m.getPathfinder();
         Location la = cible.getLocation();
         if (t < prochainChemin || visee != null && chemins.hasPath() && visee.distanceSquared(la) <= 1) return;
+        if (!m.isOnGround() && !m.isInWater() && !m.isInLava()) return;   // en l'air, le jeu ne cherche pas : au tour suivant
         visee = la;
         chemins.moveTo(cible, e.combat().poursuite());
-        Pathfinder.PathResult trouve = chemins.getCurrentPath();
-        boolean mene = trouve != null && trouve.canReachFinalPoint();
-        prochainChemin = t + (!mene ? SANS_CHEMIN : d2 > carre(LOIN) ? LOIN_TICKS : 0);
+        prochainChemin = t + (!mene(chemins.getCurrentPath(), la) ? SANS_CHEMIN : d2 > carre(LOIN) ? LOIN_TICKS : 0);
+    }
+
+    /**
+     * Le chemin finit assez près pour frapper. Le jeu ne dit « atteint » que pour la case exacte du joueur, qu'une créature
+     * large ne peut pas occuper contre un mur, et qui est en l'air quand il saute.
+     */
+    private static boolean mene(Pathfinder.PathResult chemin, Location la) {
+        if (chemin == null) return false;
+        if (chemin.canReachFinalPoint()) return true;
+        Location fin = chemin.getFinalPoint();   // le coin du bloc, pas son centre : on compare des cases
+        if (fin == null) return false;
+        int dx = fin.getBlockX() - la.getBlockX(), dz = fin.getBlockZ() - la.getBlockZ();
+        return dx * dx + dz * dz <= 2 && Math.abs(fin.getY() - la.getY()) < 2;
     }
 
     private boolean peutTenterSpecial(int t, double d2) {
