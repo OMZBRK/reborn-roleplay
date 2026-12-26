@@ -1,7 +1,11 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router";
+import { suivreRepos } from "./lib/repos";
 import "./styles/globals.css";
+
+// Fenêtre derrière une autre, ou personne devant : plus rien ne se redessine.
+suivreRepos();
 
 // C'est la page qui reçoit les fichiers glissés dans la fenêtre
 // (dragDropEnabled false, src-tauri/tauri.conf.json). Lâché hors d'une zone de

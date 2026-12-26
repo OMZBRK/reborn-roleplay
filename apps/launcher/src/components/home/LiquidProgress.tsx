@@ -216,8 +216,16 @@ export function LiquidProgress({
     let time = 0;
     let raf = 0;
 
+    // 60 images par seconde au plus, même sur un écran plus rapide, et 12 quand la
+    // fenêtre n'est pas devant : la barre tourne pendant que le PC télécharge.
+    let prochaine = last;
+
     const frame = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      raf = requestAnimationFrame(frame);
+      if (now < prochaine - 1) return;
+      const pas = document.hasFocus() ? 1000 / 60 : 1000 / 12;
+      prochaine = Math.max(prochaine + pas, now);
+      const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       time += dt * speed;
 
@@ -235,7 +243,6 @@ export function LiquidProgress({
       gl.uniform1f(uEcho, echo);
       gl.uniform1f(uSlosh, slosh);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
 

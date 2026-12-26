@@ -76,21 +76,17 @@ function mesureur(stream: MediaStream, surNiveau: (n: number, rms: number) => vo
   analyseur.fftSize = 1024;
   source.connect(analyseur);
   const tampon = new Float32Array(analyseur.fftSize);
-  let raf = 0;
-  let dernier = 0;
-  const tour = (t: number) => {
-    raf = requestAnimationFrame(tour);
-    if (t - dernier < 70) return;
-    dernier = t;
+  // Une minuterie et non requestAnimationFrame : la mesure doit continuer
+  // quand le joueur réduit la fenêtre pour lire son texte ailleurs.
+  const tour = window.setInterval(() => {
     analyseur.getFloatTimeDomainData(tampon);
     let somme = 0;
     for (const x of tampon) somme += x * x;
     const rms = Math.sqrt(somme / tampon.length);
     surNiveau(Math.min(1, rms * 7), rms);
-  };
-  raf = requestAnimationFrame(tour);
+  }, 70);
   return () => {
-    cancelAnimationFrame(raf);
+    window.clearInterval(tour);
     source.disconnect();
     void ctx.close().catch(() => {});
   };
@@ -166,7 +162,8 @@ export function useTestMicro(onOk: () => void) {
         setEtat({ kind: "ok", appareil });
         onOkRef.current();
       } else {
-        setEtat({ kind: "silence" });
+        // Fenêtre réduite, la page n'écoute plus qu'une fois par seconde : pas de verdict.
+        setEtat({ kind: document.hidden ? "repos" : "silence" });
       }
     }, TEST_MS);
     arret.current = () => {

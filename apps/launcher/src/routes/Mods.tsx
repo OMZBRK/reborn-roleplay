@@ -467,15 +467,22 @@ export function Mods() {
 // Mapping mod-prefix -> {icon, gradient, label} pour rendre les cards
 // optionnelles plus identifiables visuellement (style Feather Client).
 // Les mods non-mappes tombent sur un fallback "Package" generique.
-const MOD_META: Record<
-  string,
-  { icon: typeof Sparkles; gradient: string; label: string; tag: string }
-> = {
+// `lourd` : prévient avant de cocher un mod qui divise les images par seconde.
+interface ModMeta {
+  icon: typeof Sparkles;
+  gradient: string;
+  label: string;
+  tag: string;
+  lourd?: string;
+}
+
+const MOD_META: Record<string, ModMeta> = {
   "iris-": {
     icon: Sparkles,
     gradient: "from-cyan-500/40 to-blue-600/40",
     label: "Iris Shaders",
     tag: "Shaders",
+    lourd: "Shaders : pour les gros PC",
   },
   "modmenu-": {
     icon: Layers,
@@ -530,6 +537,7 @@ const MOD_META: Record<
     gradient: "from-teal-500/40 to-emerald-700/40",
     label: "Distant Horizons",
     tag: "Vue",
+    lourd: "Très lourd, pour les gros PC",
   },
   "firstperson-": {
     icon: Eye,
@@ -557,7 +565,7 @@ const MOD_META: Record<
   },
 };
 
-function lookupModMeta(filename: string) {
+function lookupModMeta(filename: string): ModMeta {
   for (const [prefix, meta] of Object.entries(MOD_META)) {
     if (filename.startsWith(prefix)) return meta;
   }
@@ -635,7 +643,12 @@ function OptionalModCard({
         </div>
 
         {/* Switch toggle style Feather (pill avec circle) */}
-        <div className="mt-2 flex justify-end">
+        <div className="mt-2 flex items-center justify-end gap-2">
+          {meta.lourd && (
+            <span className="mr-auto min-w-0 text-[10.5px] leading-tight text-[var(--color-warning)]">
+              {meta.lourd}
+            </span>
+          )}
           <button
             type="button"
             role="switch"

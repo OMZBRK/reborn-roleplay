@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { Share2, Star, Trash2, User } from "lucide-react";
 import type { ScreenshotRecord } from "../../lib/screenshots-types";
-import { shotBackground } from "../../lib/screenshots";
+import { useFondCapture } from "../../hooks/use-fond-capture";
 import type { ScreenshotView } from "./ScreenshotsToolbar";
 
 type Props = {
@@ -21,6 +21,7 @@ const favLabel = (shot: ScreenshotRecord) =>
 // container et l'organisation visuelle changent. Les captures locales n'ont
 // ni serveur ni joueur : ces infos ne s'affichent que si elles existent.
 export function ScreenshotThumb({ shot, layout, onOpen, onShare, onDelete, onToggleFavorite }: Props) {
+  const fond = useFondCapture(shot);
   if (layout === "list") {
     return (
       <button
@@ -29,7 +30,7 @@ export function ScreenshotThumb({ shot, layout, onOpen, onShare, onDelete, onTog
         className="reborn-shots-row"
         aria-label={`Ouvrir ${shot.title}`}
       >
-        <span className="reborn-shots-row-thumb" style={shotBackground(shot)} aria-hidden />
+        <span ref={fond.ref} className="reborn-shots-row-thumb" style={fond.style} aria-hidden />
         <span className="reborn-shots-row-body">
           <span className="reborn-shots-row-title">
             {shot.pinned && (
@@ -55,8 +56,9 @@ export function ScreenshotThumb({ shot, layout, onOpen, onShare, onDelete, onTog
         <button
           type="button"
           onClick={() => onOpen(shot)}
+          ref={fond.ref}
           className="reborn-shots-detail-art"
-          style={shotBackground(shot)}
+          style={fond.style}
           aria-label={`Ouvrir ${shot.title}`}
         />
         <div className="reborn-shots-detail-body">
@@ -137,7 +139,7 @@ export function ScreenshotThumb({ shot, layout, onOpen, onShare, onDelete, onTog
         className="reborn-shots-thumb"
         aria-label={`Ouvrir ${shot.title}`}
       >
-        <span className="reborn-shots-thumb-art" style={shotBackground(shot)} />
+        <span ref={fond.ref} className="reborn-shots-thumb-art" style={fond.style} />
         {shot.server && <span className="reborn-shots-thumb-server">{shot.server}</span>}
         <span className="reborn-shots-thumb-overlay">
           <span className="reborn-shots-thumb-meta">
