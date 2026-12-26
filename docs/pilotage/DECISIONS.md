@@ -160,6 +160,7 @@
 | 2026-10-07 | « Plus tard » mémorisé 24 h, « Ignorer cette version » (0.3.45) |
 | 2026-10-13 | **Onboarding du launcher façon Ketto** : carte sombre « Bienvenue sur Reborn — Comptes Microsoft et Discord requis », étape 1 Microsoft, étape 2 Discord ; on ne joue pas sans les deux — [`../GAMEPLAN.md`](../GAMEPLAN.md) §1.8 |
 | 2026-12-25 | **Launcher sur Mac** : deux fichiers (**Mac M1 et plus récent**, **Mac Intel** au mieux), macOS 13.3 minimum, même version et même release que Windows ; **pas de compte Apple** pour l'instant (« Ouvrir quand même » à la première ouverture) ; **la clé de mise à jour reste sur le PC**, GitHub ne fait que construire — [`../operations/RELEASING.md`](../operations/RELEASING.md) « Version Mac » |
+| 2026-12-26 | **Mac : la connexion quitte le trousseau** pour un fichier privé du launcher (essai sur le Mac de l'utilisateur : « très casse couille ») : plus aucun mot de passe demandé, au prix d'une protection équivalente à celle de Windows, pas plus. Une reconnexion Microsoft en venant de l'ancien launcher. Le compte Apple (99 $ par an) reste une décision à part — [guide](../guides/INSTALLER_SUR_MAC.md) |
 
 ## Game Plan (modèle RedLine) — [`../GAMEPLAN.md`](../GAMEPLAN.md)
 

@@ -53,7 +53,7 @@
 
 | Document | Pour |
 |---|---|
-| [`guides/INSTALLER_SUR_MAC.md`](./guides/INSTALLER_SUR_MAC.md) | Installer le launcher sur Mac : quel fichier prendre, première ouverture, micro, trousseau |
+| [`guides/INSTALLER_SUR_MAC.md`](./guides/INSTALLER_SUR_MAC.md) | Installer le launcher sur Mac : quel fichier prendre, première ouverture, micro |
 
 ## Staff
 

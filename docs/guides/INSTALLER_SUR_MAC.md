@@ -1,6 +1,6 @@
 # Installer Reborn sur Mac
 
-> Guide pour les joueurs, à copier sur Discord ou à envoyer en lien. Launcher 0.4.2 et plus. Mis à jour le 2026-12-25.
+> Guide pour les joueurs, à copier sur Discord ou à envoyer en lien. Launcher 0.4.2 et plus. Mis à jour le 2026-12-26.
 > Version Windows : le modèle « Installation du launcher » du panel.
 
 Il te faut **macOS 13.3 ou plus récent** (macOS 14 ou plus, c'est mieux), un compte Microsoft avec **Minecraft Java** et un
@@ -43,7 +43,6 @@ Un Mac prêté par une école ou une entreprise peut interdire cette étape.
 
 | macOS demande | Réponds |
 |---|---|
-| L'accès au **trousseau** | Tape le mot de passe de ton Mac, puis **Toujours autoriser**. C'est là que ta connexion est gardée. |
 | L'accès au **micro** | **Autoriser**, pour la voix de ta candidature et le vocal en jeu. |
 | L'accès au **réseau local** | Comme tu veux, ça ne change rien pour jouer sur Reborn. |
 
@@ -53,8 +52,10 @@ Ensuite, connecte ton compte Microsoft, lie ton Discord et clique sur **Jouer**.
 
 ## Après une mise à jour
 
-Le launcher se met à jour tout seul, tu n'as pas à refaire l'installation. macOS peut te redemander le trousseau (**Toujours
-autoriser**) et le micro (**Autoriser**) : pour lui, c'est une nouvelle application.
+Le launcher se met à jour tout seul, tu n'as pas à refaire l'installation. macOS peut seulement te redemander le micro
+(**Autoriser**) : pour lui, c'est une nouvelle application.
+
+**Tu avais l'ancien launcher Mac ?** Reconnecte ton compte Microsoft une fois. Ensuite, le launcher s'en souvient.
 
 ## En jeu
 
