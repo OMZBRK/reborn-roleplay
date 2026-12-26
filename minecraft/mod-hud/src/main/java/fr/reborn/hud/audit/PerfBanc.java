@@ -32,7 +32,9 @@ import java.util.Locale;
  * <p>Réglages (docs/technique/LUMIERE.md §7) : {@code REBORN_PERF_CASES} (cases, voir {@link PerfCalcul#lire}),
  * {@code REBORN_PERF_MONDE} (dossier dans {@code saves/} : une copie, le banc y change des règles),
  * {@code REBORN_PERF_POS} (« x y z lacet tangage »), {@code REBORN_PERF_RD} (distance de rendu, 12),
- * {@code REBORN_PERF_TAILLE} (1920x1080), {@code REBORN_PERF_DUREE} (secondes par mesure, 15).
+ * {@code REBORN_PERF_TAILLE} (1920x1080), {@code REBORN_PERF_DUREE} (secondes par mesure, 15), {@code REBORN_PERF_CHAUFFE}
+ * (secondes jouées avant la première case, 240 : un portable ralentit de 25 % en chauffant, la première case paraîtrait trop
+ * rapide).
  *
  * <p>La fenêtre doit rester <b>au premier plan</b> et le PC inutilisé : derrière une autre, Windows la bride (vers 135
  * images par seconde), et tout paraît gratuit.
@@ -114,6 +116,8 @@ public final class PerfBanc {
             BancMonde.env("REBORN_PERF_POS", (String) null), () -> demarrageMs = PerfImages.Memoire.depuisLancement());
         BANC.pas("HUD du RP", mc -> RebornSession.debugForceRp = true);
         monde.devant();
+        int chaleur = Math.max(0, BancMonde.env("REBORN_PERF_CHAUFFE", 240)) * 20;
+        BANC.etape("chauffe de la machine", (mc, t) -> t >= chaleur);
         int n = 0;
         for (PerfCalcul.Cas c : cas) jouer(c, ++n);
         BANC.pas("retour au calme", mc -> {

@@ -174,6 +174,7 @@ JAVA_HOME=/c/Users/omarb/dev-cache/jdk-25.0.4.1+1 REBORN_PERF_BANC=1 \
 | `REBORN_PERF_RD` | Distance de rendu | 12 |
 | `REBORN_PERF_TAILLE` | Fenêtre | `1920x1080` |
 | `REBORN_PERF_DUREE` | Secondes par mesure | 15 |
+| `REBORN_PERF_CHAUFFE` | Secondes jouées avant la première case. Sans elle, un portable ralentit de 25 % pendant la mesure et le banc la refuse | 240 |
 
 **Garder la fenêtre du jeu au premier plan et ne pas toucher au PC jusqu'à la fin.** Derrière une autre fenêtre, Windows bride
 le jeu (vers 135 images par seconde) et toutes les cases se valent. Le banc attend d'être devant avant de commencer.
