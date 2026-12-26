@@ -1,0 +1,6 @@
+# Dépôt public : aucun modèle reçu n'entre ici, seulement notre exemple.
+*.bbmodel
+!exemple/*.bbmodel
+sortie/
+recettes/
+__pycache__/

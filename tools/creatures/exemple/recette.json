@@ -1,0 +1,8 @@
+{
+  "centre": [8, 0, 8],
+  "echelle": 1.0,
+  "regard": "tete",
+  "ignorer": ["hitbox"],
+  "brillants": ["oeil_gauche", "oeil_droit"],
+  "loin_max": 5
+}

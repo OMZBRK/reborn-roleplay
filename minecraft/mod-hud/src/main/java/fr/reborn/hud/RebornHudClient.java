@@ -667,6 +667,11 @@ public final class RebornHudClient implements ClientModInitializer {
             (handler, client) -> fr.reborn.hud.meteo.MeteoClient.clear());
         fr.reborn.hud.meteo.MeteoDebug.init();
 
+        // Créatures (canal reborn:creatures depuis ShinobiCreatures) : le corps d'un animal du jeu remplacé par un modèle du
+        // pack de ressources (mixins *Creature*). Bancs REBORN_CREATURES_DEBUG et REBORN_CREATURES=banc.
+        fr.reborn.hud.creature.CreaturesClient.init();
+        fr.reborn.hud.creature.CreaturesDebug.init();
+
         // Marche sur l'eau (canal reborn:eau depuis ShinobiAbilities, 15/10) : surface solide pour le joueur local quand
         // le serveur le permet, petites flaques à chaque pas vues de tous (eau/Ondes, eau/EauRendu).
         fr.reborn.hud.eau.MarcheEauClient.init();
