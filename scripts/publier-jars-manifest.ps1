@@ -7,13 +7,15 @@
 #
 #   1. Base = dernier secrets/manifest-signed-v*.json, version +1
 #   2. Chaque jar remplace L'UNIQUE entree mods/<nom>-* du meme mod ; tout le
-#      reste du manifest est garde tel quel, dans le meme ordre
+#      reste du manifest est garde tel quel, dans le meme ordre. Un mod qui
+#      n'est pas encore dans le manifest doit etre nomme par -Ajouter <id>
 #   3. Signature + verification, release GitHub, controle des telechargements,
 #      puis POST (HTTP 201 exige)
 #
 # Usage :
 #   .\scripts\publier-jars-manifest.ps1 -Jars a.jar,b.jar -Notes "..." -Apercu
 #   .\scripts\publier-jars-manifest.ps1 -Jars a.jar,b.jar -Notes "..."
+#   .\scripts\publier-jars-manifest.ps1 -Jars a.jar,neuf.jar -Ajouter neuf -Notes "..."
 #
 # -Apercu : ni signature, ni reseau, ni ecriture dans secrets/.
 
@@ -23,6 +25,8 @@ param(
     [string]$ManifestVersion,
     # Accepte un jar plus de 1,5 fois plus lourd que celui en ligne.
     [switch]$AllowSizeJump,
+    # Identifiants (fabric.mod.json) des mods a livrer pour la premiere fois.
+    [string[]]$Ajouter = @(),
     [switch]$Apercu
 )
 
@@ -66,6 +70,7 @@ Step "Base : $($Base.File.Name) ($(@($m.files).Count) fichiers, Minecraft $($m.m
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $avant = @($m.files | ForEach-Object { $_ | ConvertTo-Json -Compress })
 $envoi = @()
+$neufs = @()
 foreach ($jar in $Jars) {
     if (-not (Test-Path $jar)) { throw "Jar absent : $jar" }
     $f = Get-Item $jar
@@ -79,6 +84,17 @@ foreach ($jar in $Jars) {
     if (-not $f.Name.StartsWith("$($meta.id)-")) { throw "$($f.Name) : le nom devrait commencer par $($meta.id)-" }
 
     $entrees = @($m.files | Where-Object { $_.path -like "mods/$($meta.id)-*" })
+    if ($Ajouter -contains $meta.id) {
+        if ($entrees.Count -ne 0) { throw "$($meta.id) est deja dans le manifest : retire -Ajouter $($meta.id)." }
+        $e = [pscustomobject]@{
+            url = "https://github.com/$Repo/releases/download/$Tag/$([uri]::EscapeDataString($f.Name))"
+            path = "mods/$($f.Name)"; size = $f.Length; sha256 = Get-Sha $f.FullName; required = $true
+        }
+        $neufs += $e
+        $envoi += [pscustomobject]@{ Path = $f.FullName; Entry = $e }
+        Write-Host ("    nouveau  ->  {0}  ({1:N1} Mo)" -f $f.Name, ($f.Length / 1MB))
+        continue
+    }
     if ($entrees.Count -ne 1) { throw "Attendu 1 entree mods/$($meta.id)-* dans le manifest, trouve $($entrees.Count)." }
     $e = $entrees[0]
     # Meme nom = meme fichier pour le launcher et pour les caches : une version par contenu.
@@ -95,7 +111,10 @@ foreach ($jar in $Jars) {
 $apres = @($m.files | ForEach-Object { $_ | ConvertTo-Json -Compress })
 $changes = 0
 for ($i = 0; $i -lt $avant.Count; $i++) { if ($avant[$i] -ne $apres[$i]) { $changes++ } }
-if ($changes -ne $Jars.Count -or $avant.Count -ne $apres.Count) { throw "Assert : $changes entrees changees (attendu $($Jars.Count))." }
+$remplaces = $Jars.Count - $neufs.Count
+if ($changes -ne $remplaces -or $avant.Count -ne $apres.Count) { throw "Assert : $changes entrees changees (attendu $remplaces)." }
+if ($neufs.Count -ne @($Ajouter).Count) { throw "Assert : $($neufs.Count) mod(s) neuf(s) pour -Ajouter $($Ajouter -join ', ')." }
+if ($neufs.Count) { $m.files = @($m.files) + $neufs }
 
 # Format identique a ce que Postgres renvoie (.000Z), cf. CLAUDE.md "Manifest signing".
 $now = [DateTime]::UtcNow
@@ -104,7 +123,7 @@ $m.version = $ManifestVersion
 $m.issuedAt = $now.ToString("yyyy-MM-ddTHH:mm:ss.000Z")
 $m.expiresAt = $now.AddYears(1).ToString("yyyy-MM-ddTHH:mm:ss.000Z")
 $json = $m | ConvertTo-Json -Depth 20
-Step "Manifest $ManifestVersion : $changes jar(s) remplace(s), $(@($m.files).Count) fichiers"
+Step "Manifest $ManifestVersion : $changes jar(s) remplace(s), $($neufs.Count) ajoute(s), $(@($m.files).Count) fichiers"
 if ($Apercu) {
     $f = Join-Path $env:TEMP "manifest-apercu-v$ManifestVersion.json"
     [IO.File]::WriteAllText($f, $json, $Utf8NoBom)
