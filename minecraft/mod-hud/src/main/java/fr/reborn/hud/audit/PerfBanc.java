@@ -55,7 +55,7 @@ public final class PerfBanc {
         String absente = "";
         boolean lumiereDessinee;
         final PerfCalcul.Bilan[] images = new PerfCalcul.Bilan[MESURES], carte = new PerfCalcul.Bilan[MESURES];
-        final double[] octets = new double[MESURES];
+        final double[] octets = new double[MESURES], filMs = new double[MESURES];
         double memoireMo, lumiereMs;
         private long sommeLumiere;
         private int nLumiere;
@@ -74,6 +74,7 @@ public final class PerfBanc {
         double pireMs() { return Math.max(images[0].pireMs(), images[MESURES - 1].pireMs()); }
         /** 0 : la carte ne donne pas son temps. */
         double carteMs() { return moyenne(carte, 0); }
+        double filMs() { return (filMs[0] + filMs[MESURES - 1]) / MESURES; }
         double octetsParImage() { return (octets[0] + octets[MESURES - 1]) / MESURES; }
 
         private static double moyenne(PerfCalcul.Bilan[] b, int quoi) {
@@ -187,8 +188,11 @@ public final class PerfBanc {
                 r.images[k] = PerfCalcul.bilan(PerfImages.DUREES, PerfImages.nDurees);
                 r.carte[k] = PerfCalcul.bilan(PerfImages.CARTE, PerfImages.nCarte);
                 r.octets[k] = PerfImages.octets < 0 ? -1 : (double) PerfImages.octets / Math.max(1, PerfImages.nDurees);
-                BANC.log.info(String.format(Locale.ROOT, "%s, mesure %d : %.1f i/s, 1 %% bas %.1f i/s, pire %.1f ms, carte %.2f ms",
-                    c.nom(), k + 1, r.images[k].moyenneIps(), r.images[k].lentesIps(), r.images[k].pireMs(), r.carte[k].moyenneMs()));
+                r.filMs[k] = PerfImages.fil < 0 ? -1 : PerfImages.fil / 1e6 / Math.max(1, PerfImages.nDurees);
+                BANC.log.info(String.format(Locale.ROOT,
+                    "%s, mesure %d : %.1f i/s, 1 %% bas %.1f i/s, pire %.1f ms, carte %.2f ms, fil %.2f ms",
+                    c.nom(), k + 1, r.images[k].moyenneIps(), r.images[k].lentesIps(), r.images[k].pireMs(), r.carte[k].moyenneMs(),
+                    r.filMs[k]));
                 return true;
             });
             BANC.attendre(10);
@@ -334,6 +338,7 @@ public final class PerfBanc {
         o.addProperty("bas1pcIps", rond(PerfCalcul.ips(r.lentesMs())));
         o.addProperty("pireMs", rond(r.pireMs()));
         nombre(o, "carteMs", r.carteMs(), r.carte[0].images() > 0);
+        nombre(o, "filMs", r.filMs(), r.filMs[0] >= 0);
         nombre(o, "carteLumiereMs", r.lumiereMs, r.lumiereMs > 0);
         nombre(o, "octetsParImage", Math.rint(r.octetsParImage()), r.octets[0] >= 0);
         o.addProperty("memoireMo", rond(r.memoireMo));
@@ -381,16 +386,17 @@ public final class PerfBanc {
 
         double repere = RESULTATS.getFirst().mesuree() && RESULTATS.getLast().mesuree()
             ? (RESULTATS.getFirst().moyenneMs() + RESULTATS.getLast().moyenneMs()) / 2 : 0;
-        s.append(String.format("%-26s %8s %8s %9s %9s %9s %11s %9s %10s%n", "case", "i/s", "1 % bas", "ms/image", "pire ms",
-            "carte ms", "octets/im.", "Java Mo", "écart ms"));
+        s.append(String.format("%-26s %8s %8s %9s %9s %9s %8s %11s %9s %10s%n", "case", "i/s", "1 % bas", "ms/image", "pire ms",
+            "carte ms", "fil ms", "octets/im.", "Java Mo", "écart ms"));
         for (Resultat r : RESULTATS) {
             if (!r.mesuree()) {
                 s.append(String.format("%-26s absente : %s%n", r.cas.nom(), r.raison()));
                 continue;
             }
-            s.append(String.format(Locale.FRENCH, "%-26s %8.1f %8.1f %9.2f %9.1f %9s %11s %9.0f %10s%n", r.cas.nom(),
+            s.append(String.format(Locale.FRENCH, "%-26s %8.1f %8.1f %9.2f %9.1f %9s %8s %11s %9.0f %10s%n", r.cas.nom(),
                 PerfCalcul.ips(r.moyenneMs()), PerfCalcul.ips(r.lentesMs()), r.moyenneMs(), r.pireMs(),
                 r.carte[0].images() > 0 ? String.format(Locale.FRENCH, "%.2f", r.carteMs()) : "?",
+                r.filMs[0] >= 0 ? String.format(Locale.FRENCH, "%.2f", r.filMs()) : "?",
                 r.octets[0] >= 0 ? String.format(Locale.FRENCH, "%.0f", r.octetsParImage()) : "?", r.memoireMo,
                 repere <= 0 ? "?" : String.format(Locale.FRENCH, "%+.2f", r.moyenneMs() - repere)));
             if (r.lumiereMs > 0) {
@@ -399,7 +405,8 @@ public final class PerfBanc {
         }
         s.append("\n« 1 % bas » : vitesse moyenne pendant les 1 % d'images les plus lentes. « écart » : temps en plus par image,\n")
             .append("face à la moyenne des deux cases « rien ». Chaque ligne est la moyenne de deux mesures de ").append(duree)
-            .append(" s.\n\nMods\n");
+            .append(" s.\n« carte » compte aussi les attentes de la carte ; « fil » est le temps de processeur du fil de rendu. Fil proche de\n")
+            .append("ms/image : c'est le processeur qui freine ; bien plus bas : c'est la carte.\n\nMods\n");
         jeu.getAsJsonObject("mods").entrySet().forEach(e ->
             s.append("  ").append(e.getKey()).append(' ').append(e.getValue().getAsString()).append('\n'));
         return s.toString();

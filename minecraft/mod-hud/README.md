@@ -29,8 +29,7 @@ hotbar, etc.) avec éditeur visuel drag/resize/hide.
 
 ### Hors jeu (menu et écrans Reborn — cible post-migration)
 - **TitleScreen** : custom logo REBORN, masque du logo vanilla,
-  background procédural (gradient + chakra particles + petals) ou
-  `DynamicPlayerBackground` (scène 3D du joueur), boutons Reborn
+  background procédural (gradient + chakra particles + petals), boutons Reborn
   empilés, `PressSpacePrompt`, server info card coin haut-gauche,
   lecteur OST coin haut-droite, credits corner, masque des entrées
   vanilla non pertinentes (Skin / RP / Realms).
@@ -87,9 +86,6 @@ fr.reborn.hud
 ## Dépendances Fabric
 
 - `fabric-api` — réseau, lifecycle events, rendering hooks
-- `mcef` *(post-migration uniquement)* — moteur Chromium pour
-  `DynamicPlayerBackground` du menu principal. Optionnel si tu n'as
-  besoin que de la partie HUD in-game.
 
 ## Packaging par le launcher
 

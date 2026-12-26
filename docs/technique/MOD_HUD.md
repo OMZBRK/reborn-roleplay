@@ -817,6 +817,35 @@ toucher à `reborn-hud` :
 - `SectionedTab` a gagné `note(…)` (phrase d'aide sur toute la largeur), `grise` (ligne hors service) et `miseEnPage()` (pour
   une page dont les lignes dépendent d'un état qui change tout seul).
 
+## 1 duodecies. Fluidité (26/12, 0.5.6)
+
+Mesuré avec `REBORN_PERF_BANC` ([`LUMIERE.md`](./LUMIERE.md) §7.1) sur une puce intégrée Intel Iris Xe, en 1600 × 900, mods
+obligatoires et combat compris, monde vide :
+
+| Cas | Avant | 0.5.6 |
+|---|---|---|
+| Temps clair, distance 12 | 397 à 418 i/s | pareil |
+| Pluie | 140 i/s (+4,7 ms) | **229** (+1,9 ms) |
+| Brume | 125 i/s (+5,6 ms) | **276** (+1,2 ms) |
+| Blizzard | 255 i/s (+1,5 ms) | **290** (+1,0 ms) |
+| Premier lancement (« Détaillée » de Minecraft : distance 16, filtre RGSS) | 346 i/s | ramené au premier cas |
+| **Distant Horizons coché, en solo** | **25 à 33 i/s** | le launcher prévient |
+
+Ces chiffres comparent des réglages entre eux. Un village plein de joueurs descend plus bas.
+
+- **Météo en deux passes** (`post_effect/meteo.json`) : `post/meteo_voiles` calcule les nappes dans une image de 640 × 360,
+  `post/meteo` les étire et fait le reste. Le rendu est le même : comparé image contre image à l'ancienne version (pluie, brume,
+  blizzard, tempête), 99,9 % des valeurs changent d'un niveau sur 255 au plus. **Un nouveau bruit (`fbm`, `noise`) va dans
+  `meteo_voiles`, jamais dans `meteo`** : à pleine taille, il était refait pour chaque pixel de l'écran.
+- **Qualités graphiques** (`menu/settings/QualiteGraphique`) : Paramètres › Graphismes › Rendu propose **Petit PC**, **Rapide**
+  et **Détaillée**. Ce sont nos valeurs, posées par-dessus les préréglages de Minecraft : « Détaillée » de Minecraft demande une
+  distance de 16 et un filtre qui lit cinq fois chaque pixel. La qualité affichée se reconnaît aux valeurs, car Minecraft
+  passe en « Personnalisée » dès qu'une option bouge. Rien n'est imposé.
+- **Premier lancement** (`runtime/FpsDefauts`, version 2, une seule fois) : filtre RGSS retiré, distance 16 ramenée à 12.
+- **Fenêtre derrière une autre** depuis plus de 2 secondes : 30 images par seconde (`mixin/FramerateLimitTrackerMixin`). Qui a
+  coupé la pause hors focus (F3 + P) garde sa limite.
+- **Jar** : 13 Mo au lieu de 31, l'ancien fond 3D du menu n'y est plus.
+
 ## 2. Touches
 
 **Reborn Combat (23/12)** : table complète dans [`../gameplay/COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §3. Minecraft 26.3 accepte
@@ -1042,7 +1071,7 @@ JAVA_HOME=/c/Users/omarb/dev-cache/jdk-25.0.4.1+1 REBORN_FEATURE_PREVIEW=1 \
 - **Pas d'entités factices hors monde dans un écran** (gel au join) — cf.
   [`../gameplay/PERSONNAGES.md`](../gameplay/PERSONNAGES.md) §5.
 - Payloads : JSON UTF-8 brut sans préfixe de longueur ; enregistrer le type dans les deux sens si le mod envoie.
-- Le jar fait ~29 Mo (0.4.194, 31/10 ; le fond 3D du menu, `assets/reborn-hud/dynamic-player`, en fait ~18). **Un jar
+- Le jar fait ~13 Mo depuis la 0.5.6 (31 avant : l'ancien fond 3D du menu, jamais affiché, en faisait 18). **Un jar
   qui grossit fortement = un asset intrus** (cf. publication).
 - Au-dessus des têtes (nametag, bulle, /me, nametag staff, invite, dégâts) : ne plus projeter « œil + k » soi-même — passer
   par `TeteAncre` / `CalqueTete` (§9) : tête réellement rendue, interpolée, projection identique au monde, pile sans

@@ -22,6 +22,9 @@
   apparitions automatiques par habitat, zones interdites, plafonds. Livrées **en pause, aucun monde autorisé**. 30 créatures
   coûtent moins que 30 cochons sur une puce Intel. **Reste** : l'essai à deux joueurs et
   les dégâts à régler ([`technique/CREATURES.md`](./technique/CREATURES.md) §9).
+- 🟢 **Fluidité du jeu (26/12)** — `reborn-hud` 0.5.6 : météo jusqu'à deux fois plus rapide sans changer d'aspect, qualité « Petit PC »,
+  30 images par seconde quand le jeu est derrière une autre fenêtre, jar de 13 Mo au lieu de 31. Distant Horizons reste le premier
+  coupable des lenteurs ([`technique/MOD_HUD.md`](./technique/MOD_HUD.md) §1 duodecies). **Reste** : mesurer en ville, avec des joueurs.
 - 🟢 **Lumière améliorée (26/12)** — le mod Reborn Light, livré à tous et **éteint** : « Normale » ou « Améliorée » dans Paramètres ›
   Graphismes. Notre météo reste la seule. Rien sur Mac Intel ([`technique/LUMIERE.md`](./technique/LUMIERE.md)).
 - ✅ **Launcher sur Mac (26/12)** — 0.4.2 publiée en même temps que Windows, deux fichiers : Mac M1 et plus récent, Mac Intel.

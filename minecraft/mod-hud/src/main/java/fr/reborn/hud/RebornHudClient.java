@@ -2,7 +2,6 @@ package fr.reborn.hud;
 
 import fr.reborn.hud.config.HudConfig;
 import fr.reborn.hud.keybind.HudKeybinds;
-import fr.reborn.hud.menu.widget.DynamicPlayerBackground;
 import fr.reborn.hud.ui.style.IconTextures;
 import net.fabricmc.api.ClientModInitializer;
 import org.slf4j.Logger;
@@ -19,9 +18,6 @@ import org.slf4j.LoggerFactory;
  *       l'editeur, ressources UI).</li>
  *   <li>Enregistre les touches Reborn ({@link HudKeybinds}, carte du 15/10 ; H = portée de la voix depuis le
  *       31/10, l'éditeur de HUD s'ouvre par Échap → Interface).</li>
- *   <li>Schedule la creation du browser MCEF qui rendra le background
- *       dynamique (skin 3D du joueur) du main menu. Le browser est cree
- *       une fois CEF initialise (~1-2s apres le boot du client).</li>
  * </ol>
  *
  * <p>Le singleton static {@link #config()} est expose parce que les
@@ -887,10 +883,6 @@ public final class RebornHudClient implements ClientModInitializer {
                     registrationHelper.register(signe);
                 }
             });
-
-        // Extrait les assets dynamic-player + schedule la creation du
-        // browser MCEF pour le main menu background.
-        DynamicPlayerBackground.init();
 
         LOGGER.info("Reborn HUD mod ready.");
     }

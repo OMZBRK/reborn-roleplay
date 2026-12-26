@@ -28,11 +28,6 @@ public final class DynamicPlayerBackground {
 
     private DynamicPlayerBackground() {}
 
-    /** Conservé pour compat d'appel : plus d'init MCEF, no-op. */
-    public static void init() {
-        // Plus de browser MCEF (voir javadoc). Rien à initialiser.
-    }
-
     /** Fond plein écran : dégradé vertical sombre → crimson + vignette douce. */
     public static void render(GuiGraphicsExtractor ctx, int screenW, int screenH) {
         int denom = Math.max(1, screenH - 1);

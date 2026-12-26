@@ -174,6 +174,9 @@ public final class MeteoClient {
         }
     }
 
+    /** Sous cette opacité, le jeu jette le pixel : la particule coûterait sans jamais se voir. */
+    private static final float OPACITE_VISIBLE = 0.1f;
+
     /**
      * Volume du sable et de la brume, dans le monde et non sur l'écran : grosses volutes de fumée du jeu, très
      * transparentes et teintées, portées par le vent (vite pour le sable, à peine pour la brume). Elles naissent à
@@ -181,7 +184,8 @@ public final class MeteoClient {
      */
     private static void volutes(Minecraft mc, float i, net.minecraft.util.RandomSource rnd, boolean sable,
                                 float cr, float cg, float cb, double vent) {
-        if (mc.particleEngine == null) return;
+        float voile = sable ? 0.05f + 0.14f * i : 0.05f + 0.12f * i;
+        if (mc.particleEngine == null || voile < OPACITE_VISIBLE) return;
         float moyenne = sable ? 0.4f + 2.6f * i * i : 0.3f + 1.2f * i;          // volutes par tick, en moyenne
         if (vent > 0) moyenne += 1.5f * i;                                      // tempête : plus de rafales
         int n = (int) moyenne + (rnd.nextFloat() < moyenne - (int) moyenne ? 1 : 0);
@@ -211,7 +215,7 @@ public final class MeteoClient {
                 float c = 0.92f + rnd.nextFloat() * 0.12f;
                 q.setColor(Math.min(1f, cr * c), Math.min(1f, cg * c), Math.min(1f, cb * c));
                 ((fr.reborn.hud.mixin.SingleQuadParticleMeteoAccessor) q)
-                        .reborn$setAlpha(sable ? 0.05f + 0.14f * i : 0.05f + 0.12f * i);
+                        .reborn$setAlpha(voile);
             }
         }
     }

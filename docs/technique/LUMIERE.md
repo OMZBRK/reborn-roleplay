@@ -207,10 +207,18 @@ Ce que disent les colonnes :
 | ms/image, i/s | Durée moyenne d'une image, ticks du jeu compris, et la vitesse qui en découle |
 | 1 % bas | Vitesse moyenne pendant les 1 % d'images les plus lentes : les saccades |
 | pire | L'image la plus longue des deux mesures |
-| carte | Temps de carte graphique, relevé aux mêmes endroits que le taux d'utilisation de F3 ; « ? » si le moteur ne le donne pas |
+| carte | Durée de l'image vue de la carte graphique, **ses attentes comprises** ; « ? » si le moteur ne la donne pas |
+| fil | Temps de processeur du fil de rendu. Proche de ms/image : le processeur freine ; bien plus bas : la carte freine |
 | octets/im. | Mémoire allouée par image sur le fil de rendu |
 | Java Mo | Mémoire Java occupée après nettoyage |
 | écart ms | Temps en plus par image, face à la moyenne des deux cases « rien » |
+
+**Mesure du 26/12** (Intel Iris Xe, 1600 × 900, distance 12, sans Distant Horizons) : « Améliorée » coûte **+3,0 ms par image**,
+soit 185 i/s au lieu de 408 dans un monde vide. Sous la limite de 4 ms que l'on s'était fixée pour une puce intégrée. « Normale »
+ne coûte rien. Ne jamais mesurer avec Distant Horizons : il fait tomber le jeu à 25-33 i/s et noie tout le reste.
+
+La fenêtre est restée derrière une autre pendant cette mesure, que le banc marque donc « refusée ». Une série faite devant donne
+la même vitesse à vide (397 à 418 i/s) : elle n'était pas bridée.
 
 ### 7.2 Captures (`REBORN_LUMIERE_DEBUG=1`, `audit/LumiereDebug`)
 

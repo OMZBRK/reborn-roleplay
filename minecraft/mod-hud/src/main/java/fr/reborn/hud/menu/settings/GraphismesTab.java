@@ -10,6 +10,7 @@ import net.minecraft.client.Options;
 import net.minecraft.server.level.ParticleStatus;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -103,14 +104,19 @@ public final class GraphismesTab {
 
     // ─── Rendu ───────────────────────────────────────────
     /**
-     * Rapide et Détaillée seulement : « Fabuleuse » demande un contrôle de la carte graphique (écran d'avertissement de
-     * Minecraft) et pèse trop pour la cible 4 Go ; elle reste dans les réglages avancés. Un préréglage hors liste
-     * s'affiche en troisième valeur, que l'on ne peut pas choisir.
+     * « Fabuleuse » n'est pas proposée : elle demande un contrôle de la carte graphique (écran d'avertissement de Minecraft)
+     * et pèse trop pour la cible 4 Go ; elle reste dans les réglages avancés. Des réglages qui ne sont à aucune de nos
+     * qualités s'affichent en quatrième valeur, que l'on ne peut pas choisir.
      */
-    private static final GraphicsPreset[] PRESETS = {GraphicsPreset.FAST, GraphicsPreset.FANCY};
-    private static final String[] PRESETS_LIB = {"Rapide", "Détaillée"};
-    private static final String[] PRESETS_LIB_FAB = {"Rapide", "Détaillée", "Fabuleuse"};
-    private static final String[] PRESETS_LIB_PERSO = {"Rapide", "Détaillée", "Personnalisée"};
+    private static final QualiteGraphique[] QUALITES = QualiteGraphique.values();
+    private static final String[] QUALITES_LIB = Stream.of(QUALITES).map(q -> q.libelle).toArray(String[]::new);
+
+    private static String[] avecAutre(String autre) {
+        String[] lib = Arrays.copyOf(QUALITES_LIB, QUALITES_LIB.length + 1);
+        lib[QUALITES_LIB.length] = autre;
+        return lib;
+    }
+
     private static final CloudStatus[] NUAGES = {CloudStatus.OFF, CloudStatus.FAST, CloudStatus.FANCY};
     private static final String[] NUAGES_LIB = {"Aucun", "Rapides", "Détaillés"};
     private static final ParticleStatus[] PARTICULES = {ParticleStatus.ALL, ParticleStatus.DECREASED, ParticleStatus.MINIMAL};
@@ -119,17 +125,13 @@ public final class GraphismesTab {
     private static void rendu(PageReglages p) {
         Options o = options();
         if (o == null) return;
-        GraphicsPreset gp = o.graphicsPreset().get();
-        int iPreset = indexOf(PRESETS, gp);
-        // « Personnalisée » s'affiche quand un réglage a quitté le préréglage ; un clic repart sur Rapide
-        p.liste("Qualité graphique", "Change d'un coup les réglages ci-dessous.",
-            iPreset >= 0 ? PRESETS_LIB : gp == GraphicsPreset.FABULOUS ? PRESETS_LIB_FAB : PRESETS_LIB_PERSO,
-            iPreset < 0 ? 2 : iPreset,
+        QualiteGraphique q = QualiteGraphique.actuelle(o);
+        // « Personnalisée » s'affiche quand un réglage a quitté sa qualité ; un clic repart sur Petit PC
+        p.liste("Qualité graphique", "Change d'un coup les réglages ci-dessous et la distance de rendu.",
+            q != null ? QUALITES_LIB : avecAutre(o.graphicsPreset().get() == GraphicsPreset.FABULOUS ? "Fabuleuse" : "Personnalisée"),
+            q != null ? q.ordinal() : QUALITES.length,
             i -> {
-                if (i < PRESETS.length) {
-                    o.graphicsPreset().set(PRESETS[i]);
-                    o.save();
-                }
+                if (i < QUALITES.length) QUALITES[i].poser(o);
                 SectionedTab.demanderRafraichir();
             });
         p.liste("Nuages", null, NUAGES_LIB, Math.max(0, indexOf(NUAGES, o.cloudStatus().get())),
@@ -151,11 +153,7 @@ public final class GraphismesTab {
     private static void resetRendu() {
         Options o = options();
         if (o == null) return;
-        o.graphicsPreset().set(GraphicsPreset.FANCY);
-        o.simulationDistance().set(12);
-        o.entityDistanceScaling().set(1.0);
-        o.biomeBlendRadius().set(2);
-        o.save();
+        QualiteGraphique.DETAILLEE.poser(o);
     }
 
     // ─── Effets ──────────────────────────────────────────
@@ -266,13 +264,14 @@ public final class GraphismesTab {
     }
 
     /**
-     * Réglage de rendu : Minecraft peut basculer le préréglage en « Personnalisée » ; la page n'est relue que si le
-     * préréglage affiché a changé (et l'écran attend la fin d'un glissé pour la refaire).
+     * Réglage de rendu : il peut sortir de la qualité affichée, ou y revenir ; la page n'est relue que si elle a changé
+     * (et l'écran attend la fin d'un glissé pour la refaire).
      */
     private static <T> void setPerso(Options o, OptionInstance<T> opt, T v) {
-        GraphicsPreset avant = o.graphicsPreset().get();
+        QualiteGraphique avant = QualiteGraphique.actuelle(o);
+        GraphicsPreset preset = o.graphicsPreset().get();
         set(o, opt, v);
-        if (o.graphicsPreset().get() != avant) SectionedTab.demanderRafraichir();
+        if (QualiteGraphique.actuelle(o) != avant || o.graphicsPreset().get() != preset) SectionedTab.demanderRafraichir();
     }
 
     private static int pct(OptionInstance<Double> opt) {

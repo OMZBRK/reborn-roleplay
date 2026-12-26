@@ -1,8 +1,27 @@
 {
     "targets": {
-        "swap": {}
+        "swap": {},
+        "voiles": { "width": 640, "height": 360 }
     },
     "passes": [
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "reborn-hud:post/meteo_voiles",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "minecraft:main"
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "reborn-hud:meteo_params",
+                    "width": 4,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "voiles"
+        },
         {
             "vertex_shader": "minecraft:core/screenquad",
             "fragment_shader": "reborn-hud:post/meteo",
@@ -18,6 +37,11 @@
                     "width": 4,
                     "height": 1,
                     "bilinear": false
+                },
+                {
+                    "sampler_name": "Voiles",
+                    "target": "voiles",
+                    "bilinear": true
                 }
             ],
             "output": "swap"

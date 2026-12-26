@@ -25,9 +25,14 @@ public final class PerfImages {
     static int nDurees, nCarte;
     /** Octets alloués par le fil de rendu pendant la mesure, -1 si la machine Java ne le dit pas. */
     static long octets;
+    /**
+     * Temps de processeur du fil de rendu pendant la mesure, en nanosecondes, -1 si inconnu. Le temps « carte » compte aussi
+     * les attentes de la carte : proche de la durée de l'image, c'est ce chiffre-ci qui dit lequel des deux freine.
+     */
+    static long fil;
 
     private static boolean enCours;
-    private static long debutMesure, precedente, cible, octetsAvant;
+    private static long debutMesure, precedente, cible, octetsAvant, filAvant;
 
     private static GpuQueryPool releves;
     private static boolean sansCarte, ouvert;
@@ -40,7 +45,7 @@ public final class PerfImages {
     /** Commence à la prochaine image. */
     static void demarrer(long nanos) {
         nDurees = nCarte = 0;
-        octets = -1;
+        octets = fil = -1;
         precedente = 0;
         cible = nanos;
         numero++;
@@ -59,12 +64,15 @@ public final class PerfImages {
         if (precedente == 0) {
             debutMesure = t;
             octetsAvant = Memoire.octetsDuFil();
+            filAvant = Memoire.processeurDuFil();
         } else {
             DUREES[nDurees++] = t - precedente;
             if (t - debutMesure >= cible || nDurees == MAX) {
                 enCours = false;
                 long apres = Memoire.octetsDuFil();
                 octets = octetsAvant < 0 || apres < 0 ? -1 : apres - octetsAvant;
+                long filApres = Memoire.processeurDuFil();
+                fil = filAvant < 0 || filApres < 0 ? -1 : filApres - filAvant;
             }
         }
         precedente = t;
@@ -124,6 +132,11 @@ public final class PerfImages {
 
         /** Octets alloués par le fil courant depuis son départ. */
         static long octetsDuFil() { return FIL == null ? -1 : FIL.getCurrentThreadAllocatedBytes(); }
+
+        /** Temps de processeur du fil courant, en nanosecondes. */
+        static long processeurDuFil() {
+            return FIL == null || !FIL.isCurrentThreadCpuTimeSupported() ? -1 : FIL.getCurrentThreadCpuTime();
+        }
 
         /** Mémoire Java occupée, à lire après {@code System.gc()}. */
         static long occupee() {
