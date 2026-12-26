@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import fr.reborn.console.pont.OrdrePanel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,7 @@ class LiaisonTest {
     private static final Etat ETAT = new Etat(20, 5, 0, 10, 1, 2, "Test", 1);
     /** Heure de l'API, sans aucun rapport avec celle de la machine : la liaison ne doit pas s'en apercevoir. */
     private static final long HEURE_API = 5_000_000;
+    private static final String PANNE = "{}";
     private static final String DEBUT = "{\"maintenant\":" + HEURE_API + ",\"prochainMs\":1000";
 
     private final BlockingQueue<JsonObject> recus = new LinkedBlockingQueue<>();
@@ -44,7 +46,10 @@ class LiaisonTest {
     private final BlockingQueue<Commande> lancees = new LinkedBlockingQueue<>();
     private final Tampon tampon = new Tampon(new Masquage(List.of()));
     private volatile String secretApi = SECRET;
+    private final Modules modules = new Modules(Logger.getLogger("LiaisonTest"));
+    private final FauxModule creatures = new FauxModule();
     private HttpServer api;
+    private Pont pont;
     private Liaison liaison;
 
     @BeforeEach
@@ -54,8 +59,10 @@ class LiaisonTest {
         api.start();
         URI adresse = URI.create("http://127.0.0.1:" + api.getAddress().getPort() + "/v1/game/console/echange");
         Reglages reglages = new Reglages(adresse, "dev", SECRET, true, List.of("op"), null);
-        liaison = new Liaison(reglages, new ReglesCommande(true, List.of("op")), tampon, () -> ETAT, lancees::add,
+        pont = new Pont(modules, true, new Masquage(List.of()), Runnable::run, Logger.getLogger("LiaisonTest"));
+        liaison = new Liaison(reglages, new ReglesCommande(true, List.of("op")), tampon, () -> ETAT, lancees::add, pont,
                 Logger.getLogger("LiaisonTest"));
+        modules.brancher(null, creatures);
     }
 
     @AfterEach
@@ -71,10 +78,12 @@ class LiaisonTest {
                 e.getRequestHeaders().getFirst("X-Reborn-Server"), e.getRequestHeaders().getFirst("X-Reborn-Timestamp"),
                 nonce, corps);
         String texte = reponses.poll();
+        // Le fil principal relève les modules chaque seconde ; ici, avant chaque réponse.
+        pont.relever();
         byte[] reponse = (texte == null ? DEBUT + "}" : texte).getBytes(StandardCharsets.UTF_8);
         boolean valide = attendue.equals(e.getRequestHeaders().getFirst("X-Reborn-Signature"));
         e.getResponseHeaders().set("X-Reborn-Response-Signature", signer(nonce, reponse));
-        e.sendResponseHeaders(valide ? 200 : 401, reponse.length);
+        e.sendResponseHeaders(!valide ? 401 : texte != null && texte.equals(PANNE) ? 400 : 200, reponse.length);
         e.getResponseBody().write(reponse);
         e.close();
         recus.add(JsonParser.parseString(new String(corps, StandardCharsets.UTF_8)).getAsJsonObject());
@@ -168,6 +177,82 @@ class LiaisonTest {
         liaison.arreter();
         liaison = null;
         assertEquals("stop-1", prochain().getAsJsonArray("resultats").get(0).getAsJsonObject().get("id").getAsString());
+    }
+
+    // ── Pont (CREATURES.md §4) ────────────────────────────────────────────
+
+    private static String pont(String... ordres) {
+        return DEBUT + ",\"pont\":{\"version\":1,\"suivis\":[{\"module\":\"creatures\",\"empreinte\":null}],\"ordres\":["
+                + String.join(",", ordres) + "]}}";
+    }
+
+    private static String ordre(String id, long expireA) {
+        return "{\"id\":\"" + id + "\",\"module\":\"creatures\",\"action\":\"pause\",\"donnees\":{\"pause\":true},"
+                + "\"acteur\":\"Omar\",\"expireA\":" + expireA + "}";
+    }
+
+    /** RebornConsole 1.1.0 devant une API qui ne connaît pas le pont : un seul champ inconnu et tout serait refusé. */
+    @Test
+    void ancienneApiAucunPont() throws Exception {
+        liaison.demarrer();
+        for (int i = 0; i < 3; i++) assertFalse(prochain().has("pont"), "échange " + i);
+        assertFalse(modules.relie());
+        assertEquals(0, liaison.suivi().echecs());
+    }
+
+    @Test
+    void ordreFaitUneSeuleFoisEtIssueRendueJusquALaReponse() throws Exception {
+        String bon = ordre("o-1", HEURE_API + 30_000);
+        reponses.add(pont(bon, bon, ordre("o-2", HEURE_API)));
+        reponses.add("<html>"); // réponse perdue : les issues restent en file
+        for (int i = 0; i < 3; i++) reponses.add(pont(bon));
+        liaison.demarrer();
+
+        assertFalse(prochain().has("pont"), "le premier échange n'en a jamais");
+        // Proposé, mais les modules n'ont pas encore été relevés : les issues, elles, n'attendent pas.
+        String attendues = "[{\"id\":\"o-1\",\"etat\":\"faite\",\"detail\":\"Apparitions en pause.\"},"
+                + "{\"id\":\"o-2\",\"etat\":\"refusee\",\"detail\":\"" + Pont.TROP_TARD + "\"}]";
+        JsonObject avantLeReleve = prochain().getAsJsonObject("pont");
+        assertFalse(avantLeReleve.get("pret").getAsBoolean());
+        assertFalse(avantLeReleve.has("modules"));
+        assertEquals(attendues, avantLeReleve.getAsJsonArray("resultats").toString());
+        // Après l'échec, le pont est oublié jusqu'à la prochaine réponse valable (essai suivant à 5 s).
+        assertFalse(prochain().has("pont"));
+        assertEquals(attendues, prochain().getAsJsonObject("pont").getAsJsonArray("resultats").toString());
+        // Reçues par l'API : elles ne repartent pas. « o-1 », redonné à chaque réponse, n'est exécuté qu'une fois.
+        JsonObject ensuite = prochain().getAsJsonObject("pont");
+        assertTrue(ensuite.getAsJsonArray("resultats").isEmpty());
+        assertEquals(1, ensuite.getAsJsonArray("modules").size());
+        assertEquals(List.of("o-1"), creatures.recus.stream().map(OrdrePanel::id).toList());
+    }
+
+    /** L'API revient à une version sans pont : un seul échange refusé, puis tout repart. */
+    @Test
+    void apiRevenueEnArriere() throws Exception {
+        reponses.add(pont());
+        reponses.add(pont());
+        reponses.add(PANNE);
+        liaison.demarrer();
+        prochain();
+        prochain();
+        assertTrue(prochain().has("pont"));
+        assertFalse(prochain().has("pont"));
+        assertFalse(modules.relie());
+    }
+
+    /** Une réponse de plus de 256 Ko est ignorée entière : rien n'est exécuté, la boucle continue. */
+    @Test
+    void reponseTropGrande() throws Exception {
+        reponses.add(pont(ordre("o-1", HEURE_API + 30_000)).replace("\"Omar\"", "\"" + "x".repeat(257 * 1024) + "\""));
+        reponses.add(pont(ordre("o-2", HEURE_API + 30_000)));
+        liaison.demarrer();
+        prochain();
+        for (int i = 0; i < 100 && liaison.suivi().echecs() == 0; i++) Thread.sleep(20);
+        assertTrue(liaison.suivi().raison().startsWith("pas de réponse"), liaison.suivi().raison());
+        assertTrue(creatures.recus.isEmpty());
+        prochain();
+        for (int i = 0; i < 100 && creatures.recus.isEmpty(); i++) Thread.sleep(20);
+        assertEquals("o-2", creatures.recus.getFirst().id());
     }
 
     @Test

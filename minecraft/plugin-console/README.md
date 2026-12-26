@@ -3,6 +3,9 @@
 Petit plugin Paper qui relie la console du serveur au panel staff : le staff lit la console et envoie des commandes depuis
 la page **Console**, selon son grade. Contrat : [`docs/design/PANEL_V3.md`](../../docs/design/PANEL_V3.md) §6.
 
+Depuis la 1.1.0, il sert aussi de **pont** : un autre plugin (ShinobiCreatures) montre son état au panel et reçoit des ordres
+par le même échange. Contrat : [`docs/technique/CREATURES.md`](../../docs/technique/CREATURES.md) §4.
+
 Le serveur **appelle** l'API toutes les 1 à 5 secondes ; personne n'appelle le serveur. Ni port ouvert, ni RCON. Aucune
 dépendance : il marche aussi sur le serveur build, et si ShinobiCore ne démarre pas.
 
@@ -11,7 +14,9 @@ dépendance : il marche aussi sur le serveur build, et si ShinobiCore ne démarr
 1. Déposer `reborn-console-<version>.jar` dans `plugins/`, redémarrer.
 2. Serveur avec ShinobiCore déjà relié à l'API : rien à régler. Sinon, remplir `plugins/RebornConsole/config.yml`
    (`api-url`, `server-id`, et le secret, de préférence par la variable `REBORN_GAME_SECRET`).
-3. `/rebornconsole etat` (op) dit si la liaison marche, sans montrer de secret.
+3. `/rebornconsole etat` (op) dit si la liaison marche et quels modules sont branchés, sans montrer de secret.
+
+L'API doit être à jour avant de poser la 1.1.0 pour que le pont serve ; avec une API plus ancienne, la console marche pareil.
 
 ## Ce qu'il garantit
 
@@ -24,7 +29,20 @@ dépendance : il marche aussi sur le serveur build, et si ShinobiCore ne démarr
   ses noms. Chaque commande lancée est écrite au journal : `[panel] Omar : /list`.
 
 `toujours-refusees` est un garde-fou, pas une cloison : les droits de chaque grade sont décidés par l'API. Pour un serveur en
-lecture seule, `commandes: false`.
+lecture seule, `commandes: false` : il coupe les commandes et les ordres du pont.
+
+## Brancher un plugin
+
+```java
+PontPanel pont = getServer().getServicesManager().load(PontPanel.class);   // null avec la 1.0.0
+if (pont != null) pont.brancher(this, monModule);                          // un ModulePanel
+```
+
+Avec `softdepend: [RebornConsole]`, et ces classes en `provided`, jamais copiées dans son jar. RebornConsole appelle le module
+sur le fil principal : `empreinte()` chaque seconde, `etat()` seulement si une page regarde, `detail()` seulement si l'API n'a
+pas cette empreinte ; mettre l'heure de démarrage dans l'empreinte, sinon le panel garde l'ancien détail après un
+redémarrage. État : 16 Ko au plus ; détail : 48 Ko. Un ordre expiré ou déjà vu n'arrive jamais jusqu'au module ; une
+exception, ou 10 s sans réponse, devient `erreur`.
 
 ## Construire
 
@@ -41,3 +59,5 @@ export JAVA_HOME="C:/Users/<compte>/dev-cache/jdk-25.0.4.1+1"   # JDK 25
 | `Capture`, `Tampon`, `Masquage` | lire le journal Log4j2, garder et numéroter les lignes, masquer |
 | `Liaison`, `Protocole`, `Signature` | échanges avec l'API, JSON, signatures dans les deux sens |
 | `ReglesCommande` | ce que le serveur refuse toujours |
+| `pont/*` | l'interface offerte aux autres plugins : elle ne cite aucune autre classe d'ici |
+| `Modules`, `Pont`, `Ordre` | plugins branchés, relevé de leur état, ordres et issues |

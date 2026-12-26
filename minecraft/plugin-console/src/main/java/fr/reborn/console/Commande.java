@@ -9,4 +9,9 @@ record Commande(String id, String commande, String acteur, boolean proprietaire,
     boolean expiree(long maintenantNs) {
         return maintenantNs - finNs >= 0;
     }
+
+    /** Un nom reçu du panel, tel qu'il s'écrit au journal : sans couleur ni caractère invisible, 40 au plus. */
+    static String nomCourt(String texte) {
+        return Tampon.couper(texte == null ? "?" : texte.replaceAll("[\\p{Cntrl}§]", ""), 40);
+    }
 }

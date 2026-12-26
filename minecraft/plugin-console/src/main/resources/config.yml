@@ -20,7 +20,8 @@ server-id: ''
 # journal ; jamais de vraie valeur dans le dépôt.
 game-secret: ''
 
-# true : le panel peut envoyer des commandes. false : lecture seule.
+# true : le panel peut envoyer des commandes, et des ordres aux plugins qui s'y
+# branchent (créatures…). false : lecture seule, pour les deux.
 # Toute autre valeur qu'un vrai true (sans guillemets) vaut false.
 commandes: true
 

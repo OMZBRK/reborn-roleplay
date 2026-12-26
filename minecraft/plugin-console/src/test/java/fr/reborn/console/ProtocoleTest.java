@@ -5,13 +5,16 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,7 +33,7 @@ class ProtocoleTest {
     void corpsConformeAuContrat() {
         byte[] corps = Protocole.corps("session-1", ETAT,
                 List.of(new Ligne(1842, 1798200294084L, "INFO", "ShinobiCore", "été <b>")),
-                List.of(new Resultat("id-1", "faite", "")));
+                List.of(new Resultat("id-1", "faite", "")), null);
         assertEquals("{\"protocole\":1,\"session\":\"session-1\",\"etat\":{\"tps\":19.98,\"mspt\":21.4,\"joueurs\":12,"
                 + "\"joueursMax\":60,\"memoireMo\":5120,\"memoireMaxMo\":10240,\"version\":\"Purpur 26.3\","
                 + "\"demarreA\":1798200000000},\"lignes\":[{\"n\":1842,\"t\":1798200294084,\"niveau\":\"INFO\","
@@ -44,7 +47,7 @@ class ProtocoleTest {
         // 2 000 « é » : 4 000 octets par ligne, 200 lignes ne tiennent pas sous 256 Ko.
         List<Ligne> lignes = LongStream.rangeClosed(1, 200)
                 .mapToObj(n -> new Ligne(n, 1, "INFO", "Test", "é".repeat(2000))).toList();
-        byte[] corps = Protocole.corps("s", ETAT, lignes, List.of());
+        byte[] corps = Protocole.corps("s", ETAT, lignes, List.of(), null);
         assertTrue(corps.length <= Protocole.CORPS_MAX, "taille " + corps.length);
         assertTrue(corps.length > Protocole.CORPS_MAX - 5000, "taille " + corps.length);
         JsonObject lu = JsonParser.parseString(new String(corps, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -76,10 +79,64 @@ class ProtocoleTest {
     }
 
     @Test
+    void lignesDansLaPlaceQueLePontLaisse() {
+        JsonObject pont = new JsonObject();
+        pont.addProperty("version", "x".repeat(Pont.MODULES_OCTETS_MAX));
+        List<Ligne> lignes = LongStream.rangeClosed(1, 200)
+                .mapToObj(n -> new Ligne(n, 1, "INFO", "Test", "é".repeat(2000))).toList();
+        byte[] corps = Protocole.corps("s", ETAT, lignes, List.of(), pont);
+        assertTrue(corps.length <= Protocole.CORPS_MAX, "taille " + corps.length);
+        JsonObject lu = JsonParser.parseString(new String(corps, StandardCharsets.UTF_8)).getAsJsonObject();
+        assertFalse(lu.getAsJsonArray("lignes").isEmpty());
+        assertTrue(lu.has("pont"));
+    }
+
+    @Test
+    void pontComplet() {
+        Pont.Demande pont = lire("""
+                {"maintenant":77,"prochainMs":1000,"pont":{"version":1,"futur":[],
+                 "suivis":[{"module":"creatures","empreinte":"12-1"},{"module":"autre","empreinte":null}],
+                 "ordres":[{"id":"a","module":"creatures","action":"pause","donnees":{"pause":true},"acteur":"Omar",
+                            "expireA":10077},
+                           {"module":"creatures","action":"sans id"}, null, 12,
+                           {"id":"b","module":"creatures","action":"pause","donnees":"texte","expireA":1},
+                           {"id":"c","module":["liste"]}]}}""").pont();
+        assertEquals("12-1", pont.suivis().get("creatures"));
+        assertTrue(pont.suivis().containsKey("autre"));
+        assertNull(pont.suivis().get("autre"));
+        assertEquals(List.of("a", "b"), pont.ordres().stream().map(Ordre::id).toList());
+        Ordre a = pont.ordres().getFirst();
+        assertTrue(a.donnees().get("pause").getAsBoolean());
+        assertFalse(a.expire(ENVOYE + 10_000_000_000L - 1));
+        assertTrue(a.expire(ENVOYE + 10_000_000_000L));
+        assertEquals(new JsonObject(), pont.ordres().get(1).donnees());
+        assertTrue(pont.ordres().get(1).expire(ENVOYE));
+    }
+
+    /** Illisible, ou d'une version à venir : comme s'il n'était pas là, sans perdre les commandes. */
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "12", "\"texte\"", "[]", "{}", "{\"version\":2}", "{\"version\":[]}",
+            "{\"version\":1,\"suivis\":[12]}", "{\"version\":1,\"suivis\":[{}]}"})
+    void pontIllisible(String pont) {
+        Protocole.Reponse r = lire("{\"maintenant\":1,\"ecoute\":true,\"commandes\":[{\"id\":\"a\"}],\"pont\":" + pont + "}");
+        assertNull(r.pont());
+        assertTrue(r.ecoute());
+        assertEquals(1, r.commandes().size());
+    }
+
+    @Test
+    void vingtOrdresAuPlus() {
+        String ordres = LongStream.range(0, 30).mapToObj(n -> "{\"id\":\"" + n + "\"}").collect(Collectors.joining(","));
+        assertEquals(20, lire("{\"maintenant\":1,\"pont\":{\"version\":1,\"ordres\":[" + ordres + "]}}")
+                .pont().ordres().size());
+    }
+
+    @Test
     void reponseVideOuCassee() {
         Protocole.Reponse r = lire("{\"maintenant\":1}");
         assertTrue(r.commandes().isEmpty());
         assertFalse(r.ecoute());
+        assertNull(r.pont());
         assertEquals(1000, r.attenteMs());
         assertEquals(60_000, lire("{\"maintenant\":1,\"prochainMs\":999999999999}").attenteMs());
         assertThrows(RuntimeException.class, () -> lire("{}"));

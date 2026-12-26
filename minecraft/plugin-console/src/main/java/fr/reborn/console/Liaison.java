@@ -54,6 +54,7 @@ final class Liaison {
     private final Tampon tampon;
     private final Supplier<Etat> etat;
     private final Consumer<Commande> lanceur;
+    private final Pont pont;
     private final Logger journal;
 
     private final String session = UUID.randomUUID().toString();
@@ -82,12 +83,13 @@ final class Liaison {
      * @param lanceur reçoit chaque commande acceptée, sur le fil d'échange ; il rend son issue par {@link #rendre}
      */
     Liaison(Reglages reglages, ReglesCommande regles, Tampon tampon, Supplier<Etat> etat, Consumer<Commande> lanceur,
-            Logger journal) {
+            Pont pont, Logger journal) {
         this.reglages = reglages;
         this.regles = regles;
         this.tampon = tampon;
         this.etat = etat;
         this.lanceur = lanceur;
+        this.pont = pont;
         this.journal = journal;
     }
 
@@ -142,6 +144,7 @@ final class Liaison {
         int echecs = suivi.echecs() + 1;
         // Plus d'écoute : l'API redira d'elle-même quelles lignes elle connaît, elle a pu redémarrer entre-temps.
         suivi = new Suivi(suivi.derniereReponse(), echecs, raison, false);
+        pont.oublier();
         if (echecs > 1 && !raison.equals(raisonSignalee)) {
             journal.warning("Panel injoignable : " + raison + ". Nouveaux essais sans autre message.");
             raisonSignalee = raison;
@@ -157,9 +160,11 @@ final class Liaison {
     private long echanger() throws Exception {
         List<Ligne> lignes = suivi.ecoute() ? tampon.depuis(depuis, Protocole.LIGNES_MAX) : List.of();
         List<Resultat> rendus = resultats.stream().limit(Protocole.RESULTATS_MAX).toList();
+        Pont.Envoi envoi = pont.preparer();
         String nonce = UUID.randomUUID().toString();
         long envoyeNs = System.nanoTime();
-        HttpResponse<byte[]> reponse = envoyer(nonce, Protocole.corps(session, etat.get(), lignes, rendus));
+        HttpResponse<byte[]> reponse = envoyer(nonce,
+                Protocole.corps(session, etat.get(), lignes, rendus, envoi == null ? null : envoi.json()));
 
         if (reponse.statusCode() / 100 != 2) throw refus(reponse);
         String signature = reponse.headers().firstValue("X-Reborn-Response-Signature").orElse(null);
@@ -175,9 +180,14 @@ final class Liaison {
 
         // Les issues ne quittent la file qu'une fois reçues par l'API.
         rendus.forEach(resultats::remove);
+        pont.recu(envoi, r.pont());
         depuis = r.depuis();
         suivi = new Suivi(System.currentTimeMillis(), 0, null, r.ecoute());
-        if (!arret) r.commandes().forEach(this::recevoir);
+        if (!arret) {
+            r.commandes().forEach(this::recevoir);
+            // Même mémoire que les commandes : un identifiant déjà vu n'est jamais rejoué.
+            if (r.pont() != null) r.pont().ordres().stream().filter(o -> dejaVues.add(o.id())).forEach(pont::recevoir);
+        }
         return r.attenteMs();
     }
 

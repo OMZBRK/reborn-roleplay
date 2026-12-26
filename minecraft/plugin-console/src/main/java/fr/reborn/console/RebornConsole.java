@@ -1,9 +1,11 @@
 package fr.reborn.console;
 
+import fr.reborn.console.pont.PontPanel;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -13,6 +15,8 @@ import java.util.List;
 /**
  * Relie la console du serveur au panel staff (docs/design/PANEL_V3.md §6). Le serveur appelle l'API : aucun port ouvert,
  * aucun RCON. Aucune dépendance à ShinobiCore, dont seul le {@code config.yml} est lu.
+ *
+ * <p>Les autres plugins peuvent s'y brancher par {@link PontPanel}, un service de Bukkit (docs/technique/CREATURES.md §4).
  */
 public final class RebornConsole extends JavaPlugin {
 
@@ -26,10 +30,16 @@ public final class RebornConsole extends JavaPlugin {
     private Lanceur lanceur;
     private Capture capture;
     private Liaison liaison;
+    private Modules modules;
     private volatile Etat etat;
 
     @Override
     public void onEnable() {
+        // En premier : un module se branche même si la liaison n'est pas configurée.
+        modules = new Modules(getLogger());
+        getServer().getPluginManager().registerEvents(modules, this);
+        getServer().getServicesManager().register(PontPanel.class, modules, this, ServicePriority.Normal);
+
         saveDefaultConfig();
         probleme = lireReglages();
         if (probleme != null) {
@@ -48,9 +58,15 @@ public final class RebornConsole extends JavaPlugin {
         Tampon tampon = new Tampon(masquage);
         capture = new Capture(tampon);
         capture.brancher();
-        getServer().getScheduler().runTaskTimer(this, () -> etat = Etat.lire(getServer()), UNE_SECONDE, UNE_SECONDE);
+        Pont pont = new Pont(modules, reglages.commandes(), masquage,
+                tache -> getServer().getScheduler().runTask(this, tache), getLogger());
+        modules.suivre(pont::relie);
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            etat = Etat.lire(getServer());
+            pont.relever();
+        }, UNE_SECONDE, UNE_SECONDE);
         etat = Etat.lire(getServer());
-        liaison = new Liaison(reglages, regles, tampon, () -> etat, this::programmer, getLogger());
+        liaison = new Liaison(reglages, regles, tampon, () -> etat, this::programmer, pont, getLogger());
         liaison.demarrer();
         getLogger().info("Liaison avec le panel : serveur « " + reglages.serveur() + " », commandes "
                 + (reglages.commandes() ? "acceptées." : "coupées."));
@@ -111,7 +127,7 @@ public final class RebornConsole extends JavaPlugin {
         if (refus != null) return Resultat.refusee(c, refus);
 
         String texte = c.commande().strip().replaceFirst("^/", "");
-        getLogger().info(masquage.appliquer("[panel] " + auteur(c) + " : /") + masquage.commande(texte));
+        getLogger().info(masquage.appliquer("[panel] " + Commande.nomCourt(c.acteur()) + " : /") + masquage.commande(texte));
         return lanceur.lancer(c, texte);
     }
 
@@ -119,11 +135,6 @@ public final class RebornConsole extends JavaPlugin {
     private String vraiNom(String ecrit) {
         Command commande = getServer().getCommandMap().getCommand(ecrit);
         return commande == null ? null : commande.getName();
-    }
-
-    private static String auteur(Commande c) {
-        String nom = c.acteur() == null ? "?" : c.acteur().replaceAll("[\\p{Cntrl}§]", "");
-        return Tampon.couper(nom, 40);
     }
 
     @Override
@@ -146,7 +157,7 @@ public final class RebornConsole extends JavaPlugin {
                 : s.ecoute() ? "relié, panel ouvert" : "relié, personne ne regarde";
         String derniere = s.derniereReponse() == 0 ? "aucune réponse reçue"
                 : "dernière réponse il y a " + (System.currentTimeMillis() - s.derniereReponse()) / 1000 + " s";
-        return liaisonDite + " ; " + derniere + " ; serveur « " + reglages.serveur() + " » ; commandes "
-                + (reglages.commandes() ? "acceptées." : "coupées.");
+        return liaisonDite + " ; " + derniere + " ; serveur « " + reglages.serveur() + " » ; commandes et ordres "
+                + (reglages.commandes() ? "acceptés" : "coupés") + " ; " + modules.resume() + ".";
     }
 }
