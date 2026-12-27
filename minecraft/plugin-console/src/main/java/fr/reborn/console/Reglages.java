@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * @param probleme ce qui empêche de se relier à l'API, sans jamais la valeur du secret ; null si tout est prêt
  */
 record Reglages(URI adresse, String serveur, String secret, boolean commandes, List<String> toujoursRefusees,
-                String probleme) {
+                boolean carte, String probleme) {
 
     private static final String ROUTE = "/game/console/echange";
     private static final List<String> REFUSEES_PAR_DEFAUT = List.of("op", "deop");
@@ -32,6 +32,8 @@ record Reglages(URI adresse, String serveur, String secret, boolean commandes, L
                 // Un « true » entre guillemets ou mal écrit coupe les commandes : le doute ferme, il n'ouvre pas.
                 Boolean.TRUE.equals(siens.get("commandes")),
                 refusees(siens.get("toujours-refusees")),
+                // Absent d'un fichier écrit par la 1.1.0 : la carte marche sans y toucher.
+                Boolean.TRUE.equals(siens.get("carte.actif", true)),
                 probleme(route, serveur, secret));
     }
 
@@ -55,6 +57,11 @@ record Reglages(URI adresse, String serveur, String secret, boolean commandes, L
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    /** Où partent les tuiles de la carte, à côté de l'échange. */
+    URI adresseTuiles() {
+        return adresse.resolve("../carte/tuiles");
     }
 
     /** Vrai si les lignes de la console voyageraient en clair hors de cette machine. */

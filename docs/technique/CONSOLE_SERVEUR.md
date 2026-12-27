@@ -13,6 +13,7 @@ Le serveur de jeu **appelle** l'API ; personne n'appelle le serveur. Ni port ouv
 | Masquage des IP et des secrets | `apps/api/src/console/console.masque.ts` (et `Masquage.java` côté plugin) |
 | Signature des requêtes et des réponses | `apps/api/src/game/game-signature.ts` |
 | Pont : les autres plugins dans le même échange | `apps/api/src/pont/` et `fr.reborn.console.pont` côté plugin (§6) |
+| Carte du monde vu du ciel | `fr.reborn.console.carte` côté plugin (§7) |
 
 ---
 
@@ -169,6 +170,9 @@ voient le serveur.
 | « Le jeu ne répond plus depuis … » (page Créatures) | le fil principal est figé ou rame ; RebornConsole, sur son fil à part, répond toujours. La page Console n'a pas cet avertissement |
 | « … n'est pas installé sur ce serveur » | le plugin du module est absent ou arrêté : `/rebornconsole etat` donne les modules branchés |
 | « Les ordres du panel sont coupés sur ce serveur » | `commandes: false` dans `plugins/RebornConsole/config.yml` : il coupe aussi les ordres |
+| « L'API ne connaît pas encore la carte » | API plus ancienne que la 1.2.0 : nouvel essai toutes les 10 minutes, rien n'est perdu |
+| La carte ne se dessine plus, `attente` ne bouge pas | tic moyen au-dessus de 45 ms (rien n'est copié), API muette, ou disque plein (dit une fois au journal) |
+| Des tuiles manquent au panel alors que le serveur les a | l'API a perdu ses images : redessiner la zone. L'ordre `dessiner` les renvoie toutes, même inchangées |
 
 **Charge** : chaque échange écrit un nonce en base (`GameRequestNonce`). La purge des 5 min efface ceux de plus de 3 min : au
 rythme d'un échange par seconde, environ 480 lignes par serveur au plus haut (720 à la limite de débit).
@@ -190,3 +194,55 @@ complet, avec l'interface Java et le tableau des versions, est dans [`CREATURES.
 
 **Ajouter un module** : un `ModulePanel` dans le plugin ; côté API, un dossier avec son `ModulePont` (nom, titre, actions) et son
 contrôleur sous `/v1/admin/`, avec une capacité, la double authentification et `PontService.envoyer`.
+
+## 7. Carte du monde
+
+Depuis RebornConsole **1.2.0**, le module `carte` montre le monde vu du ciel : c'est là que le panel pose créatures, météo et
+lumières. Il passe par le pont (§6), sauf les images, qui ont leur route. `carte.actif: false` dans `config.yml` le coupe.
+
+- **Tuile** : PNG de 256 × 256 blocs, un pixel par bloc, le nord en haut ; `tx = floor(x / 256)`, `tz` pareil. Un pixel jamais
+  dessiné, ou sans aucun bloc, est transparent. Couleurs et relief des cartes du jeu, eau plus sombre avec la profondeur.
+- **Fil principal** : deux copies de terrain par tic au plus, aucune si le tic moyen dépasse 45 ms. Calcul, disque et envoi se
+  font sur le fil `RebornConsole-carte`. **Aucun terrain n'est généré** : le serveur prête chaque terrain le temps d'une réponse,
+  et il est copié à ce moment-là. Un `addPluginChunkTicket` le garderait plus longtemps, mais il ferait générer ses voisins.
+- **Ce qui est dessiné** : les terrains déjà chargés, au plus toutes les 10 minutes et seulement si le panel a lu l'état il y a
+  moins d'une minute ; et le carré demandé par l'ordre `dessiner`. Un monde à plafond ne se dessine pas. Mesuré sur un serveur
+  vide : environ 33 terrains par seconde, soit 2 minutes pour un rayon de 512 et 8 pour 1024.
+- **Sur le disque** : `plugins/RebornConsole/carte/<monde>/<tx>_<tz>.png`, 2 000 tuiles au plus, tous mondes compris. Un fichier
+  vide `.envoi` à côté marque une tuile que l'API n'a pas encore : un redémarrage ne l'oublie pas.
+
+**Envoi** : `POST /v1/game/carte/tuiles`, signé comme l'échange, réponse signée comme lui (§1).
+
+```json
+{ "protocole": 1, "monde": "world", "tx": 3, "tz": -2, "png": "<base64>" }
+```
+
+Une tuile à la fois, une par seconde au plus, 3 s après sa dernière retouche, et seulement si elle a changé ou si `dessiner` la
+redemande. PNG de 400 Ko au plus, donc un corps de 550 Ko au plus. Échec : la tuile repasse derrière les autres, et l'essai
+suivant part 5, 10, 30 puis 60 s après l'échec ; 404 : 10 minutes après ; 400 ou 413 : la tuile est laissée de côté jusqu'à son
+prochain changement ou au prochain `dessiner`.
+
+**État** (`travail` est absent quand rien n'est en cours : le plugin n'écrit pas les `null`) et **détail** :
+
+```json
+{ "mondes": [{ "nom": "world", "dessinable": true }],
+  "joueurs": [{ "uuid": "7c1f0a52-3d0b-4c8e-9f0e-6a1f2b3c4d5e", "pseudo": "Pseudo", "monde": "world", "x": 120, "y": 70, "z": -45 }],
+  "travail": { "monde": "world", "fait": 120, "total": 1089 },
+  "attente": 4 }
+```
+
+```json
+{ "limites": { "rayonMax": 1024 } }
+```
+
+`joueurs` : 100 au plus, sans les spectateurs. `fait` et `total` : en terrains de 16 × 16 blocs.
+
+| `action` | `donnees` | Résultat `faite` |
+|---|---|---|
+| `dessiner` | `monde` ; `x` et `z` entiers ; `rayon` entier, 64 à 1024 : un carré, `rayon` blocs de chaque côté | « Dessin lancé : 256 blocs autour de 120, -45. » |
+| `arreter` | aucune | « Dessin arrêté à 41 %. » |
+
+`dessiner` répond dès le lancement ; la suite se lit dans `travail`. Les tuiles déjà connues de sa zone repartent aussitôt, même
+inchangées ; celles que le dessin change ensuite partent une seconde fois. Refus : « Un dessin est déjà en cours. », « Ce monde
+n'existe pas sur ce serveur. », « Ce monde a un plafond : il ne se voit pas du ciel. », « Limite atteinte : 2000 tuiles de carte
+sur ce serveur. », et « Aucun dessin en cours. » pour `arreter`.

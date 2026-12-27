@@ -6,6 +6,9 @@ la page **Console**, selon son grade. Contrat : [`docs/design/PANEL_V3.md`](../.
 Depuis la 1.1.0, il sert aussi de **pont** : un autre plugin (ShinobiCreatures) montre son état au panel et reçoit des ordres
 par le même échange. Contrat : [`docs/technique/CREATURES.md`](../../docs/technique/CREATURES.md) §4.
 
+Depuis la 1.2.0, il dessine la **carte** du monde vu du ciel, pour le panel, sans générer de terrain ni ralentir le jeu.
+Contrat : [`docs/technique/CONSOLE_SERVEUR.md`](../../docs/technique/CONSOLE_SERVEUR.md) §7.
+
 Le serveur **appelle** l'API toutes les 1 à 5 secondes ; personne n'appelle le serveur. Ni port ouvert, ni RCON. Aucune
 dépendance : il marche aussi sur le serveur build, et si ShinobiCore ne démarre pas.
 
@@ -57,7 +60,11 @@ export JAVA_HOME="C:/Users/<compte>/dev-cache/jdk-25.0.4.1+1"   # JDK 25
 | `Lanceur` | lance une commande et dit si elle est faite, mal écrite, inconnue ou en panne |
 | `Reglages` | réglages, repris de ShinobiCore s'ils sont vides |
 | `Capture`, `Tampon`, `Masquage` | lire le journal Log4j2, garder et numéroter les lignes, masquer |
-| `Liaison`, `Protocole`, `Signature` | échanges avec l'API, JSON, signatures dans les deux sens |
+| `Liaison`, `Protocole` | échanges avec l'API, JSON |
+| `ApiJeu`, `Signature` | un envoi signé et sa réponse vérifiée, pour l'échange et pour la carte |
 | `ReglesCommande` | ce que le serveur refuse toujours |
 | `pont/*` | l'interface offerte aux autres plugins : elle ne cite aucune autre classe d'ici |
 | `Modules`, `Pont`, `Ordre` | plugins branchés, relevé de leur état, ordres et issues |
+| `carte/ModuleCarte` | la carte côté fil principal : ordres, état, copies de terrain |
+| `carte/Atelier`, `carte/Tuiles`, `carte/Envoi` | sur un fil à part : calcul, images sur le disque, envoi à l'API |
+| `carte/Dessin`, `carte/Tuile`, `carte/Zone` | règles pures : couleur et relief, image, découpage |

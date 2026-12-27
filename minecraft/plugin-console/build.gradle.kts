@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "fr.reborn"
-version = "1.1.0"
+version = "1.2.0"
 description = "Relie la console du serveur au panel staff Reborn."
 
 java {

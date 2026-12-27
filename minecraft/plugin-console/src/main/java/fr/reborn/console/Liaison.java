@@ -1,10 +1,5 @@
 package fr.reborn.console;
 
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.net.http.HttpResponse.BodyHandlers;
-import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,7 +7,6 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -34,19 +28,7 @@ final class Liaison {
     /** Où en est la liaison, pour {@code /rebornconsole etat}. {@code derniereReponse} : ms Unix, 0 = jamais. */
     record Suivi(long derniereReponse, int echecs, String raison, boolean ecoute) {}
 
-    private static final class Echec extends Exception {
-        private final long attenteMs;
-
-        Echec(String raison, long attenteMs) {
-            super(raison);
-            this.attenteMs = attenteMs;
-        }
-    }
-
-    private static final long[] RECUL_MS = {5_000, 10_000, 30_000, 60_000};
-    private static final int REPONSE_MAX = 256 * 1024;
     private static final int DEJA_VUES_MAX = 500;
-    private static final long DELAI_S = 8;
     private static final long DERNIER_ECHANGE_S = 2;
 
     private final Reglages reglages;
@@ -58,10 +40,7 @@ final class Liaison {
     private final Logger journal;
 
     private final String session = UUID.randomUUID().toString();
-    private final HttpClient http = HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(Duration.ofSeconds(4))
-            .build();
+    private final ApiJeu api;
     private final ScheduledExecutorService fil = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().name("RebornConsole-echange").daemon().factory());
     private final Queue<Resultat> resultats = new ConcurrentLinkedQueue<>();
@@ -85,6 +64,7 @@ final class Liaison {
     Liaison(Reglages reglages, ReglesCommande regles, Tampon tampon, Supplier<Etat> etat, Consumer<Commande> lanceur,
             Pont pont, Logger journal) {
         this.reglages = reglages;
+        this.api = new ApiJeu(reglages.serveur(), reglages.secret());
         this.regles = regles;
         this.tampon = tampon;
         this.etat = etat;
@@ -110,7 +90,7 @@ final class Liaison {
             }
         }
         fil.shutdownNow();
-        http.shutdownNow();
+        api.fermer();
     }
 
     void rendre(Resultat resultat) {
@@ -130,8 +110,8 @@ final class Liaison {
             raisonSignalee = null;
         } catch (InterruptedException e) {
             return;
-        } catch (Echec e) {
-            attenteMs = Math.max(e.attenteMs, echouer(e.getMessage()));
+        } catch (ApiJeu.Echec e) {
+            attenteMs = Math.max(e.attenteMs(), echouer(e.getMessage()));
         } catch (Exception | LinkageError e) {
             // Quoi qu'il arrive, la boucle continue (LinkageError : jar remplacé pendant que le serveur tourne).
             attenteMs = echouer(e.getClass().getSimpleName());
@@ -149,11 +129,7 @@ final class Liaison {
             journal.warning("Panel injoignable : " + raison + ". Nouveaux essais sans autre message.");
             raisonSignalee = raison;
         }
-        return recul(echecs);
-    }
-
-    static long recul(int echecs) {
-        return RECUL_MS[Math.min(echecs, RECUL_MS.length) - 1];
+        return ApiJeu.recul(echecs);
     }
 
     /** Un échange complet ; rend l'attente demandée par l'API avant le suivant. */
@@ -161,21 +137,14 @@ final class Liaison {
         List<Ligne> lignes = suivi.ecoute() ? tampon.depuis(depuis, Protocole.LIGNES_MAX) : List.of();
         List<Resultat> rendus = resultats.stream().limit(Protocole.RESULTATS_MAX).toList();
         Pont.Envoi envoi = pont.preparer();
-        String nonce = UUID.randomUUID().toString();
         long envoyeNs = System.nanoTime();
-        HttpResponse<byte[]> reponse = envoyer(nonce,
+        byte[] recu = api.poster(reglages.adresse(),
                 Protocole.corps(session, etat.get(), lignes, rendus, envoi == null ? null : envoi.json()));
-
-        if (reponse.statusCode() / 100 != 2) throw refus(reponse);
-        String signature = reponse.headers().firstValue("X-Reborn-Response-Signature").orElse(null);
-        if (!Signature.reponseValide(reglages.secret(), nonce, reponse.body(), signature)) {
-            throw new Echec("réponse mal signée, ignorée", 0);
-        }
         Protocole.Reponse r;
         try {
-            r = Protocole.lire(reponse.body(), envoyeNs);
+            r = Protocole.lire(recu, envoyeNs);
         } catch (RuntimeException e) {
-            throw new Echec("réponse illisible", 0);
+            throw new ApiJeu.Echec("réponse illisible");
         }
 
         // Les issues ne quittent la file qu'une fois reçues par l'API.
@@ -189,43 +158,6 @@ final class Liaison {
             if (r.pont() != null) r.pont().ordres().stream().filter(o -> dejaVues.add(o.id())).forEach(pont::recevoir);
         }
         return r.attenteMs();
-    }
-
-    private HttpResponse<byte[]> envoyer(String nonce, byte[] corps) throws Exception {
-        String horodatage = Long.toString(System.currentTimeMillis() / 1000);
-        HttpRequest requete = HttpRequest.newBuilder(reglages.adresse())
-                .header("Content-Type", "application/json; charset=utf-8")
-                .header("X-Reborn-Server", reglages.serveur())
-                .header("X-Reborn-Timestamp", horodatage)
-                .header("X-Reborn-Nonce", nonce)
-                .header("X-Reborn-Signature", Signature.requete(reglages.secret(), "POST",
-                        reglages.adresse().getRawPath(), reglages.serveur(), horodatage, nonce, corps))
-                .POST(HttpRequest.BodyPublishers.ofByteArray(corps))
-                .build();
-        // Le délai de HttpRequest s'arrête aux en-têtes ; celui-ci couvre aussi un corps qui n'arrive jamais.
-        CompletableFuture<HttpResponse<byte[]>> envoi =
-                http.sendAsync(requete, BodyHandlers.limiting(BodyHandlers.ofByteArray(), REPONSE_MAX));
-        try {
-            return envoi.get(DELAI_S, TimeUnit.SECONDS);
-        } catch (ExecutionException e) {
-            throw new Echec("pas de réponse (" + e.getCause().getClass().getSimpleName() + ")", 0);
-        } catch (TimeoutException e) {
-            throw new Echec("pas de réponse en " + DELAI_S + " s", 0);
-        } finally {
-            envoi.cancel(true);
-        }
-    }
-
-    private static Echec refus(HttpResponse<?> reponse) {
-        String aide = switch (reponse.statusCode()) {
-            case 401 -> " (signature refusée : vérifier game-secret, server-id et l'heure du serveur)";
-            case 404 -> " (l'API ne connaît pas encore la console)";
-            case 429 -> " (trop d'échanges)";
-            default -> "";
-        };
-        long secondes = reponse.headers().firstValue("Retry-After")
-                .filter(v -> v.matches("\\d{1,4}")).map(Long::parseLong).orElse(0L);
-        return new Echec("HTTP " + reponse.statusCode() + aide, secondes * 1000);
     }
 
     private void recevoir(Commande c) {

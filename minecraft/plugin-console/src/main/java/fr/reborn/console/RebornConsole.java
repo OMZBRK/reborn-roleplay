@@ -1,5 +1,6 @@
 package fr.reborn.console;
 
+import fr.reborn.console.carte.ModuleCarte;
 import fr.reborn.console.pont.PontPanel;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -31,6 +32,8 @@ public final class RebornConsole extends JavaPlugin {
     private Capture capture;
     private Liaison liaison;
     private Modules modules;
+    /** Null si {@code carte.actif} est faux. */
+    private ModuleCarte carte;
     private volatile Etat etat;
 
     @Override
@@ -68,12 +71,19 @@ public final class RebornConsole extends JavaPlugin {
         etat = Etat.lire(getServer());
         liaison = new Liaison(reglages, regles, tampon, () -> etat, this::programmer, pont, getLogger());
         liaison.demarrer();
+        if (reglages.carte()) {
+            carte = new ModuleCarte(getServer(), getPluginMeta().getVersion(), getDataPath().resolve("carte"),
+                    new ApiJeu(reglages.serveur(), reglages.secret()), reglages.adresseTuiles(), getLogger());
+            modules.brancher(this, carte);
+            getServer().getScheduler().runTaskTimer(this, carte::tic, 1, 1);
+        }
         getLogger().info("Liaison avec le panel : serveur « " + reglages.serveur() + " », commandes "
                 + (reglages.commandes() ? "acceptées." : "coupées."));
     }
 
     @Override
     public void onDisable() {
+        if (carte != null) carte.arreter();
         if (liaison != null) liaison.arreter();
         if (capture != null) capture.debrancher();
     }

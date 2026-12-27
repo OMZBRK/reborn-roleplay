@@ -48,6 +48,8 @@ class ReglagesTest {
         Reglages r = Reglages.lire(ressource("config.yml"), yaml(SHINOBI), nom -> null);
         assertNull(r.probleme());
         assertEquals("https://api.exemple.test/v1/game/console/echange", r.adresse().toString());
+        assertEquals("https://api.exemple.test/v1/game/carte/tuiles", r.adresseTuiles().toString());
+        assertTrue(r.carte());
         assertEquals("dev", r.serveur());
         assertEquals(SECRET, r.secret());
         assertTrue(r.commandes());
@@ -92,6 +94,14 @@ class ReglagesTest {
         assertNotNull(lire("server-id: Dev_1", SHINOBI, Map.of()).probleme());
         String court = lire("game-secret: trop-court", SHINOBI, Map.of()).probleme();
         assertTrue(court.contains("trop court") && !court.contains("trop-court"));
+    }
+
+    /** Le config.yml d'un serveur déjà installé n'a pas la clé : la carte marche quand même. */
+    @Test
+    void carteActiveSaufSiOnLaCoupe() throws Exception {
+        assertTrue(lire("", SHINOBI, Map.of()).carte());
+        assertFalse(lire("carte: {actif: false}", SHINOBI, Map.of()).carte());
+        assertFalse(lire("carte: {actif: 'true'}", SHINOBI, Map.of()).carte());
     }
 
     @Test

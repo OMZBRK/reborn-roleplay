@@ -33,3 +33,10 @@ commandes: true
 toujours-refusees:
   - op
   - deop
+
+# Carte du monde vu du ciel, dans le panel. true : quand une page la regarde, les
+# terrains déjà chargés sont dessinés à part, sans rien générer ni ralentir le
+# jeu, et gardés dans plugins/RebornConsole/carte. false : plus rien, et le
+# module « carte » disparaît du panel.
+carte:
+  actif: true

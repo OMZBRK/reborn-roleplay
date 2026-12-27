@@ -58,7 +58,7 @@ class LiaisonTest {
         api.createContext("/v1/game/console/echange", this::repondre);
         api.start();
         URI adresse = URI.create("http://127.0.0.1:" + api.getAddress().getPort() + "/v1/game/console/echange");
-        Reglages reglages = new Reglages(adresse, "dev", SECRET, true, List.of("op"), null);
+        Reglages reglages = new Reglages(adresse, "dev", SECRET, true, List.of("op"), true, null);
         pont = new Pont(modules, true, new Masquage(List.of()), Runnable::run, Logger.getLogger("LiaisonTest"));
         liaison = new Liaison(reglages, new ReglesCommande(true, List.of("op")), tampon, () -> ETAT, lancees::add, pont,
                 Logger.getLogger("LiaisonTest"));
@@ -258,6 +258,6 @@ class LiaisonTest {
     @Test
     void reculProgressif() {
         assertEquals(List.of(5_000L, 10_000L, 30_000L, 60_000L, 60_000L),
-                List.of(Liaison.recul(1), Liaison.recul(2), Liaison.recul(3), Liaison.recul(4), Liaison.recul(50)));
+                List.of(ApiJeu.recul(1), ApiJeu.recul(2), ApiJeu.recul(3), ApiJeu.recul(4), ApiJeu.recul(50)));
     }
 }
