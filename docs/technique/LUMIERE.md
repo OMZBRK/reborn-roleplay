@@ -1,10 +1,11 @@
 # Reborn Light — la lumière améliorée
 
-> **Référence technique, 2026-12-26** (`reborn-light` 1.4.0-r1, `reborn-hud` 0.5.6). Un développeur de l'équipe a écrit un
+> **Référence technique, 2026-12-27** (`reborn-light` 1.4.0-r2, `reborn-hud` 0.5.7). Un développeur de l'équipe a écrit un
 > mod client de lumière : ombres du soleil, lumière des lampes qui rebondit. Cette page dit ce que nous en gardons, ce
 > que nous avons coupé, comment `reborn-hud` lui parle, et comment prendre sa prochaine livraison.
 >
-> **État** : écrit, pas encore publié. Ce qui est en ligne est dans [`../ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md).
+> **État** : livré à tous depuis le 27/12, éteint d'origine. La r2 fait aussi briller les lumières invisibles posées par le staff
+> ([`LUMIERES_POSEES.md`](./LUMIERES_POSEES.md)). Versions en ligne : [`../ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md).
 >
 > **Ce dépôt est public : ni le jar du mod, ni sa source n'y entrent.** Ici, seulement notre côté du pont
 > (`minecraft/mod-hud`, package `lumiere/`) et cette page.

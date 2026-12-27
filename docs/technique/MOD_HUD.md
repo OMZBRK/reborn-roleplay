@@ -1,6 +1,6 @@
 # Le mod client `reborn-hud` — toute l'interface Reborn
 
-> **Référence technique, à jour au 2026-12-26** (`reborn-hud` **0.5.6** dans le dépôt ; 0.5.0, première version 26.3,
+> **Référence technique, à jour au 2026-12-27** (`reborn-hud` **0.5.7** dans le dépôt ; 0.5.0, première version 26.3,
 > en ligne depuis le 24/12 ; la version en ligne est dans [`../ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md)). Le mod `minecraft/mod-hud` porte
 > **toute la couche UI** du serveur : menus, HUD en jeu, chat, écrans de jeu, effets visuels, et le banc de
 > captures. Les règles visuelles (DA) sont dans [`../design/DIRECTION_ARTISTIQUE.md`](../design/DIRECTION_ARTISTIQUE.md).

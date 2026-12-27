@@ -25,10 +25,12 @@
   chacun les a récupérés ou au bout de 7 jours. **Avancées** : sur quoi chacun travaille, avec ses réalisations en miniature
   ([`design/PANEL_V3.md`](./design/PANEL_V3.md) §2). Essayés avec une vraie base et plusieurs grades dans un vrai navigateur.
   **Reste** : la mise en ligne ([`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 ter) et le premier vrai message privé du bot.
-- 🟡 **Carte du panel (27/12)** — le monde vu du ciel dans le panel, pour poser météo, lumières invisibles et créatures en cliquant.
-  Partie jeu finie et contre-vérifiée sur un vrai serveur : `RebornConsole` 1.2.0 et ShinobiCore
-  ([`technique/CONSOLE_SERVEUR.md`](./technique/CONSOLE_SERVEUR.md) §7, [`technique/LUMIERES_POSEES.md`](./technique/LUMIERES_POSEES.md)).
-  **Reste** : la page du panel, puis l'essai dans le vrai jeu.
+- 🟢 **Carte du panel (27/12)** — le monde vu du ciel dans le panel, pour poser météo, lumières invisibles et créatures en cliquant :
+  c'est le panneau de gestion de Reborn Light et de notre météo. Page essayée avec la vraie API, partie jeu avec un vrai serveur
+  (`RebornConsole` 1.2.0, ShinobiCore), lampes et zone de pluie vues de nuit dans le vrai jeu, en lumière Normale et Améliorée
+  (`reborn-light` 1.4.0-r2) ([`design/PANEL_V3.md`](./design/PANEL_V3.md) §6.6,
+  [`technique/CONSOLE_SERVEUR.md`](./technique/CONSOLE_SERVEUR.md) §7, [`technique/LUMIERES_POSEES.md`](./technique/LUMIERES_POSEES.md)).
+  **Reste** : la mise en ligne, dessiner la vraie map, et l'essai avec des joueurs connectés.
 - ❓ **Rôles et permissions en jeu (27/12)** — planche de conception livrée, rien de codé : attend les réponses de l'utilisateur.
 - ⏳ **Sons et effets sonores trop agressifs** (retour du staff, 27/12) — à reprendre, hors du lot en cours.
 - 🟢 **Apprentissage des affinités (27/12)** — Katon, Suiton, Raiton, Doton et Fūton s'apprennent par une vraie épreuve : canaliser,
