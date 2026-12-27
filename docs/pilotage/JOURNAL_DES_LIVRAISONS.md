@@ -67,6 +67,9 @@
 
 | Version | Date | Contenu | Commit |
 |---|---|---|---|
+| 0.4.3 | 27/12 | Interface bien plus légère, page endormie quand la fenêtre est cachée, mods lourds signalés | `a05ed09d` |
+| 0.4.2 | 26/12 | Version Mac (M1 et plus récent, Intel), connexion gardée sans le trousseau | `688244ac` |
+| 0.4.1 | 25/12 | La mascotte sur Règlement, Lore et les pages d'attente | `3f680793` |
 | 0.4.0 | 24/12 | Minecraft 26.3, arguments Java de Mojang | `24dee9b` |
 | 0.3.46 | 14/10 | Accueil Microsoft puis Discord (obligatoire) façon Game Plan, vrai fond de Konoha | `f2a877d` |
 | 0.3.45 | 06/10 | Fenêtre de mise à jour qui revenait en boucle : « Plus tard » 24 h, « Ignorer cette version », erreur de vérification avec « Réessayer » | `7d1cddc`, `f7e7f2a` |
