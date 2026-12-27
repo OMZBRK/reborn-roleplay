@@ -214,6 +214,13 @@ const TABLE = {
   /** Wiki et Idées : lire, écrire. */
   'wiki.editer': STAFF,
   'wiki.supprimer': [Role.SCENARISTE, ...MODERATEUR_ET_PLUS],
+  /** Transferts : envoyer des fichiers à l'équipe, récupérer les siens. */
+  'transferts.utiliser': STAFF,
+  /**
+   * Transferts : voir tous les envois et la place occupée, retirer celui d'un
+   * autre. N'ouvre jamais un fichier qui ne lui est pas destiné.
+   */
+  'transferts.gerer': DIRECTION,
   /** Annonces Discord, tous les salons. */
   'discord.publier': [Role.COMMUNITY_MANAGER, ...RESPONSABLE_ET_PLUS],
   /** Annonces Discord, salon « build-updates » seulement (StaffMessagesService tranche). */

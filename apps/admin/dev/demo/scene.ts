@@ -627,6 +627,8 @@ export const JOURNAL: Array<Omit<AuditLogItem, 'actor' | 'targetUser'> & { acteu
   { id: 'l-13', action: 'whitelist.reject', acteur: 'Asuka', cible: 'Natsuki_', targetEntity: 'whitelist:c-natsuki', metadata: { partie: 'RP', decision: 'REJECTED' }, source: 'panel', createdAt: avant(5 * J) },
   { id: 'l-14', action: 'discord.message.publish', acteur: MOI_PSEUDO, cible: null, targetEntity: null, metadata: { canal: 'dev-updates' }, source: 'panel', createdAt: avant(2 * J + 5 * H) },
   { id: 'l-15', action: 'whitelist.oral.repasser', acteur: 'Asuka', cible: 'Lanterne', targetEntity: 'whitelist:c-lanterne', metadata: { motif: 'Candidature de clan', roleAvant: 'WHITELISTED' }, source: 'panel', createdAt: avant(3 * H) },
+  { id: 'l-16', action: 'transfert.envoi', acteur: 'Mokuren', cible: null, targetEntity: 'transfert:tr-1', metadata: { fichiers: ['kirin_v4.bbmodel', 'kirin_v4_atlas.png'], taille: 3_987_046, equipe: false, destinataires: [MOI_PSEUDO] }, source: 'panel', createdAt: avant(2 * H) },
+  { id: 'l-17', action: 'transfert.effacement', acteur: 'Torii', cible: null, targetEntity: 'transfert:tr-5', metadata: { fichiers: ['dojo_sud.schem'], taille: 655_360, cause: 'RECUPERE' }, source: 'system', createdAt: avant(6 * J) },
 ];
 
 // ── Oraux à repasser (décision du 01/11) ──────────────────────────────

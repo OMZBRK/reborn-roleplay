@@ -13,7 +13,8 @@
 
 ## 1. Ce qui ne change pas
 
-- **Aucune adresse ne change** : le bot et le jeu y renvoient. Trois adresses s'ajoutent : `/console`, `/equipe` et `/creatures` (§6.5).
+- **Aucune adresse ne change** : le bot et le jeu y renvoient. Quatre adresses s'ajoutent : `/console`, `/equipe`, `/creatures` (§6.5)
+  et `/transferts` (§2).
 - **Aucune fonction ne disparaît** : chaque bouton, filtre, raccourci, fenêtre et export de la v2 existe encore.
 - Même format : barre de navigation à gauche, contenu à droite, tableaux, fiches à onglets, thème sombre.
 - Le panel ne montre que ce que le grade permet, et l'API refuse de toute façon le reste.
@@ -21,7 +22,7 @@
 ## 2. Navigation : tout est visible, rien n'est caché
 
 La v2 rangeait quinze pages derrière six mots : il fallait deviner que « Fichiers » était dans « Contenu ». La v3 liste
-chaque page, sous des titres simples. Un grade ne voit que ses lignes : un builder en voit six, pas quinze.
+chaque page, sous des titres simples. Un grade ne voit que ses lignes : un builder en voit huit, pas dix-sept.
 
 | Groupe | Lignes (adresse) |
 |---|---|
@@ -29,7 +30,7 @@ chaque page, sous des titres simples. Un grade ne voit que ses lignes : un build
 | **Joueurs** | Joueurs (`/players`) · Candidatures (`/whitelist`) · Douane (`/douane`) · Anciens créneaux (`/oral-slots`) |
 | **Modération** | Tickets (`/tickets`) · Sécurité (`/anomalies`) · Journal (`/audit`) |
 | **Serveur** | **Console** (`/console`) · **Créatures** (`/creatures`) · Fichiers (`/files`) |
-| **Contenu** | Wiki (`/wiki`) · Idées (`/wiki/ideas`) · Annonces Discord (`/discord`) |
+| **Contenu** | Wiki (`/wiki`) · Idées (`/wiki/ideas`) · Annonces Discord (`/discord`) · **Transferts** (`/transferts`) |
 | **Équipe** | **Équipe et grades** (`/equipe`) · Statistiques (`/pilotage`) |
 | pied de barre | Réglages (`/settings`) |
 
@@ -40,6 +41,16 @@ chaque page, sous des titres simples. Un grade ne voit que ses lignes : un build
 - **Recherche** : les résultats sont classés par proximité ; une page dont le nom commence par la saisie passe devant les dossiers.
 - Les onglets de section de la v2 (`SectionTabs`) disparaissent : la barre de gauche fait ce travail.
 - Les raccourcis « G puis lettre » restent.
+
+**Transferts (décision du 27/12), « G puis T ».** Envoyer des fichiers à des membres de l'équipe, ou à toute l'équipe. Ils ne restent
+pas : effacés quand chaque destinataire encore dans l'équipe a tout téléchargé et confirmé, ou au bout de 7 jours. Le menu compte les
+envois à récupérer, en rouge si l'un d'eux expire dans la journée.
+
+- `transferts.utiliser`, tout le staff : envoyer, télécharger ce qu'on a reçu, retirer ses envois.
+- `transferts.gerer`, la Direction : voir tous les envois et la place occupée, retirer celui d'un autre. Elle ne peut pas ouvrir un
+  fichier qui ne lui est pas destiné.
+- Une coupure ne perd rien : « Réessayer » reprend au même fichier. Annuler, fermer ou quitter la page efface ce qui était arrivé.
+- Un `.jar` ne part que d'une session ouverte avec un code à six chiffres (§6.3), et celui qui le reçoit est averti.
 
 **Éditeur de techniques retiré (décision du 25/12).** Le combat vient de RebornCombat : la page Techniques, les routes `/v1/abilities`
 et les droits `techniques.*` n'existent plus. La table `TechniqueGraph` reste en base, sans lecteur : aucune donnée n'est effacée.

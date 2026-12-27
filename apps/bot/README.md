@@ -122,6 +122,13 @@ Référence : `docs/gameplay/CANDIDATURE_ET_DOUANE.md` §2.9 et §6.1.
 - **Aucun rôle Discord** n'est posé à l'acceptation : le statut whitelist se voit dans le launcher.
 - Après déploiement : `pnpm --filter @reborn/bot register` (nouvelles sous-commandes `hrp` et `rp`).
 
+## Transferts de fichiers du panel
+
+`POST /webhooks/transfert` (signée HMAC, API → bot) : un MP par destinataire d'un envoi de la page
+« Transferts ». Corps `{discordUserId, fromPseudo, fichiers: [noms], expireLe}`. Le MP cite cinq noms au
+plus, la date de fin et un bouton vers `<ADMIN_BASE_URL>/transferts`. MP fermés : 500, l'API le note et
+continue, la pastille du panel reste.
+
 ## Note sur l'architecture
 
 Le bot et l'API NestJS sont deux process **independants**. Ils communiquent

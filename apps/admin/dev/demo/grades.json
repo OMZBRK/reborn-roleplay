@@ -119,6 +119,14 @@
         "libelle": "Supprimer un article du wiki"
       },
       {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
+      },
+      {
+        "code": "transferts.gerer",
+        "libelle": "Voir et retirer tous les transferts de fichiers"
+      },
+      {
         "code": "discord.publier",
         "libelle": "Publier des annonces Discord dans tous les salons"
       },
@@ -292,6 +300,14 @@
         "libelle": "Supprimer un article du wiki"
       },
       {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
+      },
+      {
+        "code": "transferts.gerer",
+        "libelle": "Voir et retirer tous les transferts de fichiers"
+      },
+      {
         "code": "discord.publier",
         "libelle": "Publier des annonces Discord dans tous les salons"
       },
@@ -439,6 +455,10 @@
         "libelle": "Supprimer un article du wiki"
       },
       {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
+      },
+      {
         "code": "discord.publier",
         "libelle": "Publier des annonces Discord dans tous les salons"
       },
@@ -535,6 +555,10 @@
         "libelle": "Supprimer un article du wiki"
       },
       {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
+      },
+      {
         "code": "reponses-types.gerer",
         "libelle": "Gérer les modèles de réponses"
       }
@@ -592,6 +616,10 @@
       {
         "code": "wiki.editer",
         "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
       }
     ],
     "membres": 0
@@ -639,6 +667,10 @@
       {
         "code": "wiki.editer",
         "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
       },
       {
         "code": "fichiers.nexo",
@@ -698,6 +730,10 @@
         "libelle": "Lire et écrire dans le wiki et les idées"
       },
       {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
+      },
+      {
         "code": "fichiers.nexo",
         "libelle": "Voir les fichiers : Nexo"
       },
@@ -753,6 +789,10 @@
       {
         "code": "wiki.editer",
         "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
       }
     ],
     "membres": 0
@@ -795,6 +835,10 @@
       {
         "code": "wiki.editer",
         "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
       }
     ],
     "membres": 0
@@ -837,6 +881,10 @@
       {
         "code": "wiki.editer",
         "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
       }
     ],
     "membres": 0
@@ -866,6 +914,10 @@
       {
         "code": "wiki.editer",
         "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
       },
       {
         "code": "discord.publier",
@@ -898,6 +950,10 @@
       {
         "code": "wiki.supprimer",
         "libelle": "Supprimer un article du wiki"
+      },
+      {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
       }
     ],
     "membres": 0
@@ -924,6 +980,10 @@
       {
         "code": "wiki.editer",
         "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
       },
       {
         "code": "fichiers.nexo",
@@ -972,6 +1032,10 @@
         "libelle": "Lire et écrire dans le wiki et les idées"
       },
       {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
+      },
+      {
         "code": "discord.build",
         "libelle": "Publier des annonces dans build-updates"
       },
@@ -1007,6 +1071,10 @@
       {
         "code": "wiki.editer",
         "libelle": "Lire et écrire dans le wiki et les idées"
+      },
+      {
+        "code": "transferts.utiliser",
+        "libelle": "Échanger des fichiers avec l’équipe"
       }
     ],
     "membres": 0

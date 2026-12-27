@@ -7,6 +7,9 @@ import {
   ChannelType,
   Client,
   EmbedBuilder,
+  escapeMarkdown,
+  TimestampStyles,
+  time,
   type TextChannel,
 } from "discord.js";
 import { config } from "./config.js";
@@ -50,6 +53,7 @@ import {
  * Endpoints :
  *   POST /webhooks/whitelist  → cree un thread "Whitelist · <pseudoMC>"
  *   POST /webhooks/tickets    → cree un thread "Ticket · <category> · <subject>"
+ *   POST /webhooks/transfert  → MP « des fichiers t'attendent sur le panel »
  *   POST /webhooks/staff-message[/edit|/delete] → annonces / dev / build updates du
  *        Discord staff rediges dans le panel (cf messages/staff-message.ts)
  *   GET  /healthz             → 200 ok (pour readiness probe)
@@ -106,6 +110,15 @@ interface DirectMessagePayload {
   };
   fromPseudo: string;
   content: string;
+}
+
+// MP à un membre du staff : un collègue lui a envoyé des fichiers (page
+// « Transferts » du panel). Les noms seulement, jamais le contenu.
+interface TransfertPayload {
+  discordUserId: string;
+  fromPseudo: string;
+  fichiers: string[];
+  expireLe: string; // ISO
 }
 
 // Notif d'un claim/release pour qu'on edite le message public du salon
@@ -252,6 +265,18 @@ async function handle(client: Client, req: IncomingMessage, res: ServerResponse)
       return reply(res, 200, { ok: true });
     } catch (err) {
       console.error(`[webhook] dm crash :`, err);
+      return reply(res, 500, { error: (err as Error).message });
+    }
+  }
+  if (url === "/webhooks/transfert") {
+    const data = payload as TransfertPayload;
+    console.log(`[webhook] transfert → ${data.discordUserId} (${data.fichiers.length} fichier(s))`);
+    try {
+      await postTransfert(client, data);
+      return reply(res, 200, { ok: true });
+    } catch (err) {
+      // MP fermés le plus souvent : la pastille du panel suffit.
+      console.error(`[webhook] transfert crash :`, err);
       return reply(res, 500, { error: (err as Error).message });
     }
   }
@@ -802,6 +827,32 @@ async function postDirectMessage(
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(openButton);
 
   await dm.send({ embeds: [embed], components: [row] });
+}
+
+/** Noms cités dans le MP ; le reste se lit dans le panel. */
+const FICHIERS_CITES = 5;
+
+async function postTransfert(client: Client, p: TransfertPayload): Promise<void> {
+  const n = p.fichiers.length;
+  const cites = p.fichiers.slice(0, FICHIERS_CITES).map((nom) => `- ${escapeMarkdown(nom)}`);
+  if (n > FICHIERS_CITES) cites.push(`- et ${n - FICHIERS_CITES} de plus`);
+  const embed = new EmbedBuilder().setColor(0x3b5bdb).setDescription(
+    [
+      `**${escapeMarkdown(p.fromPseudo)}** t'a envoyé ${n} fichier${n > 1 ? "s" : ""} sur le panel`,
+      ...cites,
+      "",
+      `Disponible jusqu'au ${time(new Date(p.expireLe), TimestampStyles.LongDateTime)}`,
+    ].join("\n"),
+  );
+  const bouton = new ButtonBuilder()
+    .setURL(`${config.adminBaseUrl}/transferts`)
+    .setLabel("Ouvrir dans le panel")
+    .setStyle(ButtonStyle.Link);
+  const user = await client.users.fetch(p.discordUserId);
+  await user.send({
+    embeds: [embed],
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(bouton)],
+  });
 }
 
 async function postAssignmentUpdate(

@@ -24,6 +24,7 @@ export type ClePage =
   | 'wiki'
   | 'idees'
   | 'annonces'
+  | 'transferts'
   | 'equipe'
   | 'statistiques';
 
@@ -204,6 +205,15 @@ export const GROUPES: readonly GroupeNav[] = [
         // Builder : le salon build-updates seulement (discord.build).
         capacites: ['discord.publier', 'discord.build'],
         touche: 'n',
+      },
+      {
+        cle: 'transferts',
+        label: 'Transferts',
+        phrase: 'Envoyer un fichier à quelqu’un de l’équipe.',
+        href: '/transferts',
+        icone: 'arrow-left-right',
+        capacites: ['transferts.utiliser'],
+        touche: 't',
       },
     ],
   },

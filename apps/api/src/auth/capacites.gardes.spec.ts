@@ -7,6 +7,7 @@ import { FilesController } from '../files/files.controller';
 import { WikiController } from '../wiki/wiki.controller';
 import { DouaneAdminController } from '../douane/douane-admin.controller';
 import { StaffMessagesController } from '../staff-messages/staff-messages.controller';
+import { TransfertsController } from '../transferts/transferts.controller';
 import { CAPACITES_KEY } from './capacite.decorator';
 import { ORDRE_GRADES } from './capacites';
 import { RolesGuard } from './roles.guard';
@@ -243,7 +244,7 @@ describe('gardes — créatures (CREATURES.md §5.2)', () => {
   });
 });
 
-describe('gardes — wiki, séances de douane, annonces Discord', () => {
+describe('gardes — wiki, transferts, séances de douane, annonces Discord', () => {
   it('wiki : tout le staff lit et écrit, scénariste et modérateur suppriment', () => {
     const W = WikiController as Classe;
     for (const m of ['listEntries', 'updateEntry', 'createIdea']) {
@@ -253,6 +254,15 @@ describe('gardes — wiki, séances de douane, annonces Discord', () => {
       Role.SCENARISTE,
       ...MODERATEUR_ET_PLUS,
     ]);
+  });
+
+  it('transferts : tout le staff, jamais un joueur (qui voit quoi : le service)', () => {
+    const T = TransfertsController as Classe;
+    const methodes = Object.getOwnPropertyNames(T.prototype).filter(
+      (m) => m !== 'constructor',
+    );
+    expect(methodes).toHaveLength(9);
+    for (const m of methodes) expect(gradesQuiPassent(T, m)).toEqual(STAFF);
   });
 
   it('séances de douane : recrutement', () => {

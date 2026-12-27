@@ -104,6 +104,15 @@ export interface DirectMessagePayload {
   content: string;
 }
 
+/** MP à un membre du staff : des fichiers l'attendent sur le panel. */
+export interface TransfertPayload {
+  discordUserId: string;
+  fromPseudo: string;
+  /** Noms des fichiers, jamais leur contenu ni le message de l'envoi. */
+  fichiers: string[];
+  expireLe: string; // ISO
+}
+
 // Notif d'un changement d'assignation (claim / release / reclaim).
 // Reflete cote Discord : edite le message public pour mettre/retirer
 // le bouton "Prendre en charge" et marquer "Pris par X" / "Disponible".
@@ -282,6 +291,11 @@ export class WebhooksService implements OnModuleInit {
 
   async directMessage(payload: DirectMessagePayload): Promise<void> {
     await this.dispatch('/webhooks/dm', payload);
+  }
+
+  /** Route à part de `/webhooks/dm` : un ancien bot y mettrait un lien vers un ticket. */
+  async transfert(payload: TransfertPayload): Promise<void> {
+    await this.dispatch('/webhooks/transfert', payload);
   }
 
   async securityAlert(payload: SecurityAlertPayload): Promise<void> {

@@ -234,12 +234,24 @@ export function useFileATraiter() {
   };
 }
 
+/** Fichiers envoyés à mon nom et pas encore récupérés, dont ceux qui expirent dans moins de 24 h. */
+function useTransfertsARecuperer(actif: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'transferts', 'compteur'],
+    queryFn: () => api<{ aRecuperer: number; bientot: number }>('/admin/transferts/compteur'),
+    enabled: actif,
+    refetchInterval: RAFRAICHI_MS,
+  });
+}
+
 /**
  * Compteurs de la barre de gauche, par page. Une seule règle partout : ce qui
- * m'attend, donc à moi ou pris par personne. L'accueil en fait la somme.
+ * m'attend, donc à moi ou pris par personne. L'accueil fait la somme de la file.
  */
 export function useCompteursMenu(): Partial<Record<ClePage, { n: number; retard: boolean }>> {
   const f = useFileATraiter();
+  const { peut } = useDroits();
+  const { data: transferts } = useTransfertsARecuperer(peut('transferts.utiliser'));
   const aFaire = [...f.aMoi, ...f.nonPris];
   const compter = (type?: TypeElement) => {
     const l = type ? aFaire.filter((e) => e.type === type) : aFaire;
@@ -250,6 +262,7 @@ export function useCompteursMenu(): Partial<Record<ClePage, { n: number; retard:
     candidatures: compter('ecrit'),
     tickets: compter('ticket'),
     securite: compter('alerte'),
+    transferts: { n: transferts?.aRecuperer ?? 0, retard: !!transferts?.bientot },
   };
 }
 

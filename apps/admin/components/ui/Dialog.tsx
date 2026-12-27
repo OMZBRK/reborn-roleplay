@@ -190,6 +190,7 @@ export function Dialog({
   pied,
   large = false,
   alerte = false,
+  voileInerte = false,
   sansGarde = false,
 }: {
   ouvert: boolean;
@@ -201,6 +202,8 @@ export function Dialog({
   large?: boolean;
   /** `role="alertdialog"` (confirmation d'un geste à risque). */
   alerte?: boolean;
+  /** Un clic à côté ne fait rien (travail en route) : restent la croix et Échap. */
+  voileInerte?: boolean;
   /** Rien à perdre : ferme sans question même si un champ a changé. */
   sansGarde?: boolean;
 }) {
@@ -212,7 +215,7 @@ export function Dialog({
   if (!ouvert || typeof document === 'undefined') return null;
   return createPortal(
     <>
-      <div className="veil" onClick={quitter} aria-hidden />
+      <div className="veil" onClick={voileInerte ? undefined : quitter} aria-hidden />
       <div
         ref={ref}
         role={alerte ? 'alertdialog' : 'dialog'}

@@ -20,6 +20,7 @@ const STAFF_COMMUN: Capacite[] = [
   'panel.acceder',
   'pilotage.voir',
   'wiki.editer',
+  'transferts.utiliser',
 ];
 const CONSOLE: Capacite[] = ['console.voir', 'console.executer'];
 /** Créatures (CREATURES.md §5.1). */
@@ -69,6 +70,7 @@ const ADMIN: Capacite[] = [
   'candidatures.reinitialiser',
   'securite.voir',
   'publications.gerer',
+  'transferts.gerer',
   ...ZONES_DEV,
   'fichiers.plugins',
   'fichiers.ecrire',
@@ -203,6 +205,7 @@ describe('capacités — un grade de l’équipe n’a que ce que dit la fiche (
         'pilotage.demographie',
         'pilotage.revenus',
         'publications.gerer',
+        'transferts.gerer',
       ] as const) {
         expect(aCapacite(role, c)).toBe(false);
       }

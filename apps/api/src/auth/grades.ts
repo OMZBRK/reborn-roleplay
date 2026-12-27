@@ -52,6 +52,8 @@ export const LIBELLES_CAPACITES: Record<CapaciteFixe, string> = {
   'creatures.regler': 'Régler les apparitions des créatures',
   'wiki.editer': 'Lire et écrire dans le wiki et les idées',
   'wiki.supprimer': 'Supprimer un article du wiki',
+  'transferts.utiliser': 'Échanger des fichiers avec l’équipe',
+  'transferts.gerer': 'Voir et retirer tous les transferts de fichiers',
   'discord.publier': 'Publier des annonces Discord dans tous les salons',
   'discord.build': 'Publier des annonces dans build-updates',
   'reponses-types.gerer': 'Gérer les modèles de réponses',

@@ -44,6 +44,8 @@ export type CapaciteFixe =
   | 'creatures.regler'
   | 'wiki.editer'
   | 'wiki.supprimer'
+  | 'transferts.utiliser'
+  | 'transferts.gerer'
   | 'discord.publier'
   | 'discord.build'
   | 'reponses-types.gerer'

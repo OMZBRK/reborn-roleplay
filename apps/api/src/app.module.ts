@@ -28,6 +28,7 @@ import { ShotsModule } from './shots/shots.module';
 import { StaffModule } from './staff/staff.module';
 import { StaffMessagesModule } from './staff-messages/staff-messages.module';
 import { TicketsModule } from './tickets/tickets.module';
+import { TransfertsModule } from './transferts/transferts.module';
 import { UploadModule } from './upload/upload.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 import { WhitelistModule } from './whitelist/whitelist.module';
@@ -65,6 +66,7 @@ import { WikiModule } from './wiki/wiki.module';
     StaffModule,
     StaffMessagesModule,
     TicketsModule,
+    TransfertsModule,
     UploadModule,
     WebhooksModule,
     WhitelistModule,

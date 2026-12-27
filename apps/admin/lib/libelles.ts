@@ -163,6 +163,7 @@ export const FAMILLES_AUDIT: ReadonlyArray<{ prefixe: string; label: string }> =
   { prefixe: 'role', label: 'Grades' },
   { prefixe: 'player', label: 'Joueurs' },
   { prefixe: 'files', label: 'Fichiers' },
+  { prefixe: 'transfert', label: 'Transferts' },
   { prefixe: 'abilities', label: 'Techniques' },
   { prefixe: 'console', label: 'Console' },
   { prefixe: 'creatures', label: 'Créatures' },
@@ -231,6 +232,10 @@ const ACTIONS: Record<string, string> = {
   'files.move': 'Fichier déplacé',
   'files.reload': 'Plugin rechargé',
   'files.nexo.animated-item': 'Item animé Nexo créé',
+  'transfert.envoi': 'Fichiers transférés',
+  'transfert.retrait': 'Envoi de quelqu’un d’autre retiré',
+  'transfert.effacement': 'Fichiers d’un envoi effacés',
+  'transfert.jar.refus': 'Envoi d’un .jar refusé',
   'abilities.deploy': 'Techniques déployées',
   'discord.message.create': 'Annonce créée',
   'discord.message.edit': 'Annonce modifiée',
@@ -277,6 +282,7 @@ const CIBLES: Record<string, string> = {
   release: 'Version du launcher',
   manifest: 'Manifeste du jeu',
   abilities: 'Techniques',
+  transfert: 'Envoi de fichiers',
 };
 
 /** Plugins rechargés depuis Fichiers (mêmes mots que l'API, files.scopes.ts). */

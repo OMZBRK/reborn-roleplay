@@ -70,6 +70,9 @@ export function pluriel(n: number, singulier: string, plurielForme?: string): st
   return `${nombre(n)} ${n > 1 ? (plurielForme ?? `${singulier}s`) : singulier}`;
 }
 
+/** Pour une recherche, sans accents ni majuscules : « seance » trouve « séance ». */
+export const plat = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 /** UUID raccourci pour l'affichage (« 3f2a…9c41 »). */
 export function uuidCourt(uuid: string): string {
   const u = uuid.replace(/-/g, '');

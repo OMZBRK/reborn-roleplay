@@ -131,6 +131,10 @@ model User {
   shots                Shot[]
   shotLikes            ShotLike[]
 
+  // Transferts de fichiers entre membres du staff (panel)
+  transfertsEnvoyes    Transfert[]
+  transfertsRecus      TransfertDestinataire[]
+
   @@index([minecraftUuid])
   @@index([discordUserId])
   @@index([steamId])
@@ -1138,4 +1142,76 @@ model StaffDiscordMessage {
 
   @@index([status, updatedAt])
   @@index([channel, createdAt])
+}
+
+// ──────────────────────────────────────────────────────
+// TRANSFERTS (dépôt temporaire du panel staff)
+// ──────────────────────────────────────────────────────
+
+enum TransfertEtat {
+  PREPARATION
+  DISPONIBLE
+  EFFACE
+}
+
+/// Pourquoi les fichiers d'un envoi ont été effacés.
+enum TransfertFin {
+  RECUPERE
+  EXPIRE
+  RETIRE
+  ABANDONNE
+}
+
+/// Envoi de fichiers entre membres du staff. Les fichiers disparaissent (tout récupéré, 7 jours, retrait) ;
+/// la ligne reste, pour l'historique.
+model Transfert {
+  id            String                  @id @default(uuid())
+  expediteurId  String
+  expediteur    User                    @relation(fields: [expediteurId], references: [id])
+  message       String?
+  /// Vrai : ouvert à toute l'équipe pendant 7 jours, sans destinataire ni confirmation.
+  equipe        Boolean                 @default(false)
+  etat          TransfertEtat           @default(PREPARATION)
+  fin           TransfertFin?
+  createdAt     DateTime                @default(now())
+  envoyeLe      DateTime?
+  expireLe      DateTime?
+  effaceLe      DateTime?
+  fichiers      TransfertFichier[]
+  destinataires TransfertDestinataire[]
+
+  @@index([etat, expireLe])
+  @@index([expediteurId, createdAt])
+}
+
+/// Un fichier d'un envoi, rangé sous son id dans `<uploads>/.transferts` (jamais servi par /uploads).
+model TransfertFichier {
+  id          String    @id @default(uuid())
+  transfertId String
+  transfert   Transfert @relation(fields: [transfertId], references: [id], onDelete: Cascade)
+  /// Place dans l'envoi : les fichiers sont toujours rendus dans l'ordre où ils ont été annoncés.
+  ordre       Int
+  nom         String
+  /// Octets, annoncés à la création puis vérifiés à la réception.
+  taille      Int
+  sha256      String?
+  /// Reçu en entier ; null tant qu'il manque.
+  recuLe      DateTime?
+
+  @@index([transfertId])
+}
+
+model TransfertDestinataire {
+  transfertId  String
+  transfert    Transfert @relation(fields: [transfertId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User      @relation(fields: [userId], references: [id])
+  /// Fichiers téléchargés jusqu'au bout au moins une fois (TransfertFichier.id).
+  telecharges  String[]  @default([])
+  /// Date où le dernier d'entre eux l'a été.
+  telechargeLe DateTime?
+  confirmeLe   DateTime?
+
+  @@id([transfertId, userId])
+  @@index([userId, confirmeLe])
 }

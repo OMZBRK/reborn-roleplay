@@ -1,5 +1,6 @@
 import { ISSUES } from '@/components/console/types';
 import { nomEspece } from '@/components/creatures/types';
+import { FINS } from '@/components/transferts/types';
 import { dateHeure } from '@/lib/format';
 import { LIBELLES_GRADES, LIBELLE_STATUT_TICKET, libelleServeur } from '@/lib/libelles';
 import { STATUT_PHASE } from '@/lib/statuts';
@@ -13,6 +14,7 @@ const CLES: Record<string, string> = {
   calledAt: 'Appelé le',
   canal: 'Salon',
   capacite: 'Capacité',
+  cause: 'Cause',
   changements: 'Changements',
   channel: 'Canal',
   commande: 'Commande',
@@ -22,13 +24,16 @@ const CLES: Record<string, string> = {
   dejaAbsent: 'Déjà retiré de Discord',
   departAt: 'Sorti le',
   deployed: 'Techniques déployées',
+  destinataires: 'Destinataires',
   detail: 'Détail',
   discordMessageId: 'Message Discord',
   dureeMin: 'Durée (min)',
   ecritForce: 'Écrit validé d’office',
   endAt: 'Fin',
+  equipe: 'À toute l’équipe',
   espece: 'Créature',
   examinateurIds: 'Examinateurs',
+  fichiers: 'Fichiers',
   files: 'Fichiers',
   force: 'De force',
   from: 'Ancien grade',
@@ -59,6 +64,7 @@ const CLES: Record<string, string> = {
   previousAssignee: 'Pris avant par',
   previousStatus: 'Statut précédent',
   promotion: 'Whitelisté',
+  raison: 'Raison',
   refaireOral: 'Oral à refaire',
   reloaded: 'Rechargé',
   reservationId: 'Réservation',
@@ -104,7 +110,7 @@ const VALEURS: Record<string, string> = {
   PENDING: 'En attente',
 };
 
-/** Codes des créatures : des mots trop courants pour être traduits partout. */
+/** Codes des créatures et des transferts : des mots trop courants pour être traduits partout. */
 const VALEURS_PAR_CLE: Record<string, Record<string, string>> = {
   action: {
     apparaitre: 'Faire apparaître',
@@ -115,6 +121,8 @@ const VALEURS_PAR_CLE: Record<string, Record<string, string>> = {
     regles: 'Apparitions',
   },
   origine: { toutes: 'Toutes', auto: 'Apparues seules', staff: 'Posées par le staff' },
+  cause: FINS,
+  raison: { a_activer: 'Sans double authentification', a_refaire: 'Session sans code à six chiffres' },
 };
 
 function dire(cle: string, v: unknown): string | null {
