@@ -55,6 +55,7 @@ Pas d'accès SFTP : les fichiers se posent à la main dans le panneau Minestrato
 | EssentialsX | 2.22.0 | **2.22.1** |
 | Multiverse-Core | 5.7.3 | **5.8.3** |
 | AntiPhysics, Chunky | 1.4, 1.5.3 | inchangés |
+| **RebornBuild** (nouveau, 27/12) | absent | **1.0.0** : créatif permanent ([`README`](../../minecraft/plugin-build/README.md)) |
 | Distant Horizons Support | 0.14.0 | **à retirer** |
 
 **Distant Horizons Support** parle le protocole 15, le mod 3.4.1 du pack parle le 17 : le serveur refuse le partage et le tchat

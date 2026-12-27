@@ -1,0 +1,11 @@
+# RebornBuild : créatif permanent sur le serveur build. Aucune commande, aucun réglage.
+# À poser sur le serveur build seulement ; il s'arrête tout seul là où ShinobiCore est installé (serveurs RP).
+
+name: RebornBuild
+version: '${version}'
+main: fr.reborn.build.RebornBuild
+api-version: '26.3'
+authors: ['Reborn Team']
+description: 'Garde les joueurs en créatif sur le serveur build.'
+# Seulement pour l'ordre de chargement : Multiverse impose le mode de jeu de ses mondes.
+softdepend: [ShinobiCore, Multiverse-Core, Essentials, AxiomPaper]

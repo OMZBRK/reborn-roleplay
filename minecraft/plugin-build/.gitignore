@@ -1,0 +1,10 @@
+# Gradle
+.gradle/
+build/
+# le paquet Java fr.reborn.build porte le même nom que le dossier de sortie : lui se garde
+!src/**/build/
+
+# Éditeurs
+.idea/
+*.iml
+.vscode/
