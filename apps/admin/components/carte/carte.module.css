@@ -1,0 +1,506 @@
+/* Carte (PANEL_V3 §6.6). Couleurs : jetons du kit seulement (app/globals.css). */
+
+/* La page remplit l'écran, bord à bord : rien ne défile que le panneau. */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--h-barre));
+  margin: -24px -32px -48px;
+}
+.colonne {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.colonne > :global(.ph) {
+  margin-bottom: 0;
+}
+
+/* ---------- En haut : quel serveur, quel monde, où aller ---------- */
+.outils {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.outils > .monde {
+  width: auto;
+  min-width: 120px;
+  max-width: 220px;
+}
+.recherche {
+  flex: 0 1 260px;
+  min-width: 0;
+}
+.avis {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 8px;
+}
+.avis:empty {
+  display: none;
+}
+
+.corps {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 344px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* ---------- La carte ---------- */
+.zone {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+.canvas:focus-visible {
+  outline-offset: -2px;
+}
+.bloc,
+.temps,
+.dessin {
+  position: absolute;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--color-fg);
+}
+.bloc {
+  left: 12px;
+  bottom: 12px;
+  padding: 3px 10px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.bloc:empty {
+  display: none;
+}
+.temps {
+  left: 12px;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 10px;
+  pointer-events: none;
+}
+.zoom {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dessin {
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 8px 8px 14px;
+  font-size: 14px;
+}
+.dessin:not(:has(button)) {
+  padding-right: 14px;
+}
+
+/* ---------- Le panneau des outils ---------- */
+.panneau {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+}
+.panneau > * {
+  margin-inline: 16px;
+}
+/* Les outils restent là quand les réglages défilent. */
+.panneau > .choix {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 -14px;
+  padding: 12px 8px 14px 16px;
+  background: var(--color-surface);
+}
+.outil {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-fg-2);
+}
+.outil:hover {
+  background: var(--color-surface-2);
+  color: var(--color-fg);
+}
+.outil[aria-pressed='true'] {
+  border-color: var(--color-gold);
+  background: var(--color-gold-soft);
+  color: var(--color-fg);
+}
+.outil[aria-pressed='true'] > svg {
+  color: var(--color-gold);
+}
+.volets,
+.large {
+  flex: none;
+}
+.volets > *,
+.large > * {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+.accueil {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 16px;
+}
+.accueil h2 {
+  margin: 6px 0 0;
+}
+
+/* Un formulaire : les réglages défilent, le bouton reste à l'écran. */
+.formule {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.champs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.pied {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: auto -16px 0;
+  padding: 12px 16px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+.gestes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.formule .gestes > :global(.btn-primary) {
+  flex: 1 1 auto;
+}
+.consigne {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-fg);
+}
+.consigne > svg {
+  flex: none;
+  color: var(--color-gold);
+}
+.xz,
+.hauteur {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.hauteur {
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 20px;
+}
+.puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.puces > :global(.chip) {
+  padding-inline: 10px;
+}
+.curseur {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--color-gold);
+  cursor: pointer;
+}
+.types {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.type {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: left;
+  color: var(--color-fg-2);
+}
+.type > svg {
+  flex: none;
+  color: var(--teinte);
+}
+.type:hover {
+  background: var(--color-surface-2);
+}
+.type[aria-checked='true'] {
+  border-color: var(--color-gold);
+  background: var(--color-gold-soft);
+  color: var(--color-fg);
+}
+
+/* ---------- Fiche et listes ---------- */
+.entete {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.entete > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--color-fg-2);
+}
+.entete > :global(.btn) {
+  margin: -6px -8px 0 0;
+}
+.titre {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--color-fg);
+}
+.lecture {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 16px;
+}
+.tri {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tri > :global(.select) {
+  width: auto;
+}
+.tout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 14px;
+  color: var(--color-fg);
+  cursor: pointer;
+}
+.formule input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-gold);
+  cursor: pointer;
+}
+.liste {
+  margin-block: 0;
+  padding: 0;
+  list-style: none;
+}
+.liste > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+.liste > li:last-child {
+  border-bottom: 0;
+}
+.ligne {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 0;
+  text-align: left;
+  font-size: 13px;
+  color: var(--color-fg-3);
+}
+.ligne:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ligne > svg {
+  flex: none;
+  color: var(--teinte);
+}
+.ligne b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-fg);
+}
+.ligne > .ou {
+  flex: none;
+  max-width: 96px;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.point {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-gold-hover);
+  border-radius: 50%;
+}
+.point[data-allumee='true'] {
+  background: var(--color-gold-hover);
+}
+
+/* ---------- « Choisir sur la carte », dans une fenêtre ---------- */
+.fenetre {
+  display: flex;
+  flex-direction: column;
+  height: min(60dvh, 560px);
+}
+.fenetre > .outils {
+  padding: 0 0 10px;
+}
+.fenetre > .zone {
+  flex: 1;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+@media (max-width: 1023px) {
+  .page {
+    margin: -20px -20px -40px;
+  }
+  .corps {
+    grid-template-columns: minmax(0, 1fr) 312px;
+  }
+}
+
+/* Téléphone : la carte en haut, l'outil dessous. */
+@media (max-width: 767px) {
+  .page {
+    height: calc(100dvh - var(--h-barre) - 60px - env(safe-area-inset-bottom));
+    margin: -16px -16px -96px;
+  }
+  .outils {
+    flex-wrap: wrap;
+  }
+  .outils > .monde {
+    flex: 0 1 130px;
+    min-width: 0;
+  }
+  .recherche {
+    flex: 1 1 130px;
+  }
+  .corps {
+    display: flex;
+    flex-direction: column;
+  }
+  .zone {
+    flex: 1 1 0;
+  }
+  .panneau {
+    flex: none;
+    max-height: 56%;
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
+  /* Rien à régler tant que l'endroit n'est pas choisi : la carte garde la place. */
+  .formule[data-vide] .xz,
+  .formule[data-vide] > .champs > :nth-child(n + 3),
+  .formule[data-vide] > .pied:not(:has([role='status'])) {
+    display: none;
+  }
+  .formule[data-vide]:not(:has([role='status'])) {
+    padding-bottom: 14px;
+  }
+  /* L'endroit se lit sur la carte : ses chiffres passent après les réglages. */
+  .formule:not([data-vide]) .endroit {
+    order: 1;
+  }
+  .fenetre .recherche {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .accueil {
+    display: none;
+  }
+  .panneau > .choix {
+    padding-block: 10px;
+    margin-bottom: -10px;
+  }
+  .panneau > .choix:has(+ .accueil) {
+    margin-bottom: 0;
+  }
+  .outil {
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 4px;
+  }
+  .bloc {
+    display: none;
+  }
+}

@@ -86,7 +86,7 @@ export class GameSignatureService {
       );
     } else {
       this.logger.warn(
-        'Routes signées du jeu COUPÉES (aucun secret valide dans REBORN_GAME_SECRET ou REBORN_GAME_SECRETS) : /v1/game/acces, /v1/game/douane/*, /v1/game/characters/sync et /v1/game/console/echange répondent 503.',
+        'Routes signées du jeu COUPÉES (aucun secret valide dans REBORN_GAME_SECRET ou REBORN_GAME_SECRETS) : /v1/game/acces, /v1/game/douane/*, /v1/game/characters/sync, /v1/game/console/echange et /v1/game/carte/tuiles répondent 503.',
       );
     }
   }

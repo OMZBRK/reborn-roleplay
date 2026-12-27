@@ -24,14 +24,12 @@ import type {
   Apparition,
   Detail,
   EtatFaune,
-  Installation,
   Lieu,
-  ListeServeurs,
-  OrdreEnvoye,
   Regles,
   ReponseServeur,
 } from '@/components/creatures/types';
 import type { EtatCommande, RaisonDoubleAuth } from '@/components/console/types';
+import type { Installation, ListeServeurs, OrdreEnvoye } from '@/components/pont/types';
 import { JOURNAL, uuidDe } from './scene';
 
 const S = 1_000;
@@ -121,7 +119,7 @@ const SERVEURS: Record<string, ServeurDemo> = {
   prod: creer('inconnu', true),
 };
 
-const PRESENTS = [
+export const PRESENTS = [
   ['Lysandre', 4],
   ['Natsuki_', 0],
   ['Kenzo', 2],
@@ -241,7 +239,7 @@ function detailDe(s: ServeurDemo): Detail {
 
 // ── Ordres ──────────────────────────────
 
-const refus = (statusCode: number, message: string, plus: object = {}) =>
+export const refus = (statusCode: number, message: string, plus: object = {}) =>
   new Response(JSON.stringify({ statusCode, message, ...plus }), { status: statusCode });
 const CHANGES = 'Quelqu’un a changé les réglages entre-temps. Recharge la page.';
 

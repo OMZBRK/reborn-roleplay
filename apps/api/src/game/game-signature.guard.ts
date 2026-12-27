@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
+import { EN_TETE_SIGNATURE_REPONSE } from './game-signature';
 import {
   GameSignatureService,
   type LimiteJeu,
@@ -54,6 +55,20 @@ export const SignerReponseJeu = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): SignerReponse | undefined =>
     ctx.switchToHttp().getRequest<RequeteSignee>().signerReponseJeu,
 );
+
+/** Envoie cette réponse, signée. */
+export function repondreSigne(
+  res: Response,
+  signer: SignerReponse,
+  reponse: object,
+): void {
+  // Sérialisée une seule fois : la signature porte sur les octets envoyés.
+  const corps = Buffer.from(JSON.stringify(reponse), 'utf8');
+  res
+    .type('application/json')
+    .setHeader(EN_TETE_SIGNATURE_REPONSE, signer(corps))
+    .send(corps);
+}
 
 @Injectable()
 export class GameSignatureGuard implements CanActivate {

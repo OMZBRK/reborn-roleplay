@@ -19,6 +19,7 @@ export type ClePage =
   | 'securite'
   | 'journal'
   | 'console'
+  | 'carte'
   | 'creatures'
   | 'fichiers'
   | 'wiki'
@@ -105,7 +106,7 @@ export const GROUPES: readonly GroupeNav[] = [
         href: '/oral-slots',
         icone: 'clock',
         capacites: ['douane.organiser'],
-        touche: 'o',
+        touche: 'h',
       },
     ],
   },
@@ -154,6 +155,15 @@ export const GROUPES: readonly GroupeNav[] = [
         icone: 'square-terminal',
         capacites: ['console.voir'],
         touche: 'k',
+      },
+      {
+        cle: 'carte',
+        label: 'Carte',
+        phrase: 'Poser une créature, une météo ou une lumière.',
+        href: '/carte',
+        icone: 'map',
+        capacites: ['carte.voir'],
+        touche: 'o',
       },
       {
         cle: 'creatures',

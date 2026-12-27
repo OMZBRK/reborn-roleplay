@@ -111,6 +111,22 @@
         "libelle": "Régler les apparitions des créatures"
       },
       {
+        "code": "carte.voir",
+        "libelle": "Voir la carte, les joueurs et ce qui y est posé"
+      },
+      {
+        "code": "carte.dessiner",
+        "libelle": "Faire dessiner la carte par le serveur"
+      },
+      {
+        "code": "meteo.poser",
+        "libelle": "Régler la météo du serveur, d’un monde ou d’une zone"
+      },
+      {
+        "code": "lumieres.poser",
+        "libelle": "Poser, éteindre et retirer des lumières"
+      },
+      {
         "code": "wiki.editer",
         "libelle": "Lire et écrire dans le wiki et les idées"
       },
@@ -292,6 +308,22 @@
         "libelle": "Régler les apparitions des créatures"
       },
       {
+        "code": "carte.voir",
+        "libelle": "Voir la carte, les joueurs et ce qui y est posé"
+      },
+      {
+        "code": "carte.dessiner",
+        "libelle": "Faire dessiner la carte par le serveur"
+      },
+      {
+        "code": "meteo.poser",
+        "libelle": "Régler la météo du serveur, d’un monde ou d’une zone"
+      },
+      {
+        "code": "lumieres.poser",
+        "libelle": "Poser, éteindre et retirer des lumières"
+      },
+      {
         "code": "wiki.editer",
         "libelle": "Lire et écrire dans le wiki et les idées"
       },
@@ -366,7 +398,7 @@
       "Fait tout ce que fait un modérateur.",
       "Reprend un dossier pris par un autre membre de l’équipe.",
       "Publie des annonces Discord dans tous les salons.",
-      "Fait apparaître les créatures et règle leurs apparitions.",
+      "Règle les apparitions des créatures et fait dessiner la carte.",
       "Lit le journal, sans les adresses IP."
     ],
     "capacites": [
@@ -447,6 +479,22 @@
         "libelle": "Régler les apparitions des créatures"
       },
       {
+        "code": "carte.voir",
+        "libelle": "Voir la carte, les joueurs et ce qui y est posé"
+      },
+      {
+        "code": "carte.dessiner",
+        "libelle": "Faire dessiner la carte par le serveur"
+      },
+      {
+        "code": "meteo.poser",
+        "libelle": "Régler la météo du serveur, d’un monde ou d’une zone"
+      },
+      {
+        "code": "lumieres.poser",
+        "libelle": "Poser, éteindre et retirer des lumières"
+      },
+      {
         "code": "wiki.editer",
         "libelle": "Lire et écrire dans le wiki et les idées"
       },
@@ -477,7 +525,7 @@
       "Fait tout ce que fait un recruteur.",
       "Pose et lève les sanctions.",
       "Ouvre la console des serveurs dev et prod et y envoie les commandes de modération.",
-      "Fait apparaître et retire des créatures.",
+      "Voit la carte et y pose créatures, météo et lumières.",
       "Voit l’équipe, les accès de chaque grade et les statistiques détaillées.",
       "Gère les modèles de réponses et supprime des articles du wiki."
     ],
@@ -545,6 +593,18 @@
       {
         "code": "creatures.poser",
         "libelle": "Faire apparaître et retirer des créatures"
+      },
+      {
+        "code": "carte.voir",
+        "libelle": "Voir la carte, les joueurs et ce qui y est posé"
+      },
+      {
+        "code": "meteo.poser",
+        "libelle": "Régler la météo du serveur, d’un monde ou d’une zone"
+      },
+      {
+        "code": "lumieres.poser",
+        "libelle": "Poser, éteindre et retirer des lumières"
       },
       {
         "code": "wiki.editer",
@@ -631,7 +691,7 @@
     "description": [
       "Modifie les fichiers des plugins de jeu.",
       "Ouvre la console du serveur dev et y envoie les commandes de son métier.",
-      "Règle les apparitions des créatures.",
+      "Voit la carte et la fait dessiner, règle les apparitions des créatures.",
       "Traite les tickets « Bug ».",
       "Écrit dans le wiki et les idées, voit les statistiques de base."
     ],
@@ -663,6 +723,14 @@
       {
         "code": "creatures.regler",
         "libelle": "Régler les apparitions des créatures"
+      },
+      {
+        "code": "carte.voir",
+        "libelle": "Voir la carte, les joueurs et ce qui y est posé"
+      },
+      {
+        "code": "carte.dessiner",
+        "libelle": "Faire dessiner la carte par le serveur"
       },
       {
         "code": "wiki.editer",
@@ -804,7 +872,7 @@
     "description": [
       "Traite les tickets « Bug ».",
       "Voit les statistiques détaillées.",
-      "Règle les apparitions des créatures.",
+      "Voit la carte et règle les apparitions des créatures.",
       "Écrit dans le wiki et les idées."
     ],
     "capacites": [
@@ -833,6 +901,10 @@
         "libelle": "Régler les apparitions des créatures"
       },
       {
+        "code": "carte.voir",
+        "libelle": "Voir la carte, les joueurs et ce qui y est posé"
+      },
+      {
         "code": "wiki.editer",
         "libelle": "Lire et écrire dans le wiki et les idées"
       },
@@ -850,7 +922,7 @@
     "description": [
       "Consulte les fiches des joueurs, sans leur IP, leurs tickets ni leur candidature.",
       "Lit le casier.",
-      "Fait apparaître et retire des créatures.",
+      "Voit la carte et y pose créatures, météo et lumières.",
       "Écrit dans le wiki et les idées, voit les statistiques de base."
     ],
     "capacites": [
@@ -877,6 +949,18 @@
       {
         "code": "creatures.poser",
         "libelle": "Faire apparaître et retirer des créatures"
+      },
+      {
+        "code": "carte.voir",
+        "libelle": "Voir la carte, les joueurs et ce qui y est posé"
+      },
+      {
+        "code": "meteo.poser",
+        "libelle": "Régler la météo du serveur, d’un monde ou d’une zone"
+      },
+      {
+        "code": "lumieres.poser",
+        "libelle": "Poser, éteindre et retirer des lumières"
       },
       {
         "code": "wiki.editer",
@@ -1006,6 +1090,7 @@
     "famille": "creation",
     "description": [
       "Ouvre la console du serveur build et y envoie les commandes de construction.",
+      "Voit la carte et y pose des lumières.",
       "Publie des annonces dans build-updates, sans mention générale.",
       "Lit les textures, objets, glyphes et recettes Nexo, sans pouvoir les modifier.",
       "Écrit dans le wiki et les idées, voit les statistiques de base."
@@ -1026,6 +1111,14 @@
       {
         "code": "console.executer",
         "libelle": "Envoyer des commandes à la console"
+      },
+      {
+        "code": "carte.voir",
+        "libelle": "Voir la carte, les joueurs et ce qui y est posé"
+      },
+      {
+        "code": "lumieres.poser",
+        "libelle": "Poser, éteindre et retirer des lumières"
       },
       {
         "code": "wiki.editer",

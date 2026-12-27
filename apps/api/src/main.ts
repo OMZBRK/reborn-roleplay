@@ -64,10 +64,11 @@ async function bootstrap() {
       res.status(404).end();
     },
   );
-  // Et pour les fichiers échangés entre membres du staff (transferts/), et les
-  // miniatures de leurs réalisations (avancees/).
+  // Et pour les fichiers échangés entre membres du staff (transferts/), les
+  // miniatures de leurs réalisations (avancees/), et les cartes des serveurs
+  // de jeu (carte/).
   app.use(
-    [`${UPLOADS_ROUTE}/.transferts`, `${UPLOADS_ROUTE}/.avancees`],
+    ['.transferts', '.avancees', '.cartes'].map((d) => `${UPLOADS_ROUTE}/${d}`),
     (_req: express.Request, res: express.Response) => {
       res.status(404).end();
     },

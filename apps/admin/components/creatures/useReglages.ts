@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { changements, fusionner, ordresDe, saisieDe, type Saisie } from './reglages';
 import type { ActionOrdre, Regles } from './types';
-import type { Issue } from './useCreatures';
+import type { Issue } from '@/components/pont/usePont';
 
 /** Le serveur renvoie ses réglages à l'échange suivant ; au-delà, quelque chose bloque. */
 const ATTENTE_REGLAGES_MS = 15_000;

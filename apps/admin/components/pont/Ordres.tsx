@@ -8,9 +8,9 @@ import { Chargement, EmptyState, ErrorState } from '@/components/ui/States';
 import { api } from '@/lib/api';
 import { dateHeure, ilYa } from '@/lib/format';
 import { libelleServeur } from '@/lib/libelles';
-import styles from './creatures.module.css';
+import styles from './pont.module.css';
 import { ISSUES_ORDRE, type OrdreEnvoye } from './types';
-import { CLE_CREATURES, type Suivi } from './useCreatures';
+import { cleModule, type Suivi } from './usePont';
 
 /** Ce que devient le dernier geste, là où il a été fait : « Envoi », puis la phrase du serveur. */
 export function LigneSuivi({ suivi }: { suivi: Suivi | undefined }) {
@@ -28,10 +28,10 @@ export function LigneSuivi({ suivi }: { suivi: Suivi | undefined }) {
 }
 
 /** « Ordres envoyés » : qui, quoi, quand, et ce que ça a donné. */
-export function OrdresEnvoyes({ serveur, onFermer }: { serveur: string; onFermer: () => void }) {
+export function OrdresEnvoyes({ module, serveur, onFermer }: { module: string; serveur: string; onFermer: () => void }) {
   const { data, error, refetch } = useQuery({
-    queryKey: [...CLE_CREATURES, serveur, 'ordres'],
-    queryFn: () => api<{ ordres: OrdreEnvoye[] }>(`/admin/creatures/${encodeURIComponent(serveur)}/ordres?limite=50`),
+    queryKey: [...cleModule(module), serveur, 'ordres'],
+    queryFn: () => api<{ ordres: OrdreEnvoye[] }>(`/admin/${module}/${encodeURIComponent(serveur)}/ordres?limite=50`),
     staleTime: 0,
     refetchInterval: 3_000,
   });
@@ -48,7 +48,7 @@ export function OrdresEnvoyes({ serveur, onFermer }: { serveur: string; onFermer
       ) : !data ? (
         <Chargement lignes={4} />
       ) : data.ordres.length === 0 ? (
-        <EmptyState icone="paw-print" titre="Aucun ordre envoyé pour l’instant." />
+        <EmptyState icone="history" titre="Aucun ordre envoyé pour l’instant." />
       ) : (
         <ul className={styles.ordres}>
           {data.ordres.map((o) => {

@@ -1,12 +1,10 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { duree, nombre } from '@/lib/format';
+import { dureeCourte } from '@/components/pont/Etats';
+import { nombre } from '@/lib/format';
 import styles from './creatures.module.css';
 import type { Detail, EtatFaune } from './types';
-
-/** « 8 s », « 4 min ». */
-export const dureeCourte = (ms: number) => (ms < 60_000 ? `${Math.max(0, Math.floor(ms / 1_000))} s` : duree(ms));
 
 /** « à l’instant », « il y a 12 s », « il y a 4 min ». */
 function vu(etatA: number): string {

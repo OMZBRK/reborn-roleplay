@@ -1,28 +1,18 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Header,
-  Param,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
 import { ExigeCapacite } from '../auth/capacite.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
+import { PagePontController } from '../pont/pont.page';
 import { CreaturesService } from './creatures.service';
 import {
   ApparaitreDto,
   MondesDto,
-  OrdresCreaturesQueryDto,
   PauseCreaturesDto,
   PlafondsDto,
   ReglesDto,
   RetirerDto,
-  VoirCreaturesQueryDto,
 } from './dto/creatures.dto';
 
 /**
@@ -33,30 +23,9 @@ import {
 @Controller('admin/creatures')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ExigeCapacite('creatures.voir')
-export class CreaturesController {
-  constructor(private readonly creatures: CreaturesService) {}
-
-  @Get()
-  lister(@CurrentUser() user: RequestUser) {
-    return this.creatures.lister(user);
-  }
-
-  @Get(':serveur')
-  @Header('Cache-Control', 'no-store')
-  voir(
-    @Param('serveur') serveur: string,
-    @Query() query: VoirCreaturesQueryDto,
-    @CurrentUser() user: RequestUser,
-  ) {
-    return this.creatures.voir(user, serveur, query.empreinte);
-  }
-
-  @Get(':serveur/ordres')
-  ordres(
-    @Param('serveur') serveur: string,
-    @Query() query: OrdresCreaturesQueryDto,
-  ) {
-    return this.creatures.ordres(serveur, query.limite ?? 20);
+export class CreaturesController extends PagePontController {
+  constructor(private readonly creatures: CreaturesService) {
+    super(creatures);
   }
 
   /** Ouvert à tous ceux qui voient la page : c'est le bouton d'urgence. */

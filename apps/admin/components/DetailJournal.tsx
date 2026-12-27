@@ -1,3 +1,4 @@
+import { METEOS } from '@/components/carte/types';
 import { ISSUES } from '@/components/console/types';
 import { nomEspece } from '@/components/creatures/types';
 import { FINS } from '@/components/transferts/types';
@@ -8,6 +9,7 @@ import { STATUT_PHASE } from '@/lib/statuts';
 /** Nom français des clés inscrites au journal par l'API ; une clé inconnue s'affiche telle quelle. */
 const CLES: Record<string, string> = {
   action: 'Ordre',
+  allumee: 'Allumée',
   annuleesSansPenalite: 'Sans pénalité',
   apres: 'Après',
   avant: 'Avant',
@@ -38,15 +40,21 @@ const CLES: Record<string, string> = {
   force: 'De force',
   from: 'Ancien grade',
   globalStatus: 'Candidature',
+  hauteur: 'Hauteur du sol',
   hrpAvant: 'HRP, avant',
+  ids: 'Numéros',
+  intensite: 'Intensité (%)',
   issue: 'Résultat',
   lieu: 'Lieu',
   longueur: 'Longueur',
   manquees: 'Absents',
   minecraftVersion: 'Version de Minecraft',
+  monde: 'Monde',
   motif: 'Motif',
   motifHorsJeu: 'Motif privé',
   newStatus: 'Nouveau statut',
+  niveau: 'Niveau',
+  nom: 'Nom',
   nombre: 'Nombre',
   notesPrivees: 'Notes privées',
   origine: 'Lesquelles',
@@ -64,7 +72,9 @@ const CLES: Record<string, string> = {
   previousAssignee: 'Pris avant par',
   previousStatus: 'Statut précédent',
   promotion: 'Whitelisté',
+  pseudo: 'Joueur',
   raison: 'Raison',
+  rayon: 'Rayon (blocs)',
   refaireOral: 'Oral à refaire',
   reloaded: 'Rechargé',
   reservationId: 'Réservation',
@@ -91,12 +101,15 @@ const CLES: Record<string, string> = {
   ticket: 'Ticket',
   titre: 'Titre',
   to: 'Nouveau grade',
+  type: 'Météo',
   url: 'Adresse',
   vers: 'Nouveau grade',
   version: 'Version',
   versionBase: 'Réglages partis de la version',
   written: 'Fichiers écrits',
   writtenApproved: 'Écrit validé',
+  x: 'X',
+  z: 'Z',
 };
 
 const VALEURS: Record<string, string> = {
@@ -119,7 +132,16 @@ const VALEURS_PAR_CLE: Record<string, Record<string, string>> = {
     plafonds: 'Plafonds',
     mondes: 'Mondes',
     regles: 'Apparitions',
+    dessiner: 'Dessiner',
+    arreter: 'Arrêter le dessin',
+    poser: 'Poser',
+    modifier: 'Modifier',
+    globale: 'Météo du serveur',
+    monde: 'Météo d’un monde',
+    allumer: 'Allumer ou éteindre',
+    verifier: 'Vérifier',
   },
+  type: Object.fromEntries(Object.entries(METEOS).map(([code, m]) => [code, m.nom])),
   origine: { toutes: 'Toutes', auto: 'Apparues seules', staff: 'Posées par le staff' },
   cause: FINS,
   raison: { a_activer: 'Sans double authentification', a_refaire: 'Session sans code à six chiffres' },
@@ -138,7 +160,9 @@ function dire(cle: string, v: unknown): string | null {
 /** Détail d'une entrée du journal : nom et valeur en français, le code brut pour ce que le panel ne connaît pas. */
 export function DetailJournal({ valeur }: { valeur: unknown }) {
   if (valeur !== null && typeof valeur === 'object' && !Array.isArray(valeur)) {
-    const lignes = Object.entries(valeur);
+    // `donnees` : ce qui est parti au jeu, à plat comme le reste.
+    const { donnees, ...reste } = valeur as Record<string, unknown>;
+    const lignes = Object.entries({ ...reste, ...(donnees as object | undefined) });
     if (lignes.length > 0)
       return (
         <div>
@@ -198,7 +222,9 @@ function Changements({ l }: { l: Changement[] }) {
 
 /** « Près de Lysandre, à 12 blocs », « world : 120, 70, -45 ». */
 function direLieu(l: Record<string, unknown>): string {
-  if (l.type === 'joueur') return `Près de ${String(l.pseudo ?? 'un joueur')}, à ${String(l.distance)} blocs`;
+  if (l.type === 'joueur') {
+    return `Près ${l.pseudo ? `de ${String(l.pseudo)}` : 'd’un joueur'}${l.distance ? `, à ${String(l.distance)} blocs` : ''}`;
+  }
   return `${String(l.monde)} : ${String(l.x)}, ${l.y === null || l.y === undefined ? 'au sol' : String(l.y)}, ${String(l.z)}`;
 }
 

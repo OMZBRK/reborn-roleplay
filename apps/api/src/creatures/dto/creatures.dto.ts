@@ -3,28 +3,23 @@ import {
   ArrayUnique,
   IsBoolean,
   IsIn,
-  IsInt,
   IsObject,
   IsOptional,
-  IsString,
   IsUUID,
   Matches,
-  Max,
-  MaxLength,
-  Min,
   ValidateBy,
   ValidateIf,
   ValidateNested,
   type ValidationArguments,
 } from 'class-validator';
+import { Entre, texteCourt, TexteCourt } from '../../pont/pont.dto';
+import { NOM_MONDE_MAX } from '../../pont/pont.echange';
 import {
   APPARITIONS_MAX,
   BORNES,
-  francais,
   GROUPES,
   MONDES_MAX,
   MOTIF_ESPECE,
-  NOM_MONDE_MAX,
   NOM_ZONE_MAX,
   ORIGINES,
   ZONES_MAX,
@@ -37,45 +32,6 @@ import type { Habitat } from '../creatures.lecture';
  * CREATURES.md. Une seule phrase par champ fautif ; celle d'un champ imbriqué
  * est précédée de son chemin (« lieu.distance : de 6 à 32. »).
  */
-
-/** Nombre entre deux bornes incluses, entier sauf mention. */
-const Entre = (
-  [min, max]: readonly [number, number],
-  { decimal = false } = {},
-) =>
-  ValidateBy({
-    name: 'entre',
-    validator: {
-      validate: (v: unknown) =>
-        typeof v === 'number' &&
-        (decimal ? Number.isFinite(v) : Number.isInteger(v)) &&
-        v >= min &&
-        v <= max,
-      defaultMessage: (a?: ValidationArguments) => {
-        const v = a?.value as unknown;
-        const bornes = `de ${francais(min)} à ${francais(max)}`;
-        const entier = typeof v === 'number' && v > min && v < max;
-        return `${a?.property} : ${entier ? 'nombre entier, ' : ''}${bornes}.`;
-      },
-    },
-  });
-
-/** Texte sur une ligne, sans caractère invisible, avec autre chose que des espaces. */
-const texteCourt = (v: unknown, max: number): v is string =>
-  typeof v === 'string' &&
-  v.length <= max &&
-  v.trim() !== '' &&
-  !/[\p{Cc}\p{Cs}]/u.test(v);
-
-const TexteCourt = (max: number) =>
-  ValidateBy({
-    name: 'texteCourt',
-    validator: {
-      validate: (v: unknown) => texteCourt(v, max),
-      defaultMessage: (a?: ValidationArguments) =>
-        `${a?.property} : 1 à ${max} caractères attendus.`,
-    },
-  });
 
 /** Liste bornée, dont chaque élément passe `estBon`. */
 const Liste = (max: number, quoi: string, estBon: (e: unknown) => boolean) =>
@@ -104,25 +60,6 @@ const VersionBase = () =>
       defaultMessage: () => 'versionBase : version des réglages attendue.',
     },
   });
-
-/** GET /v1/admin/creatures/:serveur */
-export class VoirCreaturesQueryDto {
-  /** Détail que la page a déjà : il n'est pas renvoyé. */
-  @IsOptional()
-  @IsString()
-  @MaxLength(64)
-  empreinte?: string;
-}
-
-/** GET /v1/admin/creatures/:serveur/ordres */
-export class OrdresCreaturesQueryDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limite?: number = 20;
-}
 
 /** POST …/pause */
 export class PauseCreaturesDto {

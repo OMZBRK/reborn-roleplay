@@ -7,6 +7,7 @@ import { AppService } from './app.service';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { AvanceesModule } from './avancees/avancees.module';
+import { CarteModule } from './carte/carte.module';
 import { ConsoleModule } from './console/console.module';
 import { CreaturesModule } from './creatures/creatures.module';
 import { DiscordAuthModule } from './discord/discord.module';
@@ -47,6 +48,7 @@ import { WikiModule } from './wiki/wiki.module';
     AuditModule,
     AuthModule,
     AvanceesModule,
+    CarteModule,
     ConsoleModule,
     CreaturesModule,
     DiscordAuthModule,

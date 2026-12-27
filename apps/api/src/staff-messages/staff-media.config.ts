@@ -122,7 +122,18 @@ export function verifyStaffMediaSignature(
   nowS: number = Math.floor(Date.now() / 1000),
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
-  if (!isStaffMediaId(id) || !Number.isInteger(exp) || exp < nowS) return false;
+  return isStaffMediaId(id) && signatureValable(id, exp, sig, nowS, env);
+}
+
+/** Vrai si `signStaffMedia` a signé cet identifiant, et que l'adresse n'a pas expiré. */
+export function signatureValable(
+  id: string,
+  exp: number,
+  sig: string,
+  nowS: number = Math.floor(Date.now() / 1000),
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (!Number.isInteger(exp) || exp < nowS) return false;
   if (!/^[0-9a-f]{64}$/.test(sig)) return false;
   const expected = signStaffMedia(id, exp, env);
   return timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(sig, 'hex'));

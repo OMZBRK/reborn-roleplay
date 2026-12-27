@@ -3,6 +3,9 @@ import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';
 import { AdminController } from '../admin/admin.controller';
 import { AvanceesController } from '../avancees/avancees.controller';
+import { CarteController } from '../carte/carte.controller';
+import { LumieresController } from '../carte/lumieres.controller';
+import { MeteoController } from '../carte/meteo.controller';
 import { CreaturesController } from '../creatures/creatures.controller';
 import { FilesController } from '../files/files.controller';
 import { WikiController } from '../wiki/wiki.controller';
@@ -242,6 +245,45 @@ describe('gardes — créatures (CREATURES.md §5.2)', () => {
         ...RESPONSABLE_ET_PLUS,
       ]);
     }
+  });
+});
+
+describe('gardes — carte, météo et lumières', () => {
+  it.each([CarteController, MeteoController, LumieresController] as Classe[])(
+    '%p : tous ceux qui ont la page voient tout',
+    (C) => {
+      for (const m of ['lister', 'voir', 'ordres']) {
+        expect(gradesQuiPassent(C, m)).toEqual([
+          Role.BUILDER,
+          Role.ANIMATEUR,
+          Role.GAME_DESIGNER,
+          Role.DEVELOPPEUR,
+          ...MODERATEUR_ET_PLUS,
+        ]);
+      }
+    },
+  );
+
+  it.each([
+    [
+      CarteController as Classe,
+      ['dessiner', 'arreter'],
+      [Role.DEVELOPPEUR, ...RESPONSABLE_ET_PLUS],
+    ],
+    [
+      MeteoController as Classe,
+      ['poser', 'modifier', 'retirer', 'globale', 'monde'],
+      [Role.ANIMATEUR, ...MODERATEUR_ET_PLUS],
+    ],
+    [
+      LumieresController as Classe,
+      ['poser', 'modifier', 'allumer', 'retirer', 'verifier'],
+      [Role.BUILDER, Role.ANIMATEUR, ...MODERATEUR_ET_PLUS],
+    ],
+  ])('%p : chaque ordre a ses grades', (C, ordres, grades) => {
+    const propres = Object.getOwnPropertyNames(C.prototype);
+    expect(propres).toEqual(['constructor', ...ordres]);
+    for (const m of ordres) expect(gradesQuiPassent(C, m)).toEqual(grades);
   });
 });
 

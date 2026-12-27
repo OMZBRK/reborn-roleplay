@@ -12,7 +12,7 @@ import { useRaccourcis } from '@/lib/raccourcis';
 import { GROUPES_BIOMES } from './biomes';
 import styles from './creatures.module.css';
 import { FenetreZone } from './FenetreZone';
-import { LigneSuivi } from './Ordres';
+import { LigneSuivi } from '@/components/pont/Ordres';
 import { Pas } from './Pas';
 import { BORNES, JOUEUR_CONSEILLE, cleZone, groupeChange, resumerGroupe, type Saisie } from './reglages';
 import { TiroirGroupe } from './TiroirGroupe';

@@ -1,31 +1,10 @@
-import type { EtatCommande, RaisonDoubleAuth } from '@/components/console/types';
+import type { ReponseDetail } from '@/components/pont/types';
 import { nombre } from '@/lib/format';
-import type { TonBadge } from '@/lib/statuts';
 
 /**
  * Réponses de /v1/admin/creatures (docs/technique/CREATURES.md §4 et §5). Dates
  * en millisecondes Unix.
  */
-
-/** Ce que l'on sait du plugin sur ce serveur (§5.2). */
-export type Installation = 'oui' | 'absent' | 'console_ancienne' | 'inconnu';
-
-export interface Presence {
-  enLigne: boolean;
-  /** null : jamais vu depuis le démarrage de l'API. */
-  derniereNouvelle: number | null;
-  installation: Installation;
-  versionPlugin: string | null;
-}
-
-export interface ServeurCreatures extends Presence {
-  id: string;
-}
-
-export interface ListeServeurs {
-  raison: RaisonDoubleAuth | null;
-  serveurs: ServeurCreatures[];
-}
 
 /** État léger (§4.4), relu chaque seconde. */
 export interface EtatFaune {
@@ -105,26 +84,7 @@ export interface Detail {
 
 export type ActionOrdre = 'apparaitre' | 'retirer' | 'pause' | 'plafonds' | 'mondes' | 'regles';
 
-export interface OrdreEnvoye {
-  id: string;
-  action: ActionOrdre;
-  resume: string;
-  acteur: string;
-  t: number;
-  etat: EtatCommande;
-  detail: string | null;
-}
-
-export interface ReponseServeur extends Presence {
-  /** Retard du jeu au dernier échange, en millisecondes (§5.2). */
-  retardMs: number;
-  /** Heure où le serveur a relevé l'état. */
-  etatA: number | null;
-  etat: EtatFaune | null;
-  empreinte: string | null;
-  detail: Detail | null;
-  ordres: OrdreEnvoye[];
-}
+export type ReponseServeur = ReponseDetail<EtatFaune, Detail>;
 
 /** Où faire apparaître (§4.6). */
 export type Lieu =
@@ -132,19 +92,6 @@ export type Lieu =
   | { type: 'endroit'; monde: string; x: number; y: number | null; z: number };
 
 export type Origine = 'toutes' | 'auto' | 'staff';
-
-/** Issue d'un ordre : mêmes codes que la console, au masculin. */
-export const ISSUES_ORDRE: Record<EtatCommande, { label: string; ton: TonBadge }> = {
-  attente: { label: 'Envoi', ton: 'vide' },
-  remise: { label: 'Reçu par le serveur', ton: 'info' },
-  faite: { label: 'Fait', ton: 'succes' },
-  refusee: { label: 'Refusé', ton: 'danger' },
-  inconnue: { label: 'Pas prévu sur ce serveur', ton: 'attention' },
-  mal_ecrite: { label: 'Mal rempli', ton: 'attention' },
-  erreur: { label: 'Erreur du serveur', ton: 'danger' },
-  expiree: { label: 'Pas parti à temps', ton: 'attention' },
-  sans_reponse: { label: 'Sans réponse', ton: 'neutre' },
-};
 
 /** « loup_blanc » → « Loup blanc », pour une espèce que le catalogue ne connaît plus. */
 export function nomEspece(id: string, especes: readonly Espece[] = []): string {
