@@ -49,4 +49,10 @@ public final class Lumiere {
         ou = null;
         force = 0;
     }
+
+    /** L'élève s'en va : garder son monde ici l'empêcherait de quitter la mémoire. */
+    public void oublier() {
+        eteindre();
+        monde = null;
+    }
 }

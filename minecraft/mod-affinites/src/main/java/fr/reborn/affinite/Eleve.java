@@ -49,6 +49,8 @@ public final class Eleve {
     public String pourquoi = "";
     public int[] suite = {};
     public Regles.Flux flux;
+    /** La première étape est-elle arrivée ? Elle suit l'ouverture dans un second message : une image peut se glisser entre les deux. */
+    public boolean prete;
     /** L'épreuve de l'élément ; {@code flamme} la même quand c'est le feu, nulle sinon. */
     public Epreuves.Epreuve epreuve;
     public Regles.Flamme flamme;
@@ -90,6 +92,7 @@ public final class Eleve {
         aide = o.has("aide");
         foyer = paumes();
         nature = Nature.de(this);
+        flux = new Regles.Flux(rang, 0, aide);
     }
 
     /* ================================================================ qui apprend */
@@ -105,13 +108,13 @@ public final class Eleve {
         Eleve e = TOUS.remove(id);
         if (e == null) return;
         NUMEROS.values().removeIf(l -> l == e);
-        e.lumiere.eteindre();
+        e.lumiere.oublier();
         Braises.pour(e.moi);
         if (e.hauteur > 0.1f) Braises.fumee(e.foyer, 5, 0.12f, 1100, 0.5f);
     }
 
     static void oublier() {
-        TOUS.values().forEach(e -> e.lumiere.eteindre());
+        TOUS.values().forEach(e -> e.lumiere.oublier());
         TOUS.clear();
         NUMEROS.clear();
         Braises.vider();
@@ -141,6 +144,7 @@ public final class Eleve {
         Braises.pour(moi);
         switch (o.get("t").getAsString()) {
             case "phase" -> {
+                prete = true;
                 avant = phase;
                 phase = Regles.Phase.values()[o.get("phase").getAsInt()];
                 phaseLe = now - (o.has("age") ? o.get("age").getAsLong() : 0);
@@ -175,7 +179,7 @@ public final class Eleve {
 
     /** Un geste à l'instant {@code t} de l'étape ; le point visé est en millimètres. */
     public void agir(long t, int g, int x, int y) {
-        if (finLe > 0) return;
+        if (finLe > 0 || !prete) return;
         if (flux != null) flux.appuyer(t, g == Epreuves.TIENT);
         else if (phase == Regles.Phase.EPREUVE) epreuve.geste(t, g, x / 1000.0, y / 1000.0);
     }

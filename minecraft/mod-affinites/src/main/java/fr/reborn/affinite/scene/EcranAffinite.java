@@ -117,7 +117,7 @@ public final class EcranAffinite extends Screen {
 
     /** Le geste part au serveur, et se joue ici tout de suite. */
     private void agir(int g, int x, int y) {
-        if (moi.finLe > 0) return;
+        if (moi.finLe > 0 || !moi.prete) return;
         long quand = moi.temps(System.currentTimeMillis());
         if (g == Epreuves.POINT) Canal.geste("appui", "phase", moi.phase.ordinal(), "t", quand, "g", g, "x", x, "y", y);
         else Canal.geste("appui", "phase", moi.phase.ordinal(), "t", quand, "g", g);
@@ -153,6 +153,7 @@ public final class EcranAffinite extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent ev) {
+        if (!tenues.add(ev.key())) return true;                     // la répétition du clavier n'est pas un appui, Échap compris
         if (ev.key() == InputConstants.KEY_ESCAPE) {
             long now = System.currentTimeMillis();
             if (!moi.seance.isEmpty() && moi.phase != Regles.Phase.BILAN && now - echapLe > REFLEXION) {
@@ -163,7 +164,6 @@ public final class EcranAffinite extends Screen {
             onClose();
             return true;
         }
-        if (!tenues.add(ev.key())) return true;                     // la répétition du clavier n'est pas un appui
         presser(k -> k.matches(ev), true);
         if (ev.key() == InputConstants.KEY_R && moi.seance.isEmpty() && moi.phase == Regles.Phase.BILAN && System.currentTimeMillis() - moi.phaseLe > 900) Canal.geste("rejoue");
         return true;

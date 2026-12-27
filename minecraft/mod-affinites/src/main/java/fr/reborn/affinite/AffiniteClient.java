@@ -37,16 +37,23 @@ public final class AffiniteClient implements ClientModInitializer {
         });
         Scene.preparer();
         LevelRenderEvents.COLLECT_SUBMITS.register(Scene::dessiner);
-        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> mc.execute(() -> {
-            CameraAffinite.INSTANCE.fermer(mc);
-            Eleve.oublier();
-            Scene.vider();
-        }));
+        // Le jeu jette parfois cette tâche en quittant le monde : le tic sans monde et l'arrivée rangent aussi.
+        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> mc.execute(() -> ranger(mc)));
+        ClientPlayConnectionEvents.JOIN.register((h, envoi, mc) -> ranger(mc));
         ClientTickEvents.END_CLIENT_TICK.register(AffiniteClient::tic);
     }
 
+    private static void ranger(Minecraft mc) {
+        CameraAffinite.INSTANCE.fermer(mc);
+        Eleve.oublier();
+        Scene.vider();
+    }
+
     private static void tic(Minecraft mc) {
-        if (mc.level == null) return;
+        if (mc.level == null) {
+            if (!Eleve.tous().isEmpty() || CameraAffinite.INSTANCE.active()) ranger(mc);
+            return;
+        }
         Qualite.relire(mc);
         if (Eleve.tous().isEmpty()) return;
         for (Eleve e : Eleve.tous()) {
@@ -57,7 +64,7 @@ public final class AffiniteClient implements ClientModInitializer {
         if (e == null || mc.player == null) return;
         tenir(mc, e);
         // Le serveur juge à notre heure : il lui faut savoir où nous en sommes, même quand rien ne se presse.
-        if (++tics % 5 == 0 && e.finLe == 0 && (e.phase == Regles.Phase.CHAKRA || e.phase == Regles.Phase.EPREUVE))
+        if (++tics % 5 == 0 && e.finLe == 0 && e.prete && (e.phase == Regles.Phase.CHAKRA || e.phase == Regles.Phase.MUDRAS || e.phase == Regles.Phase.EPREUVE))
             Canal.geste("ici", "phase", e.phase.ordinal(), "t", e.temps(System.currentTimeMillis()));
         boolean ecran = mc.gui.screen() instanceof EcranAffinite;
         if (e.phase == Regles.Phase.MUDRAS) {

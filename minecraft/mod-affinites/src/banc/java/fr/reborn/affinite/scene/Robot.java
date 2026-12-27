@@ -82,7 +82,7 @@ public final class Robot implements ClientModInitializer {
                 case "captures" -> captures = a[1];
                 case "suite" -> suite = Arrays.stream(a).skip(1).mapToInt(Integer::parseInt).toArray();
                 case "particules" -> mc.options.particles().set(a[1].equals("reduites") ? net.minecraft.server.level.ParticleStatus.DECREASED : net.minecraft.server.level.ParticleStatus.ALL);
-                case "echap" -> touche(mc, InputConstants.KEY_ESCAPE, true);
+                case "echap" -> { touche(mc, InputConstants.KEY_ESCAPE, true); touche(mc, InputConstants.KEY_ESCAPE, false); }
                 case "rapport" -> rapport();
                 default -> { }
             }
