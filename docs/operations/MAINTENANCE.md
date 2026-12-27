@@ -512,6 +512,28 @@ DROP TABLE "_grades_avant_retour";
 
 Ne jamais retirer les valeurs de l'enum `Role` ni la colonne `Session.doubleAuthLe` : l'ancienne version les ignore.
 
+## 11 ter. Transferts, avancées et carte du panel
+
+Même mise en ligne qu'au §11 bis : sauvegarde de la base, puis `api`, `bot` et `admin` reconstruits **ensemble** (le bot envoie les
+messages privés des transferts). Le Caddyfile ne change pas. Les migrations `20261227180000_transferts` et
+`20261228120000_avancees_equipe` s'appliquent au démarrage de l'API et ne font qu'ajouter des tables : l'ancienne version marche
+sur la base migrée. La carte demande en plus RebornConsole 1.2.0 sur le serveur de jeu, posé **après** l'API.
+
+**Où sont les fichiers** : dans le volume `reborn_uploads`, dossiers à point jamais servis en direct.
+
+| Dossier | Contenu | Durée |
+|---|---|---|
+| `.transferts/` | fichiers envoyés | 7 jours au plus ; 5 Go en tout, et 5 Go du disque toujours laissés libres pour Postgres |
+| `.avancees/` | miniatures des réalisations | jusqu'au retrait ; 30 par membre |
+| `.cartes/` | images de la carte | redessinées par le jeu : effaçables sans perte (« Dessiner autour d'ici ») |
+
+Rien de tout cela n'est à sauvegarder. Ne pas vider `.transferts/` à la main : les envois resteraient affichés sans leurs fichiers.
+« Retirer » dans le panel efface les deux.
+
+**Essayer en local sans toucher à la vraie base** : un Postgres et un Redis jetables (`docker run --rm`, sur d'autres ports que 5432 et
+6379), les variables `DATABASE_URL`, `REDIS_URL` et `REBORN_UPLOAD_DIR` vers un dossier vide, `pnpm exec prisma migrate deploy`, puis
+`node dist/src/main.js`. Pour le panel, `NEXT_PUBLIC_PANEL_DEMO=0` : à 1, il montre des données inventées et n'appelle pas l'API.
+
 ---
 
 ## 12. Secrets à backup ailleurs (pertes = catastrophe)

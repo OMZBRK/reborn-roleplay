@@ -21,6 +21,15 @@
   Modérateur, chaque don au journal ([`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md),
   [`staff/GUIDE_STAFF_EN_JEU.md`](./staff/GUIDE_STAFF_EN_JEU.md)). **Cosmétiques** : aucun nouveau fichier reçu ; il manque un modèle
   à `masque_anbu` et `bandeau_konoha`, vendus en boutique sans rien à porter.
+- 🟢 **Demandes du staff, lot 2 : le panel (27/12)** — **Transferts** : s'envoyer des fichiers entre membres du staff, effacés quand
+  chacun les a récupérés ou au bout de 7 jours. **Avancées** : sur quoi chacun travaille, avec ses réalisations en miniature
+  ([`design/PANEL_V3.md`](./design/PANEL_V3.md) §2). Essayés avec une vraie base et plusieurs grades dans un vrai navigateur.
+  **Reste** : la mise en ligne ([`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 ter) et le premier vrai message privé du bot.
+- 🟡 **Carte du panel (27/12)** — le monde vu du ciel dans le panel, pour poser météo, lumières invisibles et créatures en cliquant.
+  Partie jeu finie et contre-vérifiée sur un vrai serveur : `RebornConsole` 1.2.0 et ShinobiCore
+  ([`technique/CONSOLE_SERVEUR.md`](./technique/CONSOLE_SERVEUR.md) §7, [`technique/LUMIERES_POSEES.md`](./technique/LUMIERES_POSEES.md)).
+  **Reste** : la page du panel, puis l'essai dans le vrai jeu.
+- ❓ **Rôles et permissions en jeu (27/12)** — planche de conception livrée, rien de codé : attend les réponses de l'utilisateur.
 - ⏳ **Sons et effets sonores trop agressifs** (retour du staff, 27/12) — à reprendre, hors du lot en cours.
 - 🟢 **Apprentissage des affinités (27/12)** — Katon, Suiton, Raiton, Doton et Fūton s'apprennent par une vraie épreuve : canaliser,
   composer, maîtriser l'élément. Livrée par le développeur de l'apprentissage, relue, allégée et jouée de bout en bout dans le vrai
