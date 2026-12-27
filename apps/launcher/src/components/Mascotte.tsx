@@ -6,7 +6,6 @@ import lore from "../assets/mascotte/lore.webp";
 import oups from "../assets/mascotte/oups.webp";
 import reglement from "../assets/mascotte/reglement.webp";
 import salut from "../assets/mascotte/salut.webp";
-import { useRepos } from "../lib/repos";
 import { useGameRunning } from "../stores/game-store";
 
 // La mascotte Reborn. Des images carrées de 800 px, toutes au même cadrage
@@ -49,8 +48,9 @@ const OMBRES = import.meta.glob<string>("../assets/mascotte/*-ombre.webp", {
 /**
  * La boucle, décodée image par image sur une toile. Une balise <img> garde ses
  * 45 images décodées dans la mémoire de la carte graphique (275 Mo mesurés) et ne
- * se met pas en pause ; ici une seule image est gardée, et la boucle s'arrête et
- * reprend là où elle en était.
+ * se met pas en pause ; ici une seule image est gardée. La boucle tourne tant qu'on
+ * peut la voir : elle s'arrête fenêtre cachée ou pendant une partie, et reprend là où
+ * elle en était.
  */
 function Boucle({ src, pause, onPrete }: { src: string; pause: boolean; onPrete: () => void }) {
   const toile = useRef<HTMLCanvasElement>(null);
@@ -59,8 +59,13 @@ function Boucle({ src, pause, onPrete }: { src: string; pause: boolean; onPrete:
   const prete = useRef(onPrete);
 
   useEffect(() => {
-    enPause.current = pause;
-    if (!pause) reprendre.current?.();
+    const suivre = () => {
+      enPause.current = pause || document.hidden;
+      if (!enPause.current) reprendre.current?.();
+    };
+    suivre();
+    document.addEventListener("visibilitychange", suivre);
+    return () => document.removeEventListener("visibilitychange", suivre);
   }, [pause]);
 
   useEffect(() => {
@@ -115,7 +120,6 @@ type Props = {
 
 export function Mascotte({ pose, taille, vedette = false, className = "" }: Props) {
   const enJeu = useGameRunning();
-  const repos = useRepos();
   const [enBoucle, setEnBoucle] = useState(false);
   // Windows demande moins d'animations : l'image fixe reste seule.
   const animee =
@@ -162,7 +166,7 @@ export function Mascotte({ pose, taille, vedette = false, className = "" }: Prop
         draggable={false}
       />
       {animee && toile && (
-        <Boucle src={animee} pause={enJeu || repos} onPrete={() => setEnBoucle(true)} />
+        <Boucle src={animee} pause={enJeu} onPrete={() => setEnBoucle(true)} />
       )}
     </motion.div>
   );
