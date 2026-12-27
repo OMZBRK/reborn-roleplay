@@ -1,5 +1,7 @@
 package com.reborn.shinobiabilities.techniques;
 
+import com.reborn.shinobiabilities.affinite.Affinites;
+import com.reborn.shinobiabilities.parchemin.ScrollCatalog;
 import com.reborn.shinobicore.technique.Ability;
 import com.reborn.shinobicore.technique.Difficulty;
 import com.reborn.shinobicore.technique.Mudra;
@@ -92,11 +94,14 @@ public final class LearningMinigame implements Listener {
     public record Result(Ability ability, Location shelfLoc, int slot, boolean success) {}
 
     private final ConcentrationGame concentration;
+    /** L'épreuve des affinités : Katon, Suiton, Raiton, Doton, Fūton. */
+    private final Affinites affinites;
 
     public LearningMinigame(JavaPlugin plugin) {
         this.plugin = plugin;
         this.concentration = new ConcentrationGame(plugin);
         plugin.getServer().getPluginManager().registerEvents(concentration, plugin);
+        this.affinites = new Affinites(plugin);
     }
 
     public ConcentrationGame concentration() { return concentration; }
@@ -106,7 +111,7 @@ public final class LearningMinigame implements Listener {
     }
 
     public boolean isActive(Player p) {
-        return p != null && (sessions.containsKey(p.getUniqueId()) || concentration.isActive(p));
+        return p != null && (sessions.containsKey(p.getUniqueId()) || concentration.isActive(p) || affinites.enCours(p));
     }
 
     /** True when the player has a pending SUIVI validation. */
@@ -135,10 +140,34 @@ public final class LearningMinigame implements Listener {
      */
     public void startSeance(Player p, Ability ability, boolean physical, boolean helped) {
         if (isActive(p)) return;
+        if (!physical && affinite(p, ability, helped)) return;
         concentrate(p, ability, null, SEANCE, helped, () -> {
             if (physical) startPushup(p, ability, null, SEANCE);
             else startMudra(p, ability, null, SEANCE);
         });
+    }
+
+    /**
+     * Séance d'un ninjutsu à nature élémentaire : chakra, signes de mémoire, puis l'épreuve de l'élément, d'un seul tenant.
+     * Faux : rien n'est ouvert (technique sans élément, joueur sans le mod, mudras éteints), l'appelant garde l'ancien chemin.
+     */
+    private boolean affinite(Player p, Ability a, boolean helped) {
+        String element = Affinites.element(ScrollCatalog.nature(a));
+        if (element == null || !Affinites.aLeMod(p)) return false;
+        List<Mudra> suite = !a.mudras().isEmpty() ? a.mudras() : a.incantationLabels() == null
+                ? Mudra.suiteStable(a.id(), a.rank().defaultMudraCount()) : null;
+        if (suite == null || !barreAttendue(p, suite)) return false;
+        String refus = affinites.refus(p);
+        if (refus != null) {                                            // rien n'a commencé : la séance ne compte pas
+            p.sendMessage(Component.text(refus, NamedTextColor.RED));
+            return true;
+        }
+        return affinites.commencer(p, new Affinites.Demande(element, Affinites.rang(ScrollCatalog.rank(a)), a.name(), suite,
+                a.difficulty().mudraTimeoutMillis(), false, helped, fin -> {
+            if (fin == Affinites.Fin.COUPE) {
+                if (p.isOnline()) p.sendActionBar(Component.text("Entraînement interrompu.", NamedTextColor.GRAY));
+            } else if (sink != null) sink.accept(p, new Result(a, null, SEANCE, fin == Affinites.Fin.REUSSI));
+        }));
     }
 
     /**
@@ -468,6 +497,7 @@ public final class LearningMinigame implements Listener {
     /** Abort silently (quit / KO / switch) — the parchemin stays. */
     public void abort(Player p) {
         concentration.abort(p);
+        affinites.annuler(p);
         cleanup(p);
     }
 
@@ -484,6 +514,7 @@ public final class LearningMinigame implements Listener {
 
     public void abortAll() {
         concentration.abortAll();
+        affinites.arreter();
         for (UUID id : sessions.keySet().toArray(new UUID[0])) {
             Player p = plugin.getServer().getPlayer(id);
             if (p != null) cleanup(p);

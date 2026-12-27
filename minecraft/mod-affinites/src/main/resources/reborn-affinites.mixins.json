@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "fr.reborn.affinite.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CameraMixin",
+    "CorpsMixin",
+    "EcranMixin",
+    "GeneMixin",
+    "HudAccessor",
+    "PoseCombatMixin",
+    "PoseEssaiMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

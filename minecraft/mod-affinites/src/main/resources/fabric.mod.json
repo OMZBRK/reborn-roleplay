@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "reborn-affinites",
+  "version": "${version}",
+  "name": "Reborn Affinités",
+  "description": "L'épreuve d'apprentissage des ninjutsu élémentaires, côté image : ShinobiAbilities juge, ce mod filme, anime et dessine.",
+  "authors": ["Reborn Team"],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["fr.reborn.affinite.AffiniteClient"]
+  },
+  "mixins": ["reborn-affinites.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": ">=26.3 <26.4",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

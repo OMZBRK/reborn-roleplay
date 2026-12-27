@@ -1,0 +1,75 @@
+// Reborn Affinités : mod Fabric client seul, isolé des autres mods. Le retirer, c'est retirer son jar.
+//
+// Même recette que mod-hud (Loom deobf, Java 25, aucune ligne mappings). Aucune dépendance vers reborn-hud ni TestReborn.
+
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.15-SNAPSHOT'
+}
+
+version = project.mod_version
+group = project.maven_group
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+}
+
+loom {
+    // Arguments Java de la fiche Mojang 26.3, que Loom ne reprend pas (docs/technique/MIGRATION_26.3.md §5).
+    runs {
+        configureEach {
+            vmArgs '-XX:StackShadowPages=32', '--add-exports', 'java.base/jdk.internal.misc=ALL-UNNAMED'
+            // Essai avec d'autres mods (reborn-combat, reborn-hud…) : -PavecMods=<dossier>. Ces jars restent hors du dépôt.
+            if (project.hasProperty('avecMods')) vmArgs "-Dfabric.addMods=${project.property('avecMods')}"
+        }
+    }
+}
+
+// Le 25/11, Mojang a republié la fiche 26.2 avec un lwjgl-freetype patché (3.4.1-mojang-2.15.0.3),
+// publié seulement sur libraries.minecraft.net. Loom 1.15 force org.lwjgl sur Maven Central : on compile
+// contre la 3.4.1 publique (même API). Le jeu lancé par le launcher garde la version Mojang.
+configurations.configureEach {
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == 'org.lwjgl' && details.requested.version?.contains('-mojang-')) {
+            details.useVersion(details.requested.version.substring(0, details.requested.version.indexOf('-mojang-')))
+            details.because('build Mojang absent de Maven Central')
+        }
+    }
+}
+
+dependencies {
+    // Gestes : exigée par reborn-hud et TestReborn ; sans elle, l'épreuve garde des poses simples. Le jar est celui de mod-hud.
+    compileOnly files('../mod-hud/libs/PlayerAnimationLibMerged-1.3.1+mc.26.x.jar')
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    // Module explicite : fabric-api l'embarque à l'exécution, pas à la compilation (cf. mod-hud).
+    implementation fabricApi.module("fabric-networking-api-v1", project.fabric_version)
+    implementation fabricApi.module("fabric-rendering-v1", project.fabric_version)
+    implementation fabricApi.module("fabric-lifecycle-events-v1", project.fabric_version)
+}
+
+processResources {
+    def props = [
+        version          : project.version,
+        minecraft_version: project.minecraft_version,
+        loader_version   : project.loader_version,
+    ]
+    inputs.properties props
+    filesMatching('fabric.mod.json') {
+        expand props
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+    it.options.encoding = 'UTF-8'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
