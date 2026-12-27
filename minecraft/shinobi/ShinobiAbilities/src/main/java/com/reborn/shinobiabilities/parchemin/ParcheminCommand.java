@@ -37,6 +37,7 @@ import java.util.Locale;
  *   <li>{@code /parchemin seance <joueur> <technique> [n]} — accorde (ou retire, n négatif) des séances.</li>
  *   <li>{@code /parchemin attente} · {@code valider|refuser <joueur> <technique>} — demandes du rang S.</li>
  *   <li>{@code /parchemin concentration [D|C|B|A|S] [maitre]} — essayer la concentration du chakra, sans enjeu.</li>
+ *   <li>{@code /parchemin epreuve <katon|suiton|raiton|doton|futon> [D|C|B|A|S] [maitre] [joueur]} — essayer l'épreuve d'un élément, sans enjeu.</li>
  * </ul>
  */
 public final class ParcheminCommand implements TabExecutor {
@@ -57,6 +58,10 @@ public final class ParcheminCommand implements TabExecutor {
     private com.reborn.shinobiabilities.techniques.ConcentrationGame concentration;
 
     public void wire(com.reborn.shinobiabilities.techniques.ConcentrationGame c) { this.concentration = c; }
+
+    private com.reborn.shinobiabilities.techniques.LearningMinigame epreuves;
+
+    public void wire(com.reborn.shinobiabilities.techniques.LearningMinigame e) { this.epreuves = e; }
 
     private static final String STAFF = "shinobiabilities.staff";
     private static final List<String> PLAYER_SUBS = List.of("perso", "autoriser", "retirer", "journal");
@@ -323,7 +328,25 @@ public final class ParcheminCommand implements TabExecutor {
                 if (concentration.isActive(p)) { concentration.abort(p); p.sendMessage("§7Concentration interrompue."); return true; }
                 concentration.start(p, r, helped, ok -> p.sendMessage(ok ? "§aRéussi (essai sans enjeu)." : "§7Raté (essai sans enjeu)."));
             }
-            default -> s.sendMessage("§cUsage : /parchemin <donner|slots|seance|attente|valider|refuser|concentration>");
+            case "epreuve" -> {
+                String element = args.length < 2 ? null : com.reborn.shinobiabilities.affinite.Affinites.element(args[1]);
+                if (element == null) { s.sendMessage("§cUsage : /parchemin epreuve <katon|suiton|raiton|doton|futon> [D|C|B|A|S] [maitre] [joueur]"); return true; }
+                char r = 'D';
+                boolean maitre = false;
+                Player p = s instanceof Player moi ? moi : null;
+                for (int i = 2; i < args.length; i++) {
+                    if (args[i].length() == 1 && "DCBASdcbas".contains(args[i])) r = args[i].charAt(0);
+                    else if (args[i].equalsIgnoreCase("maitre")) maitre = true;
+                    else {
+                        p = com.reborn.shinobicore.character.PlayerIds.online(s, args[i]);
+                        if (p == null) { s.sendMessage("§cJoueur hors ligne."); return true; }
+                    }
+                }
+                if (p == null) { s.sendMessage("§cPrécise le joueur."); return true; }
+                String non = epreuves.essayer(p, element, com.reborn.shinobiabilities.affinite.Affinites.rang(r), maitre);
+                s.sendMessage(non == null ? "§7Épreuve ouverte pour " + p.getName() + " (essai sans enjeu)." : "§c" + non);
+            }
+            default -> s.sendMessage("§cUsage : /parchemin <donner|slots|seance|attente|valider|refuser|concentration|epreuve>");
         }
         return true;
     }
@@ -349,7 +372,7 @@ public final class ParcheminCommand implements TabExecutor {
                 out.addAll(PLAYER_SUBS);
                 if (staff) out.addAll(List.of("creer", "regler", "ouvrir", "tirage", "suppr", "liste"));
             } else if (staff) {
-                out.addAll(List.of("donner", "slots", "seance", "attente", "valider", "refuser", "concentration"));
+                out.addAll(List.of("donner", "slots", "seance", "attente", "valider", "refuser", "concentration", "epreuve"));
             }
         } else if (biblio && args.length == 2 && args[0].equalsIgnoreCase("perso")) {
             out.add("retirer");
@@ -364,6 +387,11 @@ public final class ParcheminCommand implements TabExecutor {
             Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
         } else if (!staff) {
             return out;
+        } else if (!biblio && args.length == 2 && args[0].equalsIgnoreCase("epreuve")) {
+            out.addAll(List.of("katon", "suiton", "raiton", "doton", "futon"));
+        } else if (!biblio && args.length > 2 && args[0].equalsIgnoreCase("epreuve")) {
+            out.addAll(List.of("D", "C", "B", "A", "S", "maitre"));
+            Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
         } else if (!biblio && args.length == 2 && args[0].equalsIgnoreCase("concentration")) {
             out.addAll(List.of("D", "C", "B", "A", "S"));
         } else if (!biblio && args.length == 3 && args[0].equalsIgnoreCase("concentration")) {

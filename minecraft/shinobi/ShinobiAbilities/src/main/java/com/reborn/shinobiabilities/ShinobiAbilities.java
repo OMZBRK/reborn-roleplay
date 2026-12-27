@@ -230,6 +230,7 @@ public final class ShinobiAbilities extends JavaPlugin {
         this.volService.register();
         this.libraries.wire(volService);
         this.techniques.wireSeances(seances::onSeanceEnd);
+        this.minigame.wireCoupure(seances::onCoupure);
         getServer().getPluginManager().registerEvents(seances, this);
         // Fiche shinobi (ShinobiCore) : apprentissages en cours, maître à portée, sceau 師.
         Bukkit.getServicesManager().register(com.reborn.shinobicore.api.ApprenticeshipService.class,
@@ -238,6 +239,7 @@ public final class ShinobiAbilities extends JavaPlugin {
         var parchCmd = new com.reborn.shinobiabilities.parchemin.ParcheminCommand(libraries, scrollCatalog, scrollSlots);
         parchCmd.wire(seances);
         parchCmd.wire(minigame.concentration());
+        parchCmd.wire(minigame);
         for (String name : new String[]{"bibliotheque", "parchemin"}) {
             PluginCommand pc = getCommand(name);
             if (pc != null) { pc.setExecutor(parchCmd); pc.setTabCompleter(parchCmd); }
@@ -385,7 +387,12 @@ public final class ShinobiAbilities extends JavaPlugin {
         // inventories, then cancel the transient states.
         if (hotbar != null) hotbar.closeAll();
         if (incantation != null) incantation.cancelAll();
-        if (minigame != null) minigame.abortAll();
+        // un mini-jeu qui se ferme mal ne doit pas empêcher les sauvegardes qui suivent
+        try {
+            if (minigame != null) minigame.abortAll();
+        } catch (RuntimeException e) {
+            getLogger().log(java.util.logging.Level.WARNING, "Fermeture des entraînements incomplète", e);
+        }
         // avant le reste de la mobilité : pose, gravité et marqueur du mur sont rendus
         if (murTest != null) murTest.arreter();
         if (mobility != null) mobility.disable();

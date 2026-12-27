@@ -3,22 +3,30 @@ package com.reborn.shinobiabilities.affinite;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.reborn.shinobicore.api.EtatService;
+import com.reborn.shinobicore.api.etat.Capacite;
 import com.reborn.shinobicore.technique.Mudra;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
+import org.bukkit.util.Vector;
 
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
@@ -44,9 +52,12 @@ public final class Affinites implements Listener, PluginMessageListener {
 
     static final String CANAL = "reborn:affinite";
     private static final int MESSAGE_MAX = 256;
-    private static final long SILENCE = 10_000, OUBLI = 120_000;
-    /** Le retard et l'avance admis entre l'horloge du joueur et la nôtre. */
-    private static final long RETARD = 600, AVANCE = 120;
+    private static final long OUBLI = 120_000;
+    /**
+     * Le joueur est jugé à son heure à lui : son mod dit quatre fois par seconde où il en est, et le calcul ne dépasse pas ce qu'il a dit.
+     * Un Wi-Fi qui hoquette ou un petit PC qui se fige ne coûtent donc rien ; au-delà de {@code PATIENCE}, on ne l'attend plus.
+     */
+    private static final long PATIENCE = 3000, AVANCE = 120;
     /** Le temps de la carte de fin, quand quelqu'un attend le résultat. */
     private static final long CARTE = 7_000;
     private static final double VUE = 64;
@@ -55,8 +66,11 @@ public final class Affinites implements Listener, PluginMessageListener {
     /** Banc d'essai : écrit la partie dans la console, pour la faire jouer par un robot. */
     private static final boolean JOURNAL = Boolean.getBoolean("reborn.affinite.journal");
 
-    /** RATE : il a manqué, ou renoncé. COUPE : interrompu par un coup, un KO, un départ ; à ne pas compter. */
-    public enum Fin { REUSSI, RATE, COUPE }
+    /**
+     * RATE : il a manqué, ou renoncé, ou il perdait pied quand on l'a interrompu. COUPE : interrompu par un coup, un KO, un départ alors que
+     * tout allait bien ; à ne pas compter, mais pas à recommencer dans la seconde. ANNULE : rien n'a eu lieu (mudras éteints, shaders, arrêt du serveur).
+     */
+    public enum Fin { REUSSI, RATE, COUPE, ANNULE }
 
     /**
      * Ce que l'on veut faire passer.
@@ -81,7 +95,9 @@ public final class Affinites implements Listener, PluginMessageListener {
         Regles.Phase phase = Regles.Phase.CHAKRA;
         Regles.Flux flux;
         Epreuves.Epreuve epreuve;
-        long graine, depuis, suite, nouvelles = System.currentTimeMillis(), geste = nouvelles;
+        long graine, depuis, suite, geste = System.currentTimeMillis();
+        /** L'instant de l'étape où en est le joueur, d'après lui. */
+        long entendu;
         Regles.Phase apres;
         boolean reussi, porte;
         final List<long[]> appuis = new ArrayList<>();
@@ -94,6 +110,12 @@ public final class Affinites implements Listener, PluginMessageListener {
             this.element = demande.element();
             this.rang = demande.rang();
             this.origine = origine;
+        }
+
+        /** Perdait-il pied ? Plus de la moitié de ses fautes, ou de son temps hors de la zone, déjà dépensée. */
+        boolean perdait() {
+            if (phase == Regles.Phase.CHAKRA && flux != null) return flux.dehors > flux.permis() / 2;
+            return phase == Regles.Phase.EPREUVE && epreuve != null && epreuve.stabilite() < 0.5;
         }
     }
 
@@ -129,9 +151,49 @@ public final class Affinites implements Listener, PluginMessageListener {
     public String refus(Player p) {
         if (!aLeMod(p)) return "Il manque le mod des affinités dans ton dossier mods.";
         if (enCours(p)) return "Termine d'abord ton entraînement en cours.";
+        String etat = etat(p);
+        if (etat != null) return etat;
         if (p.isInsideVehicle() || p.getGameMode() == GameMode.SPECTATOR || p.isFlying() || p.isInWater() || !((org.bukkit.entity.Entity) p).isOnGround()) return "Pose d'abord les pieds au sol.";
+        if (Float.isNaN(face(p.getLocation()))) return "Il te faut un peu de place autour de toi pour cet entraînement.";
         return null;
     }
+
+    /** Ce que la matrice des états interdit à ce joueur (gelé, menotté, étourdi, porté…), ou nul. */
+    private String etat(Player p) {
+        if (!shinobi) return null;
+        EtatService e = EtatService.get();
+        return e == null ? null : e.refus(p.getUniqueId(), Capacite.CANALISER);
+    }
+
+    /** Ce que la caméra de l'épreuve occupe devant l'élève : sa distance, ses angles, et la largeur du plan où l'on vise. */
+    private static final double RECUL = 4.15, LARGE = 1.35;
+    private static final double[] TOURS = {0, 17, 34};
+
+    /**
+     * Vers où le tourner pour que la caméra ait sa place devant lui : au plus près de son regard. Face à un mur ou à une étagère, l'image se
+     * collerait à lui et il ne pourrait plus viser. NaN s'il n'y a pas la place.
+     */
+    private static float face(Location la) {
+        float serre = Float.NaN;
+        for (int i = 0; i < 16; i++) {
+            float cap = la.getYaw() + (i + 1) / 2 * (i % 2 == 0 ? 22.5f : -22.5f);
+            double a = Math.toRadians(cap);
+            Vector avant = new Vector(-Math.sin(a), 0, Math.cos(a)), droite = new Vector(-Math.cos(a), 0, -Math.sin(a));
+            boolean libre = true;
+            for (double t : TOURS) {
+                double b = Math.toRadians(t);
+                Vector d = avant.clone().multiply(Math.cos(b)).add(droite.clone().multiply(Math.sin(b)));
+                libre = libre && libre(la.clone().add(0, 1.3, 0), d, RECUL);
+            }
+            if (!libre) continue;
+            Location plan = la.clone().add(avant.clone().multiply(0.55)).add(0, 1.3, 0);
+            if (libre(plan, droite, LARGE) && libre(plan, droite.clone().multiply(-1), LARGE)) return cap;
+            if (Float.isNaN(serre)) serre = cap;
+        }
+        return serre;
+    }
+
+    private static boolean libre(Location de, Vector vers, double loin) { return de.getWorld().rayTraceBlocks(de, vers, loin, FluidCollisionMode.NEVER, true) == null; }
 
     /** Ouvre l'épreuve. Faux : refusée, et {@code fin} ne sera pas appelé. */
     public boolean commencer(Player p, Demande d) {
@@ -140,17 +202,14 @@ public final class Affinites implements Listener, PluginMessageListener {
         return true;
     }
 
-    /** Range tout sans prévenir celui qui a demandé : c'est lui qui arrête. */
-    public void annuler(Player p) {
-        Seance s = seances.get(p.getUniqueId());
-        if (s != null) ranger(p, s, true);
-    }
+    /** KO, départ, changement de personnage : l'exercice s'arrête là ; un verdict déjà affiché reste acquis. */
+    public void interrompre(Player p) { lacherPrise(p); }
 
-    /** À l'arrêt du plugin. */
+    /** À l'arrêt du plugin : personne n'y est pour rien. */
     public void arreter() {
         for (UUID id : new ArrayList<>(seances.keySet())) {
             Player p = Bukkit.getPlayer(id);
-            if (p != null) annuler(p);
+            if (p != null) fermer(p, false, Fin.ANNULE);
         }
     }
 
@@ -164,6 +223,10 @@ public final class Affinites implements Listener, PluginMessageListener {
             effacer(p, avant);
         }
         la.setPitch(0);
+        if (avant == null) {
+            float cap = face(la);
+            if (!Float.isNaN(cap)) la.setYaw(cap);
+        }
         Seance s = new Seance(d, la);
         seances.put(p.getUniqueId(), s);
         porter(p, s, la);
@@ -181,14 +244,16 @@ public final class Affinites implements Listener, PluginMessageListener {
         s.epreuve = null;
         s.graine = ThreadLocalRandom.current().nextLong(1L << 48);
         s.depuis = System.currentTimeMillis();
+        s.entendu = 0;
         switch (f) {
             case CHAKRA -> s.flux = new Regles.Flux(s.rang, s.graine, s.demande.aide());
             case EPREUVE -> s.epreuve = Epreuves.creer(s.element, s.rang, s.graine);
             case PARCHEMIN -> {
                 String non = shinobi ? Mudras.empechement(p) : "ShinobiCore n'est pas sur ce serveur.";
                 if (non != null && s.demande.fin() != null) {
-                    dire(p, "Entraînement interrompu : " + non);
-                    fermer(p, true, Fin.COUPE);
+                    plugin.getLogger().info("Épreuve de " + p.getName() + " interrompue : " + non);
+                    dire(p, "Entraînement interrompu : les mudras ne sont pas disponibles. Ta séance ne compte pas.");
+                    fermer(p, true, Fin.ANNULE);
                     return;
                 }
                 if (non == null && !s.demande.montrer()) {
@@ -251,7 +316,15 @@ public final class Affinites implements Listener, PluginMessageListener {
                 continue;
             }
             if (p.isDead() || !p.getWorld().equals(s.origine.getWorld())) { lacherPrise(p); continue; }
-            if (now - s.nouvelles > SILENCE) { fermer(p, true, Fin.COUPE); continue; }
+            // Gelé, menotté ou étourdi en cours de route : la matrice des états a le dernier mot.
+            if (Bukkit.getCurrentTick() % 10 == 0 && s.verdict == null) {
+                String non = etat(p);
+                if (non != null) {
+                    dire(p, non);
+                    lacherPrise(p);
+                    continue;
+                }
+            }
             // Plus un geste depuis deux minutes : il a renoncé. Et la carte de fin d'une vraie séance ne reste pas.
             if (now - s.geste > OUBLI || s.demande.fin() != null && s.phase == Regles.Phase.BILAN && now - s.depuis > CARTE) {
                 fermer(p, true, Fin.RATE);
@@ -262,7 +335,7 @@ public final class Affinites implements Listener, PluginMessageListener {
                 continue;
             }
             switch (s.phase) {
-                case CHAKRA, EPREUVE -> juger(p, s, now - s.depuis - RETARD);
+                case CHAKRA, EPREUVE -> juger(p, s, Math.max(now - s.depuis - PATIENCE, Math.min(now - s.depuis, s.entendu)));
                 case PARCHEMIN -> { if (now - s.depuis > Regles.lecture(s.rang)) composer(p, s); }
                 default -> { }
             }
@@ -279,14 +352,14 @@ public final class Affinites implements Listener, PluginMessageListener {
         boolean ouverte = Mudras.guider(p, s.demande, f -> {
             if (seances.get(p.getUniqueId()) != s || s.phase != Regles.Phase.MUDRAS || s.apres != null) return;
             if (f.equals("FERME")) fermer(p, true, Fin.RATE);
-            else if (f.equals("COUPE") && s.demande.fin() != null) fermer(p, true, Fin.COUPE);
+            else if (f.equals("COUPE") && s.demande.fin() != null) lacherPrise(p);
             else clore(p, s, f.equals("OK"), f.toLowerCase(Locale.ROOT));
         });
         if (JOURNAL) plugin.getLogger().info("MUDRAS " + ouverte + " " + java.util.Arrays.toString(Mudras.rangs(s.demande)));
         if (ouverte) return;
         if (s.demande.fin() != null) {
             dire(p, "Tu ne peux pas composer de signes maintenant : la séance ne compte pas.");
-            fermer(p, true, Fin.COUPE);
+            fermer(p, true, Fin.ANNULE);
         } else {
             dire(p, "Mudras passés : ton personnage ne peut pas composer maintenant.");
             clore(p, s, true, "passe");
@@ -321,12 +394,10 @@ public final class Affinites implements Listener, PluginMessageListener {
 
     private void recevoir(Player p, Seance s, JsonObject o) {
         long now = System.currentTimeMillis();
-        s.nouvelles = now;
         switch (o.get("a").getAsString()) {
             case "appui" -> {
                 if (s.apres != null || s.flux == null && s.epreuve == null || o.get("phase").getAsInt() != s.phase.ordinal() || s.appuis.size() >= APPUIS_MAX) return;
-                long passe = now - s.depuis, deja = s.flux != null ? s.flux.t : s.epreuve.t;
-                long t = Math.max(deja, Math.clamp(o.get("t").getAsLong(), Math.max(0, passe - RETARD), passe + AVANCE));
+                long deja = s.flux != null ? s.flux.t : s.epreuve.t, t = Math.max(deja, heure(s, o, now));
                 int g = o.get("g").getAsInt();
                 if (g < 0 || g > Epreuves.POSE || s.flux != null && g > Epreuves.TIENT) return;
                 // Le point visé, en millimètres ; il ne sort pas de l'image.
@@ -341,11 +412,25 @@ public final class Affinites implements Listener, PluginMessageListener {
                 publier(p, s, m, false);
                 juger(p, s, 0);
             }
+            // Il est là, et dit où il en est : tout geste d'avant cet instant nous est déjà parvenu.
+            case "ici" -> { if (s.apres == null && o.has("t") && o.get("phase").getAsInt() == s.phase.ordinal()) heure(s, o, now); }
+            // Un pack de shaders ne dessine ni l'eau, ni les pierres, ni les feuilles : il jouerait à l'aveugle.
+            case "shaders" -> {
+                dire(p, "Coupe ton pack de shaders le temps de l'entraînement : il cache l'épreuve. Ta séance ne compte pas.");
+                fermer(p, true, Fin.ANNULE);
+            }
             // Après un bilan : on reprend là où l'on a échoué, ou tout depuis le début.
             case "rejoue" -> { if (s.phase == Regles.Phase.BILAN && s.demande.fin() == null) commencer(p, s.demande, Regles.Phase.CHAKRA); }
             case "ferme" -> fermer(p, false, Fin.RATE);
             default -> { }
         }
+    }
+
+    /** L'instant que donne le joueur, ramené à ce qui est possible. */
+    private static long heure(Seance s, JsonObject o, long now) {
+        long passe = now - s.depuis, t = Math.clamp(o.get("t").getAsLong(), Math.max(0, passe - PATIENCE), passe + AVANCE);
+        s.entendu = Math.max(s.entendu, t);
+        return t;
     }
 
     /* ================================================================ la place */
@@ -362,7 +447,7 @@ public final class Affinites implements Listener, PluginMessageListener {
     public void bouger(PlayerMoveEvent e) {
         if (e instanceof PlayerTeleportEvent) return;
         Seance s = seances.get(e.getPlayer().getUniqueId());
-        if (s == null || !e.hasChangedPosition() || e.getTo().distanceSquared(s.origine) < 0.25) return;
+        if (s == null || !e.hasChangedPosition() || !s.origine.getWorld().equals(e.getTo().getWorld()) || e.getTo().distanceSquared(s.origine) < 0.25) return;
         Location l = s.origine.clone();
         l.setYaw(e.getTo().getYaw());
         l.setPitch(e.getTo().getPitch());
@@ -372,17 +457,39 @@ public final class Affinites implements Listener, PluginMessageListener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void teleporter(PlayerTeleportEvent e) {
         Seance s = seances.get(e.getPlayer().getUniqueId());
-        if (s != null && !s.porte && e.getTo().distanceSquared(e.getFrom()) > 9) lacherPrise(e.getPlayer());
+        if (s != null && !s.porte && (!e.getTo().getWorld().equals(e.getFrom().getWorld()) || e.getTo().distanceSquared(e.getFrom()) > 9)) lacherPrise(e.getPlayer());
     }
+
+    /** Les chiffres composent les signes et choisissent aussi l'objet en main : le rouleau n'en bouge pas de tout l'exercice. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void tenir(PlayerItemHeldEvent e) { if (enCours(e.getPlayer())) e.setCancelled(true); }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void echanger(PlayerSwapHandItemsEvent e) { if (enCours(e.getPlayer())) e.setCancelled(true); }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void lacher(PlayerDropItemEvent e) { if (enCours(e.getPlayer())) e.setCancelled(true); }
+
+    /** Il a les mains prises : il ne frappe personne pendant l'exercice. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void frapper(EntityDamageByEntityEvent e) { if (e.getDamager() instanceof Player p && enCours(p)) e.setCancelled(true); }
+
+    /** Ce qui ronge sans frapper ne déconcentre pas. */
+    private static final Set<EntityDamageEvent.DamageCause> LENTS = Set.of(EntityDamageEvent.DamageCause.STARVATION, EntityDamageEvent.DamageCause.POISON,
+        EntityDamageEvent.DamageCause.WITHER, EntityDamageEvent.DamageCause.FIRE_TICK, EntityDamageEvent.DamageCause.FREEZE);
 
     /** Un vrai coup arrête l'exercice : l'épreuve ne protège personne. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void blesser(EntityDamageEvent e) {
-        if (e.getEntity() instanceof Player p) lacherPrise(p);
+        if (e.getEntity() instanceof Player p && !LENTS.contains(e.getCause())) lacherPrise(p);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
-    public void quitter(PlayerQuitEvent e) { fermer(e.getPlayer(), false, Fin.COUPE); }
+    public void quitter(PlayerQuitEvent e) {
+        lacherPrise(e.getPlayer());
+        // Spectateur parti : à son retour, il devra tout recevoir de nouveau.
+        for (Seance s : seances.values()) s.vus.remove(e.getPlayer().getUniqueId());
+    }
 
     /** Tout s'arrête. {@code sinon} : ce que l'on dit si rien n'était encore joué. */
     private void fermer(Player p, boolean prevenir, Fin sinon) {
@@ -399,7 +506,11 @@ public final class Affinites implements Listener, PluginMessageListener {
         effacer(p, s);
     }
 
-    private void lacherPrise(Player p) { fermer(p, true, Fin.COUPE); }
+    /** Interrompu de l'extérieur. Un ami qui frappe ou une partie quittée n'effacent pas un échec déjà bien engagé. */
+    private void lacherPrise(Player p) {
+        Seance s = seances.get(p.getUniqueId());
+        if (s != null) fermer(p, true, s.perdait() ? Fin.RATE : Fin.COUPE);
+    }
 
     private void couperMudras(Player p, Seance s) { if (shinobi && s.phase == Regles.Phase.MUDRAS && s.apres == null) Mudras.annuler(p); }
 
@@ -420,8 +531,14 @@ public final class Affinites implements Listener, PluginMessageListener {
 
     /** À tous ceux qui sont là ; qui arrive en cours de route reçoit d'abord où en est l'exercice, appuis compris. */
     private void publier(Player p, Seance s, JsonObject o, boolean aussiLui) {
+        byte[] octets = null;
         for (Player v : s.origine.getWorld().getPlayers()) {
-            if (v == p && !aussiLui || v != p && (v.getLocation().distanceSquared(s.origine) > VUE * VUE || !v.canSee(p))) continue;
+            if (v == p && !aussiLui) continue;
+            if (v != p && (v.getLocation().distanceSquared(s.origine) > VUE * VUE || !v.canSee(p))) {
+                // Sorti de portée : on l'oublie, et il reprendra tout depuis le début de l'étape s'il revient.
+                if (s.vus.remove(v.getUniqueId())) envoyer(v, message("rien", p));
+                continue;
+            }
             if (!v.getListeningPluginChannels().contains(CANAL)) continue;
             if (s.vus.add(v.getUniqueId())) {
                 JsonObject d = message("debut", p);
@@ -446,7 +563,8 @@ public final class Affinites implements Listener, PluginMessageListener {
                     if (o.get("t").getAsString().equals("appui")) continue;
                 }
             }
-            envoyer(v, o);
+            if (octets == null) octets = octets(o);
+            envoyer(v, octets);
         }
     }
 
@@ -457,7 +575,17 @@ public final class Affinites implements Listener, PluginMessageListener {
         }
     }
 
-    private void envoyer(Player p, JsonObject o) {
-        if (p.getListeningPluginChannels().contains(CANAL)) p.sendPluginMessage(plugin, CANAL, o.toString().getBytes(StandardCharsets.UTF_8));
+    private static byte[] octets(JsonObject o) { return o.toString().getBytes(StandardCharsets.UTF_8); }
+
+    private void envoyer(Player p, JsonObject o) { envoyer(p, octets(o)); }
+
+    /** Bukkit ne transmet qu'à ceux qui écoutent ce canal. Plugin déjà éteint (arrêt du serveur) : rien ne part, rien ne casse. */
+    private void envoyer(Player p, byte[] octets) {
+        if (!plugin.isEnabled() || !p.isOnline()) return;
+        try {
+            p.sendPluginMessage(plugin, CANAL, octets);
+        } catch (RuntimeException e) {
+            plugin.getLogger().fine("Message non envoyé à " + p.getName() + " : " + e);
+        }
     }
 }

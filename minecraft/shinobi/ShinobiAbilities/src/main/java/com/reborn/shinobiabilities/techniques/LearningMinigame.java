@@ -110,6 +110,19 @@ public final class LearningMinigame implements Listener {
         this.sink = sink;
     }
 
+    /** Épreuve d'affinité interrompue sans être ratée : la séance ne compte pas, un court repos suffit. */
+    private BiConsumer<Player, Ability> coupure;
+
+    public void wireCoupure(BiConsumer<Player, Ability> c) { this.coupure = c; }
+
+    /** Essai sans enjeu, pour le staff : rien n'est gagné, dépensé ni écrit. Rend le refus à afficher, ou nul. */
+    public String essayer(Player p, String element, int rang, boolean maitre) {
+        if (isActive(p)) return "Termine d'abord ton entraînement en cours.";
+        String non = affinites.refus(p);
+        if (non == null) affinites.commencer(p, new Affinites.Demande(element, rang, "Essai", null, 0, true, maitre, null));
+        return non;
+    }
+
     public boolean isActive(Player p) {
         return p != null && (sessions.containsKey(p.getUniqueId()) || concentration.isActive(p) || affinites.enCours(p));
     }
@@ -164,8 +177,9 @@ public final class LearningMinigame implements Listener {
         }
         return affinites.commencer(p, new Affinites.Demande(element, Affinites.rang(ScrollCatalog.rank(a)), a.name(), suite,
                 a.difficulty().mudraTimeoutMillis(), false, helped, fin -> {
+            if (fin == Affinites.Fin.ANNULE) return;                    // déjà expliqué au joueur, rien n'a eu lieu
             if (fin == Affinites.Fin.COUPE) {
-                if (p.isOnline()) p.sendActionBar(Component.text("Entraînement interrompu.", NamedTextColor.GRAY));
+                if (coupure != null) coupure.accept(p, a);
             } else if (sink != null) sink.accept(p, new Result(a, null, SEANCE, fin == Affinites.Fin.REUSSI));
         }));
     }
@@ -497,7 +511,7 @@ public final class LearningMinigame implements Listener {
     /** Abort silently (quit / KO / switch) — the parchemin stays. */
     public void abort(Player p) {
         concentration.abort(p);
-        affinites.annuler(p);
+        affinites.interrompre(p);
         cleanup(p);
     }
 

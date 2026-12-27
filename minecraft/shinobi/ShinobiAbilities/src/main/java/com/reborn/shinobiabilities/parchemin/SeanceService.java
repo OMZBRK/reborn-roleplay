@@ -59,7 +59,7 @@ public final class SeanceService implements Listener {
     public record Progress(int done, long last) {}
     public record Pending(UUID charId, UUID playerId, String playerName, String techId, String scrollId) {}
     /** Séance en cours ; {@code libId} non nul = lecture sur place devant cette bibliothèque. */
-    private record Training(String techId, String scrollId, boolean master, String libId) {}
+    private record Training(UUID perso, String techId, String scrollId, boolean master, String libId) {}
 
     private static final String[] MISHAPS = {
         "Une bourrasque arrache le rouleau de tes mains et l'emporte au loin.",
@@ -84,6 +84,8 @@ public final class SeanceService implements Listener {
     private final Map<UUID, Training> training = new HashMap<>();
 
     private long cooldownMs = 20 * 3_600_000L;
+    /** Repos après une épreuve interrompue (coup, KO, départ) : elle ne compte pas, mais ne se relance pas dans la seconde. */
+    private long coupureMs = 10 * 60_000L;
     private double mishap = 0.002;
     private int masterMastery = 80;
     private long masterAgeMs = 14 * 86_400_000L;
@@ -103,6 +105,7 @@ public final class SeanceService implements Listener {
     public void loadConfig(ConfigurationSection sec) {
         if (sec == null) return;
         cooldownMs = Math.round(Math.max(0.0, sec.getDouble("seance-heures", 20)) * 3_600_000L);
+        coupureMs = Math.round(Math.max(0.0, sec.getDouble("coupure-minutes", 10)) * 60_000L);
         mishap = Math.max(0, Math.min(1, sec.getDouble("perte-rare", 0.002)));
         masterMastery = sec.getInt("maitre.maitrise", 80);
         masterAgeMs = Math.round(Math.max(0.0, sec.getDouble("maitre.jours", 14)) * 86_400_000L);
@@ -180,6 +183,7 @@ public final class SeanceService implements Listener {
         // une bibliothèque cliquée rouleau en main s'ouvre normalement
         if (e.getClickedBlock() != null && channel.at(e.getClickedBlock().getLocation()) != null) return;
         e.setCancelled(true);
+        if (minigame.isActive(e.getPlayer())) return;                      // l'écran du rouleau couvrirait la barre de mudras
         read(e.getPlayer());
     }
 
@@ -339,17 +343,31 @@ public final class SeanceService implements Listener {
             return;
         }
         Player master = masterNear(p, a.id());
-        training.put(p.getUniqueId(), new Training(a.id(), lib != null ? null : scrollIdOrNew(it), master != null,
+        training.put(p.getUniqueId(), new Training(c.id(), a.id(), lib != null ? null : scrollIdOrNew(it), master != null,
                 lib != null ? lib.id : null));
-        if (master != null) {
+        minigame.startSeance(p, a, !ScrollCatalog.branch(a).equals("Ninjutsu"), master != null);
+        // Refusée (pieds dans l'eau, pas de place…) : le maître n'a rien à savoir.
+        if (master != null && minigame.isActive(p)) {
             master.sendMessage(Component.text(c.name() + " s'entraîne à « " + a.name() + " » sous ton regard.", NamedTextColor.GOLD));
         }
-        minigame.startSeance(p, a, !ScrollCatalog.branch(a).equals("Ninjutsu"), master != null);
     }
 
     private static String scrollIdOrNew(ItemStack it) {
         String id = ParcheminItems.scrollIdOf(it);
         return id != null ? id : UUID.randomUUID().toString();
+    }
+
+    /** Épreuve interrompue sans être ratée : rien ne compte, un court repos. Enregistré, même si le joueur vient de partir. */
+    public void onCoupure(Player p, Ability a) {
+        Training tr = training.remove(p.getUniqueId());
+        if (tr == null || !tr.techId().equals(a.id())) return;
+        Map<String, Progress> m = progress.computeIfAbsent(tr.perso(), k -> new HashMap<>());
+        Progress pr = m.getOrDefault(a.id(), new Progress(0, 0));
+        long repos = Math.min(coupureMs, cooldownMs);
+        m.put(a.id(), new Progress(pr.done(), Math.max(pr.last(), System.currentTimeMillis() - cooldownMs + repos)));
+        save();
+        if (p.isOnline()) p.sendMessage(Component.text("Entraînement interrompu : la séance ne compte pas."
+                + (repos > 0 ? " Reprends ton souffle, tu pourras réessayer dans " + duration(repos) + "." : ""), NamedTextColor.GRAY));
     }
 
     /** Fin de l'épreuve (branché sur le mini-jeu). */
@@ -358,7 +376,15 @@ public final class SeanceService implements Listener {
         if (tr == null) return;
         ShinobiCharacter c = core.characters().getActive(p.getUniqueId());
         Ability a = r.ability();
-        if (c == null || a == null) return;
+        if (a == null) return;
+        if (c == null || !c.id().equals(tr.perso())) {
+            // Il a changé de personnage devant la carte de fin : le résultat reste à celui qui s'entraînait.
+            Map<String, Progress> m = progress.computeIfAbsent(tr.perso(), k -> new HashMap<>());
+            int deja = m.getOrDefault(a.id(), new Progress(0, 0)).done(), gagne = r.success() ? tr.master() ? 2 : 1 : 0;
+            m.put(a.id(), new Progress(Math.min(ScrollCatalog.seances(ScrollCatalog.rank(a)), deja + gagne), System.currentTimeMillis()));
+            save();
+            return;
+        }
         Library lib = tr.libId() == null ? null : channel.byId(tr.libId());
         if (tr.libId() != null) {                                          // lecture sur place
             if (lib == null || channel.fondsCellOf(lib, a.id()) < 0) {
@@ -402,7 +428,7 @@ public final class SeanceService implements Listener {
             return;
         }
         if (done >= total) complete(p, c, a, tr.scrollId(), lib != null);
-        else channel.send(p, readJson(p, c, a, lib));
+        else if (core.ko() == null || !core.ko().isKo(p.getUniqueId())) channel.send(p, readJson(p, c, a, lib));
     }
 
     /** Toutes les séances faites : apprise, ou demande de validation staff pour le rang S. */

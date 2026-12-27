@@ -334,6 +334,8 @@ techniques:
     A: 20
     HIDEN: 25
   # Concentration du chakra : avant toute épreuve qui demande du chakra (pas le Taïjutsu).
+  # Les ninjutsu Katon, Suiton, Raiton, Doton et Fūton ont leur propre épreuve : ces réglages n'y changent rien
+  # (valeurs jumelles dans le plugin et le mod, classe affinite/Regles).
   # zone = demi-largeur de la zone d'or (jauge de -1 à 1), secondes = temps à tenir dans la zone,
   # derive = force des fluctuations, tolerance = secondes hors zone avant que la stabilité tombe à zéro.
   concentration:
@@ -406,6 +408,8 @@ parchemins:
   slots-par-technique: {}
   # Apprentissage : une séance par technique toutes les N heures (réussie ou ratée).
   seance-heures: 20
+  # Épreuve d'affinité interrompue sans être ratée (coup reçu, KO, départ) : elle ne compte pas, et se relance après ce repos.
+  coupure-minutes: 10
   # Chance qu'une séance fasse perdre le rouleau (déchiré, emporté…) — easter egg.
   perte-rare: 0.002
   # Professeur : avec un maître à portée, une séance réussie compte double.
