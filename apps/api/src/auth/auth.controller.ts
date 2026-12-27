@@ -62,7 +62,7 @@ export class AuthController {
     @CurrentUser() user: RequestUser | undefined,
   ) {
     if (dto.refreshToken) await this.auth.fermerSession(dto.refreshToken);
-    else if (user) await this.auth.logout(user.sub);
+    else if (user) await this.auth.logout(user.sub, user.famille);
   }
 
   /**

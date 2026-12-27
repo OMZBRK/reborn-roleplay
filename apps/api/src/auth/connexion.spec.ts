@@ -358,14 +358,24 @@ describe('se déconnecter', () => {
     expect(await preuve(autre.accessToken)).toBe(true);
   });
 
-  it('du launcher, sans jeton de prolongation : toutes les sessions, comme avant', async () => {
+  it('du launcher, sans jeton de prolongation : sa famille seulement, l’uploader et le panel restent', async () => {
     await monter(Role.ADMIN);
     await panel();
-    const { accessToken } = await launcher();
+    const { accessToken, refreshToken } = await launcher();
+    // L'uploader ouvre sa propre famille depuis le jeton du launcher.
+    const uploader = await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken, nouvelleFamille: true })
+      .expect(200);
     await http().post('/v1/auth/logout').expect(401);
     await http().post('/v1/auth/logout').set(porteur(accessToken)).expect(204);
-    expect(sessions).toHaveLength(2);
-    expect(sessions.every((s) => s.revokedAt)).toBe(true);
+    expect(sessions).toHaveLength(3);
+    expect(sessions.filter((s) => s.revokedAt)).toHaveLength(1);
+    await http().post('/v1/auth/refresh').send({ refreshToken }).expect(401);
+    await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: (uploader.body as Jetons).refreshToken })
+      .expect(200);
   });
 });
 

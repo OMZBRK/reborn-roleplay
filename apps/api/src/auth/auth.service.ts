@@ -208,10 +208,15 @@ export class AuthService {
     );
   }
 
-  /** Ferme toutes les sessions du compte (déconnexion du launcher). */
-  async logout(userId: string): Promise<void> {
+  /**
+   * Déconnexion du launcher (jeton d'accès seul) : ferme la famille de ce jeton,
+   * pas les autres appareils ni l'uploader, qui a sa propre famille. Fermer tout
+   * le compte faisait croire à un rejeu au passage suivant de l'uploader.
+   * Jeton sans famille (avant le 15/10) : tout le compte, comme avant.
+   */
+  async logout(userId: string, famille?: string): Promise<void> {
     await this.prisma.session.updateMany({
-      where: { userId, revokedAt: null },
+      where: { userId, revokedAt: null, ...(famille && { familyId: famille }) },
       data: { revokedAt: new Date() },
     });
   }
