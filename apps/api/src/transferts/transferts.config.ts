@@ -9,8 +9,8 @@ import { resolveUploadDir } from '../upload/upload.config';
 
 const MO = 1024 * 1024;
 const GO = 1024 * MO;
-const HEURE = 60 * 60_000;
-export const JOUR_MS = 24 * HEURE;
+export const HEURE_MS = 60 * 60_000;
+export const JOUR_MS = 24 * HEURE_MS;
 
 /** Liste fermée : tout le reste est refusé. */
 const EXTENSIONS = [
@@ -47,10 +47,14 @@ export const INACTIF_MS = 2 * 60_000;
 /** Un envoi effacé reste dans les listes pendant ce délai. */
 export const HISTORIQUE_MS = 30 * JOUR_MS;
 export const LIGNES_MAX = 100;
+/** Créations par compte ; les plafonds de taille n'arrêtent pas une boucle de petits fichiers. */
+export const ENVOIS_PAR_HEURE = 30;
+/** MP du bot, d'un même expéditeur à un même destinataire ; au-delà, la pastille du menu suffit. */
+export const MP_PAR_HEURE = 3;
 /** Un corps de 100 Mo doit passer sur une petite connexion (Node : 5 min par défaut). */
 export const DELAI_REQUETE_MS = 30 * 60_000;
 /** Un fichier que rien ne réclame : plus long qu'un envoi en cours. */
-export const ORPHELIN_MS = HEURE;
+export const ORPHELIN_MS = HEURE_MS;
 
 const NOM_MAX = 120;
 

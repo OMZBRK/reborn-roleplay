@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -29,6 +30,7 @@ import { join } from 'node:path';
 import { aCapacite, gradesAyant, rangGrade } from '../auth/capacites';
 import type { RequestUser } from '../auth/current-user.decorator';
 import { manqueDoubleAuth, refusDoubleAuth } from '../auth/double-auth';
+import { LimiteurDebit } from '../game/game-signature';
 import { JournalServeurs } from '../pont/pont.journal';
 import { PrismaService } from '../prisma/prisma.service';
 import { WebhooksService } from '../webhooks/webhooks.service';
@@ -36,12 +38,15 @@ import type { CreerTransfertDto } from './dto/transferts.dto';
 import {
   DISQUE_LIBRE_MIN,
   enClair,
+  ENVOIS_PAR_HEURE,
   extension,
+  HEURE_MS,
   HISTORIQUE_MS,
   INACTIF_MS,
   JOUR_MS,
   LIGNES_MAX,
   LIMITES,
+  MP_PAR_HEURE,
   nettoyerNom,
   ORPHELIN_MS,
   PREPARATION_MS,
@@ -154,6 +159,7 @@ export class TransfertsService {
   private readonly depots = new Map<string, Depot>();
   /** Par envoi en préparation : heure du dernier dépôt. */
   private readonly activite = new Map<string, number>();
+  private readonly limiteur = new LimiteurDebit(Date.now, HEURE_MS);
 
   constructor(
     private readonly prisma: PrismaService,
@@ -260,6 +266,16 @@ export class TransfertsService {
       );
     }
     const ids = await this.exigerDestinataires(user, equipe, dto.destinataires);
+    const attente = this.limiteur.prendre(
+      `envoi:${user.sub}`,
+      ENVOIS_PAR_HEURE,
+    );
+    if (attente > 0) {
+      throw new HttpException(
+        `${ENVOIS_PAR_HEURE} envois par heure au plus : réessaie dans ${attente} s.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     await this.exigerDoubleAuth(user, fichiers);
     const taille = tailleTotale(fichiers);
     await this.abandonnerInactives(user.sub);
@@ -436,7 +452,7 @@ export class TransfertsService {
       metadata: {
         ...resume(t),
         equipe: t.equipe,
-        destinataires: t.destinataires.map((d) => d.user.minecraftUsername),
+        destinataires: t.destinataires.length,
       },
       source: 'panel',
     });
@@ -448,6 +464,8 @@ export class TransfertsService {
   private async prevenir(t: Complet, expireLe: Date): Promise<void> {
     for (const { user } of t.destinataires) {
       if (!estActif(user) || !user.discordUserId) continue;
+      const cle = `mp:${t.expediteurId}:${user.id}`;
+      if (this.limiteur.prendre(cle, MP_PAR_HEURE) > 0) continue;
       await this.webhooks.transfert({
         discordUserId: user.discordUserId,
         fromPseudo: t.expediteur.minecraftUsername,
@@ -814,10 +832,13 @@ function aTout(
   return t.fichiers.every((f) => telecharges.includes(f.id));
 }
 
-/** Au journal : les noms et la taille, jamais le message ni le contenu. */
+/**
+ * Au journal : des nombres, ni noms de fichiers ni destinataires. Il s'ouvre à
+ * des grades sans `transferts.gerer`, qui ne voient pas les envois des autres.
+ */
 function resume(t: Complet) {
   return {
-    fichiers: t.fichiers.map((f) => f.nom),
+    fichiers: t.fichiers.length,
     taille: tailleTotale(t.fichiers),
   };
 }

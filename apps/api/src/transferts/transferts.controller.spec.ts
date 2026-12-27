@@ -483,9 +483,12 @@ describe('Transferts (HTTP, vrai dossier)', () => {
       ['transfert.envoi', 'panel', lea.id],
       ['transfert.effacement', 'system', lea.id],
     ]);
-    // Les noms au journal, jamais le message.
-    expect(JSON.stringify(journal)).toContain('épée.bbmodel');
-    expect(JSON.stringify(journal)).not.toContain('Pour la V2');
+    // Le journal s'ouvre à des grades qui ne voient pas les envois des autres.
+    const poids = { fichiers: 2, taille: PNG.length + MODELE.length };
+    expect(journal.map((e) => e.metadata)).toEqual([
+      { ...poids, equipe: false, destinataires: 2 },
+      { ...poids, cause: 'RECUPERE' },
+    ]);
   });
 
   it('deux confirmations au même instant : effacé une fois, noté une fois', async () => {
@@ -566,6 +569,34 @@ describe('Transferts (HTTP, vrai dossier)', () => {
     await annoncer([EPEE], [tom]).expect(201);
     je(lea);
     await deposer(t, 0, JAR).expect(201);
+  });
+
+  it('cadence : 30 créations par heure et par compte, celles d’un .jar refusé comprises', async () => {
+    const mod = { nom: 'reborn-hud.jar', octets: JAR };
+    je(lea, false);
+    for (let i = 0; i < 15; i++) {
+      await annoncer([EPEE], [tom]).expect(201);
+      await annoncer([mod], [tom]).expect(403);
+    }
+    for (const f of [EPEE, mod])
+      expect(await messageDe(annoncer([f], [tom]).expect(429))).toMatch(
+        /^30 envois par heure au plus : réessaie dans \d+ s\.$/,
+      );
+    expect(journal).toHaveLength(15);
+    je(tom);
+    await annoncer([EPEE], [lea]).expect(201);
+  });
+
+  it('MP : 3 par heure au même destinataire, la pastille compte tout', async () => {
+    for (let i = 0; i < 5; i++) await envoyer([tom, gris], [EPEE]);
+    je(chef);
+    await envoyer([tom], [EPEE]);
+    const recus = (de: string, a: string) =>
+      mps.filter((p) => p.fromPseudo === de && p.discordUserId === a).length;
+    await jusqua(() => recus('Chef', 'd-Tom') === 1);
+    expect([recus('Lea', 'd-Tom'), recus('Lea', 'd-Gris')]).toEqual([3, 3]);
+    je(tom);
+    expect((await lire('/compteur')).body).toMatchObject({ aRecuperer: 6 });
   });
 
   it('quotas : 1 Go par personne, 5 Go en tout, préparations comprises, même à deux d’un coup', async () => {

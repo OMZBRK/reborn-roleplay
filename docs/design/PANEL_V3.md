@@ -45,6 +45,8 @@ chaque page, sous des titres simples. Un grade ne voit que ses lignes : un build
 **Transferts (décision du 27/12), « G puis T ».** Envoyer des fichiers à des membres de l'équipe, ou à toute l'équipe. Ils ne restent
 pas : effacés quand chaque destinataire encore dans l'équipe a tout téléchargé et confirmé, ou au bout de 7 jours. Le menu compte les
 envois à récupérer, en rouge si l'un d'eux expire dans la journée.
+30 envois par heure et par compte, et 3 messages privés du bot par heure entre deux mêmes personnes. Le journal, ouvert dès
+Responsable, ne donne que des nombres : ni noms de fichiers ni destinataires (sauf le nom d'un .jar refusé).
 
 - `transferts.utiliser`, tout le staff : envoyer, télécharger ce qu'on a reçu, retirer ses envois.
 - `transferts.gerer`, la Direction : voir tous les envois et la place occupée, retirer celui d'un autre. Elle ne peut pas ouvrir un
