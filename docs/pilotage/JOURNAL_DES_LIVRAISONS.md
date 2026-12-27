@@ -12,6 +12,7 @@
 
 | Version | Manifest | Date | Contenu | Commit(s) |
 |---|---|---|---|---|
+| 0.5.6 | 3.2.6 | 27/12 | Affichage des créatures du panel ; réglage de la lumière, avec `reborn-light` 1.4.0-r1 ; épreuve des cinq éléments, avec `reborn-affinites` 0.4.0 ; météo plus légère, qualité « Petit PC », jar de 13 Mo | `8a55896e` |
 | 0.5.5 | 3.2.5 | 26/12 | Raccourcis avec Cmd et souris Retina sur Mac, raccourcis à lettre justes en AZERTY | `c562d232` |
 | 0.5.0 | 3.2.0 | 24/12 | Minecraft 26.3 ; cohabitation avec Reborn Combat 2.45.0 | `24dee9b` |
 | 0.4.198 | 3.1.156 | 05/11 | Vitals compacts hors combat, bloc complet en combat (replié après 8 s), filet rouge sous 25 %, préférence « Vitals toujours détaillés » ; retours du lot 3 : Stream qui défile, vraie identité (plus la fiche de démo), « Serveur x.y.z », lien direct vers les options de Minecraft | `b186f8a`, `a169fac` |
@@ -80,6 +81,7 @@
 
 | Date | Plugins | Contenu |
 |---|---|---|
+| 27/12 | ShinobiCreatures (nouveau), RebornConsole 1.1.0, ShinobiCore, ShinobiAbilities | Sanglier et loup blanc, pilotés par le panel ; en pause au départ. Modèles envoyés dans le pack Nexo. Épreuve des cinq éléments dans ShinobiAbilities. Moins de travail répété à chaque tick — `1786176b` |
 | 24/12 | Les sept Shinobi, Guardian, OST, RebornCombat 1.32.0, plugins tiers en 26.3 | Bascule 26.2 → 26.3 et nouveau combat |
 | 01/11 | ShinobiCore, ShinobiRadio, config Plasmo Voice | Game Plan n° 17 lot 1 : VoixService, /me par paquet dédié, portées Plasmo Voice (8 / 24 / 64, défaut 24), voix à terre, outils staff voix, icônes Plasmo masquées en parlant et en sourdine — `2fd727a` |
 | 16/10 | ShinobiCore, pack Nexo (communication) | Factions et sections, cloche d'annonces, volières et missives, journaux `FACTION` et `MISSIVE` ; objets provisoires `cloche_village`, `perchoir_voliere`, `missive_scellee` / `missive_descellee` (`/nexo reload all` après redémarrage) — `a0c79ed` |
