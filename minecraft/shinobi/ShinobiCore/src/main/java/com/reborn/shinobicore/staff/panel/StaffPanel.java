@@ -1327,6 +1327,7 @@ public final class StaffPanel implements Listener, PluginMessageListener {
                 {"Monde et zones", "/dummy", "Cibles d'entraînement", "2"},
                 {"Monde et zones", "/zonerp creer <entrainement|repos> <id>", "Créer une zone RP", "3"},
                 {"Monde et zones", "/meteo <type> [intensité] [durée] [tous|monde|ici|joueur]", "Météo : pluie, sable, brume, blizzard, tempête de sable", "3"},
+                {"Monde et zones", "/lumiere poser <niveau> [nom]", "Lumière invisible à hauteur de tête ; retirer, liste, montrer", "3"},
                 {"Monde et zones", "/cinematic play <nom>", "Lancer une cinématique", "3"},
                 {"Cloche et volières", "/cloche poser <village> [rayon] \"<lieu>\"", "Vise le meuble de la cloche : l'attache au village, règle la zone", "2"},
                 {"Cloche et volières", "/cloche liste", "Cloches posées, dernière annonce, cloches tues", "1"},

@@ -106,6 +106,9 @@ public interface JournalService {
         /** Compte (en ligne ou non) ; le personnage actif s'il est en ligne. */
         Entree acteur(UUID compte);
 
+        /** Un membre du staff qui agit depuis le panel web, connu par son seul pseudo. */
+        Entree acteurPanel(String pseudo);
+
         Entree cible(Player p);
 
         Entree cible(UUID compte);

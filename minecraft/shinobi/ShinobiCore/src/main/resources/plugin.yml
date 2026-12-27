@@ -4,7 +4,7 @@ main: com.reborn.shinobicore.ShinobiCore
 api-version: '26.3'
 authors: [Reborn]
 description: Core plugin for a Naruto Roleplay server. Includes ShinobiMobility and ShinobiCharacter modules.
-softdepend: [PlaceholderAPI]
+softdepend: [PlaceholderAPI, RebornConsole]
 commands:
   shinobi:
     description: Commande racine de ShinobiCore.
@@ -147,6 +147,10 @@ commands:
     usage: "/<command> <pluie|sable|brume|blizzard|tempetesable|clair> [intensité 0-100 | leger | moyen | fort | v<blocs>] [durée 30s|10m|2h] [tous|monde|ici [rayon]|joueur] — /<command> liste"
     aliases: [weatherfx, blizzard, tempetedeneige, tempetedesable]
     permission: shinobicore.meteo
+  lumiere:
+    description: "Staff — lumières invisibles (blocs light) posées dans l'air, visibles sans mod."
+    usage: "/<command> poser <niveau 1-15> [nom] | retirer | liste | montrer"
+    permission: shinobicore.staff.lumiere
   zonerp:
     description: Zones RP — terrains d'entraînement (sans séquelles) et zones de repos (outil staff).
     usage: /<command> <pos1|pos2|creer <entrainement|repos|prison> <id>|suppr <id>|liste|ici>
@@ -456,6 +460,9 @@ permissions:
     default: op
   shinobicore.meteo:
     description: Allows /meteo (visual weather sent to the client mod).
+    default: op
+  shinobicore.staff.lumiere:
+    description: "Staff — poser, retirer, lister et montrer les lumières (/lumiere)."
     default: op
   shinobicore.map.tp:
     description: Staff — téléportation vers un lieu depuis la carte (« Y aller ») ou /carte tp.

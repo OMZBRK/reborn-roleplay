@@ -124,6 +124,7 @@ Règles complètes : [`../gameplay/KO_ET_MORT_RP.md`](../gameplay/KO_ET_MORT_RP.
 
 ### Ambiance
 - Météo visuelle : `/meteo <pluie|sable|brume|clair> [leger|moyen|fort|tempete|0-100] [joueur|tous]`.
+- Lumières invisibles, à hauteur de tête : `/lumiere poser <1-15> [nom]`, puis `retirer` (la plus proche), `liste` ou `montrer`.
 - Musiques : `/ost play|playat|playglobal|stop`.
 - Cinématiques : `/cinematic`. Invisibilité : `/vanish`.
 

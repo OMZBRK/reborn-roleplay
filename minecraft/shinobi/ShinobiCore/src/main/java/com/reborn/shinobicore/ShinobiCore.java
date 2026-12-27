@@ -93,8 +93,8 @@ public final class ShinobiCore extends JavaPlugin {
     private com.reborn.shinobicore.dojutsu.ByakuganService byakugan;
     /** Mudras au clavier et portes scellées (14/11) : canal reborn:mudra, /porte, plugins/ShinobiCore/mudras.yml. */
     private com.reborn.shinobicore.mudra.MudraModule mudras;
-    /** Météo RP (null si la commande manque) : lue par les traces de pas (lot 4, étape C). */
-    private com.reborn.shinobicore.meteo.MeteoCommand meteoCommand;
+    /** Météo et lumières posées par le staff, en jeu ou depuis le panel (docs/technique/LUMIERES_POSEES.md). */
+    private com.reborn.shinobicore.panel.PanelStaff panelStaff;
     private com.reborn.shinobicore.staff.outils.OutilsStaff outilsStaff;
     /** Douane en jeu (CANDIDATURE_ET_DOUANE.md §3.3-3.10) ; null en mode build. */
     private com.reborn.shinobicore.douane.DouaneManager douane;
@@ -715,15 +715,8 @@ public final class ShinobiCore extends JavaPlugin {
             ataCmd.setTabCompleter(exec);
         } else getLogger().warning("Command 'ata' is not declared in plugin.yml.");
 
-        // Météo visuelle (mod client) — actif aussi en mode build.
-        PluginCommand meteoCmd = getCommand("meteo");
-        if (meteoCmd != null) {
-            com.reborn.shinobicore.meteo.MeteoCommand meteo = new com.reborn.shinobicore.meteo.MeteoCommand(this);
-            this.meteoCommand = meteo;
-            meteoCmd.setExecutor(meteo);
-            meteoCmd.setTabCompleter(meteo);
-            Bukkit.getPluginManager().registerEvents(meteo, this);
-        } else getLogger().warning("Command 'meteo' is not declared in plugin.yml.");
+        // Météo visuelle (mod client) et lumières posées — actif aussi en mode build.
+        this.panelStaff = new com.reborn.shinobicore.panel.PanelStaff(this);
 
         // Tab-completion for /shinobi (a.k.a. /sc) \u2014 top-level subcommands,
         // itemgive registry tokens, CHARACTER names for heal/chakra (these
@@ -941,6 +934,7 @@ public final class ShinobiCore extends JavaPlugin {
         // BEFORE the flush below, so the capture records the survival
         // inventory rather than creative build junk.
         if (panelBridge != null) panelBridge.stop();
+        if (panelStaff != null) panelStaff.arreter();
         if (synchroPersonnages != null) synchroPersonnages.arreter();
         // Douane d'abord : les examinateurs reviennent à leur point avant la sauvegarde des personnages.
         if (douane != null) douane.arreter();
@@ -1486,7 +1480,8 @@ public final class ShinobiCore extends JavaPlugin {
     /** Don de jetons par le staff : Poste de garde, {@code /emplacements jeton} et {@code /stats jeton}. */
     public com.reborn.shinobicore.jetons.JetonsService jetons() { return jetons; }
 
-    public com.reborn.shinobicore.meteo.MeteoCommand meteo() { return meteoCommand; }
+    /** Météo RP : lue par les traces de pas (lot 4, étape C). */
+    public com.reborn.shinobicore.meteo.MeteoService meteo() { return panelStaff == null ? null : panelStaff.meteo(); }
     /** Journal universel (14/10) ; les add-ons passent par le service {@code JournalService}. */
     public com.reborn.shinobicore.journal.JournalServiceImpl journal() { return journal; }
     public com.reborn.shinobicore.staff.outils.OutilsStaff outilsStaff() { return outilsStaff; }

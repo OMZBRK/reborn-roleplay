@@ -69,6 +69,7 @@
 | [`technique/PLUGINS_REFERENCE.md`](./technique/PLUGINS_REFERENCE.md) | **Annuaire** : commandes, permissions, canaux réseau, config, fichiers de données |
 | [`technique/CONSOLE_SERVEUR.md`](./technique/CONSOLE_SERVEUR.md) | Console des serveurs dans le panel : contrat API ⇄ plugin `RebornConsole`, qui envoie quoi, installation, dépannage |
 | [`technique/CREATURES.md`](./technique/CREATURES.md) | **Contrat (26/12, en cours de code)** des créatures : canal vers le mod, format des modèles, fichiers du plugin, pont avec le panel, routes, qui fait quoi, recette d'ajout, essais |
+| [`technique/LUMIERES_POSEES.md`](./technique/LUMIERES_POSEES.md) | Lumières et météo posées par le staff, en jeu ou depuis le panel : règles, modules du panel, fichiers |
 | [`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md) | Ce que consomme l'interface du launcher : mesures, règles d'animation, veille |
 | [`technique/MOD_AFFINITES.md`](./technique/MOD_AFFINITES.md) | L'épreuve des éléments (Katon, Suiton, Raiton, Doton, Fūton) : qui fait quoi, canal, fins, coût mesuré, robot d'essai, prendre une nouvelle livraison |
 | [`technique/MOD_HUD.md`](./technique/MOD_HUD.md) | Le mod client : packages, touches, taille des menus, **banc de captures**, pièges 26.2 |

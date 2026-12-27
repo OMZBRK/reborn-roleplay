@@ -89,7 +89,7 @@ public final class TraceRegles {
     }
 
     /**
-     * La météo qui compte pour ce pas. {@code type} : météo Reborn à cet endroit ({@code MeteoCommand#typeLieu}, 0 clair,
+     * La météo qui compte pour ce pas. {@code type} : météo Reborn à cet endroit ({@code MeteoService#typeLieu}, 0 clair,
      * 1 pluie, 2 sable, 3 brume, 4 blizzard, 5 tempête de sable). {@code pluieIci}, {@code orageIci} : pluie et orage du
      * monde, là où il pleut vraiment ({@link #biomeSec}). À l'abri d'un toit, rien ne l'efface.
      */

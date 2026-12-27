@@ -38,6 +38,7 @@ public final class Journal {
         @Override public JournalService.Entree acteur(Player p) { return this; }
         @Override public JournalService.Entree acteur(CommandSender s) { return this; }
         @Override public JournalService.Entree acteur(UUID compte) { return this; }
+        @Override public JournalService.Entree acteurPanel(String pseudo) { return this; }
         @Override public JournalService.Entree cible(Player p) { return this; }
         @Override public JournalService.Entree cible(UUID compte) { return this; }
         @Override public JournalService.Entree ciblePersonnage(UUID compte, UUID personnage) { return this; }

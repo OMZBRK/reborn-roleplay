@@ -62,6 +62,13 @@
             <artifactId>h2</artifactId>
             <version>2.3.232</version>
         </dependency>
+        <!-- Interface de RebornConsole : provided, jamais dans notre jar, sinon le service resterait introuvable. -->
+        <dependency>
+            <groupId>com.reborn</groupId>
+            <artifactId>PanelPont</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+            <scope>provided</scope>
+        </dependency>
         <!-- Tests unitaires sans serveur (correctif du 07/11 : écritures des fichiers personnages). -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

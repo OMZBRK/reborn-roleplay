@@ -20,6 +20,7 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
@@ -71,6 +72,9 @@ public final class JournalServiceImpl implements JournalService {
     public record Personne(String uuid, String pseudo, String pid, String perso, int grade) {
 
         public static final Personne CONSOLE = new Personne("", "CONSOLE", "", "", 4);
+
+        /** S'écrit {@code Pseudo (panel)}, et se relit pareil. */
+        static Personne panel(String pseudo) { return new Personne("", propre(pseudo), "", "panel", -1); }
 
         public String gradeName() {
             if ("CONSOLE".equals(pseudo) || "RCON".equals(pseudo)) return "Console";
@@ -150,7 +154,7 @@ public final class JournalServiceImpl implements JournalService {
     private final AtomicLong seq = new AtomicLong();
     private final Deque<Ligne> memoire = new ArrayDeque<>();
     private final ThreadPoolExecutor fil;
-    private final Map<Categorie, Ouvert> ouverts = new EnumMap<>(Categorie.class);
+    final Map<Categorie, Ouvert> ouverts = new EnumMap<>(Categorie.class);
     private final long demarrage = System.currentTimeMillis();
     /** Début de la période couverte par l'index mémoire (relu au démarrage, puis glissant). */
     private volatile long couvertDepuis = demarrage;
@@ -161,7 +165,7 @@ public final class JournalServiceImpl implements JournalService {
     private volatile int disqueMaxJours = 31;
     private volatile File dossier;
 
-    private record Ouvert(LocalDate jour, BufferedWriter w) { }
+    record Ouvert(LocalDate jour, BufferedWriter w) { }
 
     public JournalServiceImpl(ShinobiCore plugin) {
         this.plugin = plugin;
@@ -231,7 +235,7 @@ public final class JournalServiceImpl implements JournalService {
     private final class EntreeImpl implements Entree {
         private final Categorie cat;
         private final String action;
-        private Object acteur, cible;                // Player | CommandSender | UUID | UUID[2] | String
+        private Object acteur, cible;                // Player | CommandSender | UUID | UUID[2] | String | Personne
         private String detail = "";
         private Location lieu;
 
@@ -243,6 +247,7 @@ public final class JournalServiceImpl implements JournalService {
         @Override public Entree acteur(Player p) { acteur = p; return this; }
         @Override public Entree acteur(CommandSender s) { acteur = s; return this; }
         @Override public Entree acteur(UUID compte) { acteur = compte; return this; }
+        @Override public Entree acteurPanel(String pseudo) { acteur = Personne.panel(pseudo); return this; }
         @Override public Entree cible(Player p) { cible = p; return this; }
         @Override public Entree cible(UUID compte) { cible = compte; return this; }
         @Override public Entree ciblePersonnage(UUID compte, UUID perso) { cible = new UUID[]{compte, perso}; return this; }
@@ -294,16 +299,24 @@ public final class JournalServiceImpl implements JournalService {
                 if (o != null) o.w().close();
                 if (!dossier.exists()) dossier.mkdirs();
                 File f = new File(dossier, l.cat().fichier() + "-" + jour + ".log");
-                o = new Ouvert(jour, Files.newBufferedWriter(f.toPath(), StandardCharsets.UTF_8,
-                        StandardOpenOption.CREATE, StandardOpenOption.APPEND));
+                // Pas newBufferedWriter : une moitié d'emoji y est une panne, alors qu'ici elle devient « ? ».
+                o = new Ouvert(jour, new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(f.toPath(),
+                        StandardOpenOption.CREATE, StandardOpenOption.APPEND), StandardCharsets.UTF_8)));
                 ouverts.put(l.cat(), o);
             }
             o.w().write(formater(l));
             o.w().newLine();
-            if (fil.getQueue().isEmpty()) for (Ouvert x : ouverts.values()) x.w().flush();
         } catch (IOException e) {
-            plugin.getLogger().log(Level.WARNING, "Journal : écriture impossible (" + l.cat().fichier() + ")", e);
+            abandonner(l.cat(), e);
         }
+        if (fil.getQueue().isEmpty()) flushTout();
+    }
+
+    /** Après une panne, la ligne suivante rouvre le fichier : l'ancien tampon garde ce qui n'est pas passé et la bloquerait. */
+    private void abandonner(Categorie c, IOException e) {
+        plugin.getLogger().log(Level.WARNING, "Journal : écriture impossible (" + c.fichier() + ")", e);
+        Ouvert o = ouverts.remove(c);
+        try { if (o != null) o.w().close(); } catch (IOException ignored) { }
     }
 
     private void fermerTout() {
@@ -314,8 +327,8 @@ public final class JournalServiceImpl implements JournalService {
     }
 
     private void flushTout() {
-        for (Ouvert o : ouverts.values()) {
-            try { o.w().flush(); } catch (IOException ignored) { }
+        for (Categorie c : List.copyOf(ouverts.keySet())) {
+            try { ouverts.get(c).w().flush(); } catch (IOException e) { abandonner(c, e); }
         }
     }
 
@@ -350,7 +363,8 @@ public final class JournalServiceImpl implements JournalService {
     static String propre(String s) {
         if (s == null) return "";
         String t = s.replace('\n', ' ').replace('\r', ' ').replace("|", "/").replaceAll("§[0-9a-fk-orA-FK-OR]", "");
-        return t.length() > 600 ? t.substring(0, 600) + "…" : t;
+        // jamais au milieu d'un emoji
+        return t.length() > 600 ? t.substring(0, Character.isHighSurrogate(t.charAt(599)) ? 599 : 600) + "…" : t;
     }
 
     private static String lieuTexte(Location l) {
@@ -377,6 +391,7 @@ public final class JournalServiceImpl implements JournalService {
                     c != null && c.hasPlayerId() ? PlayerIdRegistry.format(c.playerId()) : "",
                     c != null ? propre(c.name()) : "", p != null ? StaffGrades.of(p) : -1);
         }
+        if (o instanceof Personne p) return p;
         if (o instanceof ConsoleCommandSender) return Personne.CONSOLE;
         if (o instanceof RemoteConsoleCommandSender) return new Personne("", "RCON", "", "", 4);
         if (o instanceof BlockCommandSender b) return new Personne("", "BLOC_DE_COMMANDE", "", lieuTexte(b.getBlock().getLocation()), 0);

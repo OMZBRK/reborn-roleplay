@@ -16,7 +16,7 @@
 
 | Plugin | Dossier | Build | Dépendances (`softdepend`) | Rôle |
 |---|---|---|---|---|
-| **ShinobiCore** | `minecraft/shinobi/ShinobiCore` | Maven | PlaceholderAPI | Moteur : personnages, chakra, stats, XP, grades, KO, médical, mort RP, inventaire RP, emotes, Poste de garde, carte, météo, boutique |
+| **ShinobiCore** | `minecraft/shinobi/ShinobiCore` | Maven | PlaceholderAPI, RebornConsole (tous deux facultatifs) | Moteur : personnages, chakra, stats, XP, grades, KO, médical, mort RP, inventaire RP, emotes, Poste de garde, carte, météo, lumières posées, boutique |
 | **ShinobiAbilities** | `minecraft/shinobi/ShinobiAbilities` | Maven | ShinobiCore, MagicSpells, ShinobiTail | Contenu Naruto : catalogue de techniques (`abilities.yml`), lancer, mobilité (Naruto run, dash, sauts), parchemins, bibliothèques, apprentissage |
 | **ShinobiCombat** | `minecraft/shinobi/ShinobiCombat` | Maven | ShinobiCore | Combat M1 kenjutsu / taïjutsu, parade, endurance, HUD combat |
 | **ShinobiLearning** | `minecraft/shinobi/ShinobiLearning` | Maven | ShinobiCore, ShinobiAbilities | Académie, équipes Genin, transmission de maîtrise par un sensei |
@@ -97,7 +97,8 @@ permission déclarée ; « — » = aucune (la commande vérifie elle-même ce q
 | `/banque` | — | guichetier : `sceller`, `refuser`, `client <joueur>` ; Modérateur : `voir` ; Admin (ou `shinobicore.banque.admin`) : le reste | `shinobicore.use` | **Banque (15/10)** : `voir <cible>`, `coffre <cible>`, `palier <cible> <1-4> "<motif>"`, `geler\|degeler <cible> "<motif>"`, `guichet ajouter <village> ["libellé"] [entreprise]` / `retirer` / `liste` (en visant le bloc, le meuble ou le PNJ), `contrepasser <n° d'op> "<raison>"`, `masse [village]`, `solde [bareme\|payer [village]]`, `tresor <village> [ajouter\|retirer\|fixer <n> "<motif>"]` ; tout journalisé (`ECONOMIE`) — idem §15.5 |
 | `/testament` | — | joueur : `deposer` (au guichet), `voir` ; Admin : `enregistrer`, `valider`, `revoquer` ; Modérateur : `voir <cible>` | `shinobicore.use` | **Testament (15/10)** : `deposer <héritier>[:part] … ["texte"]` (héritier = `#N°` ou nom d'un contact), `enregistrer <cible> <héritier>[:part] … ["texte"]` (validé d'office) ; à la mort RP, après 7 jours de gel, compte et coffre vont aux héritiers d'un testament validé — idem §15.6 |
 | `/carte` | `map`, `worldmap` | tous / staff | `shinobicore.use` | Carte (touche M) ; staff `liste`, `tp`, `set`, `del`, `reload` |
-| `/meteo` | `weatherfx`, `blizzard`, `tempetedeneige`, `tempetedesable` | staff | `shinobicore.meteo` | Météo visuelle (15/10) : `/meteo <type> [intensité] [durée] [cible]` — types `pluie`, `sable` (vent de sable), `brume`, **`blizzard`**, **`tempetesable`**, `clair` ; intensité 0-100, `leger` / `moyen` / `fort` / `max`, ou **visibilité** `v8` (blizzard et tempête : 100 % = 6 blocs, 90 % ≈ 8, 75 % = 12) ; durée `30s` / `10m` / `2h` (la météo posée s'efface ensuite) ; cible `tous` (défaut, efface le reste), `monde`, `ici [rayon]` (zone ronde autour de soi, fondue sur le dernier quart du rayon), ou un joueur ; priorité joueur > zone > monde > globale ; `clair ici` retire les zones où l'on est ; `/meteo liste`. Les alias `/blizzard …` et `/tempetedesable …` posent directement le type. Journalisé (`STAFF` / `METEO`) ; rien n'est gardé au redémarrage |
+| `/meteo` | `weatherfx`, `blizzard`, `tempetedeneige`, `tempetedesable` | staff | `shinobicore.meteo` | Météo visuelle (15/10) : `/meteo <type> [intensité] [durée] [cible]` — types `pluie`, `sable` (vent de sable), `brume`, **`blizzard`**, **`tempetesable`**, `clair` ; intensité 0-100, `leger` / `moyen` / `fort` / `max`, ou **visibilité** `v8` (blizzard et tempête : 100 % = 6 blocs, 90 % ≈ 8, 75 % = 12) ; durée `30s` / `10m` / `2h` (la météo posée s'efface ensuite) ; cible `tous` (défaut, efface le reste sauf les zones du panel), `monde`, `ici [rayon]` (zone ronde autour de soi, fondue sur le dernier quart du rayon), ou un joueur ; priorité joueur > zone > monde > globale ; `clair ici` retire les zones où l'on est, celles du panel comprises ; `/meteo liste`. Les alias `/blizzard …` et `/tempetedesable …` posent directement le type. Journalisé (`STAFF` / `METEO`) ; rien n'est gardé au redémarrage, **sauf la météo posée depuis le panel** ([`LUMIERES_POSEES.md`](./LUMIERES_POSEES.md) §2) |
+| `/lumiere` | — | staff | `shinobicore.staff.lumiere` | Lumières invisibles posées dans l'air, vues sans mod : `poser <niveau 1-15> [nom]` (à hauteur de tête), `retirer` (la plus proche, à moins de 6 blocs), `liste`, `montrer` (repères pendant 30 s, pour soi seul). Journalisé (`STAFF` / `LUMIERES`) — [`LUMIERES_POSEES.md`](./LUMIERES_POSEES.md) |
 | `/journal` | `logs` | Helper | `reborn.staff.helper` | **Journal universel** (14/10) : `/journal [#N°] [catégorie…] [j:<pseudo\|nom RP>] [h:<heures>\|d:<jours>] [p:<page>] [texte]`, 12 lignes par page, lieu au survol ; au-delà de l'index mémoire, relit les fichiers |
 | `/note` | `notes`, `tag` | Helper | `reborn.staff.helper` | Notes staff par N° : `/note <cible> [ajouter [etiquette:<mot>] <texte> \| suppr <id>]` ; sans sous-commande = liste (✕ cliquable si on peut supprimer : auteur ou Admin) |
 | `/annonce` | `broadcast`, `bc` | Modérateur | `reborn.staff.helper` | Annonce à tous (bandeau du mod, sinon titre) ; `/annonce joueur <cible> <message>` = une seule personne |
@@ -241,6 +242,7 @@ Admin. Qui sonne, qui écrit au palais, qui prend à une volière : seuils et dr
 | `shinobicore.execution.<id>` | Possède l'exécution `<id>` (alternative à `/execution donner`) |
 | `shinobicore.hopital`, `shinobicore.ata`, `shinobicore.zonerp` | Outils staff du KO |
 | `shinobicore.stats.admin`, `shinobicore.character.admin`, `shinobicore.ryo.admin` | Outils staff des persos (`character.admin` : `/character list <joueur>`, `/character cinematic` ; la gestion des personnages se fait au Poste de garde, selon le grade staff, §4 bis.2) |
+| `shinobicore.staff.lumiere` (op) | `/lumiere` : poser, retirer, lister et montrer les lumières |
 | `shinobicore.nourriture.staff` (op) | `/nourriture` côté staff et `/rassasier` (20/12) ; aussi accordé au grade Modérateur du Poste de garde |
 | `shinobicore.ligoter` (op) | `/ligoter` (20/12, essai visuel de la corde, sans effet de jeu) ; aussi accordé au grade Modérateur du Poste de garde |
 | `shinobicore.boutique` (op) | Outils staff des boutiques-lieux (`/boutique`) ; aussi accordé au grade Modérateur du Poste de garde |
@@ -296,7 +298,7 @@ Convention : charge utile = **JSON UTF-8 brut** (sans préfixe de longueur), sau
 | `reborn:boutique` | ⇄ | `boutique.BoutiqueService` | `boutique/BoutiqueClient` | Boutiques-lieux (15/10) : tailleur (caméra d'essayage), bazar (§4 sexies) |
 | `reborn:shop` | ⇄ | `shop.ShopManager` | `menu/shop/ShopPayload` | **Ancienne échoppe** (plus ouverte par l'Échap depuis le 15/10) : `open` et `equip:` restent ; les achats `buy*` sont refusés quand les boutiques-lieux tournent (« L'échoppe a déménagé ») |
 | `reborn:map` | ⇄ | `map.MapChannel` | `map/MapPayload` | Carte du monde |
-| `reborn:meteo` | S → C | `meteo.MeteoCommand` | `meteo/MeteoPayload` | Météo visuelle : `byte type` (0 clair, 1 pluie, 2 sable, 3 brume, **4 blizzard, 5 tempête de sable** — 15/10) + `float intensité` 0..1 ; renvoyé à chaque changement de la météo **effective** du joueur (zones). Un mod antérieur ignore 4 et 5 (clair) ; le mod récent ignore d'éventuels octets en plus |
+| `reborn:meteo` | S → C | `meteo.MeteoService` | `meteo/MeteoPayload` | Météo visuelle : `byte type` (0 clair, 1 pluie, 2 sable, 3 brume, **4 blizzard, 5 tempête de sable** — 15/10) + `float intensité` 0..1 ; renvoyé à chaque changement de la météo **effective** du joueur (zones). Un mod antérieur ignore 4 et 5 (clair) ; le mod récent ignore d'éventuels octets en plus |
 | `reborn:creatures` | S → C | `shinobicreatures.reseau.Diffusion` | paquet `creature` | Espèce et action d'une créature, 41 octets au plus, **binaire** ([`CREATURES.md`](./CREATURES.md) §1) |
 | `reborn:typing` | ⇄ | `chat.TypingManager` | `chat/TypingPayload` | Indicateur « en train d'écrire » |
 | `reborn:me` | S → C | `character.command.MeCommand` | `chat/MePayload` (31/10) | Bulle du `/me` au-dessus de la tête : un message par destinataire (proches qui voient l'auteur), détail ci-dessous |
@@ -1009,7 +1011,7 @@ Code : `ShinobiCore concentration/trace/` (`TraceService` pour le serveur ; `Tra
   mort.
 - **Durée de vie**, fixée à la pose : `vie-base-secondes` (**7200, 2 h**, décision du 08/11 : « une trace de pas reste », elle sert à savoir si quelqu'un est passé) × sol (× 2 sable, neige, boue ; × 0,4 pierre, bois, chemin,
   dalles, escaliers ; × 1 le reste) × météo (× 0,5 pluie et vent de sable, × 0,3 blizzard, tempête de sable, orage ; météo
-  RP du lieu `MeteoCommand.typeLieu`, zones comprises, **sans les météos individuelles** ; pluie et orage du monde sauf dans
+  RP du lieu `MeteoService.typeLieu`, zones comprises, **sans les météos individuelles** ; pluie et orage du monde sauf dans
   les biomes où il ne pleut pas, `TraceRegles.biomeSec` : désert, savanes, badlands, Nether, End ; rien sous un toit) × 0,5
   accroupi. Une pluie qui arrive après la pose ne raccourcit pas les pas déjà là.
 - **Mémoire seule**, perdues au redémarrage : anneau de **1024** pas par tronçon (`max-troncon`, 96 ne tenait que 27 s de va-et-vient), **500 000** au plus sur le serveur (`max-global`, le
@@ -1447,7 +1449,8 @@ affiche l'action telle quelle si elle ne la connaît pas) :
   `SEISME`, `ANNONCE_GLOBALE`, `ANNONCE_PERSO`, `NARRATION`, `NARRATION_TEXTE`, `NARRATION_FIN`, `NARRATION_REFUS`
   (01/11, §4 bis.3 bis), `TENUE_IMPOSEE`, `TENUE_LEVEE`, `EMOTE_FORCEE`, `NOTE_AJOUT`,
   `NOTE_SUPPRESSION`, `PERSO_RESET(_DEMANDE)`, `PERSO_SUPPRIME` / `PERSO_SUPPR_DEMANDE`, `MODE_STAFF`,
-  `JOURNAL_CONSULTE`, `INVENTAIRE_AUTRUI`, `VOIX_COUPEE` / `VOIX_RETABLIE` (31/10 : « 15 min — motif », « restait
+  `JOURNAL_CONSULTE`, `INVENTAIRE_AUTRUI`, `METEO` et `LUMIERES` (commande ou ordre du panel ; l'acteur du panel s'écrit
+  « Pseudo (panel) »), `VOIX_COUPEE` / `VOIX_RETABLIE` (31/10 : « 15 min — motif », « restait
   12 min », ou depuis Plasmo « /vmute », « /vunmute », « fin automatique » ; celles de la douane vont en `SYSTEME` ;
   jamais le contenu vocal — §4 quater.1), et
   les entrées du Poste de garde (`<KIND>_<TYPE>`, ex. `SANCTION_BAN_1J`,
@@ -2358,6 +2361,7 @@ La réponse de `POST /v1/play/session` porte aussi `scope` et `aud`, pour le lau
 | `respec-tokens.yml` | Core | Jetons de réinitialisation des stats (par compte) |
 | `staff-journal.yml`, `sanctions.yml`, `staff-ips.yml` | Core | Journal, sanctions, IP du staff |
 | `medic-armoirs.yml` | Core | Armoires à médicaments |
+| `meteo-zones.json`, `lumieres.json` | Core | Météo posée depuis le panel (globale, mondes, zones) ; lumières posées. Relus au démarrage seulement ; un fichier abîmé est copié sous `<fichier>.corrompu-<date>` ([`LUMIERES_POSEES.md`](./LUMIERES_POSEES.md)) |
 | `places.yml`, `cinematics.yml`, `dummies.yml` | Core | Lieux de la carte, cinématiques, mannequins |
 | `abilities.yml` | Abilities | Catalogue des techniques (données Naruto) |
 | `bibliotheques.yml` | Abilities | Bibliothèques à tirage et tirage en cours |
