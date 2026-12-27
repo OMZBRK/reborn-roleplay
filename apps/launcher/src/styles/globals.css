@@ -294,8 +294,7 @@ body,
    AuthenticatedLayout pose data-game="running" sur <html> pendant une
    partie : le launcher est réduit, inutile de repeindre en boucle ses halos
    et pulses et de prendre du GPU à Minecraft.
-   lib/repos.ts pose data-repos quand la fenêtre n'est pas devant, ou quand
-   personne n'a touché à rien depuis 20 s : même effet.
+   lib/repos.ts pose data-repos quand la fenêtre n'est pas devant : même effet.
 
    Une boucle décorative n'anime QUE transform et opacity : la carte
    graphique s'en charge seule. Un box-shadow animé fait repeindre la page à

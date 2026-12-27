@@ -10,11 +10,13 @@ Même PC (puce Intel Iris Xe), même fenêtre, page d'accueil, part de **tout** 
 
 | État de la fenêtre | 0.4.2 | 0.4.3 |
 |---|---|---|
-| Ouverte, au premier plan | 4,7 % · 357 Mo | **0,4 %** · 264 Mo |
+| Ouverte, au premier plan | 4,7 % · 357 Mo | **0,7 %** · 260 Mo |
+| Visible derrière une autre | — | **moins de 0,1 %** · 260 Mo |
 | Réduite | 6,9 % · 369 Mo | **0,4 %** · 264 Mo |
 | Croix (zone de notification) | 6,9 % · 356 Mo | **0,2 %** · 253 Mo |
 
-La page Règlement et la page Lore montaient à 820 Mo de textures à cause de la mascotte : 210 à 230 Mo maintenant.
+La page Règlement et la page Lore montaient à 820 Mo de textures à cause de la mascotte : 210 à 230 Mo maintenant. La
+mascotte y bouge tant qu'on peut la voir, fenêtre derrière comprise : 1,2 à 2,1 % du processeur sur ces deux pages.
 Rouvrir la fenêtre prend 0,2 à 0,3 s, comme avant.
 
 ## D'où venait la dépense
@@ -30,9 +32,12 @@ Rouvrir la fenêtre prend 0,2 à 0,3 s, comme avant.
   `transform`, avec `steps()` : un halo se fait avec deux ombres déjà peintes dont on croise l'opacité.
 - **Pas de `backdrop-filter`** au-dessus ou à côté de quelque chose qui bouge : le flou est refait à chaque image.
 - **Une boucle décorative s'arrête au repos** : sélecteur `:root:is([data-game="running"], [data-repos])`. `data-repos` est
-  posé par `suivreRepos()` quand la fenêtre n'a plus le focus, est cachée, ou n'a pas bougé depuis 20 secondes.
+  posé par `suivreRepos()` quand la fenêtre n'a plus le focus ou est cachée. Jamais sur l'inactivité : tant que le joueur a
+  le launcher devant lui, tout vit.
+- **La mascotte ne se fige pas** (demande de l'utilisateur, 27/12) : sa boucle ne s'arrête que fenêtre cachée ou pendant une
+  partie. Si Windows demande moins d'animations, c'est l'image fixe, comme avant.
 - **Une animation dessinée à la main** (`requestAnimationFrame`) se plafonne à 60 images par seconde, 12 quand la fenêtre
-  n'est pas devant (`document.hasFocus()`). Une barre que le joueur regarde ne ralentit pas au bout de 20 secondes.
+  n'est pas devant (`document.hasFocus()`).
 - **Ce qui doit continuer fenêtre cachée** (niveau du micro, attente d'une réponse) passe par une minuterie, pas par
   `requestAnimationFrame` : page endormie, il ne se déclenche plus.
 
