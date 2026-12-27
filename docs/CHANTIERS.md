@@ -16,6 +16,10 @@
 ## 0. Où en est-on — en une minute
 
 - **Cap : bilan du 15 janvier 2027, puis Alpha 1 à Konoha** (nouveau calendrier, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis).
+- 🟢 **Apprentissage des affinités (27/12)** — Katon, Suiton, Raiton, Doton et Fūton s'apprennent par une vraie épreuve : canaliser,
+  composer, maîtriser l'élément. Livrée par le développeur de l'apprentissage, relue, allégée et jouée de bout en bout dans le vrai
+  jeu. Demande la barre de mudras (`/porte systeme on`) ; essai sans enjeu : `/parchemin epreuve katon D`. **Reste** : l'essai avec
+  des joueurs, la difficulté des rangs A et S ([`gameplay/APPRENTISSAGE.md`](./gameplay/APPRENTISSAGE.md) §4.2).
 - 🟢 **Fluidité du jeu (26/12)** — `reborn-hud` 0.5.6 : météo jusqu'à deux fois plus rapide sans changer d'aspect, qualité « Petit PC »,
   30 images par seconde quand le jeu est derrière une autre fenêtre, jar de 13 Mo au lieu de 31. Distant Horizons reste le premier
   coupable des lenteurs ([`technique/MOD_HUD.md`](./technique/MOD_HUD.md) §1 duodecies). **Reste** : mesurer en ville, avec des joueurs.

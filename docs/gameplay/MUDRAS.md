@@ -89,6 +89,9 @@ RP (celui qui a appris une technique relit sa suite entière sur sa fiche, ongle
 même plus la suite au mod, seulement le nombre de signes : un client modifié n'y gagne rien. Chaque signe doit
 arriver dans le délai de la difficulté (plus 1,5 s). Un mauvais signe ou un délai dépassé fait échouer la séance.
 
+Pour les cinq éléments, la barre est l'étape du milieu de l'épreuve ([`APPRENTISSAGE.md`](./APPRENTISSAGE.md) §4.2) : mêmes
+règles, mêmes touches. Pendant toute l'épreuve l'objet tenu ne change pas : un chiffre de trop ne fait plus lâcher le rouleau.
+
 Sans le système (éteint, ou joueur sans le mod à jour), l'ancien mini-jeu reste : titres à l'écran et clic gauche.
 Système allumé mais joueur empêché de signer par son état (blessé, en garde, en prison…) : la séance s'arrête sans
 compter, l'ancien mini-jeu ne prend pas le relais (il nommerait chaque signe).

@@ -37,6 +37,7 @@ Since 26.x the Mojang client ships **deobfuscated** — Yarn is gone, there is n
 - `minecraft/mod-hud` — Fabric client mod. **The entire Reborn UI layer**: main menu, ESC, ConnectScreen, sub-screens, in-game HUD + editor, custom RP chat, character creator, outfit shop, RP bag, client-side combat, camera, emotes
 - `minecraft/mod-integrity` — Fabric client mod, **attestation only** (sends the play-token on `reborn:auth` at JOIN)
 - `minecraft/mod-ost` — Fabric client mod. Ogg Vorbis decoding (STBVorbis) + OpenAL playback
+- `minecraft/mod-affinites` — Fabric client mod. The element trials of technique learning (Katon, Suiton, Raiton, Doton, Fūton); `Regles.java` and `Epreuves.java` are twins of the ones in ShinobiAbilities, publish both together (`docs/technique/MOD_AFFINITES.md`)
 - `minecraft/plugin-guardian` — Paper plugin (Java 25 + Gradle Kotlin DSL). Verifies the play-token at JOIN. Isolated from the pnpm monorepo (open standalone in IntelliJ)
 - `minecraft/plugin-ost` — Paper plugin (Java 25). OST broadcast + zone registry + late-join sync (`/ost play|playat|playglobal|stop`)
 - `minecraft/plugin-console` — Paper plugin (Java 25 + Gradle). Links the server console to the staff panel (`/v1/game/console/echange`, signed both ways); command rules are twins of `apps/api/src/console/console.regles.ts` (`docs/technique/CONSOLE_SERVEUR.md`). Since 1.1.0 it also carries other plugins' data and orders (`apps/api/src/pont`)

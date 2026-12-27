@@ -50,7 +50,10 @@
    dossier). Exclure ce qui appartient à d'autres sessions (aujourd'hui : `tools/blockbench-handpaint/**`,
    `tools/bbforge/**`, `minecraft/shinobi/ShinobiSense/**`, `scripts/publish-mod-manifest.ps1`).
 
-## 2. Publier le mod (`reborn-hud`, `reborn-ost`, `reborn-integrity`)
+## 2. Publier le mod (`reborn-hud`, `reborn-ost`, `reborn-integrity`, `reborn-affinites`)
+
+`reborn-affinites` et ShinobiAbilities partagent leurs règles (fichiers jumeaux) : **toujours publiés ensemble**. Le jar à
+publier est `reborn-affinites-<version>.jar`, jamais celui en `-banc` (le robot d'essai).
 
 ```pwsh
 $env:JAVA_HOME = "C:\Users\omarb\dev-cache\jdk-25.0.4.1+1"

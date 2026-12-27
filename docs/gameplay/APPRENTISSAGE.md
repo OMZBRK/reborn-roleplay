@@ -1,6 +1,6 @@
 # Apprentissage des techniques — parchemins, bibliothèques, séances
 
-> **Fiche système, à jour au 2026-10-13** (bibliothèques v2, puis vols et secrets, codés le 13/10, §3, non déployés). Lots 1 à 3 en production (`reborn-hud` 0.4.166 et plus), lot 4
+> **Fiche système, à jour au 2026-12-27** (épreuve des éléments, §4.2 ; bibliothèques v2, puis vols et secrets, codés le 13/10, §3, non déployés). Lots 1 à 3 en production (`reborn-hud` 0.4.166 et plus), lot 4
 > (mort RP) et concentration du chakra sur le serveur dev avec la 0.4.169. Les règles ont été décidées avec
 > l'équipe les 8 et 9 octobre ; la réflexion d'origine est dans
 > [`archives/conception/PROPOSITION_PARCHEMINS_2026-10-08.md`](../archives/conception/PROPOSITION_PARCHEMINS_2026-10-08.md).
@@ -223,14 +223,18 @@ lancer une **simulation** (moyenne sur 10 000 tirages). Ordre de grandeur sur 6 
 | S | 20 | … puis validation du staff |
 
 - **« S'entraîner »** lance l'épreuve **dans le monde** (pas dans un menu) :
-  - **Ninjutsu** : concentration du chakra (§4.1), puis enchaînement de **mudras** sur la **barre de mudras**
+  - **Ninjutsu Katon, Suiton, Raiton, Doton et Fūton** : l'**épreuve de l'élément** (§4.2) : canaliser, composer les
+    signes, puis maîtriser l'élément lui-même ;
+  - **Autres ninjutsu** (et joueur sans le mod `reborn-affinites`, ou barre de mudras éteinte) : concentration du chakra (§4.1), puis enchaînement de **mudras** sur la **barre de mudras**
     ([`MUDRAS.md`](./MUDRAS.md) §3, 15/11) : la suite de la technique, toujours la même, composée sur la rangée des
     chiffres, **de mémoire** (16/11 : aucun signe n'est mis en avant, la suite se lit sur le parchemin ou se tient
     d'un maître). Système éteint ou joueur sans le mod : titres à l'écran et clic gauche. Joueur empêché de signer
     par son état (blessé, en garde, en prison…) : la séance s'arrête sans compter ;
   - **Kenjutsu** : concentration du chakra, puis **pompes** ;
   - **Taïjutsu** : **pompes** seulement (pas de chakra).
-- **Une séance par technique toutes les 20 h** (`parchemins.seance-heures`), réussie ou ratée.
+- **Une séance par technique toutes les 20 h** (`parchemins.seance-heures`), réussie ou ratée. Épreuve d'élément
+  interrompue sans être ratée (coup reçu, KO, départ) : elle ne compte pas, nouvel essai après 10 minutes
+  (`parchemins.coupure-minutes`).
 - **Échec** = séance perdue, sans avancer. Rien d'autre.
 - **Maître à portée** (6 blocs) : une séance réussie compte **double**. Un maître = maîtrise de la technique
   **≥ 80** (jauge 0-100 qui monte à chaque lancer : Novice 0-39, Avancé 40-79, Maître 80-100) **et** la
@@ -267,11 +271,41 @@ lancer une **simulation** (moyenne sur 10 000 tirages). Ordre de grandeur sur 6 
 | S | 0,12 | 18 s | 1,35 | 2,0 s | oui | oui |
 
 - Un maître présent élargit la zone de 25 % (`techniques.concentration.bonus-maitre`).
+- Ces réglages ne touchent plus les cinq éléments (§4.2), dont les valeurs, les mêmes, sont dans `affinite/Regles.java`.
 - Essai sans enjeu : `/parchemin concentration [D|C|B|A|S] [maitre]`.
 - **État** : la mécanique serveur est faite et **active de fait sur le dev depuis la 0.4.169**. Le rendu client
   (plaque au-dessus de la barre d'action, `parchemin/ConcentrationHud.java`) a été jugé « vraiment moche » ;
   deux pistes sont proposées (ensō A, recommandée ; trait B) **et n'ont pas été tranchées**. Code :
   `techniques/ConcentrationGame.java`, canal `reborn:parchemin` (message `conc`).
+
+### 4.2 L'épreuve des éléments (27/12) — 🟢 à tester en jeu
+
+Conçue et codée par le développeur de l'apprentissage, relue, allégée et essayée dans le vrai jeu avant livraison. Trois étapes,
+la caméra devant l'élève, le corps immobile :
+
+1. **Canaliser** (8 à 18 s selon le rang) : Espace tenue, le chakra monte ; lâchée, il redescend. Le garder dans la zone d'or.
+2. **Composer** : la barre de mudras habituelle ([`MUDRAS.md`](./MUDRAS.md) §3), de mémoire.
+3. **Maîtriser l'élément**, 15 à 45 s :
+
+| Élément | Ce qu'on fait | Commande |
+|---|---|---|
+| Katon | nourrir la flamme quand la braise retombe dans la paume ; l'abriter du vent (B et S) | Espace |
+| Suiton | rester sur la crête blanche qui court autour de l'eau | souris |
+| Raiton | rattraper la charge du côté où elle fuit | touches de marche |
+| Doton | porter chaque pierre à sa place ; les retenir quand le sol tremble (dès C) | clic, Espace |
+| Fūton | mener le vent de feuille en feuille, sans le brusquer | souris |
+
+- **Le rang** resserre les marges et ajoute des pièges. Un **maître** à portée élargit la zone d'or d'un quart, et la réussite compte double.
+- **Réussie** : une séance. **Ratée**, ou abandonnée (Échap deux fois) : séance perdue, 20 h. **Interrompue** alors qu'elle se passait
+  bien (coup reçu, KO, menottes, gel, déconnexion) : rien ne compte, 10 minutes d'attente. Interrompue quand la moitié des fautes permises était
+  déjà dépensée : ratée, pour qu'un ami ne sauve pas un échec. Mudras éteints, pack de shaders ou arrêt du serveur : rien ne compte, sans attente.
+- **Le corps ne bouge plus** : la règle du 09/10 (« un mouvement ou un saut doit fausser le test ») ne vaut plus que pour la
+  concentration du §4.1. Ici le jeu tient l'élève sur place et le saut sert de commande.
+- **Il faut un peu de place** : face à un mur ou une étagère, le serveur tourne l'élève vers un côté libre ; sans aucun côté libre, il refuse.
+- **Le Wi-Fi ne fait pas rater** : le serveur juge à l'heure du joueur, jusqu'à 3 s de retard.
+- **Pack de shaders (Iris)** : il cache les éléments. L'épreuve se referme et le dit ; rien ne compte.
+- **Essai sans enjeu** : `/parchemin epreuve <katon|suiton|raiton|doton|futon> [D|C|B|A|S] [maitre] [joueur]`.
+- Il faut la barre de mudras allumée (`/porte systeme on`). Code et canal : [`../technique/MOD_AFFINITES.md`](../technique/MOD_AFFINITES.md).
 
 ---
 
@@ -330,7 +364,8 @@ Code : `SeanceService.onCharacterDeath` (écoute `CharacterDeathEvent`), `SlotRe
 | Sujet | État |
 |---|---|
 | Rendu de la concentration (ensō A ou trait B) | **à trancher** par l'utilisateur, puis à coder |
-| Étapes d'apprentissage plus « fun » au-delà de la concentration (rotation d'une bulle d'eau, puissance, forme, natures ; Taïjutsu sur mannequin ; Kenjutsu par parades) | idées, non tranchées |
+| Étapes d'apprentissage plus « fun » au-delà de la concentration | **natures : fait le 27/12** (§4.2) ; Taïjutsu sur mannequin et Kenjutsu par parades : idées, non tranchées |
+| Difficulté de l'épreuve des éléments | à juger en jeu : Suiton et Doton paraissent faciles aux rangs A et S |
 | Lancer l'apprentissage dès le clic sur « Apprendre » | idée de l'utilisateur, non faite |
 | Apprentissage des techniques de clan | à concevoir (système « vraiment immersif ») |
 | Rouleau posable en meuble Nexo (une variante par rang) | à faire |
