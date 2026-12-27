@@ -108,7 +108,8 @@ plus deux ressources. Genjutsu absent de la beta.
 - Onglet Techniques : lettres de scaling, puissance relative, coût, nombre de lancers à réserve pleine.
 - **Ni le niveau ni l'XP n'y apparaissent.** Le sous-titre de la plaque ne montre plus « vers <grade> (+3) ».
 - Commandes : `/stats` (ouvrir), `/stats alloc nin=3,vig=2`, `/stats respec`, `/stats jeton` ; staff
-  `/stats give <personnage> <n>` (nom du **personnage**), `set`, `reset`, `/stats jeton give|take|set <joueur> <n>`.
+  `/stats give <personnage> <n>` (nom du **personnage**), `set`, `reset`, `/stats jeton give|take|set <joueur> <n>`. Donner un jeton se fait aussi au **F7 › Outils › Jetons**
+  (27/12, Modérateur et plus). Le joueur lit son solde au-dessus de la barre de l'onglet Attributs.
 
 ### 1.3 Réinitialiser ses stats
 

@@ -109,6 +109,8 @@ public final class StaffPanel implements Listener, PluginMessageListener {
         return personnages;
     }
 
+    private JetonsPanel jetons;
+
     /** Renvoie la fiche d'un joueur au spectateur (après une action venue d'un sous-panneau). */
     void profil(Player viewer, UUID id) { sendProfile(viewer, id); }
 
@@ -291,6 +293,10 @@ public final class StaffPanel implements Listener, PluginMessageListener {
                 sendSnapshot(p);
             }
             case "persos", "perso_act", "perso_slots", "perso_creer" -> personnages().handle(p, grade, a, in);
+            case "jetons", "jetons_donner" -> {
+                if (jetons == null) jetons = new JetonsPanel(plugin, this);
+                jetons.handle(p, grade, a, in);
+            }
             default -> infirmerie().handle(p, grade, a, in);
         }
     }
@@ -481,6 +487,7 @@ public final class StaffPanel implements Listener, PluginMessageListener {
         }
         o.add("journal", jr);
         o.add("commands", commands());
+        o.add("jetons", JetonsPanel.annonce());
         var outils = plugin.outilsStaff();
         o.addProperty("modeStaff", outils != null && outils.mode().actif(viewer.getUniqueId()));
         o.addProperty("modeAnim", outils != null && outils.animation().actif(viewer.getUniqueId()));
@@ -1276,6 +1283,8 @@ public final class StaffPanel implements Listener, PluginMessageListener {
         return "il y a " + (m / 60) + " h";
     }
 
+    private static final String GRADE_JETONS = String.valueOf(com.reborn.shinobicore.jetons.JetonsRegles.GRADE_MIN);
+
     private static JsonArray commands() {
         String[][] rows = {
                 {"Joueurs et modération", "/garde", "Ouvrir le Poste de garde", "1"},
@@ -1302,6 +1311,10 @@ public final class StaffPanel implements Listener, PluginMessageListener {
                 {"Monde et zones", "/seisme [rayon|tous] [force] [s] [message]", "Séisme (écran qui tremble)", "3"},
                 {"Joueurs et modération", "/vanish", "Devenir invisible", "2"},
                 {"Joueurs et modération", "/pardon <joueur>", "Lever un bannissement", "3"},
+                {"Jetons", "F7 › Outils › Jetons", "Donner des jetons à un joueur, en ligne ou non", GRADE_JETONS},
+                {"Jetons", "/emplacements jeton <joueur|#N°> <+n|-n>", "Jetons de technique d'un personnage : changer une technique posée", GRADE_JETONS},
+                {"Jetons", "/emplacements voir <joueur|#N°>", "Ses techniques posées et son solde de jetons", GRADE_JETONS},
+                {"Jetons", "/stats jeton <give|take> <joueur|#N°> <n>", "Jetons de réinitialisation des stats, communs à tout le compte", GRADE_JETONS},
                 {"KO, ATA et soins", "/ata voir <joueur>", "État ATA, repos et peur restante", "1"},
                 {"KO, ATA et soins", "/soigner", "Soigner les blessures du joueur en face", "1"},
                 {"KO, ATA et soins", "/ata lever <joueur>", "Lever l'ATA", "2"},

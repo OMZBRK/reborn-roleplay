@@ -5,10 +5,11 @@ import com.reborn.shinobicore.api.CharacterService;
 import com.reborn.shinobicore.api.StatsService;
 import com.reborn.shinobicore.api.StatsService.Stat;
 import com.reborn.shinobicore.character.ShinobiCharacter;
+import com.reborn.shinobicore.jetons.JetonsRegles;
+import com.reborn.shinobicore.jetons.JetonsService;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -19,7 +20,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * {@code /stats} — ouvre la fiche shinobi (mod client) ou l'affiche en chat.
@@ -177,47 +177,27 @@ public final class StatsCommand implements TabExecutor {
             if (!(s instanceof Player p)) { usage(s); return; }
             int n = tokens.get(p.getUniqueId());
             s.sendMessage(Component.text("Jetons de réinitialisation : " + n
-                    + (n == 0 ? " — disponibles en boutique." : ""), NamedTextColor.GOLD));
+                    + (n == 0 ? ". Le staff peut t'en donner." : "."), NamedTextColor.GOLD));
             return;
         }
-        if (!s.hasPermission(ADMIN) || args.length < 4) { usage(s); return; }
+        if (!JetonsService.peut(s, ADMIN)) { err(s, JetonsService.RESERVE); return; }
         String op = args[1].toLowerCase(Locale.ROOT);
-        OfflinePlayer target = resolvePlayer(s, args[2]);
-        if (target == null) { err(s, "Joueur inconnu du serveur : " + args[2]); return; }
-        int n;
-        try { n = Integer.parseInt(args[3]); } catch (NumberFormatException e) { err(s, "Nombre invalide."); return; }
-        int now;
-        switch (op) {
-            case "give" -> now = tokens.add(target.getUniqueId(), n);
-            case "take" -> now = tokens.add(target.getUniqueId(), -n);
-            case "set" -> now = tokens.set(target.getUniqueId(), n);
-            default -> { usage(s); return; }
+        int n = -1;
+        if (args.length >= 4) try { n = Integer.parseInt(args[args.length - 1]); } catch (NumberFormatException ignored) { }
+        if (!List.of("give", "take", "set").contains(op) || n < 0 || n == 0 && !op.equals("set")) {
+            err(s, "/stats jeton give|take|set <joueur|#N°> <nombre positif>");
+            return;
         }
-        String who = target.getName() != null ? target.getName() : target.getUniqueId().toString();
-        ok(s, who + " : " + now + " jeton(s) de réinitialisation.");
-        Player online = target.getPlayer();
-        if (online != null) {
-            if (op.equals("give") && n > 0) {
-                online.sendMessage(Component.text("Tu as reçu " + n + " jeton" + (n > 1 ? "s" : "")
-                        + " de réinitialisation des stats (" + now + " au total).", NamedTextColor.GOLD));
-            }
-            channel.push(online, false);
-        }
-    }
-
-    /** Joueur en ligne, sinon compte déjà vu par le serveur, sinon UUID brut. */
-    private static OfflinePlayer resolvePlayer(CommandSender s, String arg) {
-        UUID byPid = com.reborn.shinobicore.character.PlayerIds.ownerByRef(s, arg);         // #N° (staff) → compte du personnage
-        if (byPid != null) return Bukkit.getOfflinePlayer(byPid);
-        Player p = Bukkit.getPlayerExact(arg);
-        if (p != null) return p;
-        OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(arg);
-        if (cached != null) return cached;
-        try {
-            return Bukkit.getOfflinePlayer(UUID.fromString(arg));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        JetonsService.Cible c = plugin.jetons().cible(s, String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length - 1)), JetonsRegles.Type.STATS);
+        if (c.compte() == null) { err(s, c.refus()); return; }
+        int delta = switch (op) {
+            case "give" -> n;
+            case "take" -> -n;
+            default -> Math.min(n, JetonsRegles.SOLDE_MAX) - tokens.get(c.compte());
+        };
+        if (delta == 0) { ok(s, JetonsService.nomCompte(c.compte()) + " a déjà ce solde."); return; }
+        JetonsService.Don d = plugin.jetons().changer(s, JetonsRegles.Type.STATS, c.compte(), null, delta, "");
+        if (d.ok()) ok(s, d.message()); else err(s, d.message());
     }
 
     private ShinobiCharacter resolve(CommandSender s, String name) {
@@ -256,7 +236,7 @@ public final class StatsCommand implements TabExecutor {
     public List<String> onTabComplete(@NotNull CommandSender s, @NotNull Command cmd,
                                       @NotNull String label, @NotNull String[] args) {
         List<String> out = new ArrayList<>();
-        boolean admin = s.hasPermission(ADMIN);
+        boolean admin = s.hasPermission(ADMIN), jetons = JetonsService.peut(s, ADMIN);
         if (args.length == 1) {
             out.addAll(List.of("alloc", "respec", "jeton", "caractere", "citation"));
             if (admin) out.addAll(List.of("voir", "give", "set", "reset"));
@@ -266,10 +246,12 @@ public final class StatsCommand implements TabExecutor {
         } else if (args.length == 2 && admin && List.of("voir", "view", "give", "set", "reset")
                 .contains(args[0].toLowerCase(Locale.ROOT))) {
             out.addAll(plugin.characters().allCharacterNames());
-        } else if (args.length == 2 && admin && args[0].equalsIgnoreCase("jeton")) {
+        } else if (args.length == 2 && jetons && args[0].equalsIgnoreCase("jeton")) {
             out.addAll(List.of("give", "take", "set"));
-        } else if (args.length == 3 && admin && args[0].equalsIgnoreCase("jeton")) {
+        } else if (args.length == 3 && jetons && args[0].equalsIgnoreCase("jeton")) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+        } else if (args.length == 4 && jetons && args[0].equalsIgnoreCase("jeton")) {
+            out.addAll(List.of("1", "2", "3", "5", "10"));
         } else if (args.length == 2 && args[0].equalsIgnoreCase("alloc")) {
             for (Stat st : Stat.values()) out.add(st.key() + "=1");
         } else if (args.length == 3 && admin && args[0].equalsIgnoreCase("set")) {

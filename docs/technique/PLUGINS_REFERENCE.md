@@ -27,6 +27,7 @@
 | **RebornGuardian** | `minecraft/plugin-guardian` | Gradle | — | Vérifie le play-token au JOIN (signature, UUID, portée `play` / `douane`, serveur visé `aud`), kick sinon ; pose la marque `reborn.scope` ; mode fermé sans secret — §5.4 |
 | **RebornOst** | `minecraft/plugin-ost` | Gradle | — | Diffusion des musiques (OST), zones, late-join |
 | **RebornConsole** | `minecraft/plugin-console` | Gradle | — | Relie la console du serveur au panel staff (lignes masquées, commandes signées) ; `/rebornconsole etat` (`rebornconsole.etat`, op) dit si la liaison marche — [`CONSOLE_SERVEUR.md`](./CONSOLE_SERVEUR.md) |
+| **RebornBuild** | `minecraft/plugin-build` | Gradle | — | **Serveur build seulement** : créatif permanent (connexion, changement de monde, réapparition), survie et aventure refusées, spectateur permis ; inactif si ShinobiCore est là. Ni commande ni réglage |
 
 > ⚠️ **Si ShinobiCore ne se charge pas, tous les autres plugins Shinobi tombent** en
 > `NoClassDefFoundError: com/reborn/shinobicore/...`. Première chose à vérifier au démarrage : la ligne
@@ -1471,6 +1472,8 @@ affiche l'action telle quelle si elle ne la connaît pas) :
 | `seisme` | Admin | `r` (rayon en blocs autour du staff ; 0 = tout le serveur), `f` (force 1-10, défaut 5), `s` (durée, défaut 4), `m` (message facultatif) | `toast` |
 | `modestaff` | Helper | — (bascule) | `toast` + `snap` (`modeStaff`) + `mode` |
 | `modeanim` | `reborn.staff.animation` | — (bascule, 14/10) | `toast` + `snap` (`modeAnim`) + `mode` |
+| `jetons` | Modérateur | `t` (UUID du compte) | `jetons` — soldes et personnages du compte, **hors ligne compris** (27/12, `staff/panel/JetonsPanel`) |
+| `jetons_donner` | Modérateur | `t`, `type` (`technique` \| `stats`), `c` (id du personnage, pour `technique`), `n` (entier de 1 à 10), `motif` (facultatif, ≤ 160 car.), `req` (identifiant du clic, renvoyé tel quel) | `jetons` avec `dernier` ; un même `req` ne donne qu'une fois |
 | `cherche` | Helper | `q` (≥ 2 caractères : N° avec ou sans `#`, nom RP, pseudo ; mots séparés = tous requis), `req` | `cherche` (recherche universelle du Poste de garde v3, **hors ligne compris**) |
 | `persos` | Helper | `t` (ou `pid`) | `persos` — personnages du compte, **hors ligne compris** (15/10, `staff/panel/PersonnagesPanel`) |
 | `perso_act` | selon `op` | `t`, `c` (UUID du personnage) **ou** `pid`, `op`, champs, `motif` (≤ 160 car.) | `toast` + `persos` + `profile` |
@@ -1580,6 +1583,19 @@ tâche de fond, puis répond ; dans ce cas `acteur` / `cible` peuvent n'avoir qu
 Lu dans l'index des N° (`PlayerIdRegistry`, personnages supprimés exclus), 20 résultats au plus ; `online` = ce
 personnage est joué en ce moment ; `vu` = dernière connexion du compte (« en ligne (autre perso) » si le compte joue un
 autre personnage). Le mod fusionne avec les joueurs en ligne de `snap`.
+
+`jetons` (S → C, 27/12) :
+
+```json
+{"t":"jetons","uuid":"<compte>","pseudo":"sorasan","online":false,"systeme":true,"respec":"TOKEN","stats":1,
+  "persos":[{"id":"<perso>","pid":"00009","nom":"Sora Uchiha","actif":true,"mort":false,"technique":2}],
+  "dernier":{"req":"<clic>","ok":true,"m":"3 jetons de technique donnés à…"}}
+```
+
+`systeme` = emplacements allumés sur ce serveur ; `respec` = mode `stats.respec`. `snap` porte `jetons:{min,max}` (grade
+minimal, quantité maximale) : sans cette clé, le mod cache l'outil. Chaque don écrit **une** ligne au journal, catégorie
+STAFF : `JETONS_DONNES` ou `JETONS_REPRIS` (acteur, cible, type, solde avant → après, motif) ; un refus écrit
+`JETONS_REFUS`. Les commandes `/emplacements jeton` et `/stats jeton` passent par le même service.
 
 `mode` (S → C, 14/10) : `{"t":"mode","staff":false,"anim":true}` — envoyé au staff concerné à chaque entrée / sortie du
 mode staff ou du mode animation ; le mod affiche un indicateur discret en haut à droite.

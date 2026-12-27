@@ -116,7 +116,11 @@ Il manque **une technique B et une A par nature** pour atteindre le barème de l
 
 ## 4. Pour le staff
 
-Commande `/emplacements`, permission `shinobicore.emplacements.staff`.
+**Donner un jeton : F7 › Outils › Jetons**, ou « Donner des jetons… » dans le menu « Plus » d'une fiche (27/12, Modérateur et
+plus). Joueur en ligne ou non, type, quantité de 1 à 10, motif facultatif ; chaque don est au journal. F7 donne seulement :
+reprendre un jeton se fait par la commande.
+
+Commande `/emplacements`, permission `shinobicore.emplacements.staff` ; `voir` et `jeton` sont ouverts dès le grade Modérateur.
 
 | Commande | Effet |
 |---|---|
@@ -125,7 +129,7 @@ Commande `/emplacements`, permission `shinobicore.emplacements.staff`.
 | `/emplacements apprendre <joueur> <technique\|nature\|tout>` | lui faire connaître une technique, une nature entière, ou tout |
 | `/emplacements oublier <joueur> <technique\|nature\|tout>` | l'inverse |
 | `/emplacements poser <joueur> <1-8> <technique\|vide>` | poser ou vider sans jeton ni délai |
-| `/emplacements jeton <joueur> <+n\|-n>` | donner ou reprendre des jetons |
+| `/emplacements jeton <joueur> <+n\|-n>` | donner ou reprendre des jetons (pseudo, `#N°` ou nom RP) |
 | `/emplacements delai <joueur>` | effacer son délai (rien à faire tant qu'aucun délai n'est réglé) |
 | `/emplacements rang <technique> <D\|C\|B\|A\|S\|auto>` | changer le rang d'une technique (affiché au joueur, suivi par les parchemins) |
 | `/emplacements liste [rang\|nature]` | les techniques du serveur et leur rang |

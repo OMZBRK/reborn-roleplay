@@ -1480,6 +1480,11 @@ public final class ShinobiCore extends JavaPlugin {
     public com.reborn.shinobicore.mudra.MudraModule mudras() { return mudras; }
     /** Emplacements de techniques (null avant la fin du démarrage) : {@code actif}, {@code duCombat} pour les autres plugins. */
     public com.reborn.shinobicore.emplacement.EmplacementsService emplacements() { return emplacements; }
+    /** Fiche des stats et jetons de réinitialisation du compte. */
+    public com.reborn.shinobicore.stats.StatsChannel statsChannel() { return statsChannel; }
+    private final com.reborn.shinobicore.jetons.JetonsService jetons = new com.reborn.shinobicore.jetons.JetonsService(this);
+    /** Don de jetons par le staff : Poste de garde, {@code /emplacements jeton} et {@code /stats jeton}. */
+    public com.reborn.shinobicore.jetons.JetonsService jetons() { return jetons; }
 
     public com.reborn.shinobicore.meteo.MeteoCommand meteo() { return meteoCommand; }
     /** Journal universel (14/10) ; les add-ons passent par le service {@code JournalService}. */

@@ -16,6 +16,12 @@
 ## 0. Où en est-on — en une minute
 
 - **Cap : bilan du 15 janvier 2027, puis Alpha 1 à Konoha** (nouveau calendrier, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis).
+- 🟢 **Demandes du staff, lot 1 (27/12)** — **serveur build toujours en créatif** : plugin `RebornBuild` 1.0.0, posé à la main sur le
+  build seulement ([`README`](../minecraft/plugin-build/README.md)). **Jetons dans le Poste de garde** : F7 › Outils › Jetons, dès
+  Modérateur, chaque don au journal ([`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md),
+  [`staff/GUIDE_STAFF_EN_JEU.md`](./staff/GUIDE_STAFF_EN_JEU.md)). **Cosmétiques** : aucun nouveau fichier reçu ; il manque un modèle
+  à `masque_anbu` et `bandeau_konoha`, vendus en boutique sans rien à porter.
+- ⏳ **Sons et effets sonores trop agressifs** (retour du staff, 27/12) — à reprendre, hors du lot en cours.
 - 🟢 **Apprentissage des affinités (27/12)** — Katon, Suiton, Raiton, Doton et Fūton s'apprennent par une vraie épreuve : canaliser,
   composer, maîtriser l'élément. Livrée par le développeur de l'apprentissage, relue, allégée et jouée de bout en bout dans le vrai
   jeu. Demande la barre de mudras (`/porte systeme on`) ; essai sans enjeu : `/parchemin epreuve katon D`. **Reste** : l'essai avec

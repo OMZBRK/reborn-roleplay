@@ -95,10 +95,14 @@ public final class StatsChannel implements PluginMessageListener {
                 return new RespecOutcome(false, "La réinitialisation passe par le staff.");
             }
             if (!tokens.tryConsume(p.getUniqueId())) {
-                return new RespecOutcome(false, "Il te faut un jeton de réinitialisation (boutique).");
+                return new RespecOutcome(false, tokens.lisible() && tokens.get(p.getUniqueId()) == 0
+                        ? "Il te faut un jeton de réinitialisation : demande au staff."
+                        : "Les jetons sont indisponibles pour le moment : préviens le staff.");
             }
             stats.respec(c.id());
             int left = tokens.get(p.getUniqueId());
+            com.reborn.shinobicore.journal.Journal.entree(com.reborn.shinobicore.api.JournalService.Categorie.JOUEUR, "STATS_REINITIALISEES")
+                    .acteur(p).ciblePersonnage(c.ownerId(), c.id()).detail("1 jeton utilisé · restants : " + left).ecrire();
             return new RespecOutcome(true, "Stats réinitialisées — 1 jeton utilisé, "
                     + left + " restant" + (left > 1 ? "s" : "") + ".");
         }

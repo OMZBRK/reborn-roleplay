@@ -330,14 +330,21 @@ public final class EmplacementsService {
         return r;
     }
 
-    /** Donne ({@code n} négatif : reprend) des jetons ; rend le nouveau solde. */
-    int jetons(ShinobiCharacter c, int n) {
+    public int soldeJetons(ShinobiCharacter c) { return etat(c).jetons(); }
+
+    /**
+     * Donne ({@code n} négatif : reprend) des jetons ; faux si la fiche n'a pas pu être écrite, rien n'a alors changé. Le staff
+     * passe par {@link com.reborn.shinobicore.jetons.JetonsService}, qui écrit au journal et prévient le joueur.
+     */
+    public boolean jetons(ShinobiCharacter c, int n) {
         Etat e = etat(c);
-        int solde = EmplacementsRegles.jetons(e.jetons(), n);
-        c.setTechniques(c.techniquesPosees(), e.changeeLe(), solde);
+        int avant = c.jetonsTechnique();
+        c.setTechniques(c.techniquesPosees(), e.changeeLe(), EmplacementsRegles.jetons(e.jetons(), n));
         plugin.characters().save(c);
+        boolean ecrit = !c.dirty();   // save ne marque « propre » que ce qui est vraiment sur le disque
+        if (!ecrit) c.setTechniques(c.techniquesPosees(), e.changeeLe(), avant);
         montrer(c);
-        return solde;
+        return ecrit;
     }
 
     void effacerDelai(ShinobiCharacter c) {

@@ -124,6 +124,9 @@ final class Repartition {
 
     boolean canRespec() { return snap.canRespec(); }
 
+    /** Jetons de réinitialisation du compte ; -1 si la réinitialisation est gratuite ou fermée. */
+    int jetons() { return !snap.canRespec() || snap.respecFree() ? -1 : snap.respecTokens(); }
+
     /** Quelque chose à reprendre, et gratuit ou un jeton en poche. */
     boolean respecUsable() {
         return snap.spent() > 0 && (snap.respecFree() || snap.respecTokens() > 0);

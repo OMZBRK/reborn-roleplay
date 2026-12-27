@@ -30,7 +30,7 @@ final class OngletAttributs implements Onglet {
     private final Component[] paliers = new Component[6];
     private final Component[] visePaliers = new Component[6];
     private final Component fleche = FicheArt.inter("›"), seuilLib = FicheArt.arcade("SEUIL");
-    private Component sousTitre;
+    private Component sousTitre, jetonsLib;
     private int survol = -1, chevilleSurvol = -1;
     private int chevillePressee = -1;
     private long chevillePresseeAt;
@@ -138,7 +138,7 @@ final class OngletAttributs implements Onglet {
 
     private void ligneBas(FicheScreen s) {
         Repartition r = s.rep();
-        String cle = r.pendingTotal() + ":" + r.remaining() + ":" + r.respecArme() + ":" + r.respecUsable();
+        String cle = r.pendingTotal() + ":" + r.remaining() + ":" + r.respecArme() + ":" + r.respecUsable() + ":" + r.jetons();
         if (cle.equals(cleBas)) return;
         cleBas = cle;
         FicheLayout L = s.lay();
@@ -149,6 +149,10 @@ final class OngletAttributs implements Onglet {
         int p = r.pendingTotal();
         valLib = FicheArt.arcade(p > 0 ? "VALIDER (" + p + ")" : "VALIDER");
         annLib = FicheArt.arcade("ANNULER");
+        // le bouton REINITIALISER s'éteint sans jeton : le joueur voit juste au-dessus combien il en a
+        int j = r.jetons();
+        jetonsLib = j < 0 ? null : FicheArt.inter(j == 0 ? "Aucun jeton de réinitialisation"
+                : j + (j > 1 ? " jetons" : " jeton") + " de réinitialisation");
         reiLib = FicheArt.arcade(r.respecArme() ? "CONFIRMER ?" : "REINITIALISER");
         yb = L.barreY + 4;
         reiX = L.barreX + 8;
@@ -366,6 +370,7 @@ final class OngletAttributs implements Onglet {
         else if (dansBouton(mx, my, annX, ANN_W)) boutonSurvol = 1;
         else if (dansBouton(mx, my, reiX, REI_W)) boutonSurvol = 2;
         if (boutonSurvol >= 0) s.survol("bouton" + boutonSurvol);
+        if (jetonsLib != null) FicheArt.inter7(ctx, f, jetonsLib, L.barreX + 2, L.barreY - 8, FicheArt.DOUX, 0);
         FicheArt.blit(ctx, FicheArt.BARRE, L.barreX - 2, L.barreY - 2, 0, 0, 368, 36, 368, 36);
 
         boolean reiOk = r.canRespec() && r.respecUsable();

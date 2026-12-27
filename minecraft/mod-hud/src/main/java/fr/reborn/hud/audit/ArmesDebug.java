@@ -1,5 +1,6 @@
 package fr.reborn.hud.audit;
 
+import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.reborn.hud.animation.MovementAnimations;
 import fr.reborn.hud.animation.NarutoRun;
@@ -17,6 +18,7 @@ import fr.reborn.hud.menu.inventory.SlotItem;
 import fr.reborn.hud.menu.screens.ConfigShellScreen;
 import fr.reborn.hud.mur.MurClient;
 import fr.reborn.hud.runtime.VitalsMode;
+import fr.reborn.hud.staff.StaffClient;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
@@ -63,6 +65,7 @@ import java.util.TreeMap;
  * concentration 30                  touche de Concentration tenue (lue au clavier, pas par le jeu)
  * interagir 0.5 0.4                 concentration tenue : clic à cet endroit (parts de l'écran), ouvre le menu du joueur visé
  * serveur gamemode creative         commande du joueur
+ * staff {"a":"jetons","t":"…"}      message brut du Poste de garde, comme l'enverrait un client modifié ; sans texte : dernière réponse Jetons
  * regard 0 10                       lacet, tangage
  * presser key.keyboard.return       touche donnée à l'écran ouvert
  * souris 0.5 0.6 1                  clic dans l'écran ouvert (parts de l'écran, bouton : 1 gauche, 2 milieu, 3 droit, SDL)
@@ -168,6 +171,10 @@ public final class ArmesDebug {
                 TENUES.put(k, Integer.parseInt(a[2]));
             }
             case "serveur" -> mc.getConnection().sendCommand(reste);
+            case "staff" -> {
+                if (reste.isBlank()) dire("jetons " + StaffClient.jetons());
+                else StaffClient.send(JsonParser.parseString(reste).getAsJsonObject());
+            }
             case "regard" -> regard(mc, Float.parseFloat(a[1]), Float.parseFloat(a[2]));
             case "ecran" -> mc.gui.setScreen(a.length < 2 ? null : a.length < 3 ? ArmesLien.ecran(a[1])
                 : ArmesLien.ecran(a[1], a[2].matches("true|false") ? (Object) Boolean.valueOf(a[2]) : (Object) Integer.valueOf(a[2])));

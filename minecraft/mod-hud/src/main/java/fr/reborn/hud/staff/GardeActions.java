@@ -53,6 +53,7 @@ final class GardeActions {
     static final Action REVENIR = new Action("back", "Revenir", "revenir", 'B', 1, "revenir retour back");
     static final Action RENVOYER = new Action("return", "Le renvoyer", "renvoyer", (char) 0, 2, "renvoyer return");
     static final Action SANCTION = new Action("sanction", "Sanctionner…", "sanction", 'X', 1, "sanctionner sanction ban mute avertir");
+    static final Action JETONS = new Action("jetons", "Donner des jetons…", "cercle", (char) 0, 2, "jetons token tokens");
     static final Action SEISME = new Action("shake", "Séisme…", "seisme", (char) 0, 3, "seisme secouer trembler");
     static final Action RESET = new Action("perso_reset", "Remettre à zéro…", "zero", (char) 0, 3, "remettre zero reset");
     static final Action SUPPR = new Action("perso_suppr", "Supprimer le perso…", "suppr", (char) 0, 3, "supprimer perso");
@@ -61,13 +62,13 @@ final class GardeActions {
     /** Les huit actions éclair de la fiche (grille 4 × 2, la huitième case est « Plus »). */
     static final Action[] GRILLE = {ALLER, RAMENER, OBSERVER, GELER, SACOCHE, NOIR, NOTER};
     /** Menu « Plus » (null = séparateur). */
-    static final Action[] PLUS = {RADIO, VOIX, ANNONCE, EMOTE, TENUE, REVEIL, ATA, REVENIR, RENVOYER, null, SANCTION, null,
+    static final Action[] PLUS = {RADIO, VOIX, ANNONCE, EMOTE, TENUE, REVEIL, ATA, REVENIR, RENVOYER, JETONS, null, SANCTION, null,
             SEISME, RESET, SUPPR};
     /** Icônes au survol d'une ligne de la liste (de gauche à droite ; « Plus » ajouté à la fin). */
     static final Action[] SURVOL = {ALLER, RAMENER, GELER};
 
     static final Action[] TOUTES = {ALLER, RAMENER, OBSERVER, GELER, SACOCHE, NOIR, NOTER, RADIO, VOIX, ANNONCE, EMOTE,
-            TENUE, REVEIL, ATA, REVENIR, RENVOYER, SANCTION, SEISME, RESET, SUPPR};
+            TENUE, REVEIL, ATA, REVENIR, RENVOYER, JETONS, SANCTION, SEISME, RESET, SUPPR};
 
     private GardeActions() {}
 
@@ -127,6 +128,7 @@ final class GardeActions {
     /** Raison pour laquelle l'action est indisponible pour ce grade / ce joueur (null = disponible). */
     static String refus(Action a, int grade, JsonObject p) {
         if (grade < a.grade()) return "Réservé au grade " + StaffScreen.gradeName(a.grade()) + " et plus.";
+        if (a == JETONS && !GardeJetons.disponible(StaffClient.snapshot())) return "Ce serveur ne sait pas encore donner des jetons.";
         if (a == REVENIR && p != null && p.has("back") && !StaffScreen.bool(p, "back")) return "Rien à annuler : tu n'as pas bougé.";
         if (a == RENVOYER && p != null && !StaffScreen.bool(p, "retour")) return "Ce joueur n'a pas été ramené.";
         if ((a == RESET || a == SUPPR || a == NOTER) && StaffScreen.str(p, "pid").isEmpty() && a != NOTER)
@@ -221,6 +223,11 @@ final class GardeActions {
                         v -> envoyer(s, "voix_couper", p, v)));
             }
             case "sanction" -> s.ficheSanctions(uuid);
+            case "jetons" -> {
+                s.switchTab("outils");   // ferme la fiche et tout formulaire resté ouvert : Entrée ne doit rien envoyer d'autre
+                s.outilsVue.ouvrir("jetons");
+                s.outilsVue.jetonsVue.choisir(p);
+            }
             default -> { }
         }
     }

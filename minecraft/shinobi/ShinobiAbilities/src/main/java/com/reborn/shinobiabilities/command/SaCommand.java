@@ -43,7 +43,7 @@ import java.util.UUID;
  * /sa parchemin &lt;technique|random&gt; [joueur]    (admin)
  * /sa valider &lt;joueur&gt; | refuser &lt;joueur&gt;      (staff — suivi)
  * /sa toggles &lt;perso&gt;                          (admin)
- * /sa tokens  [joueur]                         (admin)
+ * /sa air     [joueur]                         (admin ; « tokens » reste accepté)
  * </pre>
  */
 public final class SaCommand implements CommandExecutor, TabCompleter {
@@ -130,7 +130,7 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
             case "valider", "refuser" -> handleSuivi(sender, args);
             case "toggles" -> handleToggles(sender, args);
             case "unlock", "lock" -> handleUnlockLock(sender, args);
-            case "tokens" -> handleTokens(sender, args);
+            case "air", "tokens" -> handleTokens(sender, args);
             default -> msg(sender, "Sous-commande inconnue — /sa help.", NamedTextColor.RED);
         }
         return true;
@@ -157,7 +157,7 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
             msg(sender, "  /sa importspells [catégorie] [rang] — sorts MagicSpells → yml",
                     NamedTextColor.GRAY);
             msg(sender, "  /sa parchemin <technique|random> [joueur]", NamedTextColor.GRAY);
-            msg(sender, "  /sa toggles <perso> · /sa tokens [joueur]", NamedTextColor.GRAY);
+            msg(sender, "  /sa toggles <perso> · /sa air [joueur] (double saut et saut mural)", NamedTextColor.GRAY);
             msg(sender, "  /sa unlock|lock <perso> <capacité|all> — débloque la mobilité",
                     NamedTextColor.GRAY);
         }
@@ -619,7 +619,8 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
                 + mobility.airTokens().tokens(target)
                 + (mobility.airTokens().djLockedOut(target) ? " (lockout DJ armé)" : "")
                 + " · sauts muraux utilisés : "
-                + mobility.airTokens().wallJumpsUsed(target),
+                + mobility.airTokens().wallJumpsUsed(target)
+                + ". Pour donner des jetons de technique : F7 › Outils › Jetons.",
                 NamedTextColor.GOLD);
     }
 
@@ -636,7 +637,7 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
             if (sender.hasPermission("shinobiabilities.admin")) {
                 subs.addAll(List.of("reload", "preview", "abilities", "learn", "forget",
                         "learnall", "bind", "cooldowns", "parchemin",
-                        "importspells", "toggles", "tokens", "unlock", "lock"));
+                        "importspells", "toggles", "air", "unlock", "lock"));
             }
             return filter(subs, args[0]);
         }
@@ -649,7 +650,7 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
                 if (args.length == 2) return filter(characterNames(), args[1]);
                 if (args.length == 3) return filter(slotCompletions(), args[2]);
             }
-            case "valider", "refuser", "tokens" -> {
+            case "valider", "refuser", "air", "tokens" -> {
                 if (args.length == 2) return filter(onlineNames(), args[1]);
             }
             case "cooldowns" -> {

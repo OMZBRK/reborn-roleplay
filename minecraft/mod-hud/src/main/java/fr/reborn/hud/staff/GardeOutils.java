@@ -19,11 +19,12 @@ import static fr.reborn.hud.staff.GardeArt.*;
  */
 class GardeOutils {
 
-    /** {id, icône, titre} ; null = séparateur avec titre {@code ["", "", "TITRE"]}. */
+    /** {id, icône, titre} ; id vide = titre de groupe (le deuxième mot dit alors l'outil sans lequel il disparaît). */
     static final String[][] LISTE = {
             {"", "", "Communication"}, {"annonces", "annonce", "Annonces"}, {"narration", "noter", "Narration"},
             {"chat", "chat", "Chat staff"},
             {"seisme", "seisme", "Séisme"},
+            {"", "jetons", "Joueurs"}, {"jetons", "cercle", "Jetons"},
             {"", "", "Infirmerie"}, {"blesses", "infirmerie", "Blessés"}, {"zones", "zones", "Zones d'entraînement et de repos"},
             {"hopitaux", "hopital", "Hôpitaux et lits"}, {"reglages", "reglages", "Réglages du KO"},
             {"", "", "Monde"}, {"plaques", "dossier", "Plaques lues en concentration"}, {"portes", "porte", "Portes scellées"},
@@ -38,6 +39,8 @@ class GardeOutils {
     final GardeNarration narrationVue;
     /** Outil Plaques (lot 4, étape B) : textes lus en concentration, sélecteur façon Axiom. */
     final GardePlaques plaquesVue;
+    /** Outil Jetons (27/12) : don de jetons de technique ou de stats. */
+    final GardeJetons jetonsVue;
     /** Outil Portes (16/11) : portes scellées par une suite de signes, dalle choisie au sélecteur. */
     final GardePortes portesVue;
 
@@ -47,6 +50,7 @@ class GardeOutils {
         this.narrationVue = new GardeNarration(s);
         this.plaquesVue = new GardePlaques(s);
         this.portesVue = new GardePortes(s);
+        this.jetonsVue = new GardeJetons(s);
     }
 
     void init() {
@@ -55,6 +59,7 @@ class GardeOutils {
         narrationVue.init();
         plaquesVue.init();
         portesVue.init();
+        jetonsVue.init();
     }
 
     String titre(String id) {
@@ -65,7 +70,7 @@ class GardeOutils {
     int hauteurOutils() { return s.outil == null ? 0 : "cmds".equals(s.outil) ? 38 : 16; }
 
     boolean pleineHauteur() { return s.outil != null && ("chat".equals(s.outil) || "cmds".equals(s.outil) || "blesses".equals(s.outil) || "factions".equals(s.outil)
-            || "narration".equals(s.outil) || "plaques".equals(s.outil) && plaquesVue.pleineHauteur()
+            || "narration".equals(s.outil) || "jetons".equals(s.outil) || "plaques".equals(s.outil) && plaquesVue.pleineHauteur()
             || "portes".equals(s.outil) && portesVue.pleineHauteur()); }
 
     String pied() {
@@ -110,6 +115,7 @@ class GardeOutils {
             case "cmds" -> commandes(snap, y);
             case "modes" -> modes(snap, y + 2);
             case "factions" -> factionsVue.corps(snap, y);
+            case "jetons" -> jetonsVue.corps(snap, y + 2);
             default -> outilKo(snap, y);
         };
     }
@@ -144,6 +150,7 @@ class GardeOutils {
             }
             case "portes" -> portesVue.resume();
             case "factions" -> factionsVue.resume();
+            case "jetons" -> new Object[]{0, jetonsVue.resume(snap)};
             default -> s instanceof GardeScreen g ? g.resumeKo(id) : new Object[]{0, ""};
         };
     }
@@ -152,6 +159,8 @@ class GardeOutils {
         GardeArt.Pinceau pz = s.pz;
         int ix = s.ix(), iw = s.iw();
         for (String[] l : LISTE) {
+            // un serveur d'avant l'outil Jetons : ni la ligne ni son titre de groupe
+            if ((l[0] + l[1]).startsWith("jetons") && !GardeJetons.disponible(snap)) continue;
             if (l[0].isEmpty()) {
                 y += 4;
                 pz.capitales(l[2], ix, y + 4, 11, GRIS_2);
@@ -183,6 +192,7 @@ class GardeOutils {
         if ("cmds".equals(id)) s.setFocused(cmdBox);
         if ("factions".equals(id)) factionsVue.ouvrir();
         if ("narration".equals(id)) narrationVue.ouvrir();
+        if ("jetons".equals(id)) jetonsVue.ouvrir();
         if ("plaques".equals(id)) plaquesVue.ouvrir();
         if ("portes".equals(id)) portesVue.ouvrir();
         RebornSounds.uiClick();
@@ -234,7 +244,7 @@ class GardeOutils {
 
     boolean entree() {
         if ("outils".equals(s.tab) && "chat".equals(s.outil) && chatBox.isFocused()) { envoyerChat(); return true; }
-        return false;
+        return jetonsVue.entree();
     }
 
     /* ---------------------------------------------------------------- commandes */

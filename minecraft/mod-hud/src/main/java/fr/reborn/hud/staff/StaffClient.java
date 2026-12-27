@@ -32,9 +32,11 @@ public final class StaffClient {
     private static volatile JsonObject profile;
     private static volatile JsonObject koSnapshot;
     private static volatile JsonObject journal;
-    private static volatile JsonObject cherche;
+    private static volatile JsonObject cherche, chercheJetons;
     /** Dernière réponse {@code persos} (fiche › Personnages, 15/10). */
     private static volatile JsonObject persos;
+    /** Dernière réponse {@code jetons} (outil « Jetons ») : soldes et personnages d'un compte. */
+    private static volatile JsonObject jetons;
     /** Dernier état {@code narrations} (outil « Narration », lot 2) et son heure d'arrivée (le « reste » en part). */
     private static volatile JsonObject narrations;
     private static volatile long narrationsA;
@@ -80,7 +82,7 @@ public final class StaffClient {
         ClientPlayNetworking.registerGlobalReceiver(StaffPayload.ID,
                 (payload, ctx) -> ctx.client().execute(() -> receive(payload.json())));
         ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> {
-            snapshot = null; profile = null; journal = null; cherche = null; narrations = null;
+            snapshot = null; profile = null; journal = null; cherche = null; chercheJetons = null; narrations = null; jetons = null;
             portes = null; porteVerif = null; portesDernier = "";
             modeStaff = false; modeAnim = false;
             ficheDemandee = null; actionDemandee = null; actionEnAttente = null; horsGarde = 0;
@@ -123,7 +125,7 @@ public final class StaffClient {
                 if (o.has("modeStaff")) modeStaff = o.get("modeStaff").getAsBoolean();
                 if (o.has("modeAnim")) modeAnim = o.get("modeAnim").getAsBoolean();
             }
-            case "cherche" -> cherche = o;
+            case "cherche" -> { if (StaffScreen.num(o, "req") < 0) chercheJetons = o; else cherche = o; }
             case "mode" -> {
                 modeStaff = o.has("staff") && o.get("staff").getAsBoolean();
                 modeAnim = o.has("anim") && o.get("anim").getAsBoolean();
@@ -141,6 +143,7 @@ public final class StaffClient {
                 lancerEnAttente(o, mc);
             }
             case "persos" -> persos = o;
+            case "jetons" -> jetons = o;
             case "narrations" -> { narrations = o; narrationsA = System.currentTimeMillis(); }
             case "plaques" -> { plaques = o; plaquesA = System.currentTimeMillis(); }
             case "portes" -> {
@@ -194,6 +197,9 @@ public final class StaffClient {
     /** Dernière réponse {@code cherche} (recherche universelle, hors ligne compris). */
     public static JsonObject cherche() { return cherche; }
 
+    /** Celle de l'outil Jetons (demandes au numéro négatif) : les deux recherches ne s'effacent pas l'une l'autre. */
+    static JsonObject chercheJetons() { return chercheJetons; }
+
     /** Banc d'essai : injecte un message comme s'il venait du serveur. */
     static void debugReceive(String raw) { receive(raw); }
 
@@ -234,6 +240,8 @@ public final class StaffClient {
 
     /** Heure d'arrivée (ms, horloge murale) du dernier état {@code narrations}. */
     static long narrationsA() { return narrationsA; }
+
+    public static JsonObject jetons() { return jetons; }
 
     /** Dernière liste {@code plaques} (outil « Plaques »), null tant qu'elle n'est pas arrivée. */
     static JsonObject plaques() { return plaques; }

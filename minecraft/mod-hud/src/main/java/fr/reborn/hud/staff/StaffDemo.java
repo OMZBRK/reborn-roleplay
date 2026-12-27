@@ -111,6 +111,7 @@ final class StaffDemo {
             case "profile" -> { if (profil != null) StaffClient.debugReceive(profil); }
             case "persos" -> StaffClient.debugReceive(persos(StaffScreen.str(o, "t")).toString());
             case "perso_act" -> persoAct(o);
+            case "jetons", "jetons_donner" -> jetons(o);
             case "perso_slots" -> {
                 JsonObject d = persos(StaffScreen.str(o, "t"));
                 JsonObject sl = d.getAsJsonObject("slots");
@@ -297,6 +298,43 @@ final class StaffDemo {
         }
         r.add("joueurs", js);
         return r;
+    }
+
+    /* ---------------------------------------------------------------- jetons (PLUGINS_REFERENCE §4 bis) */
+
+    private static int jetonsTechnique = 2, jetonsStats = 1;
+    /** Cas du banc : le système des emplacements est éteint. */
+    static boolean emplacementsEteints;
+
+    static void jetonsAZero() { jetonsTechnique = 2; jetonsStats = 1; emplacementsEteints = false; }
+
+    private static void jetons(JsonObject o) {
+        boolean don = "jetons_donner".equals(StaffScreen.str(o, "a")), stats = "stats".equals(StaffScreen.str(o, "type"));
+        int n = StaffScreen.num(o, "n");
+        if (don && stats) jetonsStats += n;
+        if (don && !stats) jetonsTechnique += n;
+        String t = StaffScreen.str(o, "t");
+        boolean hors = HORS_LIGNE.equals(t);
+        JsonObject r = JsonParser.parseString("{\"t\":\"jetons\",\"respec\":\"TOKEN\",\"persos\":["
+                + "{\"id\":\"a\",\"pid\":\"00042\",\"nom\":\"Kazuki Uchiha\",\"actif\":" + !hors + "},"
+                + "{\"id\":\"b\",\"pid\":\"00118\",\"nom\":\"Sora Nara\",\"technique\":0},"
+                + "{\"id\":\"c\",\"pid\":\"00007\",\"nom\":\"Ren\",\"mort\":true,\"technique\":4}]}").getAsJsonObject();
+        r.addProperty("uuid", t);
+        r.addProperty("pseudo", hors ? "Akio_77" : "Raiden_FR");
+        r.addProperty("online", !hors);
+        r.addProperty("systeme", !emplacementsEteints);
+        r.addProperty("stats", jetonsStats);
+        r.getAsJsonArray("persos").get(0).getAsJsonObject().addProperty("technique", jetonsTechnique);
+        if (don) {
+            JsonObject d = new JsonObject();
+            d.addProperty("req", StaffScreen.str(o, "req"));
+            d.addProperty("ok", true);
+            d.addProperty("m", n + (n > 1 ? " jetons " : " jeton ") + (stats ? "de réinitialisation des stats" : "de technique")
+                    + (n > 1 ? " donnés à " : " donné à ") + (stats ? "Raiden_FR" : "#00042 Kazuki Uchiha")
+                    + " (" + (stats ? jetonsStats : jetonsTechnique) + " en tout).");
+            r.add("dernier", d);
+        }
+        StaffClient.debugReceive(r.toString());
     }
 
     /* ---------------------------------------------------------------- narration (lot 2, PLUGINS_REFERENCE §4 bis.2) */

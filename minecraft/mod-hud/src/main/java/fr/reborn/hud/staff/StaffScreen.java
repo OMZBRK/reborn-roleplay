@@ -170,6 +170,7 @@ public class StaffScreen extends Screen implements SaisieLibre {
         journalVue.tick();
         recherche.tick();
         if ("outils".equals(tab) && "narration".equals(outil)) outilsVue.narrationVue.tick();
+        if ("outils".equals(tab) && "jetons".equals(outil)) outilsVue.jetonsVue.tick();
         if ("outils".equals(tab) && "plaques".equals(outil)) outilsVue.plaquesVue.tick();
         if ("outils".equals(tab) && "portes".equals(outil)) outilsVue.portesVue.tick();
         douaneVue.tick();
@@ -858,8 +859,8 @@ public class StaffScreen extends Screen implements SaisieLibre {
     /** Ouvre un menu à gauche du volet, à hauteur de y (recalé dans l'écran). */
     void ouvrirMenu(List<Item> items, int x, int y, Object source) {
         int w = 150;
-        int h = 5;
-        for (Item it : items) h += it == null ? 5 : 17;
+        int h = 5, hl = hLigne(items);
+        for (Item it : items) h += it == null ? 5 : hl;
         int mx = Math.min(x, px0() - w - 4);
         if (mx < 4) mx = Math.max(4, x - w);
         int my = Math.max(4, Math.min(y - 20, height - h - 4));
@@ -867,10 +868,18 @@ public class StaffScreen extends Screen implements SaisieLibre {
         RebornSounds.uiClick();
     }
 
+    /** Hauteur d'une ligne du menu : 17, moins quand tout ne tiendrait pas dans l'écran (petits écrans). */
+    private int hLigne(List<Item> items) {
+        int traits = 0;
+        for (Item it : items) if (it == null) traits++;
+        return Math.clamp((height - 13 - 5 * traits) / Math.max(1, items.size() - traits), 11, 17);
+    }
+
     private void dessinerMenu() {
         Menu m = menu;
-        int h = 5;
-        for (Item it : m.items()) h += it == null ? 5 : 17;
+        int h = 5, hl = hLigne(m.items());
+        float mi = hl / 2f;
+        for (Item it : m.items()) h += it == null ? 5 : hl;
         int x = m.x(), y = m.y(), w = m.w();
         pz.fond(x + w, y + 2, x + w + 2, y + h + 2, 0x78000000);
         pz.fond(x + 2, y + h, x + w, y + h + 2, 0x78000000);
@@ -881,25 +890,25 @@ public class StaffScreen extends Screen implements SaisieLibre {
         for (Item it : m.items()) {
             if (it == null) { pz.filetH(x + 6, x + w - 6, yy + 2.5f, FILET); yy += 5; continue; }
             boolean verrou = it.verrou() != null;
-            boolean hov = hover(x + 2, yy, w - 4, 17);
+            boolean hov = hover(x + 2, yy, w - 4, hl);
             if (hov && !verrou) {
-                pz.fond(x + 2, yy, x + w - 2, yy + 17, LAQUE_SOMBRE);
-                pz.fond(x + 2, yy, x + 3, yy + 17, OR);
+                pz.fond(x + 2, yy, x + w - 2, yy + hl, LAQUE_SOMBRE);
+                pz.fond(x + 2, yy, x + 3, yy + hl, OR);
             }
             int col = verrou ? GRIS_3 : it.danger() ? ROUGE : CREME;
-            pz.icone(it.icone(), x + 8, yy + 4.5f, 8, verrou ? GRIS_3 : it.danger() ? ROUGE : GRIS);
-            pz.texte(fit(it.label(), w - 50, 14, false), x + 21, yy + 8.5f, 14, col, false);
+            pz.icone(it.icone(), x + 8, yy + mi - 4, 8, verrou ? GRIS_3 : it.danger() ? ROUGE : GRIS);
+            pz.texte(fit(it.label(), w - 50, 14, false), x + 21, yy + mi, 14, col, false);
             if (verrou) {
-                pz.icone("verrou", x + w - 15, yy + 5, 7, GRIS_3);
-                pz.texteD(it.verrou(), x + w - 18, yy + 8.5f, 11, GRIS_3, false);
-            } else if (it.touche() != 0) touche(String.valueOf(it.touche()), x + w - 6, yy + 4);
+                pz.icone("verrou", x + w - 15, yy + mi - 3.5f, 7, GRIS_3);
+                pz.texteD(it.verrou(), x + w - 18, yy + mi, 11, GRIS_3, false);
+            } else if (it.touche() != 0) touche(String.valueOf(it.touche()), x + w - 6, yy + mi - 4.5f);
             final Item fi = it;
-            hits.add(new Hit(x + 2, yy, w - 4, 17, () -> {
+            hits.add(new Hit(x + 2, yy, w - 4, hl, () -> {
                 menu = null;
                 if (fi.verrou() != null) { StaffClient.toast("Réservé au grade " + fi.verrou() + " et plus."); RebornSounds.deny(); }
                 else fi.action().run();
             }, null, null));
-            yy += 17;
+            yy += hl;
         }
     }
 
@@ -1224,7 +1233,7 @@ public class StaffScreen extends Screen implements SaisieLibre {
     void debugTab(String id) {
         switch (id) {
             case "annonces", "chat", "cmds", "seisme", "modes" -> { switchTab("outils"); outil = id; }
-            case "narration" -> { switchTab("outils"); outilsVue.ouvrir("narration"); }
+            case "narration", "jetons" -> { switchTab("outils"); outilsVue.ouvrir(id); }
             default -> switchTab(id);
         }
     }
@@ -1264,7 +1273,7 @@ public class StaffScreen extends Screen implements SaisieLibre {
             boolean dansMenu = false;
             if (menu != null) {
                 int mh = 5;
-                for (Item it : menu.items()) mh += it == null ? 5 : 17;
+                for (Item it : menu.items()) mh += it == null ? 5 : hLigne(menu.items());
                 dansMenu = x >= menu.x() && x < menu.x() + menu.w() && y >= menu.y() && y < menu.y() + mh;
             }
             for (int i = hits.size() - 1; i >= 0; i--) {
@@ -1275,6 +1284,7 @@ public class StaffScreen extends Screen implements SaisieLibre {
                     if (h.droit() != null) { h.droit().run(); return true; }
                     continue;
                 }
+                var avant = getFocused();
                 if (h.action() != null) {
                     if (e.hasControlDownWithQuirk() && journalVue.ctrlClic(x, y)) return true;
                     h.action().run();
@@ -1282,8 +1292,8 @@ public class StaffScreen extends Screen implements SaisieLibre {
                     StaffClient.toast(h.refus() != null ? h.refus() : "Ton grade ne permet pas cette action.");
                     RebornSounds.deny();
                 }
-                // un clic hors d'un champ lui retire le focus
-                if (getFocused() instanceof EditBox b && !(b.isMouseOver(x, y))) { b.setFocused(false); }
+                // un clic hors d'un champ lui retire le focus, sauf au champ que ce clic vient d'ouvrir
+                if (getFocused() instanceof EditBox b && b == avant && !b.isMouseOver(x, y)) { b.setFocused(false); }
                 return true;
             }
             if (menu != null) { menu = null; return true; }
@@ -1318,6 +1328,7 @@ public class StaffScreen extends Screen implements SaisieLibre {
             if ("journal".equals(tab) && journalVue.echap()) return true;
             if ("outils".equals(tab) && outilsVue.plaquesVue.echap()) return true;
             if ("outils".equals(tab) && outilsVue.portesVue.echap()) return true;
+            if ("outils".equals(tab) && outilsVue.jetonsVue.echap()) return true;
             if ("outils".equals(tab) && outil != null) { outil = null; scroll = 0; return true; }
             if ("douane".equals(tab) && douaneVue.echap()) return true;
             onClose();
@@ -1336,7 +1347,7 @@ public class StaffScreen extends Screen implements SaisieLibre {
             if ("players".equals(tab) && profileUuid == null && recherche.active() && recherche.entree()) return true;
             if (outilsVue.entree()) return true;
             if (journalVue.entree()) return true;
-            if (fiche.entree()) return true;
+            if ("players".equals(tab) && fiche.entree()) return true;
         }
         if ("players".equals(tab) && profileUuid == null && recherche.active()) {
             if (k == InputConstants.KEY_DOWN) { recherche.deplacer(1); return true; }

@@ -109,8 +109,14 @@ Règles complètes : [`../gameplay/KO_ET_MORT_RP.md`](../gameplay/KO_ET_MORT_RP.
 - **Grade** (décision RP) : `/grade <joueur> <grade> [merite|examen]`.
 - **XP / niveau** (invisible pour le joueur) : `/xp voir <joueur>`, `/xp donner <joueur> <n> [raison]` (missions,
   examens, events), `/xp niveau <joueur> <n>`.
-- **Points de stats bonus** : `/stats give <personnage> <n>`. Jeton de réinitialisation : `/stats jeton give
-  <joueur> <n>`.
+- **Points de stats bonus** : `/stats give <personnage> <n>`.
+- **Jetons** (27/12, Modérateur et plus) : **F7 › Outils › Jetons**, ou la fiche du joueur › « Plus » › « Donner des jetons… ».
+  Choisir le joueur (même hors ligne), le type, la quantité, puis « Donner ».
+  - *Technique* : changer une technique déjà posée. Le jeton appartient au personnage.
+  - *Réinitialisation des stats* : reprendre tous ses points. Le jeton appartient au compte.
+
+  En commande : `/emplacements jeton <joueur> +1` et `/stats jeton give <joueur> 1`. Reprendre un jeton : `-1`, ou `take`.
+  `/sa air` (ancien `/sa tokens`) n'a rien à voir : c'est le double saut.
 - **Techniques** : `/parchemin donner <joueur> <technique>` (un rouleau), `/parchemin seance <joueur> <technique>
   [n]` (séances), `/parchemin valider|refuser <joueur> <technique>` (fin d'un rang S, liste avec
   `/parchemin attente`).

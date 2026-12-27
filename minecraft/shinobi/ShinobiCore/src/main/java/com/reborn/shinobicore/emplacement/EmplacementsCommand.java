@@ -12,6 +12,8 @@ import com.reborn.shinobicore.emplacement.EmplacementsRegles.Etat;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Rang;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Reglages;
 import com.reborn.shinobicore.emplacement.EmplacementsRegles.Resultat;
+import com.reborn.shinobicore.jetons.JetonsRegles;
+import com.reborn.shinobicore.jetons.JetonsService;
 import com.reborn.shinobicore.journal.Journal;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -37,7 +39,9 @@ final class EmplacementsCommand implements TabExecutor {
     private static final String STAFF = "shinobicore.emplacements.staff";
     private static final List<String> SOUS = List.of("systeme", "voir", "apprendre", "oublier", "poser", "jeton", "delai",
             "rang", "liste", "libre");
-    private static final List<String> AVEC_CIBLE = List.of("voir", "apprendre", "oublier", "poser", "jeton", "delai", "libre");
+    private static final List<String> AVEC_CIBLE = List.of("voir", "apprendre", "oublier", "poser", "jeton", "jetons", "delai", "libre");
+    /** Ouvertes aux grades du Poste de garde ({@link JetonsRegles#GRADE_MIN}), sans {@value #STAFF}. */
+    private static final List<String> POUR_LES_GRADES = List.of("voir", "jeton", "jetons");
     private static final List<String> RANGS = List.of("D", "C", "B", "A", "S");
     private static final String TOUT = "tout", VIDE = "vide", AUTO = "auto";
 
@@ -52,6 +56,13 @@ final class EmplacementsCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
         boolean staff = s.hasPermission(STAFF);
+        String sous = a.length == 0 ? "" : a[0].toLowerCase(Locale.ROOT);
+        if (POUR_LES_GRADES.contains(sous) && !staff) {   // un Modérateur sans la permission op : ces deux-là seulement
+            if (!JetonsService.peut(s, STAFF)) err(s, JetonsService.RESERVE);
+            else if (sous.equals("voir")) voir(s, a);
+            else jeton(s, a);
+            return true;
+        }
         if (a.length == 0 || !staff) {
             if (s instanceof Player) s.sendMessage(svc.actif()
                     ? TITRE + "Tes huit techniques se règlent dans ta fiche (§eK§f), onglet Techniques, ou avec §eF8§f."
@@ -59,7 +70,7 @@ final class EmplacementsCommand implements TabExecutor {
             if (staff) aide(s);
             return true;
         }
-        switch (a[0].toLowerCase(Locale.ROOT)) {
+        switch (sous) {
             case "systeme", "système" -> systeme(s, a);
             case "voir" -> voir(s, a);
             case "apprendre" -> savoir(s, a, true);
@@ -144,7 +155,7 @@ final class EmplacementsCommand implements TabExecutor {
     /* ================================================================ un personnage */
 
     private void voir(CommandSender s, String[] a) {
-        ShinobiCharacter c = cible(s, a, 2, "voir <joueur>");
+        ShinobiCharacter c = a.length < 2 ? cible(s, a, 2, "voir <joueur>") : vise(s, nom(a, 1, a.length));
         if (c == null) return;
         Player p = EmplacementsService.joueur(plugin, c);
         Map<String, TechniqueCombat> l = svc.techniques();
@@ -222,16 +233,23 @@ final class EmplacementsCommand implements TabExecutor {
         ok(s, nom(c) + " : " + r.texte());
     }
 
+    /** Le nombre est le dernier mot : tout ce qui est avant est le nom, qui peut contenir des espaces. */
     private void jeton(CommandSender s, String[] a) {
-        ShinobiCharacter c = cible(s, a, 3, "jeton <joueur> <+n|-n>");
-        if (c == null) return;
-        Integer n = entier(a[2]);
-        if (n == null || n == 0) { err(s, "/emplacements jeton <joueur> <+n|-n>"); return; }
-        int solde = svc.jetons(c, n);
-        journal(s, c, "EMPLACEMENTS_JETON", (n > 0 ? "+" : "") + n + " · solde " + solde);
-        ok(s, nom(c) + " : " + solde + " jeton(s) de technique.");
-        Player p = EmplacementsService.joueur(plugin, c);
-        if (n > 0 && p != null) p.sendMessage(TITRE + "Tu as reçu " + n + (n > 1 ? " jetons" : " jeton") + " de technique (" + solde + " en tout).");
+        Integer n = a.length < 3 ? null : entier(a[a.length - 1]);
+        if (n == null || n == 0) { err(s, "/emplacements jeton <joueur|#N°> <+n|-n>"); return; }
+        JetonsService.Cible c = plugin.jetons().cible(s, nom(a, 1, a.length - 1), JetonsRegles.Type.TECHNIQUE);
+        if (c.perso() == null) { err(s, c.refus()); return; }
+        JetonsService.Don d = plugin.jetons().changer(s, JetonsRegles.Type.TECHNIQUE, c.compte(), c.perso(), n, "");
+        if (d.ok()) ok(s, d.message()); else err(s, d.message());
+    }
+
+    private static String nom(String[] a, int de, int a2) { return String.join(" ", Arrays.copyOfRange(a, de, a2)); }
+
+    /** Comme {@link #jeton} : en ligne ou non, et jamais au hasard entre deux personnages du même nom. */
+    private ShinobiCharacter vise(CommandSender s, String nom) {
+        JetonsService.Cible c = plugin.jetons().cible(s, nom, JetonsRegles.Type.TECHNIQUE);
+        if (c.perso() == null) err(s, c.refus());
+        return c.perso();
     }
 
     private void delai(CommandSender s, String[] a) {
@@ -296,9 +314,10 @@ final class EmplacementsCommand implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> out = new ArrayList<>();
-        if (!s.hasPermission(STAFF)) return out;
+        boolean staff = s.hasPermission(STAFF);
         String op = a[0].toLowerCase(Locale.ROOT);
-        if (a.length == 1) out.addAll(SOUS);
+        if (!staff && (!JetonsService.peut(s, STAFF) || a.length > 1 && !POUR_LES_GRADES.contains(op))) return out;
+        if (a.length == 1) out.addAll(staff ? SOUS : List.of("voir", "jeton"));
         else if (a.length == 2 && AVEC_CIBLE.contains(op)) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
         else if (a.length == 2) switch (op) {
             case "systeme" -> out.addAll(List.of("on", "off"));
@@ -313,7 +332,7 @@ final class EmplacementsCommand implements TabExecutor {
                 for (TechniqueCombat t : svc.techniques().values()) if (t.nature() != null) out.add(t.id());
             }
             case "poser" -> { for (int i = 1; i <= EmplacementsRegles.MAX; i++) out.add(String.valueOf(i)); }
-            case "jeton" -> out.addAll(List.of("+1", "-1"));
+            case "jeton", "jetons" -> out.addAll(List.of("+1", "+2", "+3", "+5", "+10", "-1"));
             case "rang" -> { out.addAll(RANGS); out.add(AUTO); }
             default -> { }
         }

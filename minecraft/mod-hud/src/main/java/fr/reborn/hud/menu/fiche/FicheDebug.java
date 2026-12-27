@@ -55,6 +55,9 @@ public final class FicheDebug {
             SHOTS.add(new Shot("fiche_pid_3_s3", "identite", 3, 0, 0, false));
             SHOTS.add(new Shot("fiche_pid_4_attributs", "attributs", 2, 0, 0, false));
             SHOTS.add(new Shot("fiche_pid_5_1366x768", "identite", 2, 1366, 768, false));
+        } else if ("jetons".equalsIgnoreCase(v.trim())) {
+            SHOTS.add(new Shot("fiche_jetons_1", "attributs", 2, 0, 0, false));
+            SHOTS.add(new Shot("fiche_jetons_2_1366x768", "attributs", 2, 1366, 768, false));
         } else if ("emplacements".equalsIgnoreCase(v.trim())) {
             emplacements("", 0, 0);
             for (int[] f : FENETRES) emplacements(f[0] + "x" + f[1] + "_", f[0], f[1]);

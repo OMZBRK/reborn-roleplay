@@ -47,7 +47,8 @@ public final class StaffDebug {
             "blesses", "zones", "zones_nouvelle", "hopitaux", "reglages",
             "dense_joueurs", "dense_fiche", "dense_alertes",
             "hud_annonce", "hud_annonce_perso", "hud_noir", "hud_nametags", "hud_mode",
-            "fiche_voix", "fiche_voix_coupee"};
+            "fiche_voix", "fiche_voix_coupee",
+            "jetons_choix", "jetons", "jetons_stats", "jetons_donne", "jetons_eteint", "jetons_helper"};
 
     private static final int STEP = 30;
     private static final List<Shot> SHOTS = new ArrayList<>();
@@ -195,6 +196,14 @@ public final class StaffDebug {
                 g.annoncesVue.debugEnvoyer();
             }
             case "seisme", "chat", "modes" -> g.debugTab(cas);
+            case "jetons_choix", "jetons", "jetons_stats", "jetons_donne", "jetons_eteint", "jetons_helper" -> {
+                StaffDemo.jetonsAZero();
+                StaffDemo.emplacementsEteints = "jetons_eteint".equals(cas);
+                g.debugTab("jetons");
+                if ("jetons_choix".equals(cas) || "jetons_helper".equals(cas)) return;
+                g.outilsVue.jetonsVue.debug(StaffClient.snapshot().getAsJsonArray("players").get(0).getAsJsonObject(),
+                        "jetons_stats".equals(cas) ? "stats" : "technique", 3, "Récompense de l'event du soir");
+            }
             case "narration", "narration_couleurs", "narration_tous", "narration_actives", "narration_plein_ecran", "narration_helper",
                  "narration_anim" -> {
                 if ("narration_actives".equals(cas)) StaffDemo.narrationsExemple(); else StaffDemo.narrationsVider();
@@ -233,6 +242,8 @@ public final class StaffDebug {
     private static void suite(GardeScreen g, String cas, String me) {
         switch (cas) {
             case "narration_tous" -> g.outilsVue.narrationVue.debugEnvoyer();   // le résumé « tout le serveur »
+            case "jetons_choix" -> g.outilsVue.jetonsVue.debugChercher("ka");
+            case "jetons_donne" -> g.outilsVue.jetonsVue.debugDonner();
             case "narration_actives" -> g.debugScroll(9999);                    // la liste « En cours » (bas du corps)
             case "alertes_valider" -> g.debugValiderRpk();
             case "joueurs_survol" -> g.debugSurvolLigne(1, 1);
@@ -352,7 +363,11 @@ public final class StaffDebug {
         o.addProperty("modeAnim", false);
         o.addProperty("animPossible", true);
         if ("action_suppr".equals(cas)) { o.addProperty("grade", 3); o.addProperty("gradeName", "Admin"); }
-        if ("narration_helper".equals(cas) || "narration_anim".equals(cas)) {
+        JsonObject je = new JsonObject();
+        je.addProperty("min", 2);
+        je.addProperty("max", 10);
+        o.add("jetons", je);
+        if ("narration_helper".equals(cas) || "narration_anim".equals(cas) || "jetons_helper".equals(cas)) {
             o.addProperty("grade", 1);
             o.addProperty("gradeName", "Helper");
             o.addProperty("modeAnim", "narration_anim".equals(cas));
