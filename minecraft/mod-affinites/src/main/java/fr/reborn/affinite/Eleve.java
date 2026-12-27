@@ -5,7 +5,9 @@ import com.google.gson.JsonObject;
 import fr.reborn.affinite.scene.Braises;
 import fr.reborn.affinite.scene.Lumiere;
 import fr.reborn.affinite.scene.Nature;
+import fr.reborn.affinite.scene.Qualite;
 import fr.reborn.affinite.scene.Sons;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -22,7 +24,7 @@ public final class Eleve {
 
     private static final Map<UUID, Eleve> TOUS = new HashMap<>();
     /** Par numéro d'entité, pour les étapes de l'image qui ne connaissent plus que lui. */
-    private static final Map<Integer, UUID> NUMEROS = new HashMap<>();
+    private static final Int2ObjectOpenHashMap<Eleve> NUMEROS = new Int2ObjectOpenHashMap<>();
     /** Chez les autres, on regarde un peu en arrière : les appuis ont le temps d'arriver. */
     private static final long RECUL = 350;
 
@@ -33,8 +35,12 @@ public final class Eleve {
     public final Vec3 place;
     /** Le nom de la technique quand c'est une vraie séance, vide en essai ; et si un maître est là. */
     public final String seance;
-    private final boolean aide;
+    public final boolean aide;
     public final float cap;
+    /** Devant lui et à sa droite : il ne tourne pas de toute l'épreuve. */
+    private final Vec3 face, cote;
+    /** Trop loin de la caméra pour les détails. */
+    public boolean loin;
 
     public Regles.Phase phase = Regles.Phase.CHAKRA, avant = Regles.Phase.CHAKRA;
     /** Quand l'étape a commencé, et quand le serveur l'a dite finie (0 tant qu'elle dure). */
@@ -78,6 +84,8 @@ public final class Eleve {
         JsonArray p = o.getAsJsonArray("place");
         place = new Vec3(p.get(0).getAsDouble(), p.get(1).getAsDouble(), p.get(2).getAsDouble());
         cap = p.get(3).getAsFloat();
+        face = Vec3.directionFromRotation(0, cap);
+        cote = new Vec3(-Math.cos(Math.toRadians(cap)), 0, -Math.sin(Math.toRadians(cap)));
         seance = o.has("seance") ? o.get("seance").getAsString() : "";
         aide = o.has("aide");
         foyer = paumes();
@@ -96,7 +104,9 @@ public final class Eleve {
     public static void fermer(UUID id) {
         Eleve e = TOUS.remove(id);
         if (e == null) return;
+        NUMEROS.values().removeIf(l -> l == e);
         e.lumiere.eteindre();
+        Braises.pour(e.moi);
         if (e.hauteur > 0.1f) Braises.fumee(e.foyer, 5, 0.12f, 1100, 0.5f);
     }
 
@@ -112,24 +122,23 @@ public final class Eleve {
     static Eleve de(UUID id) { return TOUS.get(id); }
 
     public static Eleve voir(Entity e) {
+        if (TOUS.isEmpty()) return null;
         Eleve l = TOUS.get(e.getUUID());
-        if (l != null) NUMEROS.put(e.getId(), e.getUUID());
+        if (l != null) NUMEROS.put(e.getId(), l);
         else NUMEROS.remove(e.getId());
         return l;
     }
 
-    static Eleve numero(int n) {
-        UUID id = NUMEROS.get(n);
-        return id == null ? null : TOUS.get(id);
-    }
+    static Eleve numero(int n) { return TOUS.isEmpty() ? null : NUMEROS.get(n); }
 
     /** Ce corps suit-il l'épreuve plutôt que sa garde de combat ? */
-    public static boolean tenu(Entity e) { return TOUS.containsKey(e.getUUID()); }
+    public static boolean tenu(Entity e) { return !TOUS.isEmpty() && TOUS.containsKey(e.getUUID()); }
 
     /* ================================================================ ce que dit le serveur */
 
     void recevoir(JsonObject o) {
         long now = System.currentTimeMillis();
+        Braises.pour(moi);
         switch (o.get("t").getAsString()) {
             case "phase" -> {
                 avant = phase;
@@ -178,13 +187,10 @@ public final class Eleve {
 
     /* ================================================================ image par image */
 
-    public Vec3 avant() { return Vec3.directionFromRotation(0, cap); }
+    public Vec3 avant() { return face; }
 
     /** Sa droite à lui. */
-    public Vec3 droite() {
-        double a = Math.toRadians(cap);
-        return new Vec3(-Math.cos(a), 0, -Math.sin(a));
-    }
+    public Vec3 droite() { return cote; }
 
     /** À quelle distance devant lui se tient le plan de l'épreuve. */
     public double devant() { return element.equals("suiton") ? 0.62 : 0.50; }
@@ -288,7 +294,8 @@ public final class Eleve {
         // La flamme éclaire vraiment ; le chakra aussi, moins fort.
         int clarte = hauteur > 0.05f ? 6 + Math.round(Math.min(8, hauteur * 11 + elan * 3)) : phase == Regles.Phase.CHAKRA && finLe == 0 ? 5 + Math.round(4 * qualite) : phase == Regles.Phase.PARCHEMIN || phase == Regles.Phase.MUDRAS ? 7 : 0;
         if (nature != null && (phase == Regles.Phase.EPREUVE || phase == Regles.Phase.BILAN)) clarte = nature.clarte(now);
-        lumiere.eclairer(foyer.add(0, 0.12, 0), clarte, now);
+        // Chez les autres, elle ne vaut pas de refaire le terrain sur un petit PC.
+        lumiere.eclairer(foyer.add(0, 0.12, 0), !moi && (loin || Qualite.reduite()) ? 0 : clarte, now);
         if (phase == Regles.Phase.CHAKRA) {
             float q = finLe > 0 ? finOk ? 1 : 0 : (float) Math.clamp(1.25 - Math.abs(flux.ecart()) * 0.55, 0, 1) * Math.min(1, t / 1200f);
             qualite += (q - qualite) * (1 - (float) Math.exp(-4 * dt));
@@ -436,7 +443,7 @@ public final class Eleve {
                     // Une dernière bouffée au visage, et de la suie.
                     suie = 1;
                     Braises.feu(foyer, 40, 0.06, 2.4, 1.2);
-                    Braises.fumee(foyer.add(0, 0.15, 0), 22, 0.17f, 1700, 0.75f);
+                    Braises.fumee(foyer.add(0, 0.15, 0), 13, 0.17f, 1700, 0.9f);
                     Sons.ici("minecraft:entity.generic.extinguish_fire", foyer, 0.7f, 0.8f);
                     if (moi) fr.reborn.affinite.scene.CameraAffinite.INSTANCE.choc(3);
                 }

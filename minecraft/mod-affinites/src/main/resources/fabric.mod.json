@@ -5,7 +5,7 @@
   "name": "Reborn Affinités",
   "description": "L'épreuve d'apprentissage des ninjutsu élémentaires, côté image : ShinobiAbilities juge, ce mod filme, anime et dessine.",
   "authors": ["Reborn Team"],
-  "license": "All-Rights-Reserved",
+  "license": ["All-Rights-Reserved", "CC-BY-SA-4.0", "CC-BY-SA-3.0"],
   "environment": "client",
   "entrypoints": {
     "client": ["fr.reborn.affinite.AffiniteClient"]

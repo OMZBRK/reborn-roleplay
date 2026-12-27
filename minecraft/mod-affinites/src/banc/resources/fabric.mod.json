@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "reborn-affinites-banc",
+  "version": "1",
+  "name": "Reborn Affinités : robot d'essai",
+  "environment": "client",
+  "entrypoints": { "client": ["fr.reborn.affinite.scene.Robot"] },
+  "mixins": ["reborn-affinites-banc.mixins.json"],
+  "depends": { "reborn-affinites": "*" }
+}

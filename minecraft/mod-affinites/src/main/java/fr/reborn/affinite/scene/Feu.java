@@ -9,6 +9,7 @@ import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import fr.reborn.affinite.mixin.TuyauxAccessor;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
@@ -26,13 +27,13 @@ final class Feu {
     static final int FLAMME = 0, HALO = 1, ETINCELLE = 2, FUMEE = 3, SOUFFLE = 4, EAU = 5, TRAIT = 6, PIERRE = 7, FEUILLE = 8, RUBAN = 9, GOUTTE = 10;
 
     private static final Identifier NOM = Identifier.fromNamespaceAndPath("reborn-affinites", "core/feu");
-    private static final RenderPipeline TUYAU = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+    private static final RenderPipeline TUYAU = TuyauxAccessor.affinite$inscrire(RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
         .withLocation(Identifier.fromNamespaceAndPath("reborn-affinites", "pipeline/feu"))
         .withVertexShader(NOM).withFragmentShader(NOM)
         .withVertexBinding(0, DefaultVertexFormat.ENTITY).withPrimitiveTopology(PrimitiveTopology.QUADS)
         .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
         .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-        .withCull(false).build();
+        .withCull(false).build());
     private static final RenderType TYPE = RenderType.create("reborn_affinites_feu", RenderSetup.builder(TUYAU).sortOnUpload().createRenderSetup());
     /** Par forme : quatre coins, puis teinte, mode, hauteur, graine et trois réglages. */
     private static final int PAS = 22;
@@ -43,8 +44,15 @@ final class Feu {
     private final Vector3f droite, dessus;
     private final Quaternionf face;
     private final int temps;
-    private float[] v = new float[PAS * 128];
+    /** Gardés d'une image à l'autre, un pour celle qui se dessine et un pour celle qui se prépare : rien à jeter soixante fois par seconde. */
+    private static final float[][] RESERVE = {new float[PAS * 256], new float[PAS * 256]};
+    private static int tour;
+    private final int place = tour++ & 1;
+    private float[] v = RESERVE[place];
     private int n;
+
+    /** Lit cette classe au lancement, pour que le shader soit inscrit avant le chargement des ressources. */
+    static void inscrire() {}
 
     Feu(LevelRenderContext ctx, long now) {
         var c = ctx.levelState().cameraRenderState;
@@ -64,7 +72,7 @@ final class Feu {
 
     private void poser(Vec3 centre, Vector3f x, Vector3f y, float bas, float haut, float demi, int mode, float taille, int graine, float r, float g, float b, float a, float n0, float n1, float n2) {
         if (a <= 0.003f) return;
-        if ((n + 1) * PAS > v.length) v = Arrays.copyOf(v, v.length * 2);
+        if ((n + 1) * PAS > v.length) RESERVE[place] = v = Arrays.copyOf(v, v.length * 2);
         int i = n++ * PAS;
         float cx = (float) (centre.x - oeil.x), cy = (float) (centre.y - oeil.y), cz = (float) (centre.z - oeil.z);
         for (int k = 0; k < 4; k++) {
@@ -73,8 +81,16 @@ final class Feu {
             v[i + k * 3 + 1] = cy + x.y * u + y.y * w;
             v[i + k * 3 + 2] = cz + x.z * u + y.z * w;
         }
-        float[] reste = {r, g, b, Math.min(1, a), mode, taille, graine, n0, n1, n2};
-        System.arraycopy(reste, 0, v, i + 12, 10);
+        v[i + 12] = r;
+        v[i + 13] = g;
+        v[i + 14] = b;
+        v[i + 15] = Math.min(1, a);
+        v[i + 16] = mode;
+        v[i + 17] = taille;
+        v[i + 18] = graine;
+        v[i + 19] = n0;
+        v[i + 20] = n1;
+        v[i + 21] = n2;
     }
 
     /** Une flamme debout, qui pivote vers l'image. {@code vent} de -1 à 1, {@code agite} et {@code chaud} de 0 à 1. */

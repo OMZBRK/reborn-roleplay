@@ -10,7 +10,8 @@
     "GeneMixin",
     "HudAccessor",
     "PoseCombatMixin",
-    "PoseEssaiMixin"
+    "PoseEssaiMixin",
+    "TuyauxAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

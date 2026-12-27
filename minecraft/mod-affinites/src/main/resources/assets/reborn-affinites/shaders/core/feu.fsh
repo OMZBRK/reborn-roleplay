@@ -22,13 +22,13 @@ float bruit(vec2 p) {
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y);
 }
-float fbm(vec2 p) { return bruit(p) * 0.55 + bruit(p * 2.1 + 7.3) * 0.3 + bruit(p * 4.3 + 1.7) * 0.15; }
+float fbm(vec2 p) { return bruit(p) * 0.62 + bruit(p * 2.1 + 7.3) * 0.38; }
 
 // Trame 4 x 4, pour passer d'une couleur à l'autre sans dégradé lisse
+const float TRAME[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 float trame(vec2 px) {
     ivec2 p = ivec2(mod(px, 4.0));
-    int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-    return (float(m[p.y * 4 + p.x]) + 0.5) / 16.0 - 0.5;
+    return (TRAME[p.y * 4 + p.x] + 0.5) / 16.0 - 0.5;
 }
 
 // Du bord au cœur : pourpre, rouge, orange, or, jaune, blanc chaud
@@ -38,6 +38,8 @@ void flamme() {
     // Repère en blocs, posé sur une grille de pixels ; puis y de 0 à 1 et x à la même échelle
     vec2 px = floor(vUv * vec2(vTaille * vN.z, vTaille) * GRAIN) + 0.5, p = px / GRAIN / vTaille;
     float vent = vN.x, agite = vN.y, chaud = vColor.r, g = vGraine, y = p.y;
+    // Le vide autour d'elle, plus de la moitié du rectangle : rien à y calculer.
+    if (abs(p.x - vent * 0.85 * y * y) > 0.41 + 0.24 * agite) discard;
     float monte = (vT + g * 3.7) * (1.3 + 1.2 * agite);
     // Elle ondule de plus en plus vers la pointe, et se couche dans le vent
     float onde = (bruit(vec2(g * 5.1, y * 2.6 - monte)) - 0.5) * (0.20 + 0.40 * agite) + (bruit(vec2(g * 9.3 + 4.0, y * 6.0 - monte * 1.7)) - 0.5) * (0.07 + 0.08 * agite);

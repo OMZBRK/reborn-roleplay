@@ -51,7 +51,7 @@ final class Futon extends Nature {
         Vec3 la = tete.add(e.avant().scale(0.10 * Math.sin(s * 6.3)));
         Trace d = traces.isEmpty() ? null : traces.getLast();
         double pas = d == null ? 0 : d.lieu.distanceTo(la);
-        if (d == null || pas > 0.012) traces.add(new Trace(now, la, d == null ? 0 : d.file + pas));
+        if (d == null || pas > 0.012 && now - d.quand >= 14) traces.add(new Trace(now, la, d == null ? 0 : d.file + pas));
         if (h.nextFloat() < dt * (8 + 6 * Math.min(6, x.vitesse))) {
             Vec3 v = d == null || pas < 0.005 ? e.droite() : la.subtract(d.lieu).normalize();
             Braises.jeter(Braises.Sorte.SOUFFLE, la.add(alea(-0.16, 0.16), alea(-0.16, 0.16), alea(-0.16, 0.16)), v.scale(1.5 + x.vitesse * 0.4), 0, 0.4f, h.nextFloat(0.12f, 0.30f), 0xE2FFF0, 0.42f, h.nextInt(220, 420), null);
@@ -66,6 +66,7 @@ final class Futon extends Nature {
             nappe.add(new Feu.Point(x.lieu, (0.03f + 0.17f * (float) Math.sin(Math.PI * Math.min(1, q * 1.15))) * (0.7f + 0.3f * forme), 0.56f, 0.95f, 0.78f, 0.85f * forme * q * (1 - 0.8f * dechire), (int) (x.file * 14) % 30_000));
         }
         f.ligne(true, nappe, 0, 0, 0);
+        if (e.loin) return;
         // Trois filets clairs, tressés autour.
         for (int k = 0; k < 3; k++) {
             var filet = new ArrayList<Feu.Point>();

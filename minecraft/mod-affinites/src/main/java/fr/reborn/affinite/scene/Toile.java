@@ -14,8 +14,8 @@ import java.text.Normalizer;
 import java.util.Locale;
 
 /**
- * La surface de dessin : un pixel de la toile vaut toujours le même nombre entier de pixels d'écran (2 en 1080p),
- * quelle que soit l'échelle d'interface du joueur. Environ 540 pixels de haut.
+ * La surface de dessin : un pixel de la toile vaut toujours le même nombre entier de pixels d'écran (2 de 720p à 1080p),
+ * quelle que soit l'échelle d'interface du joueur. De 360 à 540 pixels de haut.
  */
 final class Toile {
 
@@ -41,7 +41,7 @@ final class Toile {
         var f = Minecraft.getInstance().getWindow();
         gui = f.getGuiScale();
         float v = f.getHeight() / 540f;
-        k = v >= 1.75f ? Math.round(v) : Math.max(1, Math.round(v * 2) / 2f);
+        k = Math.max(1, Math.round(v + 0.2f));
         w = Math.round(f.getWidth() / k);
         h = Math.round(f.getHeight() / k);
     }
@@ -55,6 +55,14 @@ final class Toile {
     }
 
     void fin() { ctx.pose().popMatrix(); }
+
+    /** Le même texte, coupé proprement s'il dépasse. */
+    String tenir(String s, float taille, boolean gras, float max) {
+        if (largeur(s, taille, gras) <= max) return s;
+        int n = s.length();
+        while (n > 1 && largeur(s.substring(0, n).strip() + "…", taille, gras) > max) n--;
+        return s.substring(0, n).strip() + "…";
+    }
 
     GuiGraphicsExtractor ctx() { return ctx; }
 

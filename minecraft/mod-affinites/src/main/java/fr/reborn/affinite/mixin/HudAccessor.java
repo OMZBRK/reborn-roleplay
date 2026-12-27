@@ -9,4 +9,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface HudAccessor {
     @Accessor("isHidden")
     void affinite$cacher(boolean b);
+
+    @Accessor("isHidden")
+    boolean affinite$cache();
 }

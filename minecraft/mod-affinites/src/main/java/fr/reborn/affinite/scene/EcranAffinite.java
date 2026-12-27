@@ -37,7 +37,13 @@ public final class EcranAffinite extends Screen {
     private final Toile t = new Toile();
     private final Set<Integer> tenues = new HashSet<>();
     private Eleve moi;
-    private boolean cede, bas;
+    private boolean cede, bas, quitte;
+    /** Le HUD était-il déjà masqué (F1) avant l'épreuve ? */
+    private Boolean masque;
+    /** Le premier Échap d'une vraie séance prévient ; le second abandonne. */
+    private static final long REFLEXION = 3500;
+    private long echapLe;
+    private int viseX = Integer.MIN_VALUE, viseY;
     /** L'aiguille de la jauge, qui glisse vers sa place. */
     private float zoneVue = -1;
     private long appuiLe, viseLe;
@@ -52,10 +58,11 @@ public final class EcranAffinite extends Screen {
     @Override
     protected void init() {
         t.mesurer();
-        cacher(true);
+        if (masque == null) masque = hud().affinite$cache();
+        hud().affinite$cacher(true);
     }
 
-    private void cacher(boolean b) { ((HudAccessor) (Object) minecraft.gui.hud).affinite$cacher(b); }
+    private HudAccessor hud() { return (HudAccessor) (Object) minecraft.gui.hud; }
 
     public void reprendre(Eleve e) {
         moi = e;
@@ -72,13 +79,15 @@ public final class EcranAffinite extends Screen {
 
     @Override
     public void removed() {
-        cacher(false);
-        if (!cede) {
-            // Échap, ou un autre écran par-dessus : on arrête.
-            cede = true;
+        hud().affinite$cacher(masque != null && masque);
+        if (quitte) {
             Canal.geste("ferme");
             Eleve.fermer(moi.id);
             CameraAffinite.INSTANCE.fermer(minecraft);
+        } else if (!cede && bas) {
+            // Un autre écran s'est ouvert sans que l'élève l'ait voulu : rien n'est perdu, il relâche et l'épreuve revient juste après.
+            bas = false;
+            if (moi.phase == Regles.Phase.CHAKRA || moi.phase == Regles.Phase.EPREUVE) agir(Epreuves.LACHE, 0, 0);
         }
         super.removed();
     }
@@ -122,7 +131,12 @@ public final class EcranAffinite extends Screen {
         var w = minecraft.getWindow();
         var m = minecraft.mouseHandler;
         double[] p = CameraAffinite.INSTANCE.viser(m.xpos() / w.getScreenWidth() * 2 - 1, 1 - m.ypos() / w.getScreenHeight() * 2);
-        agir(Epreuves.POINT, (int) Math.round(Math.clamp(p[0], -4, 4) * 1000), (int) Math.round(Math.clamp(p[1], -4, 4) * 1000));
+        int x = (int) Math.round(Math.clamp(p[0], -4, 4) * 1000), y = (int) Math.round(Math.clamp(p[1], -4, 4) * 1000);
+        // Le moteur garde le dernier point : immobile, la souris n'a rien à dire.
+        if (x == viseX && y == viseY && moi.epreuve.vise) return;
+        viseX = x;
+        viseY = y;
+        agir(Epreuves.POINT, x, y);
     }
 
     @Override
@@ -140,6 +154,12 @@ public final class EcranAffinite extends Screen {
     @Override
     public boolean keyPressed(KeyEvent ev) {
         if (ev.key() == InputConstants.KEY_ESCAPE) {
+            long now = System.currentTimeMillis();
+            if (!moi.seance.isEmpty() && moi.phase != Regles.Phase.BILAN && now - echapLe > REFLEXION) {
+                echapLe = now;
+                return true;
+            }
+            quitte = true;
             onClose();
             return true;
         }
@@ -166,7 +186,6 @@ public final class EcranAffinite extends Screen {
     public void extractRenderState(GuiGraphicsExtractor c, int x, int y, float d) {
         long now = System.currentTimeMillis();
         viser(now);
-        Banc.dire(moi, moi.temps(now));
         t.debut(c, font);
         // Un voile léger en haut et en bas, pour asseoir l'image et les textes.
         t.degrade(0, 0, t.w, 54, 0x66000000, 0);
@@ -178,7 +197,19 @@ public final class EcranAffinite extends Screen {
             case BILAN -> bilan(now);
             case MUDRAS -> { }
         }
+        if (moi.phase != Regles.Phase.BILAN) prevenir(now);
         t.fin();
+    }
+
+    /** Après un premier Échap : ce que coûterait le second. */
+    private void prevenir(long now) {
+        float a = part(now - echapLe, 0, 120) * (1 - part(now - echapLe, REFLEXION - 300, REFLEXION));
+        if (a <= 0) return;
+        String n = "ÉCHAP", quoi = "encore une fois pour abandonner : la séance sera perdue";
+        float l = Math.max(24, t.largeur(n, 9, true) + 16), tout = l + 8 + t.largeur(quoi, 11, false), x = t.w / 2f - tout / 2, y = Math.round(t.h * 0.24f);
+        t.rect(x - 8, y - 6, x + tout + 8, y + 28, alpha(NOIR, 0.62f * a));
+        touche(n, x, y, false, a);
+        t.pose(quoi, x + l + 8, y + 5, 11, alpha(MAUVAIS, a), false, 0);
     }
 
     /** Le nom de l'étape, quelques secondes. */
@@ -186,8 +217,8 @@ public final class EcranAffinite extends Screen {
         float a = part(age, 200, 700) * (1 - part(age, 3400, 4200));
         if (a <= 0) return;
         float y = t.h * 0.055f - 6 * (1 - doux(part(age, 200, 900)));
-        t.titre(titre, t.w / 2f, y, 3, alpha(OR_CLAIR, a));
-        t.pose(quoi, t.w / 2f, y + 32, 11, alpha(CREME, a), false, 0.5f);
+        t.titre(titre, t.w / 2f, y, 2, alpha(OR_CLAIR, a));
+        t.pose(quoi, t.w / 2f, y + 22, 11, alpha(CREME, a), false, 0.5f);
     }
 
     /** Une touche dessinée, enfoncée ou non ; rend sa largeur. */
@@ -216,7 +247,12 @@ public final class EcranAffinite extends Screen {
     private void chakra(long now) {
         long age = moi.temps(now);
         Regles.Flux f = moi.flux;
-        annonce("Canaliser", "Garde ton chakra dans la zone d'or", age);
+        // Pendant les signes, plus d'écran : c'est ici qu'il apprend ce qui l'attend.
+        if (moi.finLe > 0 && moi.finOk && !moi.seance.isEmpty()) {
+            long s = now - moi.finLe;
+            t.pose("Maintenant, compose les signes : de mémoire, dans l'ordre", t.w / 2f, t.h - 40, 12, alpha(OR_CLAIR, part(s, 250, 550)), true, 0.5f);
+        }
+        annonce("Canaliser", moi.aide ? "Ton maître te guide : la zone d'or est plus large" : "Garde ton chakra dans la zone d'or", age);
         float a = part(age, 300, 900) * (moi.finLe > 0 ? 1 - part(now - moi.finLe, 500, 900) : 1), x = Math.round(t.w / 2f + t.h * 0.36f), y = Math.round(t.h / 2f - 74);
         if (a <= 0) return;
         t.image(JAUGE, x, y, 0, 0, 26, 168, 26, 168, alpha(0xFFFFFFFF, a));
@@ -329,16 +365,17 @@ public final class EcranAffinite extends Screen {
             case Epreuves.Eau e when debut -> consigne("SOURIS", f.t < Epreuves.Eau.NAISSANCE ? "pose-la sur la crête" : "suis la crête qui tourne", y, false, a);
             case Epreuves.Vent e when debut -> consigne("SOURIS", "va jusqu'à la feuille qui luit", y, false, a);
             case Epreuves.Terre e when e.secousse(age) > Long.MIN_VALUE -> consigne(e.secousse(age) < 0 ? "le sol va trembler" : "tiens, retiens les pierres", y, bas, a);
-            case Epreuves.Terre e when debut -> consigne("CLIC", e.prise ? "garde-le, pose-la dans son contour" : "tenu sur la pierre pour la porter", y, e.prise, a);
+            case Epreuves.Terre e when debut -> consigne("CLIC", e.prise ? "garde-le enfoncé, amène la pierre dans son contour" : "maintiens-le sur la pierre pour la porter", y, e.prise, a);
             case Epreuves.Foudre e -> {
                 var o = minecraft.options;
                 KeyMapping[] l = {o.keyUp, o.keyLeft, o.keyDown, o.keyRight};
-                if (debut && e.enCours() == null && f.suivant == 0) {
+                // Tant qu'il n'en a pas rattrapé une : la phrase n'a que deux secondes avant la première décharge.
+                if (f.suivant == 0) {
                     String s = java.util.Arrays.stream(l).map(k -> k.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT)).reduce("", String::concat);
                     consigne(s.length() < 7 ? String.join(" ", s.split("")) : "MARCHE", "la touche du côté où elle part", y, false, a);
                 }
-                // Aux premiers rangs, la touche est écrite au bout de la décharge.
-                for (int i = 0; i < 2 && moi.rang < 2; i++) {
+                // La touche est écrite au bout de la décharge : toujours aux premiers rangs, les deux premières fois aux autres.
+                for (int i = 0; i < 2 && (moi.rang < 2 || debut); i++) {
                     var m = moi.nature.marque(i);
                     if (m == null) continue;
                     double[] p = CameraAffinite.INSTANCE.projeter(m);
@@ -362,7 +399,7 @@ public final class EcranAffinite extends Screen {
         t.image(CARTE, x, y, 0, 0, 196, 156, 196, 156, alpha(0xFFFFFFFF, a));
         t.image(tex("gui/" + moi.element + "_32"), c - 16, y - 14, 0, 0, 32, 32, 32, 32, alpha(0xFFFFFFFF, a));
         t.titre(moi.ok ? moi.seance.isEmpty() ? "Maîtrisé" : "Réussi" : "Pas encore", c, y + 28, 2, alpha(moi.ok ? OR_CLAIR : MAUVAIS, a));
-        t.texte(!moi.seance.isEmpty() ? moi.seance : "Affinité " + NOMS.getOrDefault(moi.element, "Katon") + ", rang " + Regles.RANGS.charAt(moi.rang), c, y + 52, 10, alpha(CREME, a), true, 0.5f);
+        t.texte(!moi.seance.isEmpty() ? t.tenir(moi.seance, 10, true, 172) : "Affinité " + NOMS.getOrDefault(moi.element, "Katon") + ", rang " + Regles.RANGS.charAt(moi.rang), c, y + 52, 10, alpha(CREME, a), true, 0.5f);
         String[] l = raconter();
         for (int i = 0; i < l.length; i++) t.texte(l[i], c, y + 72 + i * 14, 10, alpha(GRIS, a), false, 0.5f);
         float r = part(age, 1000, 1400);
@@ -388,11 +425,15 @@ public final class EcranAffinite extends Screen {
                 case "doton" -> "Les pierres tiennent sans effort.";
                 case "futon" -> "Le vent tourne avec toi.";
                 default -> "La flamme t'obéit.";
-            }, p + " gestes parfaits sur " + moi.epreuve.nombre()};
+            }, p + (p > 1 ? " gestes parfaits sur " : " geste parfait sur ") + moi.epreuve.nombre()};
         }
         return switch (moi.avant) {
             case CHAKRA -> new String[]{"Ton chakra t'a échappé.", "Cherche le calme avant la force."};
-            case MUDRAS -> new String[]{"La suite de signes n'est pas", "allée au bout."};
+            case MUDRAS -> switch (moi.pourquoi) {
+                case "rate" -> new String[]{"Un signe n'était pas le bon.", "Relis la suite sur ton parchemin."};
+                case "temps" -> new String[]{"Trop lent, le signe t'a échappé.", "Relis la suite sur ton parchemin."};
+                default -> new String[]{"La suite de signes n'est pas", "allée au bout."};
+            };
             default -> switch (moi.element) {
                 case "suiton" -> new String[]{"L'eau t'a échappé.", "Accompagne-la, ne la poursuis pas."};
                 case "raiton" -> new String[]{"La charge t'a traversé.", "Regarde d'où elle s'étire."};

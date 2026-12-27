@@ -52,6 +52,19 @@ dependencies {
     implementation fabricApi.module("fabric-lifecycle-events-v1", project.fabric_version)
 }
 
+// Le robot d'essai (src/banc) : il joue l'épreuve avec le vrai clavier et la vraie souris du jeu, mesure et capture. Un jar à part,
+// jamais livré : ./gradlew jarBanc, puis -Dfabric.addMods=<mod>;<banc> et -Dreborn.affinite.banc=<fichier d'ordres>.
+sourceSets {
+    banc {
+        compileClasspath += main.compileClasspath + main.output
+    }
+}
+
+tasks.register('jarBanc', Jar) {
+    archiveClassifier = 'banc'
+    from sourceSets.banc.output
+}
+
 processResources {
     def props = [
         version          : project.version,

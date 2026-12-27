@@ -20,8 +20,7 @@ final class Raiton extends Nature {
 
     @Override
     public int clarte(long now) {
-        if (now - traverseLe < 400) return now / 200 % 2 == 0 ? 14 : 8;
-        return forme > 0.1f ? 6 + Math.round(2 * forme + 2 * fixe((int) (now / 210)) + 4 * Math.max(0, elan)) : 0;
+        return forme > 0.1f ? 7 + Math.round(2 * forme) : 0;
     }
 
     @Override
@@ -101,13 +100,13 @@ final class Raiton extends Nature {
         f.sol(e.place.add(0, 0.03, 0), 1.6f, 0.50f, 0.70f, 1, 0.24f * fort);
         for (int i = 0; i < 3; i++) f.etincelle(c.add((fixe(g + i) - 0.5) * 0.06, (fixe(g * 3 + i) - 0.5) * 0.06, (fixe(g * 5 + i) - 0.5) * 0.06), 0.05f * forme, 0.75f, 0.90f, 1, 0.95f);
         // Elle se noue au centre, et tient aux deux paumes.
-        int brins = acquis() && !epreuve() ? 5 : 7;
+        int brins = e.loin ? 3 : acquis() && !epreuve() ? 5 : 7;
         for (int i = 0; i < brins; i++) {
             double a = fixe(g * 11 + i * 3) * Math.PI * 2, b = (fixe(g * 13 + i) - 0.5) * Math.PI, l = (0.11 + 0.13 * fixe(g + i * 17)) * (0.6 + 0.6 * forme) * (1 + 0.5 * agite);
             eclair(f, c, c.add(Math.cos(a) * Math.cos(b) * l, Math.sin(b) * l, Math.sin(a) * Math.cos(b) * l), 0.03, g * 3 + i, 0.007f, i % 2, 0.95f, false);
         }
         if (!epreuve()) return;
-        for (int m = 0; m < 2; m++) for (int i = 0; i < 2; i++) eclair(f, c, e.paume(m == 0), 0.045, g + m * 40 + i * 9, 0.008f, i * 0.8f, 0.9f * forme, false);
+        for (int m = 0; m < 2; m++) for (int i = 0; i < (e.loin ? 1 : 2); i++) eclair(f, c, e.paume(m == 0), 0.045, g + m * 40 + i * 9, 0.008f, i * 0.8f, 0.9f * forme, false);
         if (now - rappelLe < 170 && rappel >= 0) {
             double k = 1 - (now - rappelLe) / 170.0;
             for (int i = 0; i < 2; i++) eclair(f, c, cote(rappel, 0.15 + 0.7 * k), 0.05, g + i, 0.018f, 0, 1, false);
@@ -176,7 +175,7 @@ final class Raiton extends Nature {
         } else {
             traverseLe = now + 350;
             etincelles(e.foyer, 90, 0.2, 4);
-            Braises.fumee(e.foyer.add(0, 0.2, 0), 16, 0.15f, 1500, 0.6f);
+            Braises.fumee(e.foyer.add(0, 0.2, 0), 10, 0.15f, 1500, 0.8f);
             bruit("entity.lightning_bolt.impact", e.foyer, 0.5, 1.4);
         }
     }

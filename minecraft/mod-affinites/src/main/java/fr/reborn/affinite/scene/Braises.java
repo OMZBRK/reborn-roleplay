@@ -1,5 +1,6 @@
 package fr.reborn.affinite.scene;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -11,7 +12,8 @@ public final class Braises {
 
     public enum Sorte { ETINCELLE, FUMEE, SOUFFLE, CENDRE, GOUTTE, FEUILLE, GRAVIER }
 
-    private static final int MAX = 700;
+    /** Au-delà, elles ne feraient pas un pixel. */
+    private static final double LOIN = 32;
     private static final List<Grain> GRAINS = new ArrayList<>();
     private static long avant;
 
@@ -29,11 +31,23 @@ public final class Braises {
 
     private Braises() {}
 
+    /** Ce qui suit vient-il de l'élève devant cet écran, ou d'un autre ? */
+    private static boolean moi;
+
+    public static void pour(boolean soi) { moi = soi; }
+
+    static boolean vide() { return GRAINS.isEmpty(); }
+
     /** {@code poids} négatif : il monte. {@code trouble} : force du remous qui le promène. */
     public static void jeter(Sorte s, Vec3 p, Vec3 v, float poids, float trouble, float taille, int col, float a, int vie, Vec3 but) { jeter(s, p, v, poids, trouble, taille, col, a, vie, but, Double.NEGATIVE_INFINITY); }
 
     public static void jeter(Sorte s, Vec3 p, Vec3 v, float poids, float trouble, float taille, int col, float a, int vie, Vec3 but, double sol) {
-        if (GRAINS.size() >= MAX) return;
+        int max = Qualite.plafond();
+        // Les autres n'épuisent pas la réserve de l'élève devant son écran.
+        if (GRAINS.size() >= (moi ? max : max / 2)) return;
+        if (!moi && p.distanceToSqr(Minecraft.getInstance().gameRenderer.mainCamera().position()) > LOIN * LOIN) return;
+        // Le souffle annonce la rafale : il ne se perd jamais.
+        if (s != Sorte.SOUFFLE && Qualite.ambiance() < 1 && ThreadLocalRandom.current().nextFloat() > Qualite.ambiance()) return;
         Grain g = new Grain();
         g.sorte = s;
         g.x = p.x;
