@@ -12,6 +12,7 @@ import fr.reborn.hud.combat.ChakraJump;
 import fr.reborn.hud.combat.CombatInput;
 import fr.reborn.hud.cosmetic.CosmeticFeatureRenderer;
 import fr.reborn.hud.interaction.InteractionMode;
+import fr.reborn.hud.lumiere.LumiereLien;
 import fr.reborn.hud.meditation.MeditationClient;
 import fr.reborn.hud.menu.inventory.CosmeticSlot;
 import fr.reborn.hud.menu.inventory.SlotItem;
@@ -70,6 +71,7 @@ import java.util.TreeMap;
  * presser key.keyboard.return       touche donnée à l'écran ouvert
  * souris 0.5 0.6 1                  clic dans l'écran ouvert (parts de l'écran, bouton : 1 gauche, 2 milieu, 3 droit, SDL)
  * ecran EcranArbre 1                écran du mod (style facultatif) ; « ecran » seul ferme
+ * lumiere 1                         Reborn Light ({@code -PlumiereJar}) : 0 Normale, 1 Améliorée
  * reglages                          Paramètres → Commandes → Combat
  * taille 854 480                    fenêtre (l'échelle d'interface suit) ; « echelle 0 » : réglage du joueur, 0 = automatique
  * vue premiere                      caméra Reborn : epaule, premiere, libre (celle de Minecraft) ou devant (de face, sans style : le combat impose le dos)
@@ -198,6 +200,7 @@ public final class ArmesDebug {
                 e.mouseClicked(ev, false);
                 e.mouseReleased(ev);
             }
+            case "lumiere" -> LumiereLien.niveau(Integer.parseInt(a[1]));
             case "reglages" -> mc.gui.setScreen(new ConfigShellScreen(null, ConfigShellScreen.Onglet.COMMANDES, 1));
             case "taille" -> FenetreBanc.taille(mc, Integer.parseInt(a[1]), Integer.parseInt(a[2]));
             case "echelle" -> { mc.options.guiScale().set(Integer.parseInt(a[1])); mc.resizeGui(); }

@@ -138,9 +138,9 @@ public final class ChatEntry {
                         slice(segs, colon + 2, n, false), plain, addedTime);
             }
         }
-        // Parole : « Nom » message »
+        // Parole : « Nom » message ». Un nom entre guillemets dans une phrase du serveur n'en est pas une.
         int arrow = plain.indexOf(" » ");
-        if (arrow > 0 && arrow <= 48) {
+        if (arrow > 0 && arrow <= 48 && plain.lastIndexOf('«', arrow) < 0) {
             return new ChatEntry(Kind.DIALOGUE, slice(segs, 0, arrow, false), slice(segs, arrow + 3, n, false), plain, addedTime);
         }
         // Chat vanilla « <pseudo> message »
