@@ -183,7 +183,8 @@ public final class SeanceService implements Listener {
         // une bibliothèque cliquée rouleau en main s'ouvre normalement
         if (e.getClickedBlock() != null && channel.at(e.getClickedBlock().getLocation()) != null) return;
         e.setCancelled(true);
-        if (minigame.isActive(e.getPlayer())) return;                      // l'écran du rouleau couvrirait la barre de mudras
+        // l'écran du rouleau couvrirait la barre de mudras ; une validation du staff, elle, peut durer des heures
+        if (minigame.isActive(e.getPlayer()) && !minigame.isAwaitingValidation(e.getPlayer())) return;
         read(e.getPlayer());
     }
 
@@ -386,7 +387,10 @@ public final class SeanceService implements Listener {
             return;
         }
         Library lib = tr.libId() == null ? null : channel.byId(tr.libId());
-        if (tr.libId() != null) {                                          // lecture sur place
+        // Une réussite demande le rouleau jusqu'au bout. Un échec compte toujours : sinon, le ranger dans la sacoche l'effacerait.
+        if (!r.success()) {
+            // rien à vérifier
+        } else if (tr.libId() != null) {                                   // lecture sur place
             if (lib == null || channel.fondsCellOf(lib, a.id()) < 0) {
                 p.sendMessage(Component.text("Le rouleau a quitté l'étagère : la séance ne compte pas.", NamedTextColor.RED));
                 return;
@@ -418,7 +422,8 @@ public final class SeanceService implements Listener {
         } else {
             p.sendMessage(Component.text("Séance ratée : elle ne compte pas. Réessaie plus tard.", NamedTextColor.RED));
         }
-        if (lib == null && rnd.nextDouble() < mishap) {                    // easter egg : le rouleau est perdu
+        boolean enMain = tr.libId() == null && a.id().equals(ParcheminItems.abilityIdOf(p.getInventory().getItemInMainHand()));
+        if (enMain && rnd.nextDouble() < mishap) {                         // easter egg : le rouleau est perdu
             String msg = MISHAPS[rnd.nextInt(MISHAPS.length)];
             p.getInventory().setItemInMainHand(null);
             slots.release(a.id(), "rouleau:" + tr.scrollId());
@@ -427,8 +432,13 @@ public final class SeanceService implements Listener {
             log(p, "Parchemin perdu (aléa)", a.name());
             return;
         }
-        if (done >= total) complete(p, c, a, tr.scrollId(), lib != null);
-        else if (core.ko() == null || !core.ko().isKo(p.getUniqueId())) channel.send(p, readJson(p, c, a, lib));
+        if (r.success() && done >= total) complete(p, c, a, tr.scrollId(), lib != null);
+        else if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, () -> {
+            // Au tic suivant : quand c'est un KO qui ferme la séance, il n'est pas encore enregistré ici.
+            if (!p.isOnline() || core.ko() != null && core.ko().isKo(p.getUniqueId())) return;
+            ShinobiCharacter la = core.characters().getActive(p.getUniqueId());
+            if (la != null && la.id().equals(c.id())) channel.send(p, readJson(p, c, a, lib));
+        });
     }
 
     /** Toutes les séances faites : apprise, ou demande de validation staff pour le rang S. */

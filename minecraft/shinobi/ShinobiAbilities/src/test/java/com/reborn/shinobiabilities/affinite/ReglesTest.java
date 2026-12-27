@@ -23,6 +23,13 @@ class ReglesTest {
         }
     }
 
+    /** Interrompu après tant de fautes : la moitié de ce qui est permis suffit à perdre la séance, à tous les rangs. */
+    @Test
+    void seFaireInterrompreNeSauvePasUnEchec() {
+        int[] seuil = {2, 2, 1, 1, 1};
+        for (int r = 0; r < 5; r++) for (int f = 0; f <= Regles.FAUTES[r]; f++) assertEquals(f >= seuil[r], Affinites.perd(f, r), "rang " + r + ", " + f + " fautes");
+    }
+
     @Test
     void auBonMomentLaFlammeTient() {
         for (int r = 0; r < 5; r++) for (long g = 0; g < 200; g++) {

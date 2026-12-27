@@ -21,20 +21,24 @@ Une règle se change dans les deux copies, et **le plugin et le mod se publient 
 - Serveur → mod : `debut` (élément, rang, place, titre, aide), `phase` (étape, graine ; `suite` si le parchemin se montre), `appui` (gestes
   d'un autre élève), `fin` (`ok`, `pourquoi`), `ferme`, `rien` (spectateur sorti de portée).
 - Mod → serveur : `appui` (`phase`, `t`, `g`, `x`, `y` en millimètres), `ici` (`phase`, `t`, quatre fois par seconde), `ferme`, `rejoue`, `shaders`.
-- **Le joueur est jugé à son heure** : le calcul ne dépasse pas le `t` qu'il a annoncé, et ne l'attend jamais plus de 3 s. Avant, 0,6 s
-  de retard suffisaient à faire rater un joueur juste.
+- **Le joueur est jugé à son heure** : le calcul ne dépasse jamais le `t` qu'il a annoncé, et ce `t` ne peut pas traîner de plus de 3 s.
+  Avant, 0,6 s de retard suffisaient à faire rater un joueur juste. Muet plus de 3 s puis de retour, ou muet 10 s, il est tenu pour coupé
+  (`COUPE`, ou `RATE` s'il perdait déjà pied) : rejouer d'un coup le temps perdu le ferait rater. Pendant les signes, un temps écoulé est
+  excusé de même s'il se taisait depuis 1 s ; un signe faux, jamais.
+- `shaders` n'est écouté que dans les 5 premières secondes, avant tout geste : plus tard, il effacerait un échec.
 
 ## 3. Les fins d'une séance
 
 | Fin | Quand | Séance |
 |---|---|---|
 | `REUSSI` | carte « Réussi » | comptée, double avec un maître |
-| `RATE` | manquée, abandonnée, ou interrompue alors que la moitié des fautes était dépensée | perdue, 20 h |
+| `RATE` | manquée, abandonnée, ou interrompue alors que la moitié des fautes permises était dépensée (dès 1 aux rangs S, A et B, dès 2 en C et D) | perdue, 20 h |
 | `COUPE` | coup, KO, menottes, gel, téléportation, départ | rien ; nouvel essai après `parchemins.coupure-minutes` (10) |
 | `ANNULE` | mudras éteints, pack de shaders, arrêt du serveur | rien, tout de suite |
 
 Le verdict est acquis dès qu'il tombe : un KO pendant la carte de fin ne l'efface pas. Le résultat reste au personnage qui s'entraînait.
-Pendant toute l'épreuve, l'objet en main ne change pas, ne se jette pas, et l'élève ne frappe personne.
+Pendant toute l'épreuve, les touches ne changent pas l'objet en main, ne le jettent pas, et l'élève ne frappe personne. La sacoche, elle,
+s'ouvre pendant les signes : une réussite sans le rouleau en main ne compte pas, un échec est écrit dans tous les cas.
 
 ## 4. Ce que ça coûte, et ce qui s'allège
 

@@ -55,9 +55,11 @@ public final class Affinites implements Listener, PluginMessageListener {
     private static final long OUBLI = 120_000;
     /**
      * Le joueur est jugé à son heure à lui : son mod dit quatre fois par seconde où il en est, et le calcul ne dépasse pas ce qu'il a dit.
-     * Un Wi-Fi qui hoquette ou un petit PC qui se fige ne coûtent donc rien ; au-delà de {@code PATIENCE}, on ne l'attend plus.
+     * Un Wi-Fi qui hoquette ou un petit PC qui se fige ne coûtent donc rien ; l'heure qu'il donne ne peut pas traîner de plus de
+     * {@code PATIENCE}. S'il se tait, rien n'avance sans lui : muet plus longtemps que cela, sa connexion est tenue pour coupée, à son
+     * retour ou au bout de {@code SILENCE}. {@code MUET} : de même, quand le temps d'un signe s'est écoulé sans lui.
      */
-    private static final long PATIENCE = 3000, AVANCE = 120;
+    private static final long PATIENCE = 3000, AVANCE = 120, SILENCE = 10_000, MUET = 1000;
     /** Le temps de la carte de fin, quand quelqu'un attend le résultat. */
     private static final long CARTE = 7_000;
     private static final double VUE = 64;
@@ -96,8 +98,8 @@ public final class Affinites implements Listener, PluginMessageListener {
         Regles.Flux flux;
         Epreuves.Epreuve epreuve;
         long graine, depuis, suite, geste = System.currentTimeMillis();
-        /** L'instant de l'étape où en est le joueur, d'après lui. */
-        long entendu;
+        /** L'instant de l'étape où en est le joueur, d'après lui ; et quand son mod a parlé pour la dernière fois. */
+        long entendu, parole = System.currentTimeMillis();
         Regles.Phase apres;
         boolean reussi, porte;
         final List<long[]> appuis = new ArrayList<>();
@@ -112,12 +114,15 @@ public final class Affinites implements Listener, PluginMessageListener {
             this.origine = origine;
         }
 
-        /** Perdait-il pied ? Plus de la moitié de ses fautes, ou de son temps hors de la zone, déjà dépensée. */
+        /** Perdait-il pied ? La moitié de ses fautes, ou de son temps hors de la zone, déjà dépensée. */
         boolean perdait() {
             if (phase == Regles.Phase.CHAKRA && flux != null) return flux.dehors > flux.permis() / 2;
-            return phase == Regles.Phase.EPREUVE && epreuve != null && epreuve.stabilite() < 0.5;
+            return phase == Regles.Phase.EPREUVE && epreuve != null && perd(epreuve.fautes, rang);
         }
     }
+
+    /** Dès une faute au rang S, B et A, deux aux rangs D et C : sinon, se faire interrompre sauverait un échec. */
+    static boolean perd(int fautes, int rang) { return fautes * 2 >= Regles.FAUTES[rang]; }
 
     private final Map<UUID, Seance> seances = new HashMap<>();
     private final JavaPlugin plugin;
@@ -243,7 +248,7 @@ public final class Affinites implements Listener, PluginMessageListener {
         s.flux = null;
         s.epreuve = null;
         s.graine = ThreadLocalRandom.current().nextLong(1L << 48);
-        s.depuis = System.currentTimeMillis();
+        s.depuis = s.parole = System.currentTimeMillis();
         s.entendu = 0;
         switch (f) {
             case CHAKRA -> s.flux = new Regles.Flux(s.rang, s.graine, s.demande.aide());
@@ -335,7 +340,10 @@ public final class Affinites implements Listener, PluginMessageListener {
                 continue;
             }
             switch (s.phase) {
-                case CHAKRA, EPREUVE -> juger(p, s, Math.max(now - s.depuis - PATIENCE, Math.min(now - s.depuis, s.entendu)));
+                case CHAKRA, EPREUVE -> {
+                    if (now - s.parole > SILENCE) lacherPrise(p);
+                    else juger(p, s, Math.min(now - s.depuis, s.entendu));
+                }
                 case PARCHEMIN -> { if (now - s.depuis > Regles.lecture(s.rang)) composer(p, s); }
                 default -> { }
             }
@@ -345,14 +353,15 @@ public final class Affinites implements Listener, PluginMessageListener {
     /** La vraie barre de mudras de ShinobiCore, avec ses règles. */
     private void composer(Player p, Seance s) {
         s.phase = Regles.Phase.MUDRAS;
-        s.depuis = System.currentTimeMillis();
+        s.depuis = s.parole = System.currentTimeMillis();
         JsonObject o = message("phase", p);
         decrire(s, o);
         publier(p, s, o, true);
         boolean ouverte = Mudras.guider(p, s.demande, f -> {
             if (seances.get(p.getUniqueId()) != s || s.phase != Regles.Phase.MUDRAS || s.apres != null) return;
             if (f.equals("FERME")) fermer(p, true, Fin.RATE);
-            else if (f.equals("COUPE") && s.demande.fin() != null) lacherPrise(p);
+            // Le temps d'un signe a filé sans nouvelles de lui : c'est sa connexion, pas sa mémoire. Un signe faux, lui, est arrivé jusqu'ici.
+            else if (s.demande.fin() != null && (f.equals("COUPE") || f.equals("TEMPS") && System.currentTimeMillis() - s.parole > MUET)) lacherPrise(p);
             else clore(p, s, f.equals("OK"), f.toLowerCase(Locale.ROOT));
         });
         if (JOURNAL) plugin.getLogger().info("MUDRAS " + ouverte + " " + java.util.Arrays.toString(Mudras.rangs(s.demande)));
@@ -385,6 +394,10 @@ public final class Affinites implements Listener, PluginMessageListener {
     public void onPluginMessageReceived(String canal, Player p, byte[] octets) {
         Seance s = seances.get(p.getUniqueId());
         if (s == null || octets.length > MESSAGE_MAX) return;
+        long muet = System.currentTimeMillis() - s.parole;
+        s.parole += muet;
+        // Rattraper d'un coup tout ce temps le ferait rater, sa dernière touche figée.
+        if (muet > PATIENCE && s.apres == null && (s.phase == Regles.Phase.CHAKRA || s.phase == Regles.Phase.EPREUVE)) { lacherPrise(p); return; }
         try {
             recevoir(p, s, JsonParser.parseString(new String(octets, StandardCharsets.UTF_8)).getAsJsonObject());
         } catch (RuntimeException e) {
@@ -416,6 +429,8 @@ public final class Affinites implements Listener, PluginMessageListener {
             case "ici" -> { if (s.apres == null && o.has("t") && o.get("phase").getAsInt() == s.phase.ordinal()) heure(s, o, now); }
             // Un pack de shaders ne dessine ni l'eau, ni les pierres, ni les feuilles : il jouerait à l'aveugle.
             case "shaders" -> {
+                // Le mod le dit à l'ouverture, une fois. Plus tard, ce serait une façon d'effacer un échec.
+                if (s.phase != Regles.Phase.CHAKRA || !s.appuis.isEmpty() || now - s.depuis > 5000) { lacherPrise(p); return; }
                 dire(p, "Coupe ton pack de shaders le temps de l'entraînement : il cache l'épreuve. Ta séance ne compte pas.");
                 fermer(p, true, Fin.ANNULE);
             }

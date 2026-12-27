@@ -302,7 +302,9 @@ la caméra devant l'élève, le corps immobile :
 - **Le corps ne bouge plus** : la règle du 09/10 (« un mouvement ou un saut doit fausser le test ») ne vaut plus que pour la
   concentration du §4.1. Ici le jeu tient l'élève sur place et le saut sert de commande.
 - **Il faut un peu de place** : face à un mur ou une étagère, le serveur tourne l'élève vers un côté libre ; sans aucun côté libre, il refuse.
-- **Le Wi-Fi ne fait pas rater** : le serveur juge à l'heure du joueur, jusqu'à 3 s de retard.
+- **Le Wi-Fi ne fait pas rater** : le serveur juge à l'heure du joueur, jusqu'à 3 s de retard. Une coupure plus
+  longue interrompt l'épreuve, sans la faire rater.
+- **Garder le rouleau en main** : rangé dans la sacoche pendant les signes, une réussite ne compte pas ; un échec, lui, compte toujours.
 - **Pack de shaders (Iris)** : il cache les éléments. L'épreuve se referme et le dit ; rien ne compte.
 - **Essai sans enjeu** : `/parchemin epreuve <katon|suiton|raiton|doton|futon> [D|C|B|A|S] [maitre] [joueur]`.
 - Il faut la barre de mudras allumée (`/porte systeme on`). Code et canal : [`../technique/MOD_AFFINITES.md`](../technique/MOD_AFFINITES.md).
