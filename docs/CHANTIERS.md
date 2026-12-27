@@ -31,7 +31,7 @@
   les dégâts à régler ([`technique/CREATURES.md`](./technique/CREATURES.md) §9).
 - 🟢 **Panel staff v3 (25/12)** — nouvelle navigation, huit grades de plus, console des serveurs, page « Équipe et grades », téléphone.
   Deux relectures de sécurité, essai avec une vraie base et un vrai serveur. Mise en ligne : [`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis.
-- 🟢 **Launcher plus léger (26/12)** — 0.4.3, prête à publier. Accueil de 4,7 % à 0,7 % du processeur, de 6,9 % à 0,4 % une fois
+- ✅ **Launcher plus léger (27/12)** — 0.4.3 publiée, Windows et Mac. Accueil de 4,7 % à 0,7 % du processeur, de 6,9 % à 0,4 % une fois
   réduit ; la page dort quand la fenêtre est cachée ; Distant Horizons et les shaders sont signalés comme lourds
   ([`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md)). Reste : le retour d'un joueur sur puce intégrée AMD.
 - ✅ **Launcher sur Mac (26/12)** — 0.4.2 publiée en même temps que Windows, deux fichiers : Mac M1 et plus récent, Mac Intel.
