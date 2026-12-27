@@ -95,7 +95,9 @@ export function FenetreZone({
             {(id) => (
               <Select id={id} value={monde} onChange={(e) => setMonde(e.target.value)}>
                 {[...new Set([...mondes, monde])].filter(Boolean).map((m) => (
-                  <option key={m}>{m}</option>
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
                 ))}
               </Select>
             )}

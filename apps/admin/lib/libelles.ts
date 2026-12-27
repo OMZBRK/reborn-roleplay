@@ -163,9 +163,14 @@ export const FAMILLES_AUDIT: ReadonlyArray<{ prefixe: string; label: string }> =
   { prefixe: 'role', label: 'Grades' },
   { prefixe: 'player', label: 'Joueurs' },
   { prefixe: 'files', label: 'Fichiers' },
+  { prefixe: 'transfert', label: 'Transferts' },
+  { prefixe: 'avancees', label: 'Avancées' },
   { prefixe: 'abilities', label: 'Techniques' },
   { prefixe: 'console', label: 'Console' },
   { prefixe: 'creatures', label: 'Créatures' },
+  { prefixe: 'carte', label: 'Carte' },
+  { prefixe: 'meteo', label: 'Météo' },
+  { prefixe: 'lumieres', label: 'Lumières' },
   { prefixe: 'discord', label: 'Annonces Discord' },
   { prefixe: 'release', label: 'Versions du launcher' },
   { prefixe: 'manifest', label: 'Manifeste du jeu' },
@@ -231,6 +236,11 @@ const ACTIONS: Record<string, string> = {
   'files.move': 'Fichier déplacé',
   'files.reload': 'Plugin rechargé',
   'files.nexo.animated-item': 'Item animé Nexo créé',
+  'transfert.envoi': 'Fichiers transférés',
+  'transfert.retrait': 'Envoi de quelqu’un d’autre retiré',
+  'transfert.effacement': 'Fichiers d’un envoi effacés',
+  'transfert.jar.refus': 'Envoi d’un .jar refusé',
+  'avancees.retrait': 'Réalisation de quelqu’un d’autre retirée',
   'abilities.deploy': 'Techniques déployées',
   'discord.message.create': 'Annonce créée',
   'discord.message.edit': 'Annonce modifiée',
@@ -252,6 +262,21 @@ const ACTIONS: Record<string, string> = {
   'creatures.mondes': 'Mondes des créatures changés',
   'creatures.regles': 'Apparitions de créatures changées',
   'creatures.issue': 'Issue d’un ordre sur les créatures',
+  'carte.dessiner': 'Dessin de la carte lancé',
+  'carte.arreter': 'Dessin de la carte arrêté',
+  'carte.issue': 'Issue d’un ordre sur la carte',
+  'meteo.poser': 'Zone de météo posée',
+  'meteo.modifier': 'Zone de météo modifiée',
+  'meteo.retirer': 'Zone de météo retirée',
+  'meteo.globale': 'Météo du serveur changée',
+  'meteo.monde': 'Météo d’un monde changée',
+  'meteo.issue': 'Issue d’un ordre sur la météo',
+  'lumieres.poser': 'Lumière posée',
+  'lumieres.modifier': 'Lumière modifiée',
+  'lumieres.allumer': 'Lumières allumées ou éteintes',
+  'lumieres.retirer': 'Lumières retirées',
+  'lumieres.verifier': 'Lumières vérifiées',
+  'lumieres.issue': 'Issue d’un ordre sur les lumières',
 };
 
 /**
@@ -277,6 +302,8 @@ const CIBLES: Record<string, string> = {
   release: 'Version du launcher',
   manifest: 'Manifeste du jeu',
   abilities: 'Techniques',
+  transfert: 'Envoi de fichiers',
+  realisation: 'Réalisation',
 };
 
 /** Plugins rechargés depuis Fichiers (mêmes mots que l'API, files.scopes.ts). */
@@ -295,6 +322,9 @@ export function libelleCible(genre: string, id: string): string | null {
   if (genre === 'user') return null;
   if (genre === 'console') return `Console ${libelleServeur(id)}`;
   if (genre === 'creatures') return `Créatures ${libelleServeur(id)}`;
+  if (genre === 'carte') return `Carte ${libelleServeur(id)}`;
+  if (genre === 'meteo') return `Météo ${libelleServeur(id)}`;
+  if (genre === 'lumieres') return `Lumières ${libelleServeur(id)}`;
   if (genre === 'reload') return RECHARGES[id] ?? 'Plugin';
   return CIBLES[genre] ?? 'Autre élément';
 }

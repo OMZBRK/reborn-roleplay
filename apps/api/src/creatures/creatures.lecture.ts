@@ -1,6 +1,6 @@
-import { estObjet, nombre, texte, type Brut } from '../console/console.echange';
+import { nombre, texte, type Brut } from '../console/console.echange';
 import { masquer } from '../console/console.masque';
-import { NOM_MONDE_MAX } from './creatures.regles';
+import { liste, NOM_MONDE_MAX, objet } from '../pont/pont.echange';
 
 /**
  * État et détail du module `creatures` (docs/technique/CREATURES.md §4.4 et
@@ -86,14 +86,6 @@ export interface DetailCreatures {
 
 const JOUEURS_MAX = 200;
 
-/** Une liste, dont chaque élément illisible est écarté seul. */
-function liste<T>(v: unknown, lire: (o: Brut) => T | null): T[] {
-  if (!Array.isArray(v)) return [];
-  return (v as unknown[])
-    .map((e) => (estObjet(e) ? lire(e) : null))
-    .filter((e) => e !== null);
-}
-
 const noms = (v: unknown): string[] =>
   Array.isArray(v)
     ? (v as unknown[])
@@ -102,8 +94,6 @@ const noms = (v: unknown): string[] =>
     : [];
 
 const phrase = (v: unknown): string | null => masquer(texte(v, 300)) || null;
-
-const objet = (v: unknown): Brut => (estObjet(v) ? v : {});
 
 export function lireEtatCreatures(brut: Brut | null): EtatCreatures | null {
   if (!brut) return null;

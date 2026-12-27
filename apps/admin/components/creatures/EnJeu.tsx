@@ -7,9 +7,9 @@ import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/States';
 import { nombre } from '@/lib/format';
 import styles from './creatures.module.css';
-import { LigneSuivi } from './Ordres';
+import { LigneSuivi } from '@/components/pont/Ordres';
 import { compter, compterToutes, nomEspece, type Catalogue, type EtatFaune, type Origine } from './types';
-import type { Issue, Suivi } from './useCreatures';
+import type { Issue, Suivi } from '@/components/pont/usePont';
 
 type Compte = { auto: number; staff: number };
 const total = (c: Compte) => c.auto + c.staff;

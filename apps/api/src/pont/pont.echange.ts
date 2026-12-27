@@ -22,6 +22,10 @@ export const DETAIL_OCTETS_MAX = 48 * 1024;
 /** Âge d'un relevé au plus : une journée. Au-delà, le nombre n'apprend plus rien. */
 const AGE_MAX_MS = 24 * 3600 * 1000;
 
+/** Bornes communes à tous les modules. */
+export const NOM_MONDE_MAX = 128;
+export const COORDONNEE = [-30_000_000, 30_000_000] as const;
+
 const NOM_MODULE = /^[a-z][a-z0-9_]{1,31}$/;
 
 export interface ModuleRecu {
@@ -117,3 +121,15 @@ function objetBorne(brut: unknown, max: number): Brut | null {
 /** Taille d'un objet une fois écrit en JSON. */
 export const octets = (objet: object) =>
   Buffer.byteLength(JSON.stringify(objet), 'utf8');
+
+// ──────────────────────────── Lire un état ou un détail ────────────────────────────
+
+/** Une liste, dont chaque élément illisible est écarté seul. */
+export function liste<T>(v: unknown, lire: (o: Brut) => T | null): T[] {
+  if (!Array.isArray(v)) return [];
+  return (v as unknown[])
+    .map((e) => (estObjet(e) ? lire(e) : null))
+    .filter((e) => e !== null);
+}
+
+export const objet = (v: unknown): Brut => (estObjet(v) ? v : {});

@@ -19,11 +19,14 @@ export type ClePage =
   | 'securite'
   | 'journal'
   | 'console'
+  | 'carte'
   | 'creatures'
   | 'fichiers'
   | 'wiki'
   | 'idees'
   | 'annonces'
+  | 'transferts'
+  | 'avancees'
   | 'equipe'
   | 'statistiques';
 
@@ -103,7 +106,7 @@ export const GROUPES: readonly GroupeNav[] = [
         href: '/oral-slots',
         icone: 'clock',
         capacites: ['douane.organiser'],
-        touche: 'o',
+        touche: 'h',
       },
     ],
   },
@@ -152,6 +155,15 @@ export const GROUPES: readonly GroupeNav[] = [
         icone: 'square-terminal',
         capacites: ['console.voir'],
         touche: 'k',
+      },
+      {
+        cle: 'carte',
+        label: 'Carte',
+        phrase: 'Poser une créature, une météo ou une lumière.',
+        href: '/carte',
+        icone: 'map',
+        capacites: ['carte.voir'],
+        touche: 'o',
       },
       {
         cle: 'creatures',
@@ -205,12 +217,30 @@ export const GROUPES: readonly GroupeNav[] = [
         capacites: ['discord.publier', 'discord.build'],
         touche: 'n',
       },
+      {
+        cle: 'transferts',
+        label: 'Transferts',
+        phrase: 'Envoyer un fichier à quelqu’un de l’équipe.',
+        href: '/transferts',
+        icone: 'arrow-left-right',
+        capacites: ['transferts.utiliser'],
+        touche: 't',
+      },
     ],
   },
   {
     cle: 'equipe',
     label: 'Équipe',
     pages: [
+      {
+        cle: 'avancees',
+        label: 'Avancées',
+        phrase: 'Voir sur quoi chacun travaille.',
+        href: '/avancees',
+        icone: 'hammer',
+        capacites: [],
+        touche: 'v',
+      },
       {
         cle: 'equipe',
         label: 'Équipe et grades',

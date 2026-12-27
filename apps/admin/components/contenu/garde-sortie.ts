@@ -2,13 +2,19 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef } from 'react';
-import { useConfirm } from '@/components/ui/Dialog';
+import { useConfirm, type OptionsConfirmation } from '@/components/ui/Dialog';
 
 /** L'étape de l'historique ajoutée par la garde est-elle celle affichée ? */
 export const gardeArmee = () => (history.state as { garde?: boolean } | null)?.garde === true;
 
 /** Travaux non enregistrés de la page ouverte. */
 const gardes = new Set<() => Promise<boolean>>();
+
+/** Question à l'écran. Ouverte, elle vaut pour tous ceux qui la reposent (Échap, puis « Précédent »). */
+let enQuestion: Promise<boolean> | null = null;
+
+/** À attendre avant de conclure un travail que la question peut encore arrêter (envoi de fichiers). */
+export const reponseSortie = () => enQuestion;
 
 /** À attendre avant toute sortie décidée par le code : un travail en cours pose sa question. */
 export async function demanderSortie(): Promise<boolean> {
@@ -34,29 +40,38 @@ export function useNaviguer(): (href: string) => Promise<void> {
  * question. Après un enregistrement qui change d'adresse, change-la AVANT de
  * rendre `sale` à faux : la nouvelle adresse prend la place de l'étape de la
  * garde, alors que `history.back()` arriverait après elle et l'effacerait.
+ * `question` remplace les mots par défaut (envoi de fichiers en cours).
  */
-export function useGardeSortie(sale: boolean, onAbandon?: () => void): () => Promise<boolean> {
+export function useGardeSortie(
+  sale: boolean,
+  onAbandon?: () => void,
+  question?: Partial<OptionsConfirmation>,
+): () => Promise<boolean> {
   const { confirmer } = useConfirm();
   const router = useRouter();
-  const ref = useRef({ sale, onAbandon });
-  ref.current = { sale, onAbandon };
+  const ref = useRef({ sale, onAbandon, question });
+  ref.current = { sale, onAbandon, question };
   /** Le staff a choisi de quitter : l'historique suit sa navigation. */
   const parti = useRef(false);
 
   const quitter = useCallback(async () => {
     if (!ref.current.sale) return true;
-    const oui = await confirmer({
+    enQuestion ??= confirmer({
       titre: 'Quitter sans enregistrer ?',
       message: 'Tes modifications seront perdues.',
       confirmer: 'Quitter',
       annuler: 'Rester',
       danger: true,
+      ...ref.current.question,
+    }).then((oui) => {
+      enQuestion = null;
+      if (oui) {
+        parti.current = true;
+        ref.current.onAbandon?.();
+      }
+      return oui;
     });
-    if (oui) {
-      parti.current = true;
-      ref.current.onAbandon?.();
-    }
-    return oui;
+    return enQuestion;
   }, [confirmer]);
 
   useEffect(() => {

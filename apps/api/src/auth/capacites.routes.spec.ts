@@ -15,6 +15,10 @@ import { RolesGuard } from './roles.guard';
 
 /** Routes d'admin sans jeton, chacune avec sa raison. */
 const SANS_CAPACITE = new Set([
+  // Miniature d'une réalisation : même URL signée que ci-dessous.
+  'MiniaturesPublicController.lire',
+  // Tuile de la carte : URL signée (HMAC, 1 à 2 jours), même raison.
+  'TuilesPublicController.lire',
   // Image d'une annonce : URL signée (HMAC, 1 h), une balise <img> n'envoie pas de jeton.
   'StaffMediaPublicController.read',
 ]);
@@ -43,9 +47,18 @@ function meta<T>(cle: string, ...cibles: object[]): T[] {
   );
 }
 
+/** Méthodes d'un contrôleur, héritées comprises : Nest en fait des routes aussi. */
+function methodes(prototype: object): string[] {
+  const parent = Object.getPrototypeOf(prototype) as object;
+  const siennes = Object.getOwnPropertyNames(prototype);
+  return parent === Object.prototype
+    ? siennes
+    : [...new Set([...siennes, ...methodes(parent)])];
+}
+
 /** Routes d'un contrôleur : nom, gardes et capacités (la méthode remplace la classe). */
 function routes(classe: Classe) {
-  return Object.getOwnPropertyNames(classe.prototype)
+  return methodes(classe.prototype)
     .map((nom) => ({ nom, methode: classe.prototype[nom] }))
     .filter(
       (r): r is { nom: string; methode: () => unknown } =>
@@ -75,6 +88,8 @@ describe('gardes — chaque route du panel exige une capacité', () => {
   it('les contrôleurs du panel sont bien trouvés', () => {
     expect(tous.length).toBeGreaterThan(20);
     expect(admin.length).toBeGreaterThan(40);
+    // Une route héritée (PagePontController) compte comme les autres.
+    expect(admin.map((r) => r.nom)).toContain('MeteoController.voir');
   });
 
   it('/admin/* : jeton, garde de grade et capacité sur chaque route', () => {
@@ -86,7 +101,7 @@ describe('gardes — chaque route du panel exige une capacité', () => {
           r.capacites.length === 0,
       )
       .map((r) => r.nom);
-    expect(nues).toEqual([...SANS_CAPACITE]);
+    expect(nues.sort()).toEqual([...SANS_CAPACITE].sort());
   });
 
   it('hors /admin : une route sous RolesGuard a toujours une capacité (la garde laisse passer sinon)', () => {

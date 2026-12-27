@@ -20,11 +20,14 @@ const STAFF_COMMUN: Capacite[] = [
   'panel.acceder',
   'pilotage.voir',
   'wiki.editer',
+  'transferts.utiliser',
 ];
 const CONSOLE: Capacite[] = ['console.voir', 'console.executer'];
 /** Créatures (CREATURES.md §5.1). */
 const CREATURES_POSER: Capacite[] = ['creatures.voir', 'creatures.poser'];
 const CREATURES_REGLER: Capacite[] = ['creatures.voir', 'creatures.regler'];
+/** Carte, météo et lumières. */
+const CARTE_POSER: Capacite[] = ['carte.voir', 'meteo.poser', 'lumieres.poser'];
 const RECRUTEUR: Capacite[] = [
   ...STAFF_COMMUN,
   'joueurs.voir',
@@ -44,6 +47,7 @@ const MODERATEUR: Capacite[] = [
   'equipe.voir',
   ...CONSOLE,
   ...CREATURES_POSER,
+  ...CARTE_POSER,
 ];
 const RESPONSABLE: Capacite[] = [
   ...MODERATEUR,
@@ -51,6 +55,7 @@ const RESPONSABLE: Capacite[] = [
   'audit.voir',
   'discord.publier',
   'creatures.regler',
+  'carte.dessiner',
 ];
 const ZONES_DEV: Capacite[] = [
   'fichiers.nexo',
@@ -69,6 +74,7 @@ const ADMIN: Capacite[] = [
   'candidatures.reinitialiser',
   'securite.voir',
   'publications.gerer',
+  'transferts.gerer',
   ...ZONES_DEV,
   'fichiers.plugins',
   'fichiers.ecrire',
@@ -81,6 +87,8 @@ const ATTENDU: Record<Role, Capacite[]> = {
   [Role.BUILDER]: [
     ...STAFF_COMMUN,
     ...CONSOLE,
+    'carte.voir',
+    'lumieres.poser',
     'discord.build',
     'fichiers.nexo',
   ],
@@ -101,12 +109,14 @@ const ATTENDU: Record<Role, Capacite[]> = {
     'joueurs.voir',
     'sanctions.voir',
     ...CREATURES_POSER,
+    ...CARTE_POSER,
   ],
   [Role.GAME_DESIGNER]: [
     ...STAFF_COMMUN,
     'tickets.bug',
     'pilotage.analyses',
     ...CREATURES_REGLER,
+    'carte.voir',
   ],
   [Role.HELPER]: [
     ...STAFF_COMMUN,
@@ -127,6 +137,8 @@ const ATTENDU: Record<Role, Capacite[]> = {
     'tickets.bug',
     ...CONSOLE,
     ...CREATURES_REGLER,
+    'carte.voir',
+    'carte.dessiner',
     ...ZONES_DEV,
     'fichiers.ecrire',
   ],
@@ -203,6 +215,7 @@ describe('capacités — un grade de l’équipe n’a que ce que dit la fiche (
         'pilotage.demographie',
         'pilotage.revenus',
         'publications.gerer',
+        'transferts.gerer',
       ] as const) {
         expect(aCapacite(role, c)).toBe(false);
       }

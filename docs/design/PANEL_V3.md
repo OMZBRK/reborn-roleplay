@@ -13,7 +13,8 @@
 
 ## 1. Ce qui ne change pas
 
-- **Aucune adresse ne change** : le bot et le jeu y renvoient. Trois adresses s'ajoutent : `/console`, `/equipe` et `/creatures` (§6.5).
+- **Aucune adresse ne change** : le bot et le jeu y renvoient. Six adresses s'ajoutent : `/console`, `/equipe`, `/creatures` (§6.5),
+  `/carte` (§6.6), `/transferts` et `/avancees` (§2).
 - **Aucune fonction ne disparaît** : chaque bouton, filtre, raccourci, fenêtre et export de la v2 existe encore.
 - Même format : barre de navigation à gauche, contenu à droite, tableaux, fiches à onglets, thème sombre.
 - Le panel ne montre que ce que le grade permet, et l'API refuse de toute façon le reste.
@@ -21,16 +22,16 @@
 ## 2. Navigation : tout est visible, rien n'est caché
 
 La v2 rangeait quinze pages derrière six mots : il fallait deviner que « Fichiers » était dans « Contenu ». La v3 liste
-chaque page, sous des titres simples. Un grade ne voit que ses lignes : un builder en voit six, pas quinze.
+chaque page, sous des titres simples. Un grade ne voit que ses lignes : un builder en voit dix, pas dix-neuf.
 
 | Groupe | Lignes (adresse) |
 |---|---|
 | — | **Accueil** (`/dashboard`) |
 | **Joueurs** | Joueurs (`/players`) · Candidatures (`/whitelist`) · Douane (`/douane`) · Anciens créneaux (`/oral-slots`) |
 | **Modération** | Tickets (`/tickets`) · Sécurité (`/anomalies`) · Journal (`/audit`) |
-| **Serveur** | **Console** (`/console`) · **Créatures** (`/creatures`) · Fichiers (`/files`) |
-| **Contenu** | Wiki (`/wiki`) · Idées (`/wiki/ideas`) · Annonces Discord (`/discord`) |
-| **Équipe** | **Équipe et grades** (`/equipe`) · Statistiques (`/pilotage`) |
+| **Serveur** | **Console** (`/console`) · **Carte** (`/carte`) · **Créatures** (`/creatures`) · Fichiers (`/files`) |
+| **Contenu** | Wiki (`/wiki`) · Idées (`/wiki/ideas`) · Annonces Discord (`/discord`) · **Transferts** (`/transferts`) |
+| **Équipe** | **Avancées** (`/avancees`) · **Équipe et grades** (`/equipe`) · Statistiques (`/pilotage`) |
 | pied de barre | Réglages (`/settings`) |
 
 - Barre de **248 px**, repliable en icônes (choix retenu), repliée d'office sous 1 280 px. Repliée, le nom de la page sort
@@ -39,7 +40,28 @@ chaque page, sous des titres simples. Un grade ne voit que ses lignes : un build
   réglages, se déconnecter). Le titre de la page n'y est qu'au téléphone : ailleurs, la page le porte déjà.
 - **Recherche** : les résultats sont classés par proximité ; une page dont le nom commence par la saisie passe devant les dossiers.
 - Les onglets de section de la v2 (`SectionTabs`) disparaissent : la barre de gauche fait ce travail.
-- Les raccourcis « G puis lettre » restent.
+- Les raccourcis « G puis lettre » restent. « G puis O » ouvre la Carte ; Anciens créneaux passe à « G puis H ».
+
+**Transferts (décision du 27/12), « G puis T ».** Envoyer des fichiers à des membres de l'équipe, ou à toute l'équipe. Ils ne restent
+pas : effacés quand chaque destinataire encore dans l'équipe a tout téléchargé et confirmé, ou au bout de 7 jours. Le menu compte les
+envois à récupérer, en rouge si l'un d'eux expire dans la journée.
+
+- `transferts.utiliser`, tout le staff : envoyer, télécharger ce qu'on a reçu, retirer ses envois.
+- `transferts.gerer`, la Direction : voir tous les envois et la place occupée, retirer celui d'un autre. Elle ne peut pas ouvrir un
+  fichier qui ne lui est pas destiné.
+- Une coupure ne perd rien : « Réessayer » reprend au même fichier. Annuler, fermer ou quitter la page efface ce qui était arrivé.
+- Un `.jar` ne part que d'une session ouverte avec un code à six chiffres (§6.3), et celui qui le reçoit est averti.
+
+**Avancées (décision du 27/12), « G puis V ».** Sur quoi chacun travaille, et ce qu'il vient de finir. Ouvert à tout le staff, sans
+droit en plus.
+
+- Chacun écrit une phrase (200 caractères). Au bout de 14 jours, elle passe « à mettre à jour ». Ceux qui n'ont rien indiqué tiennent
+  sur une ligne, en bas.
+- Une réalisation, c'est un titre et des fichiers. Les fichiers partent comme un transfert à toute l'équipe et s'effacent au bout de
+  7 jours ; le titre et la miniature restent. Le navigateur tire la miniature de la première image.
+- Les 30 dernières réalisations de chacun sont gardées. Chacun retire les siennes ; celle d'un autre demande `grades.changer` et
+  s'inscrit au journal.
+- « Joindre » et « Envoyer des fichiers » partagent la même fenêtre d'envoi (`components/depot`).
 
 **Éditeur de techniques retiré (décision du 25/12).** Le combat vient de RebornCombat : la page Techniques, les routes `/v1/abilities`
 et les droits `techniques.*` n'existent plus. La table `TechniqueGraph` reste en base, sans lecteur : aucune donnée n'est effacée.
@@ -88,15 +110,15 @@ viennent de la table**, jamais du rang.
 | Code | Nom | Rôle Discord | Accès |
 |---|---|---|---|
 | `TESTEUR` | Testeur | Testeur | wiki et idées, tickets « Bug », statistiques de base |
-| `BUILDER` | Builder | Builder | **console du serveur build** (lecture, commandes de construction), annonces **build-updates** seulement, `pack`, `items`, `glyphs` et `recipes` de Nexo en **lecture**, wiki et idées, statistiques de base |
+| `BUILDER` | Builder | Builder | **console du serveur build** (lecture, commandes de construction), **carte** et **lumières**, annonces **build-updates** seulement, `pack`, `items`, `glyphs` et `recipes` de Nexo en **lecture**, wiki et idées, statistiques de base |
 | `GRAPHISTE` | Graphiste | Graphiste, Animateur 3D | écriture : `plugins/Nexo/pack` et ressources du créateur (`plugins/ShinobiCore/creator-assets`) ; lecture : `items` et `glyphs` de Nexo ; rechargement Nexo ; wiki et idées, statistiques de base |
 | `SCENARISTE` | Scénariste | Scénariste, Traducteur | wiki et idées, suppression comprise, statistiques de base |
 | `COMMUNITY_MANAGER` | Community manager | Community Manager | annonces Discord (tous les salons), wiki et idées, statistiques détaillées |
-| `ANIMATEUR` | Animateur | MJ, Animateur | fiches joueurs (sans IP), casier en lecture, **créatures** (voir, mettre en pause, faire apparaître, retirer), wiki et idées, statistiques de base |
-| `GAME_DESIGNER` | Game designer | Game Designer | tickets « Bug », **créatures** (voir, mettre en pause, régler), wiki et idées, statistiques détaillées |
-| `RESPONSABLE` | Responsable | Responsables et Leads | tout ce qu'a un modérateur, plus : reprendre un dossier pris, annonces Discord, journal, console (lecture et commandes de modération), réglages des créatures |
+| `ANIMATEUR` | Animateur | MJ, Animateur | fiches joueurs (sans IP), casier en lecture, **créatures** (voir, mettre en pause, faire apparaître, retirer), **carte**, **météo** et **lumières**, wiki et idées, statistiques de base |
+| `GAME_DESIGNER` | Game designer | Game Designer | tickets « Bug », **créatures** (voir, mettre en pause, régler), **carte** en lecture, wiki et idées, statistiques détaillées |
+| `RESPONSABLE` | Responsable | Responsables et Leads | tout ce qu'a un modérateur, plus : reprendre un dossier pris, annonces Discord, journal, console (lecture et commandes de modération), réglages des créatures, dessin de la carte |
 
-Les grades existants gardent tout ce qu'ils ont. S'ajoutent la console (§6) et les créatures (§6.5). Un grade nouveau n'a **rien** par défaut : chaque
+Les grades existants gardent tout ce qu'ils ont. S'ajoutent la console (§6), les créatures (§6.5) et la carte (§6.6). Un grade nouveau n'a **rien** par défaut : chaque
 accès est écrit dans la table de l'API (`apps/api/src/auth/capacites.ts`), et un test compare la table à cette fiche.
 
 **Fichiers** (`apps/api/src/files/files.scopes.ts`) : le droit d'écrire se donne dossier par dossier. Un objet Nexo peut lancer
@@ -259,6 +281,35 @@ fois (`?serveur=dev`), état relu chaque seconde tant que l'onglet est visible, 
 - **Noms des biomes** : `components/creatures/biomes.ts`, tirés du français de Minecraft 26.3. À relire à chaque version du jeu.
 - **Démo** : `/creatures?creatures=…`, liste en tête de `dev/demo/creatures.ts`.
 
+### 6.6 Carte (`/carte`, `components/carte/`)
+
+Le monde vu du ciel, avec les joueurs, les zones de météo et les lumières. Même modèle que les créatures ; les deux pages partagent
+`components/pont/` (lecture chaque seconde, ordres, suivi, serveur absent, ancien ou hors ligne).
+
+| Capacité | Donne | Grades |
+|---|---|---|
+| `carte.voir` | la page, tout ce qui est posé, « Choisir sur la carte » depuis Créatures | Builder, Animateur, Game designer, Développeur, Modérateur, Responsable, Administrateur, Propriétaire |
+| `carte.dessiner` | dessiner, redessiner, arrêter | Développeur, Responsable, Administrateur, Propriétaire |
+| `meteo.poser` | zones, météo d'un monde, météo du serveur | Animateur, Modérateur, Responsable, Administrateur, Propriétaire |
+| `lumieres.poser` | poser, régler, éteindre, retirer | Builder, Animateur, Modérateur, Responsable, Administrateur, Propriétaire |
+
+L'outil Créature suit `creatures.poser` (§6.5). Tout geste demande la double authentification.
+
+- **Trois gestes** : l'outil, un clic sur la carte, « Poser ». Tout le reste a déjà une bonne valeur. Ce qui va être posé se voit
+  d'abord, en pointillés, avec sa portée. Après un envoi, les réglages restent et l'endroit s'efface : on enchaîne.
+- **Près d'un joueur** (créature, lumière) : la liste, ou un clic sur sa tête.
+- **Fiche** : un clic sur une zone ou une lumière. Modifier, déplacer (zone), éteindre (lumière), retirer avec confirmation. Quitter une
+  fiche changée pose la question. Une lumière ne se déplace pas : la retirer, puis la reposer.
+  À deux sur la même fiche, seuls les champs que l'on a touchés partent ; les autres suivent ce que règle l'autre.
+- **En place** : la liste du serveur, tous mondes. Lumières : tri, plusieurs à la fois, « Vérifier ».
+- **Une partie jamais dessinée** le dit et propose « Dessiner autour d'ici ». Un monde à plafond (Nether) ne se dessine pas.
+- **Clavier** : flèches, `+` et `-` sur la carte, X et Z au formulaire ; Échap ferme la fiche, puis l'outil. **Au doigt** : un doigt
+  déplace, deux zooment, un appui pose.
+- **Dessin** (`moteur.ts`) : un seul `<canvas>`, sans bibliothèque. Une image n'est dessinée que si la vue ou son contenu a changé.
+- **Mesure du 27/12**, mode démo, 600 tuiles, 40 joueurs, 128 zones, 200 lumières, processeur ralenti 4 fois : une image toutes les
+  16,7 ms en médiane pendant un déplacement (95 % sous 50 ms), dessin de 1 à 8 ms ; aucun dessin en 10 s quand rien ne bouge.
+- **Démo** : `/carte?carte=…`, liste en tête de `dev/demo/carte.ts`. Le monde y est inventé : aucune vraie carte dans le dépôt.
+
 ## 7. Sécurité et vitesse, sur tout le panel
 
 - En-têtes : `Content-Security-Policy`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options`,
@@ -267,7 +318,7 @@ fois (`?serveur=dev`), état relu chaque seconde tant que l'onglet est visible, 
 - Chaque route `/v1/admin/*` exige une capacité ; un test parcourt les contrôleurs et échoue s'il en manque une.
 - Parties lourdes (Markdown) chargées à la demande ; listes interrogées seulement onglet visible.
 - JavaScript du premier chargement (compression comprise, `next build` du 25/12) : 103 Ko communs ; 133 à 159 Ko selon la page,
-  206 Ko pour la fiche d'une candidature (mise en forme de l'histoire).
+  206 Ko pour la fiche d'une candidature (mise en forme de l'histoire). Le 27/12 : 169 Ko pour la carte.
 
 ## 8. Règles d'usage arrêtées à la relecture
 

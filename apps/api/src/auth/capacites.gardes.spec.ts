@@ -2,11 +2,16 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';
 import { AdminController } from '../admin/admin.controller';
+import { AvanceesController } from '../avancees/avancees.controller';
+import { CarteController } from '../carte/carte.controller';
+import { LumieresController } from '../carte/lumieres.controller';
+import { MeteoController } from '../carte/meteo.controller';
 import { CreaturesController } from '../creatures/creatures.controller';
 import { FilesController } from '../files/files.controller';
 import { WikiController } from '../wiki/wiki.controller';
 import { DouaneAdminController } from '../douane/douane-admin.controller';
 import { StaffMessagesController } from '../staff-messages/staff-messages.controller';
+import { TransfertsController } from '../transferts/transferts.controller';
 import { CAPACITES_KEY } from './capacite.decorator';
 import { ORDRE_GRADES } from './capacites';
 import { RolesGuard } from './roles.guard';
@@ -243,7 +248,46 @@ describe('gardes — créatures (CREATURES.md §5.2)', () => {
   });
 });
 
-describe('gardes — wiki, séances de douane, annonces Discord', () => {
+describe('gardes — carte, météo et lumières', () => {
+  it.each([CarteController, MeteoController, LumieresController] as Classe[])(
+    '%p : tous ceux qui ont la page voient tout',
+    (C) => {
+      for (const m of ['lister', 'voir', 'ordres']) {
+        expect(gradesQuiPassent(C, m)).toEqual([
+          Role.BUILDER,
+          Role.ANIMATEUR,
+          Role.GAME_DESIGNER,
+          Role.DEVELOPPEUR,
+          ...MODERATEUR_ET_PLUS,
+        ]);
+      }
+    },
+  );
+
+  it.each([
+    [
+      CarteController as Classe,
+      ['dessiner', 'arreter'],
+      [Role.DEVELOPPEUR, ...RESPONSABLE_ET_PLUS],
+    ],
+    [
+      MeteoController as Classe,
+      ['poser', 'modifier', 'retirer', 'globale', 'monde'],
+      [Role.ANIMATEUR, ...MODERATEUR_ET_PLUS],
+    ],
+    [
+      LumieresController as Classe,
+      ['poser', 'modifier', 'allumer', 'retirer', 'verifier'],
+      [Role.BUILDER, Role.ANIMATEUR, ...MODERATEUR_ET_PLUS],
+    ],
+  ])('%p : chaque ordre a ses grades', (C, ordres, grades) => {
+    const propres = Object.getOwnPropertyNames(C.prototype);
+    expect(propres).toEqual(['constructor', ...ordres]);
+    for (const m of ordres) expect(gradesQuiPassent(C, m)).toEqual(grades);
+  });
+});
+
+describe('gardes — wiki, transferts, avancées, séances de douane, annonces Discord', () => {
   it('wiki : tout le staff lit et écrit, scénariste et modérateur suppriment', () => {
     const W = WikiController as Classe;
     for (const m of ['listEntries', 'updateEntry', 'createIdea']) {
@@ -254,6 +298,20 @@ describe('gardes — wiki, séances de douane, annonces Discord', () => {
       ...MODERATEUR_ET_PLUS,
     ]);
   });
+
+  it.each([
+    ['transferts', TransfertsController as Classe, 9],
+    ['avancées', AvanceesController as Classe, 5],
+  ])(
+    '%s : tout le staff, jamais un joueur (qui touche quoi : le service)',
+    (_nom, C, nombre) => {
+      const methodes = Object.getOwnPropertyNames(C.prototype).filter(
+        (m) => m !== 'constructor',
+      );
+      expect(methodes).toHaveLength(nombre);
+      for (const m of methodes) expect(gradesQuiPassent(C, m)).toEqual(STAFF);
+    },
+  );
 
   it('séances de douane : recrutement', () => {
     const D = DouaneAdminController as Classe;

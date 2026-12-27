@@ -8,10 +8,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { EN_TETE_SIGNATURE_REPONSE } from '../game/game-signature';
 import {
   GameSignatureGuard,
   LimiteJeuRoute,
+  repondreSigne,
   ServeurJeu,
   SignerReponseJeu,
 } from '../game/game-signature.guard';
@@ -37,14 +37,6 @@ export class ConsoleJeuController {
     @SignerReponseJeu() signer: SignerReponse,
     @Res() res: Response,
   ): void {
-    // Sérialisée une seule fois : la signature porte sur les octets envoyés.
-    const corps = Buffer.from(
-      JSON.stringify(this.console.echanger(dto, serveur)),
-      'utf8',
-    );
-    res
-      .type('application/json')
-      .setHeader(EN_TETE_SIGNATURE_REPONSE, signer(corps))
-      .send(corps);
+    repondreSigne(res, signer, this.console.echanger(dto, serveur));
   }
 }

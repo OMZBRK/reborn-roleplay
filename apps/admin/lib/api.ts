@@ -22,6 +22,8 @@ interface FetchOptions {
   authenticated?: boolean;
   /** Délai maximal de la requête. Ne coupe jamais la prolongation de session : le jeton déjà changé serait perdu. */
   signal?: AbortSignal;
+  /** Part même si la page se ferme aussitôt. */
+  keepalive?: boolean;
 }
 
 /**
@@ -103,14 +105,16 @@ export const MESSAGE_SERVEUR_INDISPONIBLE = 'Le serveur ne répond pas. Réessai
  * un tableau de messages (un par champ) : on les joint. Jamais de chemin ni
  * de code HTTP au staff : une panne (5xx) sans message de l'API, ou avec le
  * message par défaut de Nest (« Internal server error »), devient « Le
- * serveur ne répond pas » ; le reste, « Erreur inattendue. ». Un message
+ * serveur ne répond pas » ; un 401 muet (« Unauthorized »), « Ta session a
+ * expiré » ; le reste, « Erreur inattendue. ». Un message
  * écrit par l'API (« Serveur de fichiers injoignable… ») passe tel quel.
  */
 function messageErreur(parsed: unknown, status: number): string {
   const m = (parsed as { message?: unknown } | undefined)?.message;
   if (Array.isArray(m) && m.length > 0) return m.map(String).join(' · ');
-  const defautNest = typeof m === 'string' && /^internal server error$/i.test(m.trim());
+  const defautNest = typeof m === 'string' && /^(internal server error|unauthorized)$/i.test(m.trim());
   if (typeof m === 'string' && m.trim().length > 0 && !defautNest) return m;
+  if (status === 401) return 'Ta session a expiré, reconnecte-toi.';
   return status >= 500 ? MESSAGE_SERVEUR_INDISPONIBLE : 'Erreur inattendue.';
 }
 
@@ -131,20 +135,22 @@ function auPlusTard<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
  */
 export async function api<T>(path: string, opts: FetchOptions = {}): Promise<T> {
   const res = await fetchAuthentifie(path, opts);
+  return lireReponse<T>(res.status, await res.text());
+}
 
+/** Le contenu d'une réponse, ou l'`ApiError` qu'elle porte. */
+function lireReponse<T>(status: number, texte: string): T {
   let parsed: unknown;
-  const text = await res.text();
-  if (text) {
+  if (texte) {
     try {
-      parsed = JSON.parse(text);
+      parsed = JSON.parse(texte);
     } catch {
-      parsed = text;
+      parsed = texte;
     }
   }
-
-  if (!res.ok) {
-    if (res.status === 401) clearTokens();
-    throw new ApiError(res.status, parsed, messageErreur(parsed, res.status));
+  if (status < 200 || status > 299) {
+    if (status === 401) clearTokens();
+    throw new ApiError(status, parsed, messageErreur(parsed, status));
   }
   return parsed as T;
 }
@@ -156,18 +162,44 @@ export async function api<T>(path: string, opts: FetchOptions = {}): Promise<T> 
  */
 export async function apiBlob(path: string): Promise<Blob> {
   const res = await fetchAuthentifie(path, {});
-  if (!res.ok) {
-    if (res.status === 401) clearTokens();
-    let parsed: unknown;
-    const text = await res.text();
-    try {
-      parsed = text ? JSON.parse(text) : undefined;
-    } catch {
-      parsed = text;
-    }
-    throw new ApiError(res.status, parsed, messageErreur(parsed, res.status));
+  return res.ok ? res.blob() : lireReponse<never>(res.status, await res.text());
+}
+
+/**
+ * Envoie un fichier tel quel et dit où il en est (`fetch` ne sait pas le dire,
+ * d'où XMLHttpRequest). Le type est imposé : un `.json` envoyé avec le sien
+ * partirait dans le lecteur JSON de l'API, limité à 1 Mo.
+ */
+export async function envoyerFichier<T>(
+  path: string,
+  fichier: Blob,
+  { onProgres, signal }: { onProgres: (octets: number) => void; signal: AbortSignal },
+): Promise<T> {
+  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_PANEL_DEMO === '1') {
+    const { envoiDemo } = await import('@/dev/demo/transferts');
+    await envoiDemo(fichier, onProgres, signal);
+    return api<T>(path, { method: 'POST' });
   }
-  return res.blob();
+  // Un jeton échu se prolonge ici, pas après 100 Mo envoyés pour rien.
+  await api('/auth/me');
+  const deposer = () =>
+    new Promise<XMLHttpRequest>((oui, non) => {
+      signal.throwIfAborted();
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API_BASE}${path}`);
+      xhr.setRequestHeader('Authorization', `Bearer ${getAccessToken() ?? ''}`);
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.upload.onprogress = (e) => onProgres(e.loaded);
+      xhr.onload = () => oui(xhr);
+      // Même erreur que `fetch` : le panel y lit « Connexion perdue ».
+      xhr.onerror = () => non(new TypeError('Failed to fetch'));
+      signal.addEventListener('abort', () => (xhr.abort(), non(signal.reason)), { once: true });
+      xhr.send(fichier);
+    });
+  let xhr = await deposer();
+  // Échu en route malgré tout : une prolongation et un rejeu, comme `fetchAuthentifie`.
+  if (xhr.status === 401 && (await tryRefresh())) xhr = await deposer();
+  return lireReponse<T>(xhr.status, xhr.responseText);
 }
 
 /** Requête avec le jeton, refresh silencieux et rejeu unique sur 401. */
@@ -207,6 +239,7 @@ async function fetchAuthentifie(
             : JSON.stringify(opts.body),
       cache: 'no-store',
       signal: opts.signal,
+      keepalive: opts.keepalive,
     });
   };
 

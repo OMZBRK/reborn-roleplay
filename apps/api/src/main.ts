@@ -4,6 +4,7 @@ import express, { json } from 'express';
 import { AppModule } from './app.module';
 import { protegerConnexions } from './auth/debit-connexion';
 import { RebornValidationPipe } from './common/pipes/validation.pipe';
+import { DELAI_REQUETE_MS } from './transferts/transferts.config';
 import { resolveUploadDir, UPLOADS_ROUTE } from './upload/upload.config';
 
 async function bootstrap() {
@@ -63,6 +64,15 @@ async function bootstrap() {
       res.status(404).end();
     },
   );
+  // Et pour les fichiers échangés entre membres du staff (transferts/), les
+  // miniatures de leurs réalisations (avancees/), et les cartes des serveurs
+  // de jeu (carte/).
+  app.use(
+    ['.transferts', '.avancees', '.cartes'].map((d) => `${UPLOADS_ROUTE}/${d}`),
+    (_req: express.Request, res: express.Response) => {
+      res.status(404).end();
+    },
+  );
   app.use(UPLOADS_ROUTE, express.static(resolveUploadDir()));
 
   app.setGlobalPrefix('v1');
@@ -71,6 +81,7 @@ async function bootstrap() {
   app.useGlobalPipes(new RebornValidationPipe());
 
   const port = Number(process.env.PORT ?? 3000);
+  app.getHttpServer().requestTimeout = DELAI_REQUETE_MS;
   await app.listen(port);
   // eslint-disable-next-line no-console
   console.log(`[reborn-api] listening on http://localhost:${port}/v1`);

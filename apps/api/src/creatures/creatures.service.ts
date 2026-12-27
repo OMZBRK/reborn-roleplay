@@ -1,20 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { aCapacite } from '../auth/capacites';
 import type { RequestUser } from '../auth/current-user.decorator';
-import {
-  manqueDoubleAuth,
-  refusDoubleAuth,
-  type RaisonDoubleAuth,
-} from '../auth/double-auth';
-import {
-  conflit,
-  etatInconnu,
-  PontService,
-  type Installation,
-  type NouvelOrdre,
-  type OrdreEnvoye,
-} from '../pont/pont.service';
-import { PrismaService } from '../prisma/prisma.service';
+import { PagePont, type OrdreAccepte, type VueModule } from '../pont/pont.page';
+import { conflit, etatInconnu } from '../pont/pont.service';
 import {
   lireDetailCreatures,
   lireEtatCreatures,
@@ -48,120 +36,44 @@ import type {
   RetirerDto,
 } from './dto/creatures.dto';
 
-export interface ListeCreatures {
-  /** Ce qui empêche cette session de changer quoi que ce soit, null sinon. */
-  raison: RaisonDoubleAuth | null;
-  serveurs: Array<{
-    id: string;
-    enLigne: boolean;
-    derniereNouvelle: number | null;
-    installation: Installation;
-    versionPlugin: string | null;
-  }>;
-}
-
-export interface VueCreatures {
-  enLigne: boolean;
-  derniereNouvelle: number | null;
-  installation: Installation;
-  versionPlugin: string | null;
-  /** Retard du jeu en millisecondes ; au-delà de quelques secondes, il est figé. */
-  retardMs: number;
-  /** Heure où le serveur a relevé cet état. */
-  etatA: number | null;
-  /** `joueurs` est vide pour un grade qui ne pose pas de créature. */
-  etat: EtatCreatures | null;
-  empreinte: string | null;
-  /** Null si la page a déjà celui de cette empreinte. */
-  detail: DetailCreatures | null;
-  ordres: OrdreEnvoye[];
-}
-
-export interface OrdreAccepte {
-  id: string;
-  action: string;
-  expireA: number;
-}
-
-/** Ordres montrés avec l'état ; la suite est à `…/ordres`. */
-const DERNIERS_ORDRES = 10;
-
-type Prepare = Omit<NouvelOrdre, 'action' | 'acteurId' | 'acteur'>;
-
 /**
- * Page « Créatures » du panel (docs/technique/CREATURES.md §5). Le droit et la
- * forme des corps sont déjà contrôlés (capacité, DTO) ; ici, le reste, dans
- * l'ordre du §5.3. Le pont garde l'état et les ordres.
+ * Page « Créatures » du panel (docs/technique/CREATURES.md §5) : ce qu'elle a en
+ * propre, le reste est dans `PagePont`.
  */
 @Injectable()
-export class CreaturesService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly pont: PontService,
-  ) {}
+export class CreaturesService extends PagePont<EtatCreatures, DetailCreatures> {
+  protected readonly module = MODULE_CREATURES;
+  protected readonly lireEtat = lireEtatCreatures;
+  protected readonly lireDetail = lireDetailCreatures;
 
-  // ──────────────────────────── Lire ────────────────────────────
-
-  async lister(user: RequestUser): Promise<ListeCreatures> {
-    const { manque } = await this.compte(user);
-    return {
-      raison: manque,
-      serveurs: this.pont.serveursConnus().map((id) => ({
-        id,
-        ...this.pont.presence(id, MODULE_CREATURES),
-      })),
-    };
-  }
-
-  /** Appeler cette route, c'est regarder : le serveur envoie alors son état. */
   async voir(
     user: RequestUser,
     serveur: string,
     empreinte?: string,
-  ): Promise<VueCreatures> {
-    this.pont.exigerServeur(serveur);
-    this.pont.regarder(serveur, MODULE_CREATURES);
-    const ordres = await this.pont.ordres(
-      serveur,
-      MODULE_CREATURES,
-      DERNIERS_ORDRES,
-    );
-    const vue = this.pont.vue(serveur, MODULE_CREATURES);
-    const dejaLa = vue.empreinte !== null && vue.empreinte === empreinte;
-    const detail = dejaLa ? null : lireDetailCreatures(vue.detail);
-    const etat = lireEtatCreatures(vue.etat);
-    // Qui est en ligne ne sert qu'à choisir près de qui poser une créature :
-    // Game designer et Développeur n'ont pas accès aux joueurs.
-    if (etat && !aCapacite(user.role, 'creatures.poser')) etat.joueurs = [];
-    return {
-      ...vue,
-      etat,
-      // Un détail illisible vaut un détail pas encore arrivé.
-      empreinte: dejaLa || detail ? vue.empreinte : null,
-      detail,
-      ordres,
-    };
-  }
-
-  async ordres(
-    serveur: string,
-    limite: number,
-  ): Promise<{ ordres: OrdreEnvoye[] }> {
-    this.pont.exigerServeur(serveur);
-    return {
-      ordres: await this.pont.ordres(serveur, MODULE_CREATURES, limite),
-    };
+  ): Promise<VueModule<EtatCreatures, DetailCreatures>> {
+    const vue = await this.vue(serveur, empreinte);
+    // Qui est en ligne ne sert qu'à choisir près de qui poser une créature.
+    if (vue.etat && !aCapacite(user.role, 'creatures.poser')) {
+      vue.etat.joueurs = [];
+    }
+    return vue;
   }
 
   // ──────────────────────────── Ordonner ────────────────────────────
 
   pause(user: RequestUser, serveur: string, { pause }: PauseCreaturesDto) {
     // Ni catalogue ni version : la pause doit marcher même si l'état manque.
-    return this.ordonner(user, serveur, 'pause', () => ({
-      donnees: { pause },
-      resume: resumePause(pause),
-      metadata: { pause },
-    }));
+    return this.ordonner(
+      user,
+      serveur,
+      'pause',
+      () => ({
+        donnees: { pause },
+        resume: resumePause(pause),
+        metadata: { pause },
+      }),
+      { urgence: true },
+    );
   }
 
   apparaitre(user: RequestUser, serveur: string, dto: ApparaitreDto) {
@@ -216,9 +128,11 @@ export class CreaturesService {
           metadata: donnees,
         };
       },
-      confirmer
-        ? 'Toutes les créatures vont être retirées : confirme pour continuer.'
-        : null,
+      {
+        aConfirmer: confirmer
+          ? 'Toutes les créatures vont être retirées : confirme pour continuer.'
+          : null,
+      },
     );
   }
 
@@ -328,35 +242,11 @@ export class CreaturesService {
     });
   }
 
-  /** Contrôles communs, dans l'ordre du §5.3, puis envoi (journal compris). */
-  private async ordonner(
-    user: RequestUser,
-    serveur: string,
-    action: string,
-    preparer: () => Prepare,
-    aConfirmer: string | null = null,
-  ): Promise<OrdreAccepte> {
-    this.pont.exigerServeur(serveur);
-    const { manque, pseudo } = await this.compte(user);
-    if (manque) throw refusDoubleAuth(manque);
-    this.pont.compter(user.sub, action === 'pause');
-    if (aConfirmer) throw conflit('CONFIRMATION_REQUISE', aConfirmer);
-    this.pont.exigerPret(serveur, MODULE_CREATURES);
-    return this.pont.envoyer(serveur, MODULE_CREATURES, {
-      ...preparer(),
-      action,
-      acteurId: user.sub,
-      acteur: pseudo,
-    });
-  }
-
   // ──────────────────────────── Outils ────────────────────────────
 
   /** Réglages et catalogue connus, ou 409 s'ils ne sont pas encore arrivés. */
   private detail(serveur: string): DetailCreatures {
-    const detail = lireDetailCreatures(
-      this.pont.vue(serveur, MODULE_CREATURES).detail,
-    );
+    const detail = this.detailConnu(serveur);
     if (!detail) throw etatInconnu();
     return detail;
   }
@@ -371,20 +261,6 @@ export class CreaturesService {
       etat?.joueurs.find((j) => j.uuid.toLowerCase() === cherche)?.pseudo ??
       null
     );
-  }
-
-  /** Pseudo, et ce qui manque à cette session ; relus en base à chaque appel. */
-  private async compte(
-    user: RequestUser,
-  ): Promise<{ manque: RaisonDoubleAuth | null; pseudo: string }> {
-    const u = await this.prisma.user.findUnique({
-      where: { id: user.sub },
-      select: { twoFactorEnabled: true, minecraftUsername: true },
-    });
-    return {
-      manque: manqueDoubleAuth(user, u?.twoFactorEnabled ?? false),
-      pseudo: u?.minecraftUsername ?? '',
-    };
   }
 }
 

@@ -30,8 +30,8 @@ export const METIER_GRADES: Record<Role, string> = {
 const THEMES = [
   { code: 'joueurs', label: 'Joueurs', prefixes: ['joueurs', 'candidatures', 'douane'] },
   { code: 'moderation', label: 'Modération', prefixes: ['tickets', 'prises', 'sanctions', 'securite', 'audit'] },
-  { code: 'serveur', label: 'Serveur', prefixes: ['console', 'creatures', 'fichiers', 'publications'] },
-  { code: 'contenu', label: 'Contenu', prefixes: ['wiki', 'discord', 'reponses-types'] },
+  { code: 'serveur', label: 'Serveur', prefixes: ['console', 'creatures', 'carte', 'meteo', 'lumieres', 'fichiers', 'publications'] },
+  { code: 'contenu', label: 'Contenu', prefixes: ['wiki', 'transferts', 'discord', 'reponses-types'] },
   { code: 'equipe', label: 'Équipe', prefixes: ['panel', 'equipe', 'grades', 'pilotage'] },
   // Une capacité ajoutée à l'API sans thème ici reste visible.
   { code: 'autres', label: 'Autres', prefixes: [] },

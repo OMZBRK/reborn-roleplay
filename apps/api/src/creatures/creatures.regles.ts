@@ -1,3 +1,5 @@
+import { francais } from '../pont/pont.dto';
+import { COORDONNEE } from '../pont/pont.echange';
 import type { ModulePont } from '../pont/pont.service';
 import type {
   Apparition,
@@ -26,7 +28,7 @@ export const BORNES = {
   dureeMin: [5, 120],
   distance: [6, 32],
   hauteur: [-2_032, 2_031],
-  coordonnee: [-30_000_000, 30_000_000],
+  coordonnee: COORDONNEE,
   parJoueur: [0, 15],
   parServeur: [0, 120],
   quantite: [0.05, 10],
@@ -39,7 +41,6 @@ export const MONDES_MAX = 20;
 export const ZONES_MAX = 50;
 export const APPARITIONS_MAX = 8;
 export const NOM_ZONE_MAX = 40;
-export const NOM_MONDE_MAX = 128;
 export const MOTIF_ESPECE = /^[a-z][a-z0-9_]{0,31}$/;
 
 /** Groupes de biomes : liste figée, dans l'ordre du §3.3. */
@@ -222,10 +223,6 @@ const enUneLigne = (a: Apparition | undefined) =>
     : 'absent';
 
 type Ligne = [champ: string, avant: string | number, apres: string | number];
-
-/** « 0,2 » : comme la page l'écrit. */
-export const francais = (v: string | number) =>
-  typeof v === 'number' ? String(v).replace('.', ',') : v;
 
 /** Les lignes qui changent. */
 function differences(lignes: Ligne[]): Changement[] {

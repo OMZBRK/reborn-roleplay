@@ -209,11 +209,32 @@ const TABLE = {
     Role.DEVELOPPEUR,
     ...RESPONSABLE_ET_PLUS,
   ],
+  /** Carte : le monde vu du ciel, les joueurs, la météo et les lumières posées. */
+  'carte.voir': [
+    Role.BUILDER,
+    Role.ANIMATEUR,
+    Role.GAME_DESIGNER,
+    Role.DEVELOPPEUR,
+    ...MODERATEUR_ET_PLUS,
+  ],
+  /** Carte : lancer ou arrêter un dessin, qui fait travailler le serveur de jeu. */
+  'carte.dessiner': [Role.DEVELOPPEUR, ...RESPONSABLE_ET_PLUS],
+  /** Météo : zones, mondes, tout le serveur. */
+  'meteo.poser': [Role.ANIMATEUR, ...MODERATEUR_ET_PLUS],
+  /** Lumières : poser, régler, éteindre, retirer. */
+  'lumieres.poser': [Role.BUILDER, Role.ANIMATEUR, ...MODERATEUR_ET_PLUS],
 
   // Contenu
   /** Wiki et Idées : lire, écrire. */
   'wiki.editer': STAFF,
   'wiki.supprimer': [Role.SCENARISTE, ...MODERATEUR_ET_PLUS],
+  /** Transferts : envoyer des fichiers à l'équipe, récupérer les siens. */
+  'transferts.utiliser': STAFF,
+  /**
+   * Transferts : voir tous les envois et la place occupée, retirer celui d'un
+   * autre. N'ouvre jamais un fichier qui ne lui est pas destiné.
+   */
+  'transferts.gerer': DIRECTION,
   /** Annonces Discord, tous les salons. */
   'discord.publier': [Role.COMMUNITY_MANAGER, ...RESPONSABLE_ET_PLUS],
   /** Annonces Discord, salon « build-updates » seulement (StaffMessagesService tranche). */

@@ -2,8 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { AuditService, type LogInput } from '../audit/audit.service';
 
 /**
- * Écritures au journal de la console et du pont, l'une après l'autre dans une
- * seule file : chaque entrée du journal porte le hachage de la précédente.
+ * Écritures au journal de la console, du pont, des transferts et des avancées,
+ * l'une après l'autre dans une seule file : chaque entrée du journal porte le
+ * hachage de la précédente.
  */
 @Injectable()
 export class JournalServeurs {

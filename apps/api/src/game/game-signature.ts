@@ -4,8 +4,9 @@ import { SERVER_ID_PATTERN } from '../play/play.service';
 /**
  * Signature des routes appelées par le serveur de jeu (CANDIDATURE_ET_DOUANE.md
  * §3.9 et §3.12) : `GET /v1/game/acces/:mcUuid`, `/v1/game/douane/*`,
- * `POST /v1/game/characters/sync` (§4.5) et `POST /v1/game/console/echange`
- * (PANEL_V3 §6.1, seule route dont la réponse est signée aussi).
+ * `POST /v1/game/characters/sync` (§4.5), `POST /v1/game/console/echange`
+ * (PANEL_V3 §6.1) et `POST /v1/game/carte/tuiles` ; la réponse de ces deux
+ * dernières est signée aussi.
  *
  * Remplace, pour ces routes, `GameHmacGuard` et `HmacSignatureGuard`, qui ne
  * lient la signature ni à la route ni à l'heure, et qui partagent

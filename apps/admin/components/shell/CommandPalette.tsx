@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { CLE_TICKETS_OUVERTS } from '@/lib/a-traiter';
 import { api } from '@/lib/api';
 import { useDroits } from '@/lib/droits';
+import { plat } from '@/lib/format';
 import { libelleCategorie, libelleGrade } from '@/lib/libelles';
 import { ONGLETS_REGLAGES, ongletsPermis, pagesPermises } from '@/lib/navigation';
 import { STATUT_PHASE } from '@/lib/statuts';
@@ -40,9 +41,6 @@ interface Resultat {
   droite?: ReactNode;
   aller: () => void;
 }
-
-/** Sans accents ni majuscules : « seance » trouve « séance ». */
-const plat = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** 0 : le titre commence par la saisie ; 1 : un de ses mots ; 2 : le titre la contient ; 3 : la phrase ; 4 : rien. */
 function rang(r: Resultat, q: string): number {

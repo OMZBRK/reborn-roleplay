@@ -12,9 +12,11 @@ const AU_POUCE: readonly ClePage[] = [
   'candidatures',
   'tickets',
   'console',
+  'carte',
   'creatures',
   'joueurs',
   'fichiers',
+  'transferts',
   'wiki',
   'idees',
 ];
