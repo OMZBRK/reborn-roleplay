@@ -64,9 +64,10 @@ async function bootstrap() {
       res.status(404).end();
     },
   );
-  // Et pour les fichiers échangés entre membres du staff (transferts/).
+  // Et pour les fichiers échangés entre membres du staff (transferts/), et les
+  // miniatures de leurs réalisations (avancees/).
   app.use(
-    `${UPLOADS_ROUTE}/.transferts`,
+    [`${UPLOADS_ROUTE}/.transferts`, `${UPLOADS_ROUTE}/.avancees`],
     (_req: express.Request, res: express.Response) => {
       res.status(404).end();
     },

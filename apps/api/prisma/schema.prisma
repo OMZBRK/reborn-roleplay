@@ -135,6 +135,10 @@ model User {
   transfertsEnvoyes    Transfert[]
   transfertsRecus      TransfertDestinataire[]
 
+  // Avancées de l'équipe (panel)
+  avancee              Avancee?
+  realisations         Realisation[]
+
   @@index([minecraftUuid])
   @@index([discordUserId])
   @@index([steamId])
@@ -1179,6 +1183,7 @@ model Transfert {
   effaceLe      DateTime?
   fichiers      TransfertFichier[]
   destinataires TransfertDestinataire[]
+  realisation   Realisation?
 
   @@index([etat, expireLe])
   @@index([expediteurId, createdAt])
@@ -1214,4 +1219,35 @@ model TransfertDestinataire {
 
   @@id([transfertId, userId])
   @@index([userId, confirmeLe])
+}
+
+// ──────────────────────────────────────────────────────
+// AVANCÉES DE L'ÉQUIPE (panel staff)
+// ──────────────────────────────────────────────────────
+
+/// Sur quoi un membre du staff travaille en ce moment. Texte vide : rien en cours.
+model Avancee {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id])
+  texte     String
+  /// Date du dernier changement de texte.
+  depuis    DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Réalisation d'un membre du staff. Ses fichiers sont un envoi à toute l'équipe, effacé au bout de 7 jours ;
+/// le titre et la miniature restent.
+model Realisation {
+  id          String     @id @default(uuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id])
+  titre       String
+  /// Nom du fichier dans `<uploads>/.avancees` (jamais servi par /uploads).
+  miniature   String?
+  /// Un envoi ne sert qu'à une réalisation.
+  transfertId String?    @unique
+  transfert   Transfert? @relation(fields: [transfertId], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+
+  @@index([userId, createdAt])
 }

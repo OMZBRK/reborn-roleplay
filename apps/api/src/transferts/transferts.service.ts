@@ -107,12 +107,12 @@ export interface ListeTransferts {
 const { PREPARATION, DISPONIBLE, EFFACE } = TransfertEtat;
 
 /** Membre du staff, non banni. */
-const ACTIF = {
+export const ACTIF = {
   banned: false,
   role: { in: gradesAyant(['transferts.utiliser']) },
 } satisfies Prisma.UserWhereInput;
 
-const COMPTE = {
+export const COMPTE = {
   id: true,
   minecraftUsername: true,
   minecraftUuid: true,
@@ -822,7 +822,7 @@ function resume(t: Complet) {
   };
 }
 
-function personne(u: Compte): Personne {
+export function personne(u: Compte): Personne {
   return {
     id: u.id,
     pseudo: u.minecraftUsername,

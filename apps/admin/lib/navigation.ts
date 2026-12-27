@@ -25,6 +25,7 @@ export type ClePage =
   | 'idees'
   | 'annonces'
   | 'transferts'
+  | 'avancees'
   | 'equipe'
   | 'statistiques';
 
@@ -221,6 +222,15 @@ export const GROUPES: readonly GroupeNav[] = [
     cle: 'equipe',
     label: 'Équipe',
     pages: [
+      {
+        cle: 'avancees',
+        label: 'Avancées',
+        phrase: 'Voir sur quoi chacun travaille.',
+        href: '/avancees',
+        icone: 'hammer',
+        capacites: [],
+        touche: 'v',
+      },
       {
         cle: 'equipe',
         label: 'Équipe et grades',

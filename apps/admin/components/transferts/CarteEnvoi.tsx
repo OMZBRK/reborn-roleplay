@@ -3,21 +3,20 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { AvertissementJar, LigneFichier, telechargerFichier } from '@/components/depot/Fichier';
 import { taille } from '@/components/files/outils';
 import { MCAvatar } from '@/components/MCAvatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useConfirm } from '@/components/ui/Dialog';
 import { GradeBadge } from '@/components/ui/GradeBadge';
-import { Icone } from '@/components/ui/Icone';
 import { messageErreur } from '@/components/ui/States';
-import { api, apiBlob } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useDroits } from '@/lib/droits';
 import { dateHeure, duree, ilYa, pluriel } from '@/lib/format';
 import {
   CLE_TRANSFERTS,
   FINS,
-  estJar,
   nommer,
   poids,
   type Envoi,
@@ -28,13 +27,6 @@ import {
 } from './types';
 
 const JOUR_MS = 24 * 3_600_000;
-
-function enregistrer(contenu: Blob, nom: string) {
-  const url = URL.createObjectURL(contenu);
-  Object.assign(document.createElement('a'), { href: url, download: nom }).click();
-  // Un iPhone demande d'abord s'il faut télécharger : l'adresse doit encore exister à sa réponse.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 /** Un envoi : qui, quoi, jusqu'à quand, et ce qu'il me reste à faire. « Tous » surveille, sans télécharger. */
 export function CarteEnvoi({ envoi: e, vue, maintenant }: { envoi: Envoi; vue: Onglet; maintenant: number }) {
@@ -67,7 +59,7 @@ export function CarteEnvoi({ envoi: e, vue, maintenant }: { envoi: Envoi; vue: O
   async function telecharger(f: FichierEnvoye): Promise<boolean> {
     setEnTelechargement(f.id);
     try {
-      enregistrer(await apiBlob(`/admin/transferts/${e.id}/fichiers/${f.id}`), f.nom);
+      await telechargerFichier(e.id, f);
       // Noté ici tout de suite ; la prochaine lecture dira ce que l'API a retenu.
       setPris((l) => [...l, f.id]);
       qc.setQueryData<Transferts>(CLE_TRANSFERTS, (d) =>
@@ -160,37 +152,18 @@ export function CarteEnvoi({ envoi: e, vue, maintenant }: { envoi: Envoi; vue: O
 
       <ul className="mt-3 border-t border-line">
         {e.fichiers.map((f) => (
-          <li key={f.id} className="flex min-h-13 items-center gap-3 border-b border-line py-2">
-            <Icone nom="file-text" className="flex-none text-fg-3" />
-            <span className="min-w-0 flex-1 leading-[1.35]">
-              <span className={`block [overflow-wrap:anywhere] ${dispo ? 'text-fg' : 'text-fg-2'}`}>{f.nom}</span>
-              <span className="tabular text-[13px] text-fg-3">
-                {taille(f.taille)}
-                {telecharges.includes(f.id) && ' · téléchargé'}
-              </span>
-            </span>
-            {telechargeable && (
-              <Button
-                taille="sm"
-                icone="download"
-                enCours={enTelechargement === f.id}
-                disabled={enTelechargement !== null}
-                aria-label={`Télécharger ${f.nom}`}
-                onClick={() => void telecharger(f)}
-              >
-                <span className="max-sm:hidden">Télécharger</span>
-              </Button>
-            )}
-          </li>
+          <LigneFichier
+            key={f.id}
+            f={f}
+            dispo={dispo}
+            pris={telecharges.includes(f.id)}
+            enTelechargement={enTelechargement}
+            onTelecharger={telechargeable ? () => void telecharger(f) : undefined}
+          />
         ))}
       </ul>
 
-      {telechargeable && vue === 'recus' && e.fichiers.some((f) => estJar(f.nom)) && (
-        <p className="help mt-3 flex gap-2">
-          <Icone nom="triangle-alert" taille={16} className="mt-0.5 flex-none text-warning" />
-          Un .jar est un programme : ne l’installe que si tu l’attendais.
-        </p>
-      )}
+      {telechargeable && vue === 'recus' && <AvertissementJar fichiers={e.fichiers} />}
 
       {vue !== 'recus' && !e.equipe && (
         <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2" aria-label="Destinataires">

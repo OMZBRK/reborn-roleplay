@@ -152,6 +152,7 @@ const RACCOURCIS: readonly ClePage[] = [
   'fichiers',
   'annonces',
   'transferts',
+  'avancees',
   'wiki',
   'idees',
   'equipe',

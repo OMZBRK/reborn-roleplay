@@ -82,6 +82,7 @@ import { consoleDemo } from './console';
 import { creaturesDemo } from './creatures';
 import { contenuDemo, RefusContenu } from './contenu';
 import { transfertsDemo } from './transferts';
+import { avanceesDemo } from './avancees';
 import GRADES_API from './grades.json';
 
 // ── Grade simulé ──────────────────────────────────────────────────────
@@ -853,6 +854,7 @@ function router(methode: string, chemin: string, p: URLSearchParams, corps: Corp
     if (b === 'console') return consoleDemo(methode, seg, p, corps, gradeSimule(), MOI_PSEUDO);
     if (b === 'creatures') return creaturesDemo(methode, seg, p, corps, peut, MOI_PSEUDO);
     if (b === 'transferts') return transfertsDemo(methode, seg, corps, peut, gradeSimule(), MOI_PSEUDO);
+    if (b === 'avancees') return avanceesDemo(methode, seg, corps, peut, gradeSimule(), MOI_PSEUDO);
     // Candidatures
     if (b === 'whitelist') {
       if (!c && methode === 'GET') return listeCandidatures(p);

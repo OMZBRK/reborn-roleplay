@@ -2,6 +2,7 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';
 import { AdminController } from '../admin/admin.controller';
+import { AvanceesController } from '../avancees/avancees.controller';
 import { CreaturesController } from '../creatures/creatures.controller';
 import { FilesController } from '../files/files.controller';
 import { WikiController } from '../wiki/wiki.controller';
@@ -244,7 +245,7 @@ describe('gardes — créatures (CREATURES.md §5.2)', () => {
   });
 });
 
-describe('gardes — wiki, transferts, séances de douane, annonces Discord', () => {
+describe('gardes — wiki, transferts, avancées, séances de douane, annonces Discord', () => {
   it('wiki : tout le staff lit et écrit, scénariste et modérateur suppriment', () => {
     const W = WikiController as Classe;
     for (const m of ['listEntries', 'updateEntry', 'createIdea']) {
@@ -256,14 +257,19 @@ describe('gardes — wiki, transferts, séances de douane, annonces Discord', ()
     ]);
   });
 
-  it('transferts : tout le staff, jamais un joueur (qui voit quoi : le service)', () => {
-    const T = TransfertsController as Classe;
-    const methodes = Object.getOwnPropertyNames(T.prototype).filter(
-      (m) => m !== 'constructor',
-    );
-    expect(methodes).toHaveLength(9);
-    for (const m of methodes) expect(gradesQuiPassent(T, m)).toEqual(STAFF);
-  });
+  it.each([
+    ['transferts', TransfertsController as Classe, 9],
+    ['avancées', AvanceesController as Classe, 5],
+  ])(
+    '%s : tout le staff, jamais un joueur (qui touche quoi : le service)',
+    (_nom, C, nombre) => {
+      const methodes = Object.getOwnPropertyNames(C.prototype).filter(
+        (m) => m !== 'constructor',
+      );
+      expect(methodes).toHaveLength(nombre);
+      for (const m of methodes) expect(gradesQuiPassent(C, m)).toEqual(STAFF);
+    },
+  );
 
   it('séances de douane : recrutement', () => {
     const D = DouaneAdminController as Classe;

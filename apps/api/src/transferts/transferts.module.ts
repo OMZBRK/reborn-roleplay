@@ -13,5 +13,6 @@ import { TransfertsTachesService } from './transferts-taches.service';
   imports: [AuthModule, PontModule],
   controllers: [TransfertsController],
   providers: [TransfertsService, TransfertsTachesService],
+  exports: [TransfertsService],
 })
 export class TransfertsModule {}

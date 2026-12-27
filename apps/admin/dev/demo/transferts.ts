@@ -26,11 +26,11 @@ import {
 import { RefusContenu } from './contenu';
 import { COMPTES, H, J, MIN, avant, comptePar } from './scene';
 
-const KO = 1024;
-const MO = 1024 * KO;
+export const KO = 1024;
+export const MO = 1024 * KO;
 const GO = 1024 * MO;
 
-const cas = () => new URLSearchParams(window.location.search).get('cas');
+export const cas = () => new URLSearchParams(window.location.search).get('cas');
 const attendre = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 const LIMITES: Limites = {
@@ -46,7 +46,7 @@ const LIMITES: Limites = {
   jarAvecDoubleAuth: true,
 };
 
-const personne = (pseudo: string, grade?: Role): Personne => {
+export const personne = (pseudo: string, grade?: Role): Personne => {
   const c = comptePar(pseudo);
   return { id: c.id, pseudo: c.pseudo, uuid: c.uuid, grade: grade ?? c.role };
 };
@@ -56,7 +56,7 @@ const empreinte = (nom: string) =>
   Array.from({ length: 64 }, (_, i) => ((nom.charCodeAt(i % nom.length) * (i + 7)) % 16).toString(16)).join('');
 
 /** `a` : destinataires, avec ce qu'ils ont fait ; vide : toute l'équipe. */
-function envoi(
+export function envoi(
   de: string,
   a: Record<string, 'attente' | 'telecharge' | 'confirme'>,
   fichiers: Array<[nom: string, taille: number]>,
@@ -86,9 +86,9 @@ function envoi(
   };
 }
 
-const efface = (fin: Envoi['fin'], ilYa: number): Partial<Envoi> => ({ etat: 'EFFACE', fin, effaceLe: avant(ilYa) });
+export const efface = (fin: Envoi['fin'], ilYa: number): Partial<Envoi> => ({ etat: 'EFFACE', fin, effaceLe: avant(ilYa) });
 
-const ENVOIS: Envoi[] = [
+export const ENVOIS: Envoi[] = [
   // Reçus (Plume_ n'est plus dans l'équipe)
   envoi('Mokuren', { Kenzo: 'attente' }, [['kirin_v4.bbmodel', 3.4 * MO], ['kirin_v4_atlas.png', 412 * KO]], 2 * H, {
     message: 'La tête est refaite et les cornes sont plus fines. Dis-moi si l’échelle te va en jeu.',

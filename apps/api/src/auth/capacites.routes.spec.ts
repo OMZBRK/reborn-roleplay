@@ -15,6 +15,8 @@ import { RolesGuard } from './roles.guard';
 
 /** Routes d'admin sans jeton, chacune avec sa raison. */
 const SANS_CAPACITE = new Set([
+  // Miniature d'une réalisation : même URL signée que ci-dessous.
+  'MiniaturesPublicController.lire',
   // Image d'une annonce : URL signée (HMAC, 1 h), une balise <img> n'envoie pas de jeton.
   'StaffMediaPublicController.read',
 ]);

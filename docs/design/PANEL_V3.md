@@ -13,8 +13,8 @@
 
 ## 1. Ce qui ne change pas
 
-- **Aucune adresse ne change** : le bot et le jeu y renvoient. Quatre adresses s'ajoutent : `/console`, `/equipe`, `/creatures` (§6.5)
-  et `/transferts` (§2).
+- **Aucune adresse ne change** : le bot et le jeu y renvoient. Cinq adresses s'ajoutent : `/console`, `/equipe`, `/creatures` (§6.5),
+  `/transferts` et `/avancees` (§2).
 - **Aucune fonction ne disparaît** : chaque bouton, filtre, raccourci, fenêtre et export de la v2 existe encore.
 - Même format : barre de navigation à gauche, contenu à droite, tableaux, fiches à onglets, thème sombre.
 - Le panel ne montre que ce que le grade permet, et l'API refuse de toute façon le reste.
@@ -22,7 +22,7 @@
 ## 2. Navigation : tout est visible, rien n'est caché
 
 La v2 rangeait quinze pages derrière six mots : il fallait deviner que « Fichiers » était dans « Contenu ». La v3 liste
-chaque page, sous des titres simples. Un grade ne voit que ses lignes : un builder en voit huit, pas dix-sept.
+chaque page, sous des titres simples. Un grade ne voit que ses lignes : un builder en voit neuf, pas dix-huit.
 
 | Groupe | Lignes (adresse) |
 |---|---|
@@ -31,7 +31,7 @@ chaque page, sous des titres simples. Un grade ne voit que ses lignes : un build
 | **Modération** | Tickets (`/tickets`) · Sécurité (`/anomalies`) · Journal (`/audit`) |
 | **Serveur** | **Console** (`/console`) · **Créatures** (`/creatures`) · Fichiers (`/files`) |
 | **Contenu** | Wiki (`/wiki`) · Idées (`/wiki/ideas`) · Annonces Discord (`/discord`) · **Transferts** (`/transferts`) |
-| **Équipe** | **Équipe et grades** (`/equipe`) · Statistiques (`/pilotage`) |
+| **Équipe** | **Avancées** (`/avancees`) · **Équipe et grades** (`/equipe`) · Statistiques (`/pilotage`) |
 | pied de barre | Réglages (`/settings`) |
 
 - Barre de **248 px**, repliable en icônes (choix retenu), repliée d'office sous 1 280 px. Repliée, le nom de la page sort
@@ -51,6 +51,17 @@ envois à récupérer, en rouge si l'un d'eux expire dans la journée.
   fichier qui ne lui est pas destiné.
 - Une coupure ne perd rien : « Réessayer » reprend au même fichier. Annuler, fermer ou quitter la page efface ce qui était arrivé.
 - Un `.jar` ne part que d'une session ouverte avec un code à six chiffres (§6.3), et celui qui le reçoit est averti.
+
+**Avancées (décision du 27/12), « G puis V ».** Sur quoi chacun travaille, et ce qu'il vient de finir. Ouvert à tout le staff, sans
+droit en plus.
+
+- Chacun écrit une phrase (200 caractères). Au bout de 14 jours, elle passe « à mettre à jour ». Ceux qui n'ont rien indiqué tiennent
+  sur une ligne, en bas.
+- Une réalisation, c'est un titre et des fichiers. Les fichiers partent comme un transfert à toute l'équipe et s'effacent au bout de
+  7 jours ; le titre et la miniature restent. Le navigateur tire la miniature de la première image.
+- Les 30 dernières réalisations de chacun sont gardées. Chacun retire les siennes ; celle d'un autre demande `grades.changer` et
+  s'inscrit au journal.
+- « Joindre » et « Envoyer des fichiers » partagent la même fenêtre d'envoi (`components/depot`).
 
 **Éditeur de techniques retiré (décision du 25/12).** Le combat vient de RebornCombat : la page Techniques, les routes `/v1/abilities`
 et les droits `techniques.*` n'existent plus. La table `TechniqueGraph` reste en base, sans lecteur : aucune donnée n'est effacée.
