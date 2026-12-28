@@ -130,6 +130,8 @@ lisent et l'écrivent.
 
 - **Double authentification** : écrire, envoyer, créer, déplacer, supprimer un fichier et recharger un plugin demandent une session
   ouverte avec le code à six chiffres, comme la console (§6.3). Sans elle, la page se lit, ne propose aucun geste, et dit quoi faire.
+- **Tailles** (`files.envoi.ts`) : 8 Mo par fichier envoyé, 400 Ko de texte dans l'éditeur. La page prévient avant d'envoyer ; l'API
+  refuse sur la taille annoncée, avant de recevoir le fichier.
 - **Aucune commande ajoutée sous le grade administrateur** (`files.commandes.ts`) : dans un `.yml` de Nexo, MagicSpells ou MythicMobs,
   une ligne qui lance une commande ne s'ajoute ni ne se modifie. Vues : `[console]`, `commands.console`, `commands.opped_player` ;
   `ExternalCommandSpell`, `command-to-execute`, `command-to-execute-later`, `execute-on-console-instead`, `temporary-op`,
