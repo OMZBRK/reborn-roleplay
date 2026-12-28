@@ -18,6 +18,17 @@ class LumiereReperesTest {
     private static double demi(LumiereReperes.Repere r) { return Math.toDegrees(Math.atan(Math.sqrt(0.5) / reelle(r))); }
 
     @Test
+    void aucunMannequinNEnCacheUnAutre() {
+        int[] d = LumiereReperes.MANNEQUINS;
+        for (int i = 0; i < d.length; i++) {
+            double a = LumiereReperes.angleMannequin(i);
+            assertTrue(Math.abs(a) <= 39, "dans l'image");
+            for (int j = 0; j < i; j++) assertTrue(Math.abs(a - LumiereReperes.angleMannequin(j)) >= 6, d[i] + " et " + d[j]);
+            assertTrue(Math.toDegrees(Math.atan(0.3 / d[i])) < 2.5, "le fond se lit à 3 degrés, hors du corps");
+        }
+    }
+
+    @Test
     void unPilierTousLesQuatreBlocsALaBonneDistance() {
         List<LumiereReperes.Repere> t = LumiereReperes.TOUS;
         assertEquals(12, t.size());

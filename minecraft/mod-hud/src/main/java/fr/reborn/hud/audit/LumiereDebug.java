@@ -57,9 +57,9 @@ public final class LumiereDebug {
     /** Images moyennées pour la distance de vue : gouttes et flocons passent devant les piliers. */
     private static final int IMAGES_REPERES = 5;
 
-    private record Meteo(String nom, byte type, float force) {}
+    record Meteo(String nom, byte type, float force) {}
 
-    private static final List<Meteo> METEOS = List.of(
+    static final List<Meteo> METEOS = List.of(
         new Meteo("pluie_30", MeteoClient.PLUIE, 0.30f), new Meteo("pluie", MeteoClient.PLUIE, METEO),
         new Meteo("pluie_100", MeteoClient.PLUIE, 1f), new Meteo("blizzard", MeteoClient.BLIZZARD, METEO),
         new Meteo("brume", MeteoClient.BRUME, METEO), new Meteo("sable", MeteoClient.SABLE, METEO),
@@ -97,7 +97,7 @@ public final class LumiereDebug {
             DojutsuCanal.recevoir("{\"v\":1,\"t\":\"regles\",\"byakugan\":true,\"portee\":50.0}");
             if (!decorLa) Lot5ByakDebug.decor(mc, ox, oy, oz);
         });
-        if (!decorLa) BANC.pas("maison, bassin, abri et piliers", mc -> { maison(mc); bassin(mc); abri(mc); piliers(mc); });
+        if (!decorLa) BANC.pas("maison, bassin et abri", mc -> { maison(mc); bassin(mc); abri(mc); });
         BANC.attendre(40);
 
         for (String mot : BancMonde.env("REBORN_LUMIERE_NIVEAUX", "0,1,2").split(",")) {
@@ -149,6 +149,9 @@ public final class LumiereDebug {
     static int x(int dx) { return ox + dx; }
 
     static int z(int dz) { return oz + dz; }
+
+    /** La lumière jouée en ce moment, telle qu'elle est écrite dans le nom des captures. */
+    static String lumiere() { return SUFFIXES[niveau]; }
 
     /** Niveau écrit dans le nom des captures qui suivent. */
     static void niveau(int n) { niveau = n; }
@@ -249,6 +252,7 @@ public final class LumiereDebug {
     /** Rangée de piliers vue de face : capture, puis distance où ils se perdent, comparée à celle de la Normale. */
     private static void reperes(String nom) {
         placer(-46, 0, -41, -90f, 0f);
+        BANC.pas(null, mc -> piliers(mc, "black_concrete"));
         BANC.attendre(100);   // particules et image du mod établies autour de la nouvelle place
         capture("reperes_" + nom);
         double[] somme = new double[LumiereReperes.TOUS.size()];
@@ -273,6 +277,7 @@ public final class LumiereDebug {
                 BANC.log.warn("ÉCHEC : distance de vue, {}, {} : {}", nom, SUFFIXES[niveau],
                     Double.isNaN(vue) ? "aucun pilier visible" : "trop loin de la Normale");
             }
+            piliers(mc, "air");   // les mannequins de l'épreuve « equite » se tiennent au même endroit
         });
     }
 
@@ -303,7 +308,7 @@ public final class LumiereDebug {
     }
 
     /** Clarté moyenne (0 à 1) d'un carré de l'image ; NaN s'il en sort. */
-    private static double clarte(NativeImage image, double x, double y, double demi) {
+    static double clarte(NativeImage image, double x, double y, double demi) {
         int x0 = (int) Math.round(x - demi), x1 = (int) Math.round(x + demi), y0 = (int) Math.round(y - demi), y1 = (int) Math.round(y + demi);
         if (x0 < 0 || y0 < 0 || x1 >= image.getWidth() || y1 >= image.getHeight()) return Double.NaN;
         double total = 0;
@@ -401,11 +406,11 @@ public final class LumiereDebug {
         }
     }
 
-    /** Piliers noirs de 3 blocs, un tous les 4 blocs depuis la caméra ({@link LumiereReperes}). */
-    private static void piliers(Minecraft mc) {
+    /** Piliers de 3 blocs, un tous les 4 blocs depuis la caméra ({@link LumiereReperes}). */
+    private static void piliers(Minecraft mc, String bloc) {
         for (LumiereReperes.Repere r : LumiereReperes.TOUS) {
             int x = ox - 46 + r.dx(), z = oz - 41 + r.dz();
-            BancMonde.cmd(mc, "fill %d %d %d %d %d %d minecraft:black_concrete", x, P, z, x, P + 2, z);
+            BancMonde.cmd(mc, "fill %d %d %d %d %d %d minecraft:%s", x, P, z, x, P + 2, z, bloc);
         }
     }
 }

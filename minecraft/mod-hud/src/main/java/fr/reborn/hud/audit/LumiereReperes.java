@@ -20,6 +20,14 @@ final class LumiereReperes {
     /** Sens du regard de chaque pilier, en degrés : les plus proches, larges à l'image, sur les bords ; les lointains au centre. */
     private static final double[] ANGLES = {-40, 31, -24, 19, -16, 13, -10, 7.5, -6.2, 4.5, -2.6, 1.2};
 
+    /** Distances des mannequins de l'épreuve {@code equite} : de tout près au bord du brouillard de pluie. */
+    static final int[] MANNEQUINS = {8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40, 44};
+    /** Écart de clarté du sol proche accepté face à la Normale, en pour cent de ce que l'écran montre. */
+    static final double ECART_SOL = 30.0;
+
+    /** Sens du regard d'un mannequin, en degrés : un tous les 6 degrés, dans le désordre, pour qu'aucun n'en cache un autre. */
+    static double angleMannequin(int i) { return -39 + 6 * (i % 2 == 0 ? i / 2 : i / 2 + 7); }
+
     private LumiereReperes() {}
 
     /** @param dx blocs devant la caméra (vers l'est) ; {@code dz} blocs vers sa droite */
