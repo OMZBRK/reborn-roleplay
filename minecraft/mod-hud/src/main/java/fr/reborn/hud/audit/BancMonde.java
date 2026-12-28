@@ -254,6 +254,20 @@ final class BancMonde {
         cmd(mc, "tp @s %.2f %.2f %.2f %.2f %.2f", x, y, z, lacet, tangage);
     }
 
+    /** Retient une place où le joueur est déjà (autre dimension), sans l'y téléporter. */
+    void tenirIci(double x, double y, double z, float lacet, float tangage) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.lacet = lacet;
+        this.tangage = tangage;
+    }
+
+    /** Rouvre le monde du banc depuis le menu principal, après en être sorti. */
+    void rouvrir(Minecraft mc) {
+        mc.schedule(() -> mc.createWorldOpenFlows().openWorld(monde, () -> banc.log.warn("ÉCHEC : ouverture refusée : {}", monde)));
+    }
+
     /** À chaque tick : joueur immobile en l'air, regard fixe, tchat vide, ni pluie ni bruit du jeu. */
     void tenir(Minecraft mc) {
         if (!pose || mc.player == null) return;

@@ -37,7 +37,7 @@ import java.util.function.Consumer;
  * {@code REBORN_LUMIERE_FINESSE} (0 à 3, Complète et Cinéma), {@code REBORN_LUMIERE_SCENES} (tout sinon ; des noms parmi
  * {@code lieux} rue, forêt, intérieur, bord d'eau ; {@code ciel} ; {@code meteo} pluie à 30, 75 et 100 %, éclair, abri, bord
  * d'eau, puis les quatre autres à 75 % ; {@code reperes} ; {@code effets} Byakugan, KO, vide noir ; {@code ecrans} création de
- * personnage, inventaire, menu Échap, page « Lumière »).
+ * personnage, inventaire, menu Échap, page « Lumière »). D'autres noms, jamais joués sans être demandés : {@link LumiereEpreuves}.
  *
  * <p><b>Distance de vue</b> ({@code reperes}) : dans chaque météo à 75 %, des piliers noirs tous les 4 blocs
  * ({@link LumiereReperes}). Le journal dit à quelle distance ils disparaissent, et « ÉCHEC » si une lumière s'écarte de plus
@@ -45,7 +45,8 @@ import java.util.function.Consumer;
  *
  * <p>Décor : le plateau du banc du Byakugan ({@link Lot5ByakDebug#decor}), plus une maison, un bassin, un abri et les
  * piliers, dans un monde à part ({@code reborn-banc-lumiere}, ou {@code REBORN_LUMIERE_MONDE} : dossier d'une <b>copie</b>
- * dans {@code saves/}). Vues d'un vrai lieu en plus : {@code REBORN_LUMIERE_VUES="nom:x,y,z,lacet,tangage;…"} (jamais écrites dans le dépôt).
+ * dans {@code saves/}). Les arbres poussent au hasard : pour comparer deux versions au pixel près, {@code REBORN_LUMIERE_DECOR=garde}
+ * reprend le décor d'un monde déjà joué (y remettre le dossier {@code players} d'origine). Vues d'un vrai lieu en plus : {@code REBORN_LUMIERE_VUES="nom:x,y,z,lacet,tangage;…"} (jamais écrites dans le dépôt).
  */
 public final class LumiereDebug {
 
@@ -84,6 +85,7 @@ public final class LumiereDebug {
             if (r != null) DojutsuCanal.recevoir(r);
         };
         monde.ouvrir(1920, 1080, 12, null, () -> { });
+        boolean decorLa = "garde".equals(BancMonde.env("REBORN_LUMIERE_DECOR", ""));
         BANC.pas("décor", mc -> {
             ox = mc.player.getBlockX();
             oy = mc.player.getBlockY();
@@ -93,9 +95,9 @@ public final class LumiereDebug {
             DojutsuCanal.debugServeur = o -> REPONSES.add(o.has("on") && o.get("on").getAsBoolean()
                 ? "{\"v\":1,\"t\":\"byakugan\",\"on\":true,\"portee\":50.0}" : "{\"v\":1,\"t\":\"byakugan\",\"on\":false}");
             DojutsuCanal.recevoir("{\"v\":1,\"t\":\"regles\",\"byakugan\":true,\"portee\":50.0}");
-            Lot5ByakDebug.decor(mc, ox, oy, oz);
+            if (!decorLa) Lot5ByakDebug.decor(mc, ox, oy, oz);
         });
-        BANC.pas("maison, bassin, abri et piliers", mc -> { maison(mc); bassin(mc); abri(mc); piliers(mc); });
+        if (!decorLa) BANC.pas("maison, bassin, abri et piliers", mc -> { maison(mc); bassin(mc); abri(mc); piliers(mc); });
         BANC.attendre(40);
 
         for (String mot : BancMonde.env("REBORN_LUMIERE_NIVEAUX", "0,1,2").split(",")) {
@@ -110,8 +112,10 @@ public final class LumiereDebug {
                 }
             });
             scenes();
+            LumiereEpreuves.parLumiere(BANC);
             BANC.condition = null;
         }
+        LumiereEpreuves.uneFois(BANC);
         BANC.pas("bilan", mc -> {
             BANC.log.info("Reborn Light : {}", !LumiereLien.present() ? "absent, seule la Normale a été jouée"
                 : "niveau le plus haut possible ici : " + SUFFIXES[Math.clamp(LumiereLien.niveauMax(), 0, 3)] + " " + LumiereLien.raison());
@@ -134,6 +138,20 @@ public final class LumiereDebug {
         String v = BancMonde.env("REBORN_LUMIERE_SCENES", "");
         return v.isEmpty() || Arrays.asList(v.toLowerCase(Locale.ROOT).split("[ ,]+")).contains(groupe);
     }
+
+    /** Épreuve de {@link LumiereEpreuves} demandée par son nom, jamais par défaut. */
+    static boolean demande(String groupe) {
+        return !BancMonde.env("REBORN_LUMIERE_SCENES", "").isEmpty() && voulu(groupe);
+    }
+
+    static BancMonde monde() { return monde; }
+
+    static int x(int dx) { return ox + dx; }
+
+    static int z(int dz) { return oz + dz; }
+
+    /** Niveau écrit dans le nom des captures qui suivent. */
+    static void niveau(int n) { niveau = n; }
 
     private static void scenes() {
         if (voulu("lieux")) {
@@ -307,7 +325,7 @@ public final class LumiereDebug {
         capture(nom);
     }
 
-    private static void placer(int dx, int dy, int dz, float lacet, float tangage) {
+    static void placer(int dx, int dy, int dz, float lacet, float tangage) {
         BANC.pas(null, mc -> monde.placer(mc, ox + dx + 0.5, P + dy, oz + dz + 0.5, lacet, tangage));
         BANC.attendre(5);
     }
@@ -334,11 +352,11 @@ public final class LumiereDebug {
         BANC.attendre(5);
     }
 
-    private static void capture(String nom) {
+    static void capture(String nom) {
         BANC.pas(null, mc -> prendre(mc, nom));
     }
 
-    private static void prendre(Minecraft mc, String nom) {
+    static void prendre(Minecraft mc, String nom) {
         BANC.capture(mc, "lumiere", String.format(Locale.ROOT, "%02d_%s_%s", ++rang, nom, SUFFIXES[niveau]));
     }
 
