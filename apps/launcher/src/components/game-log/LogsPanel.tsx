@@ -294,35 +294,6 @@ function Journal({ enPage = false }: { enPage?: boolean }) {
 
   const contenu = (
     <>
-      <div className="af-actions out-journal-actions">
-        <Bouton
-          icone={copied ? Check : Copy}
-          disabled={!filtered.length}
-          title={filtersActive ? "Copie seulement les lignes affichées" : undefined}
-          onClick={() => void copyVisible()}
-        >
-          {copied ? "Copié" : "Copier"}
-        </Bouton>
-        <Bouton
-          icone={Download}
-          occupe={exporting}
-          title="Écrit tout le journal dans un fichier à joindre à un ticket"
-          onClick={() => void exportAll()}
-        >
-          Exporter
-        </Bouton>
-        <Bouton icone={FolderOpen} onClick={() => void ouvrirDossier()}>
-          Ouvrir le dossier
-        </Bouton>
-        {etat && (
-          <span className="af-petit">
-            {etat}
-            {total > 0 &&
-              `, ${filtersActive ? `${nf.format(filtered.length)} sur ${compte(total, "ligne")}` : compte(total, "ligne")}`}
-          </span>
-        )}
-      </div>
-
       {total > 0 && (
         <div className="out-journal-filtres">
           <div role="group" aria-label="Lignes affichées">
@@ -334,6 +305,7 @@ function Journal({ enPage = false }: { enPage?: boolean }) {
                 aria-pressed={levels[l.level] !== false}
                 onClick={() => toggleLevel(l.level)}
               >
+                <Check aria-hidden />
                 {l.label} <small>{nf.format(counts[l.level] ?? 0)}</small>
               </button>
             ))}
@@ -346,6 +318,7 @@ function Journal({ enPage = false }: { enPage?: boolean }) {
             title={follow ? "Décoche pour figer le journal" : "Va à la dernière ligne et y reste"}
             onClick={() => (follow ? setFollow(false) : jumpToEnd())}
           >
+            <Check aria-hidden />
             Suivre la fin
           </button>
         </div>
@@ -396,6 +369,35 @@ function Journal({ enPage = false }: { enPage?: boolean }) {
               Tes filtres cachent toutes les lignes.
             </Message>
           ))}
+      </div>
+
+      <div className="af-actions out-journal-actions">
+        <Bouton
+          icone={copied ? Check : Copy}
+          disabled={!filtered.length}
+          title={filtersActive ? "Copie seulement les lignes affichées" : undefined}
+          onClick={() => void copyVisible()}
+        >
+          {copied ? "Copié" : "Copier"}
+        </Bouton>
+        <Bouton
+          icone={Download}
+          occupe={exporting}
+          title="Écrit tout le journal dans un fichier à joindre à un ticket"
+          onClick={() => void exportAll()}
+        >
+          Exporter
+        </Bouton>
+        <Bouton icone={FolderOpen} onClick={() => void ouvrirDossier()}>
+          Ouvrir le dossier
+        </Bouton>
+        {etat && (
+          <span className="af-petit">
+            {etat}
+            {total > 0 &&
+              `, ${filtersActive ? `${nf.format(filtered.length)} sur ${compte(total, "ligne")}` : compte(total, "ligne")}`}
+          </span>
+        )}
       </div>
 
       {dropped > 0 && (

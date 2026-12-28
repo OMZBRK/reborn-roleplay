@@ -273,6 +273,10 @@
   font-size: 15px;
   line-height: 22px;
 }
+.out-ticket-tete b {
+  color: var(--af-creme);
+  font-weight: 620;
+}
 .out-ticket-tete > .af-lien {
   flex: none;
   margin-top: 10px;
@@ -845,6 +849,10 @@
 .out-journal--fenetre > header > h2 {
   font: 800 34px/38px var(--af-titre);
 }
+.out-journal-actions {
+  flex: none;
+  margin-top: 16px;
+}
 .out-journal-actions > .af-petit {
   margin-left: auto;
 }
@@ -852,7 +860,7 @@
   display: flex;
   align-items: center;
   gap: 24px;
-  padding: 14px 0;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--af-trait);
 }
 .out-journal-filtres > div {
@@ -871,19 +879,22 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.out-case::before {
-  content: "";
-  width: 12px;
-  height: 12px;
+.out-case > .lucide {
+  width: 16px;
+  height: 16px;
+  padding: 1px;
   border: 1px solid var(--af-bord-fort);
+  color: transparent;
+  stroke-width: 3.5;
 }
 .out-case:hover,
 .out-case[aria-pressed="true"] {
   color: var(--af-creme);
 }
-.out-case[aria-pressed="true"]::before {
-  border-color: var(--af-laque-vive);
-  background: var(--af-laque-vive);
+.out-case[aria-pressed="true"] > .lucide {
+  border-color: var(--af-creme);
+  background: var(--af-creme);
+  color: var(--af-nuit);
 }
 .out-case > small {
   font-variant-numeric: tabular-nums;

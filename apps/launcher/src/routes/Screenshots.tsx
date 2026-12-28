@@ -46,11 +46,13 @@ const ORDRE: Record<Tri, (a: ScreenshotRecord, b: ScreenshotRecord) => number> =
 type Props = {
   recherche: string;
   onRecherche: (texte: string) => void;
+  /** Au moins une capture est affichée, ou plus aucune. */
+  onRemplie: (oui: boolean) => void;
   /** Où poser « Ouvrir le dossier » et « Actualiser » : à droite du titre. */
   zoneBoutons: HTMLElement | null;
 };
 
-export function Screenshots({ recherche, onRecherche, zoneBoutons }: Props) {
+export function Screenshots({ recherche, onRecherche, onRemplie, zoneBoutons }: Props) {
   const [records, setRecords] = useState<ScreenshotRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -77,7 +79,8 @@ export function Screenshots({ recherche, onRecherche, zoneBoutons }: Props) {
   const nbCaptures = useRef(0);
   useEffect(() => {
     nbCaptures.current = records.length;
-  }, [records]);
+    onRemplie(records.length > 0);
+  }, [records, onRemplie]);
 
   const reload = useCallback(async () => {
     setLoading(true);

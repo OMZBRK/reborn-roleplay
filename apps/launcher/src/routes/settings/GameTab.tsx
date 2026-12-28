@@ -82,11 +82,6 @@ const AU_LANCEMENT: { valeur: OnGameStart; label: string }[] = [
   { valeur: "stay", label: "Rester ouvert" },
 ];
 
-const LANGUES = [
-  { valeur: "fr", label: "Français" },
-  { valeur: "en", label: "Anglais (bientôt)" },
-];
-
 // « Fermer = cacher » (src-tauri/src/tray.rs) : les gestes et l'endroit où
 // retrouver le launcher ne sont pas les mêmes sous Windows et sur Mac.
 const FERMETURE = selonOs(
@@ -130,14 +125,8 @@ function Reglages({ prefs, update }: PropsReglages) {
       <Rang nom="Garder en arrière-plan" explication={prefs.closeToTray ? FERMETURE.garde : FERMETURE.quitte}>
         <Bascule active={prefs.closeToTray} onChange={(v) => update({ closeToTray: v })} />
       </Rang>
-      <Rang nom="Connexion automatique" explication="Rejoint Reborn sans passer par le menu du jeu.">
-        <Bascule active={prefs.autoConnect} onChange={(v) => update({ autoConnect: v })} />
-      </Rang>
       <Rang nom="Statut Discord" explication="Montre sur ton profil que tu joues à Reborn.">
         <Bascule active={prefs.discordRichPresence} onChange={(v) => update({ discordRichPresence: v })} />
-      </Rang>
-      <Rang nom="Langue" explication="Tout est en français pour l’instant.">
-        <Choix valeur={prefs.language} options={LANGUES} onChange={(v) => update({ language: v })} />
       </Rang>
     </>
   );

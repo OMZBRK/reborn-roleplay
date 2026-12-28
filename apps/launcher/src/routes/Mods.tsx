@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FolderOpen, RefreshCw, Trash2 } from "lucide-react";
+import { FolderOpen, RefreshCw, Trash2, X } from "lucide-react";
 import {
   listMods,
   listOptionalMods,
@@ -27,6 +27,9 @@ import { useGameRunning } from "../stores/game-store";
 //   - évènement mods:purged (retrait au lancement ou à la vérification) : relecture
 //   - « Retirer les mods incompatibles » : purgeIncompatibleMods() puis
 //     relecture ; refusé par le Rust pendant une partie (bouton éteint).
+
+/** Le texte du bouton, cité tel quel par les messages du Rust (diagnostics.rs). */
+const RETIRER = "Retirer les mods incompatibles";
 
 // Mods au choix réservés au staff : simple filtre d'AFFICHAGE. Axiom sans
 // permission sur le serveur ne peut rien casser, on évite juste de le proposer.
@@ -134,7 +137,7 @@ export function Mods() {
     }
   }
 
-  const { auChoix, installes } = useMemo(() => {
+  const { auChoix, installes, caches, abimes } = useMemo(() => {
     const q = recherche.trim().toLowerCase();
     const trouve = (fichier: string, id?: string | null) =>
       !q || `${ficheMod(fichier, id).nom} ${fichier} ${id ?? ""}`.toLowerCase().includes(q);
@@ -142,6 +145,9 @@ export function Mods() {
     // Un mod au choix déjà installé n'apparaît qu'une fois, avec sa bascule.
     const noms = new Set(proposes.map((m) => m.filename));
     return {
+      // Réservés à l'équipe, mais présents dans le dossier : ils ne sont pas « obligatoires ».
+      caches: new Set(optionals.map((m) => m.filename).filter((f) => !noms.has(f))),
+      abimes: new Map(mods.filter((m) => m.incompatibleWithTarget).map((m) => [m.fileName, m])),
       auChoix: proposes.filter((m) => trouve(m.filename)),
       installes: mods
         .filter((m) => !noms.has(m.fileName) && trouve(m.fileName, m.modId))
@@ -150,7 +156,7 @@ export function Mods() {
     };
   }, [mods, optionals, isStaff, recherche]);
 
-  const incompatibles = mods.filter((m) => m.incompatibleWithTarget).length;
+  const incompatibles = abimes.size;
   const chercheSansResultat = recherche.trim() !== "" && auChoix.length + installes.length === 0;
   const vide = mods.length === 0 && optionals.length === 0;
 
@@ -162,7 +168,14 @@ export function Mods() {
     >
       <div className="out-avertis">
         {actionError && <InlineError message={actionError} onDismiss={() => setActionError(null)} />}
-        {notice && <Etat ton="fait">{notice}</Etat>}
+        {notice && (
+          <div className="out-journal-mot">
+            <Etat ton="fait">{notice}</Etat>
+            <button type="button" className="out-croix" aria-label="Masquer ce message" onClick={() => setNotice(null)}>
+              <X aria-hidden />
+            </button>
+          </div>
+        )}
         {optionalsError && <InlineError message={optionalsError} onRetry={() => void refresh()} retrying={loading} />}
         {error && !vide && <InlineError message={error} onRetry={() => void refresh()} retrying={loading} />}
       </div>
@@ -195,14 +208,14 @@ export function Mods() {
             const { nom, mot, lourd } = ficheMod(m.filename);
             return (
               <Rang key={m.filename} nom={nom} explication={[mot ?? m.filename, lourd].filter(Boolean).join(" ")}>
-                <small>{etatAuChoix(m)}</small>
+                {abimes.has(m.filename) ? <Incompatible mod={abimes.get(m.filename)} /> : <small>{etatAuChoix(m)}</small>}
                 <Bascule active={m.enabled} disabled={toggling === m.filename} onChange={(v) => void basculer(m.filename, v)} />
               </Rang>
             );
           })}
           {!recherche.trim() && (
             <>
-              <Rang nom="Tes shaders" explication={"À poser dans le dossier «\u00a0shaderpacks\u00a0»."}>
+              <Rang nom="Tes shaders" explication={"À poser dans «\u00a0shaderpacks\u00a0», dans le dossier qui s’ouvre."}>
                 <Bouton icone={FolderOpen} onClick={() => void ouvrirDossier()}>
                   Ouvrir le dossier
                 </Bouton>
@@ -213,7 +226,7 @@ export function Mods() {
             </>
           )}
 
-          {installes.length > 0 && (
+          {(installes.length > 0 || incompatibles > 0) && (
             <section className="out-groupe" aria-labelledby="out-mods-installes">
               <header>
                 <h2 id="out-mods-installes">Installés avec le jeu</h2>
@@ -228,12 +241,12 @@ export function Mods() {
                     title={gameRunning ? "Ferme le jeu d’abord\u00a0: il utilise ces fichiers." : undefined}
                     onClick={() => void retirerIncompatibles()}
                   >
-                    {incompatibles > 1 ? "Retirer les mods incompatibles" : "Retirer le mod incompatible"}
+                    {RETIRER}
                   </Bouton>
                 )}
               </header>
               {installes.map((m) => (
-                <ModInstalle key={m.absolutePath} mod={m} />
+                <ModInstalle key={m.absolutePath} mod={m} reserve={caches.has(m.fileName)} />
               ))}
             </section>
           )}
@@ -250,8 +263,16 @@ function etatAuChoix(m: OptionalMod): string {
   return poids(m.sizeBytes);
 }
 
+function Incompatible({ mod }: { mod: ModEntry | undefined }) {
+  return (
+    <small className="out-incompatible">
+      Incompatible{mod?.minecraftConstraint && `, prévu pour Minecraft ${mod.minecraftConstraint}`}
+    </small>
+  );
+}
+
 /** Un mod du dossier : son nom, sa version, son poids ; il est imposé par le serveur. */
-function ModInstalle({ mod }: { mod: ModEntry }) {
+function ModInstalle({ mod, reserve }: { mod: ModEntry; reserve: boolean }) {
   const { nom, mot } = ficheMod(mod.fileName, mod.modId);
   return (
     <Rang
@@ -264,11 +285,9 @@ function ModInstalle({ mod }: { mod: ModEntry }) {
       }
     >
       {mod.incompatibleWithTarget ? (
-        <small className="out-incompatible">
-          Incompatible{mod.minecraftConstraint && `, prévu pour Minecraft ${mod.minecraftConstraint}`}
-        </small>
+        <Incompatible mod={mod} />
       ) : (
-        <small>Obligatoire</small>
+        <small>{reserve ? "Réservé à l’équipe" : "Obligatoire"}</small>
       )}
     </Rang>
   );

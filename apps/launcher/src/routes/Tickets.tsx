@@ -172,7 +172,11 @@ export function Tickets() {
                 etiquette="Tes tickets"
                 mots={list.map((t) => ({
                   id: t.id,
-                  label: <span className="out-tickets-sujet">{t.subject}</span>,
+                  label: (
+                    <span className="out-tickets-sujet" title={t.lastMessagePreview ?? undefined}>
+                      {t.subject}
+                    </span>
+                  ),
                   detail: `${STATUTS[t.status]}, ${moment(t.updatedAt)}`,
                 }))}
                 actif={nouveau ? null : ouvert}
@@ -517,7 +521,7 @@ function Conversation({
         <div>
           <h2 className="out-ticket-titre">{ticket.subject}</h2>
           <p>
-            {nomCategorie(ticket.category)}, ouvert {moment(ticket.createdAt)}.
+            <b>{STATUTS[ticket.status]}</b>, {nomCategorie(ticket.category).toLowerCase()}, envoyé {moment(ticket.createdAt)}.
           </p>
         </div>
         {!fini && (

@@ -2,8 +2,9 @@ import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode }
 import { AlertTriangle, ImagePlus, Loader2, Paperclip, WifiOff, X } from "lucide-react";
 import { uploadAttachment } from "../../lib/content";
 import { cn } from "../../lib/cn";
-import { formatIpcError, ipcErrorKind } from "../../lib/errors";
+import { apostrophes, formatIpcError, ipcErrorKind } from "../../lib/errors";
 import { moment, poids } from "../../lib/moment";
+import { insecables } from "../../lib/texte";
 import { usePolling } from "../../hooks/use-polling";
 import { Bouton, Etat, ZoneTexte } from "../affiches";
 
@@ -434,7 +435,7 @@ export function PieceJointe({
 }
 
 function MessageDuFil({ message, meLabel }: { message: ChatMessage; meLabel: string }) {
-  if (message.author === "system") return <p className="out-message out-message--systeme">{message.content}</p>;
+  if (message.author === "system") return <p className="out-message out-message--systeme">{duServeur(message.content)}</p>;
   const staff = message.author === "staff";
   const nom = message.authorName ?? "";
   return (
@@ -443,7 +444,7 @@ function MessageDuFil({ message, meLabel }: { message: ChatMessage; meLabel: str
         <b>{staff ? (nom ? `${nom}, staff` : "Staff") : meLabel}</b>
         <small>{moment(message.createdAt)}</small>
       </p>
-      {message.content && <p className="out-message-texte">{message.content}</p>}
+      {message.content && <p className="out-message-texte">{insecables(message.content)}</p>}
       {message.attachments.length > 0 && (
         <p className="out-message-pieces">
           {message.attachments.map((a, i) => (
@@ -456,6 +457,11 @@ function MessageDuFil({ message, meLabel }: { message: ChatMessage; meLabel: str
       )}
     </article>
   );
+}
+
+/** Un avis écrit par l'API : sans son émoji de tête, avec notre typographie. */
+function duServeur(texte: string): string {
+  return insecables(apostrophes(texte.replace(/^(?:\p{Extended_Pictographic}\uFE0F?\s*)+/u, "")));
 }
 
 function nomDuLien(url: string): string {

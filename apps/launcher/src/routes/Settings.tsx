@@ -6,7 +6,6 @@ import { AccountTab } from "./settings/AccountTab";
 import { ConnectionsTab } from "./settings/ConnectionsTab";
 import { GameTab } from "./settings/GameTab";
 import { AppearanceTab } from "./settings/AppearanceTab";
-import { NotificationsTab } from "./settings/NotificationsTab";
 import { AboutTab } from "./settings/AboutTab";
 
 // Paramètres : une ligne par réglage (<Rang>), rangées par onglets. Chaque
@@ -16,6 +15,11 @@ import { AboutTab } from "./settings/AboutTab";
 // Le nom « Jeu » et les boutons « Réparer les fichiers du jeu » et
 // « Réinstaller tout » sont cités par les messages du Rust (diagnostics.rs,
 // game.rs) et par lib/errors.ts : les changer ici oblige à les changer là-bas.
+//
+// Un réglage n'apparaît que s'il change quelque chose. Pas encore là : les notifications
+// (le serveur n'en envoie pas ; choix gardés dans settings-store) et, dans l'onglet Jeu,
+// la connexion automatique (jvm.rs ouvre toujours le menu du jeu) et la langue (tout est en
+// français), toutes deux gardées dans lib/prefs.ts.
 
 const ONGLETS = [
   { id: "game", label: "Jeu", Panneau: GameTab },
@@ -23,7 +27,6 @@ const ONGLETS = [
   { id: "account", label: "Compte", Panneau: AccountTab },
   { id: "connections", label: "Connexions", Panneau: ConnectionsTab },
   { id: "appearance", label: "Apparence", Panneau: AppearanceTab },
-  { id: "notif", label: "Notifications", Panneau: NotificationsTab },
   { id: "about", label: "À propos", Panneau: AboutTab },
 ] as const;
 type IdOnglet = (typeof ONGLETS)[number]["id"];

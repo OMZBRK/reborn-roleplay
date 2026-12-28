@@ -95,7 +95,7 @@ impl LogAnalyzer {
                 severity: Severity::Fatal,
                 message: "Fabric refuse de démarrer : un ou plusieurs mods sont incompatibles.".into(),
                 hint: Some(
-                    "Ouvre l'onglet Mods et clique sur « Purger les mods incompatibles », ou supprime les mods cités dans le journal du dossier « mods »."
+                    "Ouvre Mods et Shaders et clique sur « Retirer les mods incompatibles », ou supprime du dossier « mods » ceux que cite le journal."
                         .into(),
                 ),
                 details: Some(line.to_string()),
@@ -307,7 +307,7 @@ fn parse_mod_version_mismatch(line: &str) -> Option<Diagnostic> {
         severity: Severity::Fatal,
         message,
         hint: Some(
-            "Ouvre l'onglet Mods et clique sur « Purger les mods incompatibles », ou supprime le jar cité du dossier « mods »."
+            "Ouvre Mods et Shaders et clique sur « Retirer les mods incompatibles », ou supprime ce fichier du dossier « mods »."
                 .into(),
         ),
         details: Some(line.to_string()),

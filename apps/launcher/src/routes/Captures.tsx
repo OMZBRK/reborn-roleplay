@@ -19,6 +19,8 @@ export function Captures() {
   const [params, setParams] = useSearchParams();
   const [zoneBoutons, setZoneBoutons] = useState<HTMLElement | null>(null);
   const [recherche, setRecherche] = useState("");
+  // Rien à chercher tant qu'aucune capture n'est lue.
+  const [remplie, setRemplie] = useState(false);
   const vue: Vue = params.get("tab") === "communaute" ? "communaute" : "miennes";
 
   const verrou = candidat ? { icone: Lock, precision: "réservé aux joueurs acceptés" } : undefined;
@@ -37,7 +39,8 @@ export function Captures() {
         onChange={(v) => setParams(v === "communaute" ? { tab: v } : {}, { replace: true })}
         droite={
           vue === "miennes" &&
-          !candidat && <Recherche valeur={recherche} onChange={setRecherche} etiquette="Chercher une capture par son nom" />
+          !candidat &&
+          remplie && <Recherche valeur={recherche} onChange={setRecherche} etiquette="Chercher une capture par son nom" />
         }
       />
       <PanneauOnglet base="captures" actif={vue}>
@@ -53,7 +56,7 @@ export function Captures() {
             Passe la whitelist pour partager tes captures et voir celles des autres.
           </Message>
         ) : vue === "miennes" ? (
-          <Screenshots recherche={recherche} onRecherche={setRecherche} zoneBoutons={zoneBoutons} />
+          <Screenshots recherche={recherche} onRecherche={setRecherche} onRemplie={setRemplie} zoneBoutons={zoneBoutons} />
         ) : (
           <Feed zoneBoutons={zoneBoutons} />
         )}
