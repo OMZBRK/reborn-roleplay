@@ -1,8 +1,10 @@
 // Un personnage en affiche : son nom, son histoire, ses quatre ou cinq lignes. Ni l'API ni
 // le launcher ne connaissent son apparence : l'emblème de son clan, sinon de son village,
-// tient la scène. Jamais un visage au hasard.
+// est cousu sur une étoffe laquée, pendue devant la tour. Jamais un visage au hasard.
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { cn } from "../../lib/cn";
+import { couper } from "../../lib/texte";
 import type { PersonnageCompte } from "../../lib/personnages";
 import { Bouton } from "../affiches";
 import { Emblem } from "../whitelist/ui";
@@ -10,6 +12,10 @@ import { FichePersonnage, origine } from "./Fiche";
 import { tempsDeJeu, texteBrut } from "./format";
 import { emblemeClan, emblemeVillage, eteint, grade, nomComplet, villageCourt } from "./identite";
 import { Numero } from "./Numero";
+
+/** Le début du récit : trois lignes, deux si l'état du personnage s'affiche au-dessus. */
+const RECIT_MAX = 125;
+const RECIT_COURT_MAX = 80;
 
 /** Le nom, à 114 px ; plus petit s'il ne tient pas dans la page. */
 function Nom({ children }: { children: string }) {
@@ -41,23 +47,27 @@ export function AffichePersonnage({ perso }: { perso: PersonnageCompte }) {
   const [fiche, setFiche] = useState(false);
   const recit = perso.dossier ? texteBrut(perso.dossier.history).replace(/\s+/g, " ") : "";
   const rang = grade(perso);
+  const embleme = emblemeClan(perso.clan) ?? emblemeVillage(perso.village);
   return (
     <>
       <p aria-hidden className="af-lieu">
         Personnages
       </p>
-      <Emblem
-        src={emblemeClan(perso.clan) ?? emblemeVillage(perso.village) ?? undefined}
-        taille={330}
-        className={eteint(perso) ? "cnd-perso-embleme cnd-perso-embleme--eteint" : "cnd-perso-embleme"}
-      />
+      {embleme && (
+        <div aria-hidden className={cn("cnd-etoffe", eteint(perso) && "cnd-etoffe--eteinte")}>
+          <i />
+          <div>
+            <Emblem src={embleme} taille={196} />
+          </div>
+        </div>
+      )}
       <Nom>{nomComplet(perso)}</Nom>
       <div className="cnd-perso-corps af-pose">
         {perso.state !== "ALIVE" && (
           <p className="cnd-perso-etat">{perso.state === "DEAD" ? "Mort RP, il ne se joue plus." : "Supprimé, il ne se joue plus."}</p>
         )}
         <p className="cnd-perso-recit" data-court={perso.state !== "ALIVE" || undefined}>
-          {recit || origine(perso)}
+          {recit ? couper(recit, perso.state === "ALIVE" ? RECIT_MAX : RECIT_COURT_MAX) : origine(perso)}
         </p>
         <Bouton variante="lien" onClick={() => setFiche(true)}>
           {recit ? "Lire toute sa fiche" : "Voir toute sa fiche"}

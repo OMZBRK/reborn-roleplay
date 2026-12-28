@@ -238,7 +238,8 @@ export function Whitelist() {
   }
 
   // ── Suivi, dossier, douane ─────────────────────────────────
-  const vueEffective: VueSuivi = vue === "dossier" && !application ? "suivi" : vue;
+  const refusee = suivi.phase === "REFUSE";
+  const vueEffective: VueSuivi = (vue === "dossier" && !application) || (vue === "douane" && refusee) ? "suivi" : vue;
 
   return (
     <PageTravail titre="Whitelist" pied="porte">
@@ -247,6 +248,7 @@ export function Whitelist() {
         actif={vueEffective}
         douaneOuverte={avecDouane}
         avecDossier={!!application}
+        avecDouane={!refusee}
         onChoisir={setVue}
       />
       <PanneauOnglet base="cnd-suivi" actif={vueEffective} className="cnd-suivi">

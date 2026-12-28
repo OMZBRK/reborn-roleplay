@@ -77,15 +77,12 @@ export function OngletEnvoi({
   const parOnglet = ONGLETS_FORMULAIRE.map((o) => ({ ...o, liste: manques.filter((m) => m.onglet === o.id) })).filter(
     (o) => o.liste.length > 0,
   );
-  // Ouvert au départ : le premier onglet incomplet ; dossier complet, tout
-  // est ouvert (relecture complète, §2.6) ; envoi refusé, tout est replié
-  // sous le bandeau.
+  // Dossier complet : tout est ouvert au départ (relecture complète, §2.6). Tant qu'il
+  // manque quelque chose, ou après un envoi refusé, la liste du haut suffit : tout est replié.
   const [ouverts, setOuverts] = useState<Set<OngletId>>(() =>
-    envoi.kind === "erreur"
+    envoi.kind === "erreur" || manques.length > 0
       ? new Set<OngletId>()
-      : manques.length === 0
-        ? new Set<OngletId>(ONGLETS_FORMULAIRE.filter((o) => editable(o.id)).map((o) => o.id))
-        : new Set<OngletId>([manques[0].onglet]),
+      : new Set<OngletId>(ONGLETS_FORMULAIRE.filter((o) => editable(o.id)).map((o) => o.id)),
   );
   const nbCases = (cases.rulesAccepted ? 0 : 1) + (cases.voiceConsent ? 0 : 1);
   const pret = manques.length === 0 && nbCases === 0 && envoi.kind !== "envoi";

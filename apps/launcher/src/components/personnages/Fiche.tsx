@@ -72,12 +72,18 @@ export function FichePersonnage({ perso, ouverte, onFermer }: { perso: Personnag
       <p>{origine(perso)}</p>
       <dl className="cnd-fiche">
         <Ligne terme="Village">{perso.village ?? "Inconnu"}</Ligne>
-        <Ligne terme="Clan">{perso.clan ?? "Sans clan"}</Ligne>
+        <Ligne terme="Clan">
+          {perso.clan ?? "Sans clan"}
+          {perso.clan && <small>rejoint en jeu, lors d’une session de clan</small>}
+        </Ligne>
         <Ligne terme="Type">{LIBELLE_TYPE[perso.type]}</Ligne>
         {rang && <Ligne terme="Grade">{rang}</Ligne>}
         {perso.age !== null && <Ligne terme="Âge">{perso.age} ans</Ligne>}
         {perso.sex && <Ligne terme="Sexe">{LIBELLE_SEXE[perso.sex]}</Ligne>}
-        <Ligne terme={depuis ? `Temps de jeu, depuis le ${dateJour(depuis)}` : "Temps de jeu"}>{tempsDeJeu(perso.playMinutes)}</Ligne>
+        <Ligne terme="Temps de jeu">
+          {tempsDeJeu(perso.playMinutes)}
+          {depuis && <small>depuis le {dateJour(depuis)}</small>}
+        </Ligne>
         <Ligne terme="Dernière partie">{vu ? dernierePartie(vu) : "Pas encore"}</Ligne>
         <Ligne terme="N° de personnage">
           <Numero numero={perso.playerNumber} />

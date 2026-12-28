@@ -18,7 +18,7 @@
 }
 .cnd-porte-ombre {
   position: absolute;
-  left: 590px;
+  left: 614px;
   top: 634px;
   width: 270px;
   height: 52px;
@@ -26,7 +26,7 @@
 }
 .cnd-porte > .reborn-mascotte {
   position: absolute;
-  left: 588px;
+  left: 612px;
   top: 412px;
   width: 266px;
 }
@@ -792,6 +792,12 @@
   font: 750 25px/30px var(--af-titre);
   text-align: right;
 }
+.cnd-fiche dd > small {
+  display: block;
+  margin-top: -2px;
+  color: var(--af-doux);
+  font: 400 14px/20px var(--af-corps);
+}
 .cnd-fil {
   max-width: 640px;
   margin-top: 40px;
@@ -928,15 +934,61 @@
 .cnd-numero > .af-lien {
   font: 500 15px/20px var(--af-corps);
 }
-/* L'emblème du clan, ou du village : on ne connaît pas le visage du personnage. */
-.cnd-perso-embleme {
+/* L'emblème du clan, ou du village, sur une étoffe pendue : on ne connaît pas le visage du
+   personnage. Deux cordes montent derrière le nom, un bâton, le tissu au bas en marches. */
+.cnd-etoffe {
+  --bas: polygon(
+    0 0, 100% 0, 100% 100%, 86% 100%, 86% 97%, 74% 97%, 74% 94%, 62% 94%, 62% 91%,
+    38% 91%, 38% 94%, 26% 94%, 26% 97%, 14% 97%, 14% 100%, 0 100%
+  );
   position: absolute;
-  left: 676px;
-  top: 300px;
+  left: 712px;
+  top: 0;
+  width: 264px;
+  padding-top: 222px;
+  background:
+    linear-gradient(#1a0c10, #1a0c10) 34px 0 / 4px 226px no-repeat,
+    linear-gradient(#1a0c10, #1a0c10) 226px 0 / 4px 226px no-repeat;
+}
+/* L'ombre du tissu sur le mur, fixe. */
+.cnd-etoffe > i {
+  position: absolute;
+  inset: 240px -14px -20px 14px;
+  background: rgba(12, 4, 8, 0.55);
+  clip-path: var(--bas);
+  filter: blur(9px);
+}
+.cnd-etoffe::after {
+  content: "";
+  position: absolute;
+  left: -16px;
+  right: -16px;
+  top: 214px;
+  height: 14px;
+  background: linear-gradient(#7a4a34 0 4px, #55301f 4px 10px, #311a13 10px);
+}
+.cnd-etoffe > div {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 420px;
+  padding-bottom: 26px;
+  background:
+    linear-gradient(rgba(20, 6, 10, 0.5) 0, rgba(20, 6, 10, 0) 46px),
+    linear-gradient(to top, rgba(20, 6, 10, 0.42) 0, rgba(20, 6, 10, 0) 190px),
+    linear-gradient(
+      to right,
+      rgba(20, 6, 10, 0.34) 0, rgba(20, 6, 10, 0) 12%, rgba(255, 214, 170, 0.1) 24%, rgba(20, 6, 10, 0.2) 38%,
+      rgba(20, 6, 10, 0) 52%, rgba(255, 214, 170, 0.1) 70%, rgba(20, 6, 10, 0.12) 82%, rgba(20, 6, 10, 0.38) 100%
+    ),
+    var(--af-laque);
+  clip-path: var(--bas);
   color: var(--af-creme);
 }
-.cnd-perso-embleme--eteint {
-  opacity: 0.4;
+/* Mort RP ou supprimé : la couleur s'en va. */
+.cnd-etoffe--eteinte > div {
+  color: rgba(243, 230, 207, 0.42);
+  filter: saturate(0.35) brightness(0.62);
 }
 .cnd-perso-places {
   position: absolute;
@@ -995,8 +1047,14 @@
   font: 750 25px/30px var(--af-titre);
 }
 /* Fiche complète. */
+/* Une longue fiche défile : le texte s'efface en bas au lieu d'être tranché. */
 .cnd-recit > .af-modale-corps {
-  padding-right: 18px;
+  padding: 0 18px 24px 0;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 24px), transparent);
+}
+.cnd-recit > .af-modale-actions {
+  margin-top: 12px;
 }
 .cnd-recit .cnd-fiche {
   display: grid;

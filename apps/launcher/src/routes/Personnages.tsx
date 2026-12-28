@@ -42,7 +42,7 @@ export function Personnages() {
       // API pas encore à jour (route absente) : le launcher peut sortir avant elle.
       const message = isIpcErrorKind(e, "not_found")
         ? "Cette page n’est pas encore disponible côté Reborn, réessaie après la prochaine mise à jour du serveur."
-        : formatIpcError(e, "Chargement de tes personnages impossible");
+        : formatIpcError(e);
       // Liste déjà affichée : on la garde et on signale seulement l'échec.
       setEtat((prev) => (prev.kind === "ok" ? { ...prev, alerte: message } : { kind: "erreur", message }));
     }
@@ -78,7 +78,7 @@ export function Personnages() {
           </div>
           {etat.alerte && (
             <Etat ton="erreur" className="cnd-perso-alerte">
-              Mise à jour impossible, nouvel essai dans une minute.
+              Personnages pas à jour. {etat.alerte}
             </Etat>
           )}
         </>

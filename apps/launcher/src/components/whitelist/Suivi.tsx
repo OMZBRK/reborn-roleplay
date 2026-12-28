@@ -38,17 +38,20 @@ const PHASES_DOUANE = new Set(["DOUANE_A_RESERVER", "DOUANE_RESERVEE", "DOUANE_A
 /** « Demander une reprise » possible 4 h après la prise en charge. */
 const REPRISE_APRES_MS = 4 * HEURE_MS;
 
-/** Suivi, dossier, douane. La douane fermée reste visible : son panneau dit quand elle s'ouvre. */
+/** Suivi, dossier, douane. La douane fermée reste visible : son panneau dit quand elle s'ouvre ;
+ *  après un refus, elle ne s'ouvrira pas pour cette candidature, l'onglet disparaît. */
 export function OngletsSuivi({
   base,
   actif,
   douaneOuverte,
   avecDossier,
+  avecDouane,
   onChoisir,
 }: {
   base: string;
   actif: VueSuivi;
   douaneOuverte: boolean;
+  avecDouane: boolean;
   avecDossier: boolean;
   onChoisir: (v: VueSuivi) => void;
 }) {
@@ -61,7 +64,9 @@ export function OngletsSuivi({
       onglets={[
         { id: "suivi", label: "Suivi" },
         ...(avecDossier ? [{ id: "dossier" as const, label: "Mon dossier" }] : []),
-        { id: "douane", label: "Douane", ...(douaneOuverte ? {} : { icone: Lock, precision: "pas encore ouverte" }) },
+        ...(avecDouane
+          ? [{ id: "douane" as const, label: "Douane", ...(douaneOuverte ? {} : { icone: Lock, precision: "pas encore ouverte" }) }]
+          : []),
       ]}
     />
   );
@@ -129,7 +134,7 @@ function etapes(me: CandidatureMe, douaneEnJeu: boolean, village: string): Etape
       return [envoye, lu, { ...douane, detail: "Ta séance est à réserver.", etat: "ici" }, entree];
     case "DOUANE_RESERVEE": {
       const resa = dateDe(s.reservation?.convocationAt);
-      return [envoye, lu, { ...douane, date: resa && jourMois(resa), detail: resa ? `Convocation à ${heure(resa)}.` : "Place réservée.", etat: "ici" }, entree];
+      return [envoye, lu, { ...douane, date: resa && jourMois(resa), detail: "Place réservée.", etat: "ici" }, entree];
     }
     case "DOUANE_A_REVOIR":
       return [envoye, lu, { ...douane, date: jourDe(app.oralDecidedAt), detail: "À repasser, dans une nouvelle séance.", etat: "ici" }, entree];
@@ -229,6 +234,8 @@ export function SuiviCandidature({ me, douane, options, onCorriger, onRefaire, o
   const staff = app?.reviewerName ? `${app.reviewerName}, staff` : "Le staff";
   const nbSeances = douane?.seances.filter((x) => !x.complet).length ?? null;
 
+  // Tant qu'aucune des deux parties n'a son avis, le titre dit déjà tout.
+  const partieLue = !!app && (app.hrpStatus !== "PENDING" || app.rpStatus !== "PENDING");
   const assignee = app?.assignee?.username ?? null;
   const assigneLe = dateDe(app?.assignedAt);
   const depuis = assigneLe ? now.getTime() - assigneLe.getTime() : 0;
@@ -285,10 +292,10 @@ export function SuiviCandidature({ me, douane, options, onCorriger, onRefaire, o
           titre="Le staff lit ton dossier"
           texte="Chaque dossier est lu en entier, par une personne : la réponse arrive ici et sur Discord."
         >
-          {app && (
+          {app && (assignee || partieLue) && (
             <p className="cnd-mot">
-              Partie HRP {AVIS_PARTIE[app.hrpStatus]}, partie RP {AVIS_PARTIE[app.rpStatus]}.
-              {assignee && ` Dossier pris par ${assignee}${assigneLe ? ` depuis ${duree(depuis)}` : ""}.`}{" "}
+              {partieLue && `Partie HRP ${AVIS_PARTIE[app.hrpStatus]}, partie RP ${AVIS_PARTIE[app.rpStatus]}. `}
+              {assignee && `Dossier pris par ${assignee}${assigneLe ? ` depuis ${duree(depuis)}` : ""}.`}{" "}
               {assignee && depuis >= REPRISE_APRES_MS && (
                 <Bouton variante="lien" occupe={reprise.enCours} onClick={() => void reprendre()}>
                   Demander une reprise

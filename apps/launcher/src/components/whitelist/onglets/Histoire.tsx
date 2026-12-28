@@ -5,7 +5,7 @@
 // 12 000 caractères) ; la zone grandit avec le texte, rien n'est jamais coupé. Puis les
 // objectifs et le support visuel.
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { TOUCHE } from "../../../lib/plateforme";
 import { Champ, ZoneTexte } from "../../affiches";
 import { useFormulaire } from "../contexte";
@@ -37,6 +37,13 @@ export function OngletHistoire() {
   const b = options.bornes;
   const zone = useRef<HTMLTextAreaElement>(null);
   const [apercu, setApercu] = useState(false);
+  // L'aperçu remplace le champ, donc la barre d'outils avec lui : le clavier reste sur son bouton.
+  const bascule = useRef<HTMLButtonElement>(null);
+  const suivre = useRef(false);
+  useEffect(() => {
+    if (suivre.current) bascule.current?.focus({ preventScroll: true });
+    suivre.current = false;
+  }, [apercu]);
   const [quitte, setQuitte] = useState(false);
   const [supportQuitte, setSupportQuitte] = useState(false);
 
@@ -93,7 +100,15 @@ export function OngletHistoire() {
             {o.libelle}
           </button>
         ))}
-      <button type="button" className="af-lien" onClick={() => setApercu((v) => !v)}>
+      <button
+        ref={bascule}
+        type="button"
+        className="af-lien"
+        onClick={() => {
+          suivre.current = true;
+          setApercu((v) => !v);
+        }}
+      >
         {apercu ? "Écrire" : "Aperçu"}
       </button>
     </span>

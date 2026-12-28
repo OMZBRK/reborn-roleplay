@@ -2,6 +2,7 @@
 // note du staff, la convocation.
 
 import type { ReactNode } from "react";
+import { insecables } from "../../lib/texte";
 import { heure } from "./format";
 
 export type EtapeParcours = {
@@ -31,7 +32,7 @@ export function Parcours({ etapes }: { etapes: EtapeParcours[] }) {
 export function NoteStaff({ qui, texte }: { qui: string; texte: string }) {
   return (
     <blockquote className="cnd-note">
-      <p>{texte}</p>
+      <p>{insecables(texte)}</p>
       <footer>{qui}</footer>
     </blockquote>
   );

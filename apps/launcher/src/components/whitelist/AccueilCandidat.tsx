@@ -17,7 +17,7 @@ import { useLaunchStore } from "../../stores/launch-store";
 import { useWhitelistStore } from "../../stores/whitelist-store";
 import { useAccesJeu } from "../home/acces-jeu";
 import { PlayButton } from "../home/PlayButton";
-import { dateDe, heure, jourLong, jourRelatif, majuscule, quand } from "./format";
+import { dateDe, heure, jourLong, majuscule, quand } from "./format";
 import { useMaintenant } from "./horloge";
 import { depuisBrouillon, formulaireVide, manques, OPTIONS_DEFAUT, type Formulaire, type OngletId } from "./regles";
 
@@ -195,9 +195,8 @@ function vuePhase(phase: PhaseCandidature, me: CandidatureMe | null, avancee: Av
 
 type EtatEtape = "fait" | "ici" | "refus" | "suite";
 
-function etapes(phase: PhaseCandidature, me: CandidatureMe | null, village: string, now: Date): { nom: string; mot: ReactNode; etat: EtatEtape }[] {
+function etapes(phase: PhaseCandidature, me: CandidatureMe | null, village: string): { nom: string; mot: ReactNode; etat: EtatEtape }[] {
   const enJeu = me?.suivi.douaneEnJeu ?? true;
-  const convocation = phase === "DOUANE_RESERVEE" ? dateDe(me?.suivi.reservation?.convocationAt) : null;
   const oralRefuse = phase === "REFUSE" && me?.suivi.refusPar === "ORAL";
   const ou = {
     BROUILLON: 0,
@@ -216,9 +215,9 @@ function etapes(phase: PhaseCandidature, me: CandidatureMe | null, village: stri
       nom: enJeu ? "La douane" : "L’oral",
       mot:
         phase === "DOUANE_RESERVEE" ? (
-          // Heure, fenêtre d'entrée, changement ou annulation : la page de la séance.
+          // L'heure est déjà sous le bouton ; le reste (changer, annuler) est sur cette page.
           <Bouton variante="lien" to={VERS_DOUANE}>
-            {convocation ? `Ta séance, ${jourRelatif(convocation, now)} à ${heure(convocation)}` : "Ta séance"}
+            Voir ta séance
           </Bouton>
         ) : phase === "DOUANE_A_REVOIR" ? (
           "À repasser."
@@ -363,7 +362,7 @@ export function AccueilCandidat() {
 
       {etat.kind === "ok" && (
         <ol className="cnd-porte-frise af-pose" aria-label="Les étapes jusqu’à ton arrivée">
-          {etapes(phaseLue ?? "BROUILLON", me, village, now).map((e) => (
+          {etapes(phaseLue ?? "BROUILLON", me, village).map((e) => (
             <li key={e.nom} data-etat={e.etat} aria-current={e.etat === "ici" ? "step" : undefined}>
               <strong>{e.nom}</strong>
               <span>{e.mot}</span>
