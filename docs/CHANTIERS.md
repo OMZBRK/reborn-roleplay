@@ -22,6 +22,9 @@
   Plus de vol gardé après un mode staff pris en construction. Moins de travail sur le fil principal : `ko-state.yml` et `ata-state.yml`
   s'écrivent à part, un seul enregistrement du personnage par mise à terre. Un KO sans personnage ne bloque plus l'enregistrement.
   Panel : fichiers jusqu'à 8 Mo, écritures l'une après l'autre, journal en une seule chaîne. **Reste** : l'essai à plusieurs.
+- 🟢 **Discord communautaire en rouge (28/12)** — posé : icône, avatar du bot (commun avec le Discord staff), douze couleurs de rôles, six
+  messages fixes ([`operations/DISCORD_JOUEURS.md`](./operations/DISCORD_JOUEURS.md)). **Reste** : l'image d'arrivée, avec le prochain
+  déploiement du bot, et la carte Discord du launcher, encore violette.
 - 🟢 **Demandes du staff, lot 1 (27/12)** — **serveur build toujours en créatif** : plugin `RebornBuild` 1.0.0, posé à la main sur le
   build seulement ([`README`](../minecraft/plugin-build/README.md)). **Jetons dans le Poste de garde** : F7 › Outils › Jetons, dès
   Modérateur, chaque don au journal ([`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md),

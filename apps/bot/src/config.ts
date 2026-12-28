@@ -87,8 +87,8 @@ export const config = {
   bienvenueChannelId: process.env.DISCORD_BIENVENUE_CHANNEL_ID ?? "",
   /** Optionnel : émoji du pied (« <:reborn:id> » pour le logo en émoji du serveur). Vide = pas d'émoji. */
   bienvenueEmoji: process.env.DISCORD_BIENVENUE_EMOJI ?? "",
-  /** Couleur de la barre du cadre d'accueil : celle de l'avatar du bot (violet Reborn) par défaut. */
-  bienvenueCouleur: process.env.DISCORD_BIENVENUE_COULEUR || "#6A2177",
+  /** Couleur de la barre du cadre d'accueil : la laque Reborn par défaut, comme les autres messages du bot. */
+  bienvenueCouleur: process.env.DISCORD_BIENVENUE_COULEUR || "#A0182B",
   /** Au-delà de N arrivées sur 60 s, les arrivées sont regroupées en un message par minute (sans ping). */
   bienvenueSeuilGroupe: entier("DISCORD_BIENVENUE_SEUIL_GROUPE", 8),
   /** Au-delà de N arrivées sur 60 s (raid probable), l'accueil est suspendu 10 min et le journal alerte. */
