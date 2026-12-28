@@ -590,6 +590,8 @@ export interface FileScopesResponse {
   server: string;
   canWrite: boolean;
   roots: FileScope[];
+  /** Taille maximale d'un fichier envoyé, en octets. */
+  fichierMax: number;
 }
 
 export interface FileEntry {

@@ -2,6 +2,8 @@ import { ExecutionContext } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { Role } from '@prisma/client';
+import type { IncomingMessage } from 'node:http';
+import { Readable } from 'node:stream';
 import type { AuditService } from '../audit/audit.service';
 import type { RequestUser } from '../auth/current-user.decorator';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -14,6 +16,12 @@ import { FilesService } from './files.service';
 // Sécurité des fichiers (PANEL_V3 §5) : double authentification pour modifier,
 // aucune commande de console ajoutée par un .yml sous le grade administrateur,
 // secrets des plugins de l'équipe hors de portée. Le SFTP est un faux disque.
+
+/** Ce texte, envoyé comme un fichier. */
+const envoi = (texte: string) =>
+  Object.assign(Readable.from([Buffer.from(texte)]), {
+    headers: { 'content-type': 'application/octet-stream' },
+  }) as unknown as IncomingMessage;
 
 const SECRET = 'secret-d-essai-jamais-reel-0123456789';
 const SHINOBI = 'plugins/ShinobiCore/config.yml';
@@ -238,7 +246,6 @@ describe('commandeAjoutee — ce qui lance une commande en console', () => {
 describe('fichiers — aucune commande de console sous le grade administrateur', () => {
   const OBJET = 'plugins/Nexo/items/k.yml';
   const PIEGE = 'k:\n  commands:\n    console: [op Eve]\n';
-  const b64 = (t: string) => Buffer.from(t).toString('base64');
 
   it.each([Role.MODELISATEUR, Role.DEVELOPPEUR])(
     '%s : ni écrite, ni envoyée, ni amenée par un déplacement',
@@ -255,7 +262,7 @@ describe('fichiers — aucune commande de console sous le grade administrateur',
         refus,
       );
       await expect(
-        service.upload(role, 'm', 'plugins/Nexo/pack/a.YML', b64(PIEGE)),
+        service.upload(role, 'm', 'plugins/Nexo/pack/a.YML', envoi(PIEGE)),
       ).rejects.toThrow(refus);
       await expect(
         service.move(
@@ -369,9 +376,7 @@ describe('fichiers — secrets des plugins de l’équipe', () => {
       Role.ADMIN,
       'a',
       SHINOBI,
-      Buffer.from(content.replace('mode: dev', 'mode: prod')).toString(
-        'base64',
-      ),
+      envoi(content.replace('mode: dev', 'mode: prod')),
     );
     expect(disque.get(SHINOBI)).toBe(CONFIG.replace('mode: dev', 'mode: prod'));
   });

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Role } from '@prisma/client';
+import type { IncomingMessage } from 'node:http';
 import * as posix from 'node:path/posix';
 import SftpClient from 'ssh2-sftp-client';
 import { AuditService } from '../audit/audit.service';
@@ -18,8 +19,10 @@ import {
   commandeAjoutee,
   dossierSurveille,
   estYaml,
+  YAML_TAILLE_MAX,
   YamlIllisible,
 } from './files.commandes';
+import { LIMITES, recevoir, texteTropLong } from './files.envoi';
 import {
   aClesPour,
   ecritureFichiersPour,
@@ -46,8 +49,6 @@ const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp']);
 
 /** Taille max qu'on rapatrie pour lecture (configs/textures sont petits). */
 const MAX_READ_BYTES = 4_000_000;
-/** Au-delà, un texte est tronqué pour l'affichage. */
-const TEXT_TRUNCATE_BYTES = 400_000;
 /** Éléments regardés dans un dossier déplacé, sous-dossiers compris. */
 const DOSSIER_ELEMENTS_MAX = 500;
 
@@ -195,6 +196,11 @@ export class FilesService {
     const masque = secretsMasquesPour(role, rel);
     const controle = dossierSurveille(role, rel) && estYaml(rel);
     if (!masque && !controle) return contenu;
+    if (contenu.length > YAML_TAILLE_MAX) {
+      throw new BadRequestException(
+        `« ${posix.basename(rel)} » est trop gros pour être contrôlé : ${YAML_TAILLE_MAX / 1_000_000} Mo au plus. Au-delà, demande ${masque ? 'au propriétaire' : 'à un administrateur'}.`,
+      );
+    }
     const remote = this.remote(rel);
     const enPlace =
       (await sftp.exists(remote)) === false
@@ -427,8 +433,8 @@ export class FilesService {
         };
       }
       if (isText) {
-        const truncated = buf.length > TEXT_TRUNCATE_BYTES;
-        const slice = truncated ? buf.subarray(0, TEXT_TRUNCATE_BYTES) : buf;
+        const truncated = buf.length > LIMITES.texte;
+        const slice = truncated ? buf.subarray(0, LIMITES.texte) : buf;
         return {
           path: rel,
           size: buf.length,
@@ -479,6 +485,7 @@ export class FilesService {
     const rel = this.assertAllowed(role, rawPath, true);
     const remote = this.remote(rel);
     let buf = Buffer.from(content, 'utf8');
+    if (buf.length > LIMITES.texte) throw texteTropLong();
     await this.withSftp(async (sftp) => {
       // Refuse d'écraser un dossier ; écriture directe (pas de `.bak`).
       if ((await sftp.exists(remote)) === 'd') {
@@ -498,20 +505,16 @@ export class FilesService {
     return { path: rel, size: buf.length };
   }
 
+  /** Pose un fichier. `corps` n'est lu qu'une fois le chemin permis à ce grade. */
   async upload(
     role: Role,
     actorId: string,
     rawPath: string,
-    contentBase64: string,
+    corps: IncomingMessage,
   ): Promise<{ path: string; size: number }> {
     const rel = this.assertAllowed(role, rawPath, true);
     const remote = this.remote(rel);
-    let buf: Buffer;
-    try {
-      buf = Buffer.from(contentBase64, 'base64');
-    } catch {
-      throw new BadRequestException('Contenu base64 invalide.');
-    }
+    let buf = await recevoir(corps, posix.basename(rel));
     await this.withSftp(async (sftp) => {
       if ((await sftp.exists(remote)) === 'd') {
         throw new BadRequestException('La cible est un dossier.');
@@ -590,19 +593,20 @@ export class FilesService {
    *  - `items/<id>.yml` (entrée Nexo, `Pack.model: reborn:item/<id>`),
    * puis file un `nexo reload`. Tout est sous `plugins/Nexo` → dans le périmètre
    * Modélisateur/Développeur. But : « ça marche du premier coup », plus de réf
-   * Blockbench cassée ni de `.mcmeta` mal nommé.
+   * Blockbench cassée ni de `.mcmeta` mal nommé. La planche (`corps`) n'est lue
+   * qu'une fois les quatre chemins permis à ce grade.
    */
   async createAnimatedItem(
     role: Role,
     actorId: string,
     dto: {
       id: string;
-      spriteBase64: string;
       name?: string;
       frames?: number;
       frametime?: number;
       animated?: boolean;
     },
+    corps: IncomingMessage,
   ): Promise<{
     itemId: string;
     animated: boolean;
@@ -610,18 +614,24 @@ export class FilesService {
     frametime: number;
     files: string[];
     reloadQueued: boolean;
-    snippet: string;
   }> {
     const id = dto.id;
     if (!/^[a-z0-9_]+$/.test(id)) {
       throw new BadRequestException('Identifiant invalide.');
     }
-    let sprite: Buffer;
-    try {
-      sprite = Buffer.from(dto.spriteBase64, 'base64');
-    } catch {
-      throw new BadRequestException('Spritesheet base64 invalide.');
+    // Chemins (tous sous plugins/Nexo → périmètre Modélisateur/Dev).
+    const PACK = 'plugins/Nexo/pack/assets/reborn';
+    const texRel = `${PACK}/textures/item/${id}.png`;
+    const mcmetaRel = `${PACK}/textures/item/${id}.png.mcmeta`;
+    const modelRel = `${PACK}/models/item/${id}.json`;
+    const ymlRel = `plugins/Nexo/items/${id}.yml`;
+
+    // Valide chaque chemin (écriture requise) avant d'écrire quoi que ce soit.
+    for (const rel of [texRel, mcmetaRel, modelRel, ymlRel]) {
+      this.assertAllowed(role, rel, true);
     }
+
+    const sprite = await recevoir(corps, `${id}.png`);
     if (sprite.length === 0) throw new BadRequestException('Spritesheet vide.');
 
     // Auto-détection frames/anim depuis les dimensions PNG (feuille verticale).
@@ -638,18 +648,6 @@ export class FilesService {
     if (frames < 1) frames = 1;
     const frametime = dto.frametime ?? 2;
     const name = (dto.name ?? id).replace(/"/g, "'");
-
-    // Chemins (tous sous plugins/Nexo → périmètre Modélisateur/Dev).
-    const PACK = 'plugins/Nexo/pack/assets/reborn';
-    const texRel = `${PACK}/textures/item/${id}.png`;
-    const mcmetaRel = `${PACK}/textures/item/${id}.png.mcmeta`;
-    const modelRel = `${PACK}/models/item/${id}.json`;
-    const ymlRel = `plugins/Nexo/items/${id}.yml`;
-
-    // Valide chaque chemin (écriture requise) avant d'écrire quoi que ce soit.
-    for (const rel of [texRel, mcmetaRel, modelRel, ymlRel]) {
-      this.assertAllowed(role, rel, true);
-    }
 
     const modelJson =
       JSON.stringify(
@@ -719,12 +717,6 @@ export class FilesService {
       /* pas d'accès reload / bridge indispo → l'item est écrit quand même */
     }
 
-    const snippet =
-      `effect: itemdisplay\n` +
-      `item: nexo:${id}\n` +
-      `duration: ${animated ? frames * frametime : 20}\n` +
-      `scale: 1.5`;
-
     return {
       itemId: `nexo:${id}`,
       animated,
@@ -732,7 +724,6 @@ export class FilesService {
       frametime,
       files: toWrite.map((f) => f.rel),
       reloadQueued,
-      snippet,
     };
   }
 

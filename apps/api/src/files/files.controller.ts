@@ -6,8 +6,10 @@ import {
   Get,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { ExigeCapacite } from '../auth/capacite.decorator';
 import type { Capacite } from '../auth/capacites';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -26,6 +28,7 @@ import {
   WriteFileDto,
 } from './dto/files.dto';
 import { FilesDoubleAuthGuard } from './files-double-auth.guard';
+import { LIMITES } from './files.envoi';
 import { FilesService } from './files.service';
 import { ZONES_FICHIERS } from './files.scopes';
 
@@ -54,8 +57,7 @@ const Modifie = () =>
  * l'ancienne garde de rang sans rien voir ; ils sont refusés dès la garde.
  * L'accès réel (racines autorisées, écriture racine par racine) reste déterminé
  * PAR GRADE dans la carte de files.scopes.ts — un modélisateur ne voit que Nexo,
- * emotes et creator-assets, un dev en plus
- * MagicSpells/MythicMobs/ModelEngine/abilities.
+ * emotes et creator-assets, un dev en plus MythicMobs/ModelEngine/abilities.
  * Chaque lecture/écriture/suppression est journalisée dans l'AuditLog.
  */
 @Controller('files')
@@ -69,6 +71,7 @@ export class FilesController {
    * staff (réponse vide sans zone) : le panel s'en sert pour savoir quoi
    * afficher, comme avant. `raison` : ce qui manque à cette session pour écrire
    * (même sens que `GET /v1/admin/console`), null si rien ou si le grade n'écrit pas.
+   * `fichierMax` : taille contrôlée par la page avant d'envoyer, puis par l'API.
    */
   @Get('scopes')
   @ExigeCapacite('panel.acceder')
@@ -76,6 +79,7 @@ export class FilesController {
     const scopes = this.files.scopesFor(user.role);
     return {
       ...scopes,
+      fichierMax: LIMITES.fichier,
       raison: scopes.canWrite ? await this.files.manqueDoubleAuth(user) : null,
     };
   }
@@ -103,10 +107,15 @@ export class FilesController {
     return this.files.write(user.role, user.sub, dto.path, dto.content);
   }
 
+  /** Le fichier est le corps de la requête : rien n'en est lu avant les contrôles. */
   @Post('upload')
   @Modifie()
-  upload(@Body() dto: UploadFileDto, @CurrentUser() user: RequestUser) {
-    return this.files.upload(user.role, user.sub, dto.path, dto.contentBase64);
+  upload(
+    @Query() q: UploadFileDto,
+    @Req() req: Request,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.files.upload(user.role, user.sub, q.path, req);
   }
 
   @Delete()
@@ -134,16 +143,17 @@ export class FilesController {
   }
 
   /**
-   * Générateur « item animé Nexo » — une spritesheet PNG → modèle + animation +
-   * entrée Nexo écrits d'un coup, puis `nexo reload`. Renvoie `nexo:<id>` prêt à
-   * coller dans un effet MagicSpells `itemdisplay`.
+   * Générateur « item animé Nexo » — une spritesheet PNG (corps de la requête) →
+   * modèle + animation + entrée Nexo écrits d'un coup, puis `nexo reload`.
+   * Renvoie l'identifiant `nexo:<id>`.
    */
   @Post('nexo/animated-item')
   @Modifie()
   createAnimatedItem(
-    @Body() dto: CreateAnimatedItemDto,
+    @Query() q: CreateAnimatedItemDto,
+    @Req() req: Request,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.files.createAnimatedItem(user.role, user.sub, dto);
+    return this.files.createAnimatedItem(user.role, user.sub, q, req);
   }
 }

@@ -1,6 +1,8 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { Role } from '@prisma/client';
+import type { IncomingMessage } from 'node:http';
+import { Readable } from 'node:stream';
 import type { AuditService } from '../audit/audit.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import { RELOAD_TARGETS } from './files.scopes';
@@ -24,6 +26,13 @@ function monter() {
   const sftp = jest.fn(() => Promise.resolve([]));
   (service as unknown as { withSftp: typeof sftp }).withSftp = sftp;
   return { service, prisma, audit, sftp };
+}
+
+/** Un envoi d'un octet. */
+function envoi() {
+  return Object.assign(Readable.from([Buffer.from('a')]), {
+    headers: { 'content-type': 'application/octet-stream' },
+  }) as unknown as IncomingMessage;
 }
 
 const NEXO = 'plugins/Nexo/items/kunai.yml';
@@ -71,15 +80,17 @@ describe('fichiers — builder : lecture de Nexo seulement', () => {
     const { service, prisma, audit, sftp } = monter();
     const essais = [
       () => service.write(Role.BUILDER, 'b1', NEXO, 'a: 1'),
-      () => service.upload(Role.BUILDER, 'b1', NEXO, 'YQ=='),
+      () => service.upload(Role.BUILDER, 'b1', NEXO, envoi()),
       () => service.remove(Role.BUILDER, 'b1', NEXO),
       () => service.mkdir(Role.BUILDER, 'b1', 'plugins/Nexo/nouveau'),
       () => service.move(Role.BUILDER, 'b1', NEXO, 'plugins/Nexo/b.yml'),
       () =>
-        service.createAnimatedItem(Role.BUILDER, 'b1', {
-          id: 'kunai',
-          spriteBase64: 'YQ==',
-        }),
+        service.createAnimatedItem(
+          Role.BUILDER,
+          'b1',
+          { id: 'kunai' },
+          envoi(),
+        ),
       ...Object.keys(RELOAD_TARGETS).map(
         (cible) => () => service.reload(Role.BUILDER, 'b1', cible),
       ),
@@ -111,8 +122,8 @@ describe('fichiers — graphiste : pack Nexo et ressources du créateur, en écr
 
   it('écrit dans ses deux dossiers', async () => {
     const { service, sftp } = monter();
-    await service.upload(Role.GRAPHISTE, 'g1', PACK, 'YQ==');
-    await service.upload(Role.GRAPHISTE, 'g1', CREATEUR, 'YQ==');
+    await service.upload(Role.GRAPHISTE, 'g1', PACK, envoi());
+    await service.upload(Role.GRAPHISTE, 'g1', CREATEUR, envoi());
     expect(sftp).toHaveBeenCalledTimes(2);
   });
 
@@ -132,7 +143,7 @@ describe('fichiers — graphiste : pack Nexo et ressources du créateur, en écr
     ]) {
       for (const essai of [
         () => service.write(Role.GRAPHISTE, 'g1', chemin, 'a: 1'),
-        () => service.upload(Role.GRAPHISTE, 'g1', chemin, 'YQ=='),
+        () => service.upload(Role.GRAPHISTE, 'g1', chemin, envoi()),
         () => service.remove(Role.GRAPHISTE, 'g1', chemin),
         () => service.mkdir(Role.GRAPHISTE, 'g1', chemin),
         () => service.move(Role.GRAPHISTE, 'g1', PACK, chemin),
@@ -142,10 +153,12 @@ describe('fichiers — graphiste : pack Nexo et ressources du créateur, en écr
       }
     }
     await expect(
-      service.createAnimatedItem(Role.GRAPHISTE, 'g1', {
-        id: 'kunai',
-        spriteBase64: 'YQ==',
-      }),
+      service.createAnimatedItem(
+        Role.GRAPHISTE,
+        'g1',
+        { id: 'kunai' },
+        envoi(),
+      ),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(sftp).not.toHaveBeenCalled();
   });
@@ -195,7 +208,7 @@ describe('fichiers — clés de Nexo : administrateur et propriétaire seulement
         for (const essai of [
           () => service.read(role, 'm1', chemin),
           () => service.write(role, 'm1', chemin, 'a: 1'),
-          () => service.upload(role, 'm1', chemin, 'YQ=='),
+          () => service.upload(role, 'm1', chemin, envoi()),
           () => service.remove(role, 'm1', chemin),
           () => service.move(role, 'm1', chemin, 'plugins/Nexo/items/a.yml'),
           () => service.move(role, 'm1', NEXO, chemin),
