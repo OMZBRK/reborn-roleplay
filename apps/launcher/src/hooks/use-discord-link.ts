@@ -67,7 +67,7 @@ export function useDiscordLink() {
       setWaiting(true);
       startWaiting();
     } catch (err) {
-      setError(formatIpcError(err, "Impossible d'ouvrir la page Discord"));
+      setError(formatIpcError(err, "Impossible d’ouvrir la page Discord"));
     } finally {
       setLinking(false);
     }
@@ -78,7 +78,7 @@ export function useDiscordLink() {
     try {
       await startDiscordLink();
     } catch (err) {
-      setError(formatIpcError(err, "Impossible d'ouvrir la page Discord"));
+      setError(formatIpcError(err, "Impossible d’ouvrir la page Discord"));
     }
   }, []);
 

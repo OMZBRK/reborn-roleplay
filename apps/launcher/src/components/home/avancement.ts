@@ -1,0 +1,63 @@
+import { useEffect, useRef, useState } from "react";
+import type { DownloadProgress, LaunchProgress } from "../../lib/launcher";
+import { useGameStore } from "../../stores/game-store";
+import { useLaunchStore } from "../../stores/launch-store";
+
+// L'avancement réel, partagé par la jauge du bouton et le grand REBORN de l'accueil :
+// les deux montrent toujours la même valeur.
+
+/** Téléchargement des mods, de 0 à 1 (octets reçus). */
+export const partTelechargement = (p: DownloadProgress | null): number =>
+  p ? Math.min(1, p.bytesDownloaded / Math.max(p.bytesTotal, 1)) : 0;
+
+/**
+ * Préparation du lancement, de 0 à 1 : chaque étape pèse 1/totalSteps. Seule l'étape
+ * des ressources a une sous-progression : elle s'annonce d'abord avec current = 0 sans
+ * total (game.rs), et compte alors pour 0 (à mi-étape, la barre reculait au premier vrai
+ * paquet) ; les autres comptent à mi-parcours tant qu'elles tournent.
+ */
+export function partLancement(l: LaunchProgress | null): number {
+  if (!l) return 0;
+  const sous = l.total ? Math.min(1, (l.current ?? 0) / l.total) : l.current != null ? 0 : 0.5;
+  return Math.min(1, (l.step - 1 + sous) / Math.max(l.totalSteps, 1));
+}
+
+/** Où en est la mise à jour ou la préparation, de 0 à 1 ; null quand rien n'avance. */
+export function useAvancement(): number | null {
+  const enPartie = useGameStore((s) => s.running);
+  return useLaunchStore((s) => {
+    if (s.demoProgress != null) return s.demoProgress;
+    if (s.phase === "downloading") return partTelechargement(s.downloadProgress);
+    if (s.phase === "launching" && !enPartie) return partLancement(s.launchProgress);
+    return null;
+  });
+}
+
+const RELEVE_MS = 500;
+const FENETRE_MS = 3_000;
+
+/** Débit du téléchargement en octets par seconde, sur les trois dernières secondes ; null s'il n'est pas connu. */
+export function useDebit(actif: boolean): number | null {
+  const [debit, setDebit] = useState<number | null>(null);
+  const releves = useRef<{ t: number; octets: number }[]>([]);
+
+  useEffect(() => {
+    releves.current = [];
+    setDebit(null);
+    if (!actif) return;
+    const id = window.setInterval(() => {
+      const p = useLaunchStore.getState().downloadProgress;
+      if (!p) return;
+      const t = performance.now();
+      const r = releves.current.filter((x) => t - x.t <= FENETRE_MS && x.octets <= p.bytesDownloaded);
+      r.push({ t, octets: p.bytesDownloaded });
+      releves.current = r;
+      const duree = t - r[0].t;
+      const recus = p.bytesDownloaded - r[0].octets;
+      setDebit(duree >= RELEVE_MS && recus > 0 ? (recus / duree) * 1000 : null);
+    }, RELEVE_MS);
+    return () => window.clearInterval(id);
+  }, [actif]);
+
+  return debit;
+}
