@@ -3,6 +3,8 @@ package com.reborn.shinobicore.ko;
 import com.reborn.shinobicore.ShinobiCore;
 import com.reborn.shinobicore.character.ShinobiCharacter;
 import com.reborn.shinobicore.ko.ata.AtaManager;
+import com.reborn.shinobicore.util.FichierDiffere;
+import com.reborn.shinobicore.util.ModeDeJeu;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -27,7 +29,6 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
-import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -36,7 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Level;
+import java.util.function.Predicate;
 
 /**
  * The central KO registry.
@@ -90,6 +91,8 @@ public final class KoManager implements com.reborn.shinobicore.api.KoService {
 
     private final ShinobiCore plugin;
     private final File         file;
+    /** Écrit {@link #file} hors du fil principal. */
+    private final FichierDiffere ecriture;
     private final NamespacedKey noJumpKey;
 
     /** playerId → KoState. Concurrent because the auto-save ticker
@@ -122,6 +125,7 @@ public final class KoManager implements com.reborn.shinobicore.api.KoService {
     public KoManager(ShinobiCore plugin) {
         this.plugin = plugin;
         this.file   = new File(plugin.getDataFolder(), "ko-state.yml");
+        this.ecriture = new FichierDiffere(plugin, "ko-state.yml");
         this.noJumpKey = new NamespacedKey(plugin, "ko_no_jump");
     }
 
@@ -141,7 +145,7 @@ public final class KoManager implements com.reborn.shinobicore.api.KoService {
         // Arrêt du serveur : tous les minuteurs sont figés (le KO ne s'écoule pas pendant l'arrêt).
         long now = System.currentTimeMillis();
         for (KoState st : active.values()) st.pause(now);
-        save();
+        ecriture.fermer(contenu());
     }
 
     public void reloadConfig() {
@@ -198,9 +202,16 @@ public final class KoManager implements com.reborn.shinobicore.api.KoService {
         }
     }
 
+    /** Prépare le texte ici (fil principal) et le confie à l'écriture de fond : une mise à terre n'attend pas le disque. */
     public void save() {
+        ecriture.ecrire(contenu());
+    }
+
+    private String contenu() {
         YamlConfiguration cfg = new YamlConfiguration();
         for (KoState st : active.values()) {
+            // Tombé sans personnage (/kill ou vide sur l'écran de sélection) : pas de ligne, elle serait refusée à la relecture.
+            if (st.characterId() == null) continue;
             String key = "ko." + st.playerId();
             cfg.set(key + ".character",   st.characterId().toString());
             cfg.set(key + ".cause",       st.cause().name());
@@ -221,12 +232,7 @@ public final class KoManager implements com.reborn.shinobicore.api.KoService {
             cfg.set(key + ".loc.yaw",   l.getYaw());
             cfg.set(key + ".loc.pitch", l.getPitch());
         }
-        try {
-            if (!plugin.getDataFolder().exists()) plugin.getDataFolder().mkdirs();
-            cfg.save(file);
-        } catch (IOException ex) {
-            plugin.getLogger().log(Level.WARNING, "Failed to save ko-state.yml", ex);
-        }
+        return cfg.saveToString();
     }
 
     /** Cooldown floor in millis for the cause that produced this KO. */
@@ -330,9 +336,22 @@ public final class KoManager implements com.reborn.shinobicore.api.KoService {
      *               un personnage en douleur ({@link #executeToKo}).
      */
     public KoState enterKo(Player player, UUID charId, KoState.Cause cause, boolean direct) {
+        return enterKo(player, charId, cause, direct, c -> false);
+    }
+
+    /**
+     * @param blessure pose sur le personnage la blessure du coup, une fois le KO en place ; vrai si elle l'a changé. Elle
+     *                 passe par ici pour que le personnage ne soit enregistré qu'une fois par mise à terre.
+     */
+    KoState enterKo(Player player, UUID charId, KoState.Cause cause, boolean direct,
+                    Predicate<ShinobiCharacter> blessure) {
         if (player == null) return null;
         KoState existing = active.get(player.getUniqueId());
-        if (existing != null) return existing;
+        if (existing != null) {
+            ShinobiCharacter deja = plugin.characters().getActive(player.getUniqueId());
+            if (deja != null && blessure.test(deja)) plugin.characterRepository().save(deja);
+            return existing;
+        }
         // Étape 4 d'ETATS_JOUEUR : l'entrée en KO s'annonce au service des états — un plugin peut s'y opposer
         // (EtatChangeEvent annulé : le bijū sauve son hôte, §10 n° 30). null = refusé, rien n'a changé.
         var etats = plugin.etats();
@@ -353,36 +372,51 @@ public final class KoManager implements com.reborn.shinobicore.api.KoService {
         plugin.getServer().getPluginManager().callEvent(
                 new com.reborn.shinobicore.event.KoEnterEvent(player, charId, cause));
 
-        // Worsen every pre-existing injury one tier. The KO that put
-        // the character down also stresses the healing tissues — old
-        // bruises bloom into hematomas, faible plaies tear back open,
-        // etc. URGENT can't go higher so it stays. We also reset the
-        // heal cooldown to 0 since the injury is fresh again at its
-        // new severity. New injuries from THIS hit are added in
-        // KoListener.triggerKo AFTER enterKo, so they keep their
-        // natural starting severity.
         ShinobiCharacter c = plugin.characters().getActive(player.getUniqueId());
-        if (c != null) {
-            boolean changed = false;
-            for (com.reborn.shinobicore.ko.injury.Injury inj : c.injuries()) {
-                if (inj.hidden()) continue;
-                com.reborn.shinobicore.ko.injury.Severity worse =
-                        inj.severity().upgrade();
-                if (worse != inj.severity()) {
-                    inj.setSeverity(worse);
-                    inj.setNextHealableMillis(0L);
-                    changed = true;
-                }
-            }
-            // After upgrading, run the merge pass — what used to be
-            // 5 Faible Hématome on a part is now 5 Moyen, which can
-            // collapse into 1 Important and possibly trigger a hidden
-            // Os cassé.
-            if (com.reborn.shinobicore.ko.injury.InjuryMerger
-                    .mergeAll(c.injuries())) changed = true;
+        boolean changed = c != null && worsenInjuries(c);
+        try {
+            KoState st = knockDown(player, charId, cause, direct);
+            if (c != null && blessure.test(c)) changed = true;
+            return st;
+        } finally {
+            // Une seule sauvegarde par mise à terre ; en finally : l'aggravation reste enregistrée si la suite échoue.
             if (changed) plugin.characterRepository().save(c);
         }
+    }
 
+    /** Worsen every pre-existing injury one tier. The KO that put
+     *  the character down also stresses the healing tissues — old
+     *  bruises bloom into hematomas, faible plaies tear back open,
+     *  etc. URGENT can't go higher so it stays. We also reset the
+     *  heal cooldown to 0 since the injury is fresh again at its
+     *  new severity. New injuries from THIS hit are added AFTER
+     *  (see {@code blessure}), so they keep their natural starting
+     *  severity.
+     *
+     *  @return vrai si le personnage a changé */
+    private static boolean worsenInjuries(ShinobiCharacter c) {
+        boolean changed = false;
+        for (com.reborn.shinobicore.ko.injury.Injury inj : c.injuries()) {
+            if (inj.hidden()) continue;
+            com.reborn.shinobicore.ko.injury.Severity worse =
+                    inj.severity().upgrade();
+            if (worse != inj.severity()) {
+                inj.setSeverity(worse);
+                inj.setNextHealableMillis(0L);
+                changed = true;
+            }
+        }
+        // After upgrading, run the merge pass — what used to be
+        // 5 Faible Hématome on a part is now 5 Moyen, which can
+        // collapse into 1 Important and possibly trigger a hidden
+        // Os cassé.
+        if (com.reborn.shinobicore.ko.injury.InjuryMerger
+                .mergeAll(c.injuries())) changed = true;
+        return changed;
+    }
+
+    /** Installe le KO : état, effets, annonces, journal, {@code ko-state.yml}. */
+    private KoState knockDown(Player player, UUID charId, KoState.Cause cause, boolean direct) {
         long now = System.currentTimeMillis();
         Location lock = player.getLocation().clone();
         KoState st = new KoState(player.getUniqueId(), charId, cause, now,
@@ -797,10 +831,10 @@ public final class KoManager implements com.reborn.shinobicore.api.KoService {
             jump.addTransientModifier(new AttributeModifier(noJumpKey, -1.0,
                     AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
         }
-        // Survival mode so they can't fly out of the hold.
+        // Mode de jeu normal : pas de vol pour sortir du KO.
         if (p.getGameMode() == GameMode.CREATIVE
                 || p.getGameMode() == GameMode.SPECTATOR) {
-            p.setGameMode(GameMode.SURVIVAL);
+            p.setGameMode(ModeDeJeu.rendu(null));
         }
     }
 

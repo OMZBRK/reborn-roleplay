@@ -164,22 +164,24 @@ public final class KoListener implements Listener {
     private void triggerKo(Player p, EntityDamageEvent ev) {
         ShinobiCharacter c = plugin.characters().getActive(p.getUniqueId());
         UUID charId = c != null ? c.id() : null;
-        // null = l'entrée en KO a été refusée (veto d'un plugin, ex. le bijū) : ni KO, ni blessure.
-        if (plugin.ko().enterKo(p, charId, com.reborn.shinobicore.ko.KoState.Cause.HP) == null) return;
-        if (c != null) {
-            Injury inj = diagnose(p, c, ev);
-            if (inj != null) {
-                // Rasengan - let listeners veto the injury (resistances, armour).
-                com.reborn.shinobicore.event.InjuryApplyEvent iae =
-                        new com.reborn.shinobicore.event.InjuryApplyEvent(p, inj);
-                org.bukkit.Bukkit.getPluginManager().callEvent(iae);
-                if (!iae.isCancelled()) {
-                    c.addInjury(inj);
-                    com.reborn.shinobicore.ko.injury.InjuryMerger.mergeAll(c.injuries());
-                    plugin.characterRepository().save(c);
-                }
-            }
-        }
+        // Entrée en KO refusée (veto d'un plugin, ex. le bijū) : ni KO, ni blessure. Sinon enterKo pose la blessure et
+        // enregistre le personnage, une seule fois.
+        plugin.ko().enterKo(p, charId, com.reborn.shinobicore.ko.KoState.Cause.HP, false,
+                perso -> applyInjury(p, perso, ev));
+    }
+
+    /** Blessure du coup qui met à terre ; vrai si elle a été posée. */
+    private boolean applyInjury(Player p, ShinobiCharacter c, EntityDamageEvent ev) {
+        Injury inj = diagnose(p, c, ev);
+        if (inj == null) return false;
+        // Rasengan - let listeners veto the injury (resistances, armour).
+        com.reborn.shinobicore.event.InjuryApplyEvent iae =
+                new com.reborn.shinobicore.event.InjuryApplyEvent(p, inj);
+        org.bukkit.Bukkit.getPluginManager().callEvent(iae);
+        if (iae.isCancelled()) return false;
+        c.addInjury(inj);
+        com.reborn.shinobicore.ko.injury.InjuryMerger.mergeAll(c.injuries());
+        return true;
     }
 
     /** Map a damage event to an {@link Injury}. Picks origin from the

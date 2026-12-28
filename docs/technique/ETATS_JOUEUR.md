@@ -900,7 +900,7 @@ Règles :
 | `JUMP_STRENGTH` | `ko_no_jump`, `reborn:surcharge`, `flux_jump` | `reborn:etat_saut` (+ Flux à part) |
 | `Invulnerable` | scène de mort, cinématique, sélection, mode staff, monde intérieur | lu de `INVULNERABLE` / `CIBLABLE` ; **jamais** écrit en NBT |
 | Visibilité | vanish, mode staff, cinématique, sélection | `VISIBLE` ; un seul module `hide/showEntity` |
-| `allowFlight` / gamemode | mobilité (4 écrivains), parkour, mode staff, construction, KO (force SURVIVAL) | mode staff / construction seulement ; la mobilité garde son vol de saut mais **demande** au service |
+| `allowFlight` / gamemode | mobilité (4 écrivains), parkour, mode staff, construction, KO (sort du créatif et du spectateur, `util/ModeDeJeu`) | mode staff / construction seulement ; la mobilité garde son vol de saut mais **demande** au service |
 | Pose (allongé, nage, sommeil) | KO, posture, scène de mort, glissade | le service choisit la pose de la couche la plus prioritaire |
 | Faim tenue à 6 (pas de trot) | ATA, douleur (deux fois, avec deux libérations) | une seule règle : `TROTTER` ❌ ⇒ faim tenue |
 
