@@ -210,6 +210,8 @@ public final class KoManager implements com.reborn.shinobicore.api.KoService {
     private String contenu() {
         YamlConfiguration cfg = new YamlConfiguration();
         for (KoState st : active.values()) {
+            // Tombé sans personnage (/kill ou vide sur l'écran de sélection) : pas de ligne, elle serait refusée à la relecture.
+            if (st.characterId() == null) continue;
             String key = "ko." + st.playerId();
             cfg.set(key + ".character",   st.characterId().toString());
             cfg.set(key + ".cause",       st.cause().name());
