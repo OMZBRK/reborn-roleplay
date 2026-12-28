@@ -2,6 +2,7 @@ package com.reborn.shinobicore.staff;
 
 import com.reborn.shinobicore.ShinobiCore;
 import com.reborn.shinobicore.character.gui.GuiSounds;
+import com.reborn.shinobicore.util.ModeDeJeu;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.GameMode;
@@ -41,7 +42,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *       {@link EventPriority#LOWEST}), restoring the real inventory so
  *       the capture that follows records the survival inventory, not
  *       creative junk.</li>
- *   <li>On disable we flip back to SURVIVAL, clear, and restore the
+ *   <li>On disable we give back the game mode from before (SURVIVAL or
+ *       ADVENTURE, see {@link ModeDeJeu}), clear, and restore the
  *       snapshot.</li>
  * </ol>
  */
@@ -53,6 +55,8 @@ public final class StaffBuildManager implements Listener {
     private final ShinobiCore plugin;
     private final Set<UUID> building = ConcurrentHashMap.newKeySet();
     private final Map<UUID, ItemStack[]> snapshots = new HashMap<>();
+    /** Mode de jeu d'avant l'entrée. Perdu si le serveur tombe : {@link #marqueConstruction} prend alors le relais. */
+    private final Map<UUID, GameMode> modesAvant = new HashMap<>();
 
     public StaffBuildManager(ShinobiCore plugin) {
         this.plugin = plugin;
@@ -88,6 +92,7 @@ public final class StaffBuildManager implements Listener {
             return;
         }
         snapshots.put(id, cloneContents(p.getInventory().getContents()));
+        modesAvant.put(id, p.getGameMode());
         building.add(id);
         p.getPersistentDataContainer().set(MARQUE, PersistentDataType.BYTE, (byte) 1);
         p.setGameMode(GameMode.CREATIVE);
@@ -108,14 +113,14 @@ public final class StaffBuildManager implements Listener {
         }
     }
 
-    /** Flip back to survival and restore the snapshot. Returns true when
-     *  the player was actually building. Shared by the toggle and every
-     *  force-exit path. */
+    /** Give back the previous game mode and restore the snapshot. Returns
+     *  true when the player was actually building. Shared by the toggle and
+     *  every force-exit path. */
     private boolean restore(Player p) {
         UUID id = p.getUniqueId();
         if (!building.remove(id)) return false;
         p.getPersistentDataContainer().remove(MARQUE);
-        p.setGameMode(GameMode.SURVIVAL);
+        p.setGameMode(ModeDeJeu.rendu(modesAvant.remove(id)));
         ItemStack[] snap = snapshots.remove(id);
         p.getInventory().clear();
         if (snap != null) p.getInventory().setContents(snap);
@@ -151,13 +156,13 @@ public final class StaffBuildManager implements Listener {
         for (UUID id : Set.copyOf(building)) {
             Player p = plugin.getServer().getPlayer(id);
             if (p != null) restore(p);
-            else { building.remove(id); snapshots.remove(id); }
+            else { building.remove(id); snapshots.remove(id); modesAvant.remove(id); }
         }
     }
 
     /**
      * Connexion après un arrêt brutal : le joueur portait encore la marque de construction (le mode, en mémoire, est
-     * perdu). Efface la marque et renvoie {@code true} — l'appelant le remet en survie (ETATS_JOUEUR §9 étape 0).
+     * perdu). Efface la marque et renvoie {@code true} — l'appelant le sort du créatif (ETATS_JOUEUR §9 étape 0).
      */
     public static boolean marqueConstruction(Player p) {
         if (!p.getPersistentDataContainer().has(MARQUE, PersistentDataType.BYTE)) return false;

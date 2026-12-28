@@ -4,6 +4,7 @@ import com.reborn.shinobicore.ShinobiCore;
 import com.reborn.shinobicore.api.JournalService.Categorie;
 import com.reborn.shinobicore.journal.Journal;
 import com.reborn.shinobicore.staff.StaffBuildManager;
+import com.reborn.shinobicore.util.ModeDeJeu;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -66,7 +67,7 @@ public final class NettoyageConnexion implements Listener {
             fait.add("vitesse de marche 0");
         }
         if (StaffBuildManager.marqueConstruction(p)) {
-            if (p.getGameMode() == GameMode.CREATIVE) p.setGameMode(GameMode.SURVIVAL);
+            if (p.getGameMode() == GameMode.CREATIVE) p.setGameMode(ModeDeJeu.rendu(null));
             fait.add("créatif (construction)");
         }
         if (fait.isEmpty()) return;

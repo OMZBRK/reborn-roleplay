@@ -3,6 +3,7 @@ package com.reborn.shinobicore.ko;
 import com.reborn.shinobicore.ShinobiCore;
 import com.reborn.shinobicore.character.ShinobiCharacter;
 import com.reborn.shinobicore.ko.ata.AtaManager;
+import com.reborn.shinobicore.util.ModeDeJeu;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -797,10 +798,10 @@ public final class KoManager implements com.reborn.shinobicore.api.KoService {
             jump.addTransientModifier(new AttributeModifier(noJumpKey, -1.0,
                     AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
         }
-        // Survival mode so they can't fly out of the hold.
+        // Mode de jeu normal : pas de vol pour sortir du KO.
         if (p.getGameMode() == GameMode.CREATIVE
                 || p.getGameMode() == GameMode.SPECTATOR) {
-            p.setGameMode(GameMode.SURVIVAL);
+            p.setGameMode(ModeDeJeu.rendu(null));
         }
     }
 
