@@ -76,7 +76,7 @@ export const PHOTOS = {
 
 export type NomPhoto = keyof typeof PHOTOS;
 
-/** Décors sombres du bas des pages de travail : passer par <TitrePage pied="…">. */
+/** Décors sombres du bas des pages de travail : passer par <PageTravail pied="…">. */
 export const PIEDS = { arene: piedArene, tour: piedTour, porte: piedPorte } as const;
 export type NomPied = keyof typeof PIEDS;
 
