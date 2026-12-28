@@ -1,2 +1,1024 @@
-/* Connexion, accueil du candidat, Whitelist, Tickets. Préfixe : .cnd-
+/* Accueil du candidat, Whitelist (candidature, suivi, douane), Personnages. Préfixe : .cnd-
    Pièces communes et variables --af-* : socle.css. */
+
+/* ============================================================
+   Accueil du candidat : la Grande Porte, la nuit
+   (components/whitelist/AccueilCandidat.tsx, coordonnées dans 1280 × 800)
+   ============================================================ */
+.cnd-porte > .af-voile {
+  background:
+    linear-gradient(to right, rgba(10, 8, 16, 0.6) 0, rgba(10, 8, 16, 0.42) 130px, rgba(10, 8, 16, 0) 232px),
+    linear-gradient(to top, rgba(12, 9, 14, 0.94) 0, rgba(12, 9, 14, 0.82) 100px, rgba(12, 9, 14, 0.25) 190px, rgba(12, 9, 14, 0) 300px),
+    radial-gradient(520px 220px at 330px 600px, rgba(12, 9, 14, 0.6) 0, rgba(12, 9, 14, 0) 100%);
+}
+.cnd-porte-titre {
+  position: absolute;
+  left: 233px;
+  top: 46px;
+}
+.cnd-porte-ombre {
+  position: absolute;
+  left: 590px;
+  top: 634px;
+  width: 270px;
+  height: 52px;
+  background: radial-gradient(closest-side, rgba(10, 4, 8, 0.78), rgba(10, 4, 8, 0));
+}
+.cnd-porte > .reborn-mascotte {
+  position: absolute;
+  left: 588px;
+  top: 412px;
+  width: 266px;
+}
+.cnd-porte-action {
+  position: absolute;
+  left: 236px;
+  top: 520px;
+  width: 372px;
+}
+.cnd-porte-mot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 16px;
+  color: var(--af-texte);
+  font-size: 14px;
+  line-height: 20px;
+}
+.cnd-porte-mot b {
+  color: var(--af-creme);
+  font-weight: 620;
+}
+.cnd-porte-frise {
+  position: absolute;
+  left: 236px;
+  right: 48px;
+  top: 698px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+}
+.cnd-porte-frise li {
+  padding-top: 12px;
+  border-top: 2px solid rgba(243, 230, 207, 0.28);
+  color: var(--af-doux);
+  font-size: 14px;
+  line-height: 19px;
+}
+.cnd-porte-frise strong {
+  display: block;
+  color: var(--af-doux);
+  font: 750 23px/26px var(--af-titre);
+}
+.cnd-porte-frise li:is([data-etat="fait"], [data-etat="ici"], [data-etat="refus"]) strong {
+  color: var(--af-creme);
+}
+.cnd-porte-frise li[data-etat="fait"] {
+  border-color: var(--af-creme);
+}
+.cnd-porte-frise li:is([data-etat="ici"], [data-etat="refus"]) {
+  border-color: var(--af-laque-vive);
+  box-shadow: 0 -2px 0 var(--af-laque-vive);
+}
+
+/* ============================================================
+   Whitelist : pièces communes (formulaire, suivi, douane)
+   ============================================================ */
+.cnd-sous-titre {
+  color: var(--af-creme);
+  font: 800 29px/34px var(--af-titre);
+}
+.cnd-intro {
+  margin-bottom: 24px;
+  color: var(--af-texte);
+  font-size: 17px;
+  line-height: 26px;
+}
+.cnd-mot {
+  color: var(--af-doux);
+  font-size: 16px;
+  line-height: 24px;
+}
+:is(.cnd-mot, .cnd-ligne) b,
+.cnd-mot > .af-lien {
+  color: var(--af-creme);
+}
+.cnd-embleme {
+  display: inline-block;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: no-repeat center / contain;
+  mask: no-repeat center / contain;
+}
+/* Ce que le staff a écrit. */
+.cnd-note {
+  margin: 0;
+  padding: 2px 0 2px 20px;
+  border-left: 3px solid var(--af-laque-vive);
+  color: var(--af-creme);
+  font-size: 17px;
+  line-height: 26px;
+}
+.cnd-note > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cnd-note > footer {
+  margin-top: 4px;
+  color: var(--af-doux);
+  font-size: 14px;
+  line-height: 20px;
+}
+/* À régler tout de suite : deux brouillons, envoi refusé. */
+.cnd-alerte {
+  margin-bottom: 28px;
+  padding: 18px 22px 20px;
+  background: var(--af-laque-nuit);
+  color: var(--af-texte);
+}
+.cnd-alerte > p {
+  margin-top: 6px;
+}
+.cnd-alerte > .af-actions {
+  margin-top: 16px;
+}
+.cnd-alerte > ul {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cnd-alerte li {
+  display: grid;
+  grid-template-columns: 170px 1fr auto;
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--af-trait);
+  font-size: 15px;
+  line-height: 22px;
+}
+.cnd-alerte li > b {
+  color: var(--af-creme);
+  font-weight: 620;
+}
+.cnd-alerte summary {
+  margin-top: 10px;
+  color: var(--af-doux);
+  font-size: 14px;
+  cursor: pointer;
+}
+.cnd-alerte pre {
+  margin: 8px 0 0;
+  font: 13px/19px var(--af-fixe);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Candidature : six étapes à gauche, les champs à droite ---------- */
+.cnd-form {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 640px);
+  column-gap: 56px;
+}
+.cnd-etapes {
+  position: sticky;
+  top: 60px;
+  align-self: start;
+}
+.cnd-etape {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cnd-etape[data-fait] {
+  color: var(--af-creme);
+}
+.cnd-etape > .lucide {
+  width: 16px;
+  height: 16px;
+  color: var(--af-doux);
+}
+.cnd-etape-reste {
+  color: var(--af-doux);
+  font: 400 14px/1 var(--af-corps);
+  font-variant-numeric: tabular-nums;
+}
+.cnd-enregistre {
+  margin-top: 26px;
+  color: var(--af-doux);
+  font-size: 14px;
+  line-height: 20px;
+}
+.cnd-enregistre[data-souci] {
+  color: var(--af-erreur);
+}
+.cnd-touches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  color: var(--af-doux);
+  font-size: 13px;
+}
+.cnd-touches > .af-touche {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-color: var(--af-bord);
+  color: var(--af-doux);
+  font-size: 15px;
+}
+.cnd-touches > .af-touche:last-of-type {
+  margin-right: 4px;
+}
+.cnd-champs > .cnd-note {
+  margin-bottom: 28px;
+}
+.cnd-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cnd-fieldset .af-champ {
+  margin-bottom: 26px;
+}
+.cnd-paire {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 28px;
+}
+.cnd-suite {
+  gap: 26px;
+  margin-top: 32px;
+}
+/* Compteur sous un texte long : le nombre à gauche, les mots à droite. */
+.cnd-compte {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.cnd-compte[data-etat="proche"] {
+  color: var(--af-creme);
+}
+
+/* Réponses au choix. */
+.cnd-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cnd-segments > button {
+  height: 40px;
+  padding: 0 15px;
+  border: 1px solid var(--af-bord);
+  color: var(--af-creme);
+  font-size: 15px;
+  cursor: pointer;
+  transition: background var(--af-vif), color var(--af-vif);
+}
+.cnd-segments > button:not(:disabled):hover {
+  border-color: var(--af-creme);
+}
+.cnd-segments > button[aria-checked="true"] {
+  border-color: var(--af-creme);
+  background: var(--af-creme);
+  color: var(--af-nuit);
+  font-weight: 620;
+}
+.cnd-fieldset:disabled button {
+  cursor: default;
+  opacity: 0.75;
+}
+
+/* Âge. */
+.cnd-nombre {
+  display: flex;
+  align-items: center;
+}
+.cnd-nombre > .af-saisie {
+  width: 76px;
+}
+.cnd-nombre-pas {
+  display: grid;
+  width: 30px;
+  height: 53px;
+  margin-right: 16px;
+  border: 1px solid var(--af-bord);
+  border-left: 0;
+}
+.cnd-nombre-pas > button {
+  display: grid;
+  place-items: center;
+  color: var(--af-doux);
+  cursor: pointer;
+}
+.cnd-nombre-pas > button:not(:disabled):hover {
+  background: var(--af-survol);
+  color: var(--af-creme);
+}
+.cnd-nombre-pas .lucide {
+  width: 15px;
+  height: 15px;
+}
+.cnd-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  color: var(--af-doux);
+}
+
+/* Le nom complet, en grand. */
+.cnd-nom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 16px;
+  margin: 2px 0 28px;
+  color: var(--af-doux);
+}
+.cnd-nom > b {
+  color: var(--af-creme);
+  font: 800 44px/50px var(--af-titre);
+}
+
+/* Villages. */
+.cnd-villages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 28px;
+}
+.cnd-villages > button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 92px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--af-trait);
+  color: var(--af-doux);
+  text-align: left;
+  cursor: pointer;
+}
+.cnd-villages strong {
+  display: block;
+  font: 750 25px/30px var(--af-titre);
+}
+.cnd-villages small {
+  display: block;
+  font-size: 14px;
+  line-height: 19px;
+}
+.cnd-villages > button:not(:disabled):hover,
+.cnd-villages > button[aria-checked="true"] {
+  color: var(--af-creme);
+}
+.cnd-villages > button[aria-checked="true"] {
+  border-bottom-color: var(--af-laque-vive);
+  box-shadow: inset 0 -2px 0 var(--af-laque-vive);
+}
+.cnd-villages + .af-champ-erreur {
+  margin-top: 12px;
+}
+.cnd-fieldset > .cnd-sous-titre {
+  margin: 34px 0 8px;
+}
+.cnd-fieldset > .cnd-mot + .cnd-mot {
+  margin-top: 14px;
+}
+.cnd-clans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cnd-clans > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--af-creme);
+  font-size: 15px;
+}
+
+/* Histoire : la mise en forme tient sur la ligne du nom. */
+.cnd-outils {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.cnd-outils > button {
+  color: var(--af-doux);
+  cursor: pointer;
+}
+.cnd-outils > button:hover {
+  color: var(--af-creme);
+}
+.cnd-outils > [data-outil="g"] { font-weight: 700; }
+.cnd-outils > [data-outil="i"] { font-style: italic; }
+.cnd-outils > [data-outil="s"] { text-decoration: line-through; }
+.cnd-outils > .af-lien {
+  margin-left: 8px;
+  color: var(--af-creme);
+}
+.cnd-apercu {
+  min-height: 215px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 12px 16px;
+  border: 1px solid var(--af-trait);
+  color: var(--af-doux);
+  font-size: 17px;
+  line-height: 27px;
+}
+.cnd-md blockquote {
+  margin: 14px 0;
+  padding-left: 16px;
+  border-left: 3px solid var(--af-laque-vive);
+}
+/* Un lien écrit par un joueur ne s'ouvre pas : il n'en a pas l'air. */
+.cnd-md a {
+  color: inherit;
+  text-decoration: none;
+  cursor: text;
+}
+
+/* Voix. */
+.cnd-voix {
+  margin-bottom: 34px;
+}
+.cnd-voix > :not(:first-child) {
+  margin-top: 12px;
+}
+.cnd-voix > .cnd-mot {
+  margin-top: 4px;
+}
+.cnd-voix-rang {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 40px;
+  color: var(--af-doux);
+}
+.cnd-voix-rang b,
+.cnd-voix-rang > .af-lien {
+  flex: none;
+  color: var(--af-creme);
+  font-weight: 620;
+}
+.cnd-voix-rang > .af-lien {
+  font-weight: inherit;
+}
+.cnd-voix-rang > .af-second {
+  flex: none;
+}
+.cnd-voix-rang > .lucide {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--af-creme);
+}
+.cnd-vu {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 3px;
+  height: 28px;
+}
+.cnd-vu > i {
+  width: 4px;
+  background: rgba(243, 230, 207, 0.2);
+}
+.cnd-vu > i[data-on] {
+  background: var(--af-creme);
+}
+.cnd-piste {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  background: rgba(243, 230, 207, 0.24);
+}
+.cnd-piste > i {
+  position: absolute;
+  inset: 0;
+  background: var(--af-laque-vive);
+  transform-origin: left;
+}
+/* Le minimum à tenir. */
+.cnd-piste > b {
+  position: absolute;
+  top: -6px;
+  width: 2px;
+  height: 16px;
+  background: var(--af-creme);
+}
+.cnd-onde {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 44px;
+}
+.cnd-onde > i {
+  flex: 1;
+  min-width: 1px;
+  background: var(--af-doux);
+}
+.cnd-onde > i[data-vide] {
+  background: rgba(243, 230, 207, 0.24);
+}
+.cnd-onde > i[data-lu] {
+  background: var(--af-laque-vive);
+}
+.cnd-temps {
+  flex: none;
+  color: var(--af-creme);
+  font: 750 23px/1 var(--af-titre);
+  font-variant-numeric: tabular-nums;
+}
+.cnd-temps > small {
+  font: 400 14px/1 var(--af-corps);
+}
+.cnd-ecoute {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+/* Envoi : ce qui reste, la relecture, les deux cases. */
+.cnd-reste {
+  margin: -8px 0 34px;
+  padding: 0;
+  list-style: none;
+}
+.cnd-reste button {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  align-items: baseline;
+  width: 100%;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--af-trait);
+  color: var(--af-doux);
+  text-align: left;
+  cursor: pointer;
+}
+.cnd-reste strong {
+  color: var(--af-creme);
+  font: 750 25px/30px var(--af-titre);
+}
+.cnd-reste button:hover strong {
+  text-decoration: underline;
+  text-decoration-color: var(--af-laque-vive);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.cnd-relu {
+  border-bottom: 1px solid var(--af-trait);
+}
+.cnd-relu-tete {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 58px;
+}
+.cnd-relu-tete > h2 {
+  flex: 1;
+}
+.cnd-relu-tete button[aria-expanded] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--af-creme);
+  font: 800 29px/34px var(--af-titre);
+  cursor: pointer;
+}
+.cnd-relu-tete .lucide {
+  width: 17px;
+  height: 17px;
+  color: var(--af-doux);
+  transition: transform var(--af-vif);
+}
+.cnd-relu-tete [aria-expanded="true"] > .lucide {
+  transform: rotate(180deg);
+}
+.cnd-relu > dl {
+  margin: 0;
+  padding: 2px 0 20px;
+}
+.cnd-relu dl > div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  padding: 5px 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+.cnd-relu dt {
+  color: var(--af-doux);
+}
+.cnd-relu dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--af-creme);
+  overflow-wrap: anywhere;
+}
+.cnd-relu dd[data-vide] {
+  color: var(--af-doux);
+}
+.cnd-relu dd > small {
+  display: block;
+}
+.cnd-relu small[data-souci] {
+  color: var(--af-erreur);
+}
+.cnd-relu-texte {
+  display: block;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 12px;
+  white-space: pre-wrap;
+}
+.cnd-relu-texte.cnd-md {
+  white-space: normal;
+}
+.cnd-cases {
+  display: grid;
+  gap: 18px;
+  margin: 32px 0 30px;
+}
+.cnd-case > label {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  color: var(--af-creme);
+  font-size: 17px;
+  line-height: 24px;
+  cursor: pointer;
+}
+.cnd-case input {
+  position: absolute;
+  opacity: 0;
+}
+.cnd-case-carre {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--af-bord-fort);
+  background: var(--af-nuit-haute);
+}
+.cnd-case-carre > .lucide {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+  opacity: 0;
+}
+.cnd-case label:hover .cnd-case-carre {
+  border-color: var(--af-creme);
+}
+.cnd-case :checked + .cnd-case-carre {
+  border-color: var(--af-laque-vive);
+  background: var(--af-laque-vive);
+}
+.cnd-case :checked + .cnd-case-carre > .lucide {
+  opacity: 1;
+}
+.cnd-case :focus-visible + .cnd-case-carre {
+  outline: 2px solid var(--af-creme);
+  outline-offset: 3px;
+}
+.cnd-case > p {
+  margin: 4px 0 0 38px;
+}
+
+/* ---------- Suivi et douane ---------- */
+.cnd-suivi {
+  max-width: 760px;
+}
+.cnd-suivi > .out-synchro {
+  margin-bottom: 20px;
+}
+.cnd-dossier {
+  max-width: 696px;
+}
+.cnd-etat {
+  max-width: 696px;
+}
+.cnd-etat > h2 {
+  color: var(--af-creme);
+  font: 800 44px/46px var(--af-titre);
+}
+.cnd-etat > p:not(.cnd-mot) {
+  margin-top: 8px;
+  max-width: 640px;
+  color: var(--af-texte);
+  font-size: 17px;
+  line-height: 26px;
+}
+.cnd-etat > :is(.cnd-note, .cnd-mot, .cnd-fiche, .af-etat) {
+  margin-top: 18px;
+}
+.cnd-etat > .af-actions {
+  gap: 24px;
+  margin-top: 24px;
+}
+.cnd-accepte {
+  color: var(--af-creme);
+  font-size: 20px;
+  line-height: 30px;
+}
+.cnd-parcours {
+  max-width: 760px;
+  margin: 30px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cnd-parcours > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 170px 230px 1fr;
+  align-items: center;
+  min-height: 62px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--af-trait);
+  color: var(--af-doux);
+}
+.cnd-parcours > li > :first-child {
+  font-size: 15px;
+}
+.cnd-parcours strong {
+  color: var(--af-creme);
+  font: 750 25px/30px var(--af-titre);
+}
+.cnd-parcours > [data-etat="suite"] strong {
+  color: var(--af-doux);
+}
+.cnd-parcours > [data-etat="ici"]::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--af-gauche));
+  top: 50%;
+  width: 22px;
+  height: 3px;
+  margin-top: -1px;
+  background: var(--af-laque-vive);
+}
+.cnd-parcours + .cnd-mot {
+  margin-top: 18px;
+}
+/* Lignes « nom, valeur » : convocation, fiche d'un personnage. */
+.cnd-fiche {
+  max-width: 430px;
+  margin: 0;
+}
+.cnd-fiche > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 50px;
+  border-bottom: 1px solid var(--af-trait);
+}
+.cnd-fiche dt {
+  color: var(--af-doux);
+}
+.cnd-fiche dd {
+  flex: none;
+  margin: 0;
+  color: var(--af-creme);
+  font: 750 25px/30px var(--af-titre);
+  text-align: right;
+}
+.cnd-fil {
+  max-width: 640px;
+  margin-top: 40px;
+}
+.cnd-pied {
+  gap: 26px;
+  margin-top: 34px;
+  color: var(--af-doux);
+}
+.cnd-choix {
+  max-width: 696px;
+  margin-top: 28px;
+}
+.cnd-choix > :is(.cnd-mot, .af-actions, .af-etat) {
+  margin-top: 18px;
+}
+.cnd-jours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cnd-choix > .cnd-sous-titre {
+  margin-bottom: 14px;
+}
+.cnd-jours > button {
+  width: 68px;
+  padding: 9px 0 8px;
+  border: 1px solid var(--af-bord);
+  color: var(--af-doux);
+  text-align: center;
+  cursor: pointer;
+}
+.cnd-jours span {
+  display: block;
+  font-size: 14px;
+  line-height: 18px;
+}
+.cnd-jours strong {
+  display: block;
+  color: var(--af-creme);
+  font: 800 29px/30px var(--af-titre);
+}
+.cnd-jours > button:hover {
+  border-color: var(--af-creme);
+}
+.cnd-jours > button[aria-checked="true"] {
+  border-color: var(--af-creme);
+  background: var(--af-creme);
+}
+.cnd-jours > button[aria-checked="true"] :is(span, strong) {
+  color: var(--af-nuit);
+}
+.cnd-seances {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cnd-seances > li {
+  display: grid;
+  grid-template-columns: 170px 1fr auto;
+  align-items: center;
+  min-height: 70px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--af-trait);
+  color: var(--af-doux);
+}
+.cnd-seances > li > strong {
+  color: var(--af-creme);
+  font: 750 25px/30px var(--af-titre);
+}
+.cnd-seances small {
+  display: block;
+}
+.cnd-seances > [data-indisponible]:not([data-choisie]) > strong {
+  color: var(--af-doux);
+}
+
+/* ============================================================
+   Personnages : une affiche par personnage (page de 1080 × 800)
+   ============================================================ */
+.cnd-perso {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+.cnd-perso > .af-voile {
+  background:
+    linear-gradient(to right, rgba(20, 10, 13, 0.95) 0, rgba(20, 10, 13, 0.88) 430px, rgba(20, 10, 13, 0.12) 720px, rgba(20, 10, 13, 0) 100%),
+    linear-gradient(to bottom, rgba(20, 10, 13, 0.55) 0, rgba(20, 10, 13, 0) 240px);
+}
+.cnd-perso-nom {
+  position: absolute;
+  left: 33px;
+  right: var(--af-droite);
+  top: 68px;
+  line-height: 114px;
+}
+.cnd-perso-corps {
+  position: absolute;
+  left: var(--af-gauche);
+  top: 206px;
+  width: 430px;
+}
+.cnd-perso-corps > .af-message {
+  width: 560px;
+}
+.cnd-perso-etat {
+  margin-bottom: 6px;
+  color: var(--af-erreur);
+  font: 750 25px/30px var(--af-titre);
+}
+.cnd-perso-recit {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-bottom: 10px;
+  color: var(--af-creme);
+  font-size: 20px;
+  line-height: 31px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.cnd-perso-recit[data-court] {
+  -webkit-line-clamp: 2;
+}
+.cnd-perso-corps > .cnd-fiche {
+  margin-top: 20px;
+}
+.cnd-numero {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.cnd-numero > .af-lien {
+  font: 500 15px/20px var(--af-corps);
+}
+/* L'emblème du clan, ou du village : on ne connaît pas le visage du personnage. */
+.cnd-perso-embleme {
+  position: absolute;
+  left: 676px;
+  top: 300px;
+  color: var(--af-creme);
+}
+.cnd-perso-embleme--eteint {
+  opacity: 0.4;
+}
+.cnd-perso-places {
+  position: absolute;
+  left: var(--af-gauche);
+  bottom: 40px;
+  width: 430px;
+}
+.cnd-perso-places strong {
+  display: block;
+  color: var(--af-creme);
+  font: 750 25px/30px var(--af-titre);
+}
+.cnd-perso-places span {
+  color: var(--af-doux);
+}
+.cnd-perso-places > .af-mots + div {
+  margin-top: 14px;
+}
+/* Plusieurs personnages, supprimés compris : la liste défile, tiret rouge compris. */
+.cnd-perso-places > .af-mots {
+  max-height: 166px;
+  margin-left: calc(-1 * var(--af-gauche));
+  padding-left: var(--af-gauche);
+  overflow-y: auto;
+}
+.cnd-perso-places > .af-mots > button {
+  flex: none;
+}
+.cnd-perso-places small {
+  font: 400 14px/18px var(--af-corps);
+}
+.cnd-perso-alerte {
+  position: absolute;
+  right: var(--af-droite);
+  bottom: 40px;
+}
+.cnd-perso > .reborn-mascotte {
+  position: absolute;
+  left: 700px;
+  top: 380px;
+  width: 300px;
+}
+.cnd-perso-etapes {
+  margin: 26px 0 30px;
+  padding: 0;
+  list-style: none;
+}
+.cnd-perso-etapes > li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--af-trait);
+  color: var(--af-doux);
+}
+.cnd-perso-etapes strong {
+  display: block;
+  color: var(--af-creme);
+  font: 750 25px/30px var(--af-titre);
+}
+/* Fiche complète. */
+.cnd-recit > .af-modale-corps {
+  padding-right: 18px;
+}
+.cnd-recit .cnd-fiche {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 40px;
+  max-width: none;
+  margin: 14px 0 26px;
+}
+.cnd-recit section {
+  margin-bottom: 26px;
+}
+.cnd-recit section > p {
+  margin: 4px 0 8px;
+  color: var(--af-texte);
+  font-size: 17px;
+  line-height: 27px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.cnd-recit section > p[data-replie] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}

@@ -1,172 +1,114 @@
-// Briques de formulaire de la candidature v2, reprises des maquettes validées
-// (src/dev/maquettes/candidature/ui.tsx).
-//
-// Mieux que Ketto (§2.2) :
-//   - compteur minimum ET maximum, mots en indication, or près du maximum,
-//     rouge au-delà avec « N caractères de trop » ; le texte n'est jamais coupé ;
-//   - zones de texte qui s'agrandissent avec le contenu (jusqu'à 60 % de la
-//     hauteur de la fenêtre, puis défilement) ;
+// Pièces de formulaire de la candidature, au style « Affiches ». Les champs d'une ligne et
+// les textes longs viennent du socle (components/affiches) ; ici, ce qui n'existe que là :
+//   - compteur sous le texte (« 141 caractères, il en faut au moins 150 »), le texte n'est
+//     jamais coupé, ce qui dépasse est dit tout de suite ;
 //   - âge en simple nombre, sans calendrier ;
-//   - message d'erreur clair sous le champ, à la sortie du champ.
+//   - réponses au choix, case à cocher, état de l'enregistrement automatique.
+//
+// `ancre` pose data-champ : « Aller au champ » (étape Envoi) y mène et y met le curseur.
 
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { AlertCircle, Check, ChevronDown, ChevronUp, Cloud, CloudOff, Loader2 } from "lucide-react";
+import { useId, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { AlertCircle, Check, ChevronDown, ChevronUp } from "lucide-react";
 import type { Bornes } from "../../lib/candidature";
 import { cn } from "../../lib/cn";
 import { ORDI } from "../../lib/plateforme";
+import { indexSuivant, ZoneTexte } from "../affiches";
 import { Markdown } from "../Markdown";
+import { heure, jourMois, memeJour } from "./format";
 import { etatTexte, longueur, mots, nombre } from "./regles";
 
 // ──────────────────────────────────────────────────────
-//  Champ : étiquette, compteur à droite, aide et erreur dessous
+//  Groupe : nom, commande, aide ou erreur dessous
 // ──────────────────────────────────────────────────────
 
-type ChampProps = {
-  label: string;
+type GroupeProps = {
+  label: ReactNode;
+  /** Champ nommé par le label ; absent pour des réponses au choix. */
   htmlFor?: string;
   droite?: ReactNode;
   aide?: ReactNode;
   erreur?: string | null;
   children: ReactNode;
   className?: string;
-  /** Ancre du champ (« Aller au champ » depuis l'onglet Envoi). */
   ancre?: string;
 };
 
-export function Champ({ label, htmlFor, droite, aide, erreur, children, className, ancre }: ChampProps) {
+/** Même dessin que les champs du socle, autour d'une commande quelconque. */
+export function Groupe({ label, htmlFor, droite, aide, erreur, children, className, ancre }: GroupeProps) {
   return (
-    <div className={cn("cand-field", className)} data-champ={ancre}>
-      <div className="cand-field-row">
-        <label className="cand-label" htmlFor={htmlFor}>
-          {label}
-        </label>
-        {droite}
+    <div className={cn("af-champ", className)} data-champ={ancre}>
+      <div className="af-champ-tete">
+        {htmlFor ? (
+          <label className="af-champ-nom" htmlFor={htmlFor}>
+            {label}
+          </label>
+        ) : (
+          <span className="af-champ-nom">{label}</span>
+        )}
+        {droite && <span className="af-champ-mot">{droite}</span>}
       </div>
       {children}
       {erreur ? (
-        <div className="cand-error" role="alert">
-          <AlertCircle size={13} aria-hidden />
+        <p id={htmlFor && `${htmlFor}-mot`} className="af-champ-erreur" role="alert">
+          <AlertCircle aria-hidden />
           <span>{erreur}</span>
-        </div>
+        </p>
       ) : (
-        aide && <div className="cand-help">{aide}</div>
+        aide && (
+          <p id={htmlFor && `${htmlFor}-mot`} className="af-champ-mot af-champ-mot--sous">
+            {aide}
+          </p>
+        )
       )}
     </div>
   );
 }
 
-export function Facultatif() {
-  return <span className="cand-optional">facultatif</span>;
-}
-
 // ──────────────────────────────────────────────────────
-//  Compteur
+//  Textes longs
 // ──────────────────────────────────────────────────────
 
+/** « 141 caractères, il en faut au moins 150 », puis « 1 840 caractères sur 12 000 ». */
 export function Compteur({ valeur, bornes, avecMots = false }: { valeur: string; bornes: Bornes; avecMots?: boolean }) {
   const n = longueur(valeur);
   const etat = etatTexte(valeur, bornes);
   const m = mots(valeur);
+  const s = n > 1 ? "s" : "";
   return (
-    <span className="cand-counter" data-etat={etat} aria-live="polite">
-      {avecMots && (
-        <span className="cand-counter-words">
-          {nombre(m)} mot{m > 1 ? "s" : ""} ·
-        </span>
-      )}
-      {etat === "ok" && <Check size={12} aria-hidden />}
-      {etat === "vide" || etat === "court" ? (
-        <>
-          <span>
-            {nombre(n)} / {nombre(bornes.min)} caractères minimum
-          </span>
-          <span className="cand-counter-max">· {nombre(bornes.max)} max</span>
-        </>
-      ) : etat === "trop" ? (
+    <span className="cnd-compte" data-etat={etat} aria-live="polite">
+      <span>
+        {etat === "vide"
+          ? `Entre ${nombre(bornes.min)} et ${nombre(bornes.max)} caractères`
+          : etat === "court"
+            ? `${nombre(n)} caractère${s}, il en faut au moins ${nombre(bornes.min)}`
+            : `${nombre(n)} caractères sur ${nombre(bornes.max)}`}
+      </span>
+      {avecMots && m > 0 && (
         <span>
-          {nombre(n)} / {nombre(bornes.max)} · {nombre(n - bornes.max)} de trop
-        </span>
-      ) : (
-        <span>
-          {nombre(n)} / {nombre(bornes.max)}
+          {nombre(m)} mot{m > 1 ? "s" : ""}
         </span>
       )}
     </span>
   );
 }
 
-// ──────────────────────────────────────────────────────
-//  Zone de texte qui s'agrandit
-// ──────────────────────────────────────────────────────
-
-type ZoneProps = {
-  id?: string;
-  valeur: string;
-  onChange: (v: string) => void;
-  onBlur?: () => void;
-  onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
-  placeholder?: string;
-  minLignes?: number;
-  invalide?: boolean;
-  zoneRef?: RefObject<HTMLTextAreaElement | null>;
-  className?: string;
-};
-
-export function ZoneTexte({ id, valeur, onChange, onBlur, onKeyDown, placeholder, minLignes = 4, invalide, zoneRef, className }: ZoneProps) {
-  const local = useRef<HTMLTextAreaElement>(null);
-  const ref = zoneRef ?? local;
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const max = Math.round(window.innerHeight * 0.6);
-    el.style.height = "auto";
-    const voulu = el.scrollHeight + 2;
-    el.style.height = `${Math.min(voulu, max)}px`;
-    el.style.overflowY = voulu > max ? "auto" : "hidden";
-    // Au plafond, la zone défile : barre discrète visible (le launcher masque
-    // toutes les barres, un texte au plafond aurait l'air coupé).
-    if (voulu > max) el.setAttribute("data-defile", "true");
-    else el.removeAttribute("data-defile");
-  }, [valeur, ref]);
-
-  return (
-    <textarea
-      id={id}
-      ref={ref}
-      className={cn("cand-textarea", className)}
-      rows={minLignes}
-      value={valeur}
-      placeholder={placeholder}
-      aria-invalid={invalide || undefined}
-      onChange={(e) => onChange(e.target.value)}
-      onBlur={onBlur}
-      onKeyDown={onKeyDown}
-    />
-  );
-}
-
-/** Texte long complet : étiquette + compteur + zone + aide / erreur. */
+/** Texte long complet : nom, zone qui grandit, compteur ou erreur dessous. */
 export function ChampTexte({
   label,
   valeur,
   onChange,
   bornes,
-  aide,
   message,
   forcer = false,
   erreurApi,
   placeholder,
-  minLignes,
-  avecMots,
-  facultatif,
+  lignes,
   ancre,
 }: {
   label: string;
   valeur: string;
   onChange: (v: string) => void;
   bornes: Bornes;
-  aide?: ReactNode;
   /** Message calculé (messageTexte) ; affiché à la sortie du champ, ou si `forcer`. */
   message: string | null;
   /** Montrer le message même sans être passé par le champ (après un envoi refusé). */
@@ -174,41 +116,26 @@ export function ChampTexte({
   /** Message renvoyé par l'API pour ce champ (prioritaire). */
   erreurApi?: string;
   placeholder?: string;
-  minLignes?: number;
-  avecMots?: boolean;
-  facultatif?: boolean;
+  lignes?: number;
   ancre?: string;
 }) {
-  const id = useId();
   const [quitte, setQuitte] = useState(false);
   // Trop long : signalé tout de suite, même pendant la frappe (rien n'est coupé).
   const trop = longueur(valeur) > bornes.max;
   const visible = (quitte || forcer || trop) && message !== null;
-  const erreur = erreurApi ?? (visible ? message : null);
   return (
-    <Champ
-      label={label}
-      htmlFor={id}
-      ancre={ancre}
-      droite={
-        <span className="inline-flex items-center gap-2">
-          {facultatif && <Facultatif />}
-          <Compteur valeur={valeur} bornes={bornes} avecMots={avecMots} />
-        </span>
-      }
-      aide={aide}
-      erreur={erreur}
-    >
+    <div data-champ={ancre}>
       <ZoneTexte
-        id={id}
+        label={label}
         valeur={valeur}
         onChange={onChange}
         onBlur={() => setQuitte(true)}
         placeholder={placeholder}
-        minLignes={minLignes}
-        invalide={erreur !== null}
+        lignes={lignes}
+        aide={<Compteur valeur={valeur} bornes={bornes} />}
+        erreur={erreurApi ?? (visible ? message : null)}
       />
-    </Champ>
+    </div>
   );
 }
 
@@ -216,6 +143,7 @@ export function ChampTexte({
 //  Nombre (âges)
 // ──────────────────────────────────────────────────────
 
+/** Deux chiffres au plus ; flèches haut et bas, ou les deux petits boutons. */
 export function ChampNombre({
   id,
   valeur,
@@ -226,7 +154,7 @@ export function ChampNombre({
   onBlur,
   aDroite,
 }: {
-  id?: string;
+  id: string;
   valeur: string;
   onChange: (v: string) => void;
   min: number;
@@ -241,45 +169,54 @@ export function ChampNombre({
     onChange(String(Math.min(max, Math.max(min, base + delta))));
   };
   return (
-    <div className="cand-number">
-      <div className="cand-number-box">
-        <input
-          id={id}
-          className="cand-input"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={2}
-          value={valeur}
-          aria-invalid={invalide || undefined}
-          onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, ""))}
-          onBlur={onBlur}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              pas(1);
-            } else if (e.key === "ArrowDown") {
-              e.preventDefault();
-              pas(-1);
-            }
-          }}
-        />
-        <div className="cand-number-steps">
-          <button type="button" tabIndex={-1} aria-label="Plus" onClick={() => pas(1)}>
-            <ChevronUp size={11} />
-          </button>
-          <button type="button" tabIndex={-1} aria-label="Moins" onClick={() => pas(-1)}>
-            <ChevronDown size={11} />
-          </button>
-        </div>
-      </div>
-      {aDroite}
+    <div className="cnd-nombre">
+      <input
+        id={id}
+        className="af-saisie"
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={2}
+        value={valeur}
+        aria-invalid={invalide || undefined}
+        aria-describedby={`${id}-mot`}
+        onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, ""))}
+        onBlur={onBlur}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault();
+          pas(e.key === "ArrowUp" ? 1 : -1);
+        }}
+      />
+      <span className="cnd-nombre-pas">
+        <button type="button" tabIndex={-1} aria-label="Plus" onClick={() => pas(1)}>
+          <ChevronUp aria-hidden />
+        </button>
+        <button type="button" tabIndex={-1} aria-label="Moins" onClick={() => pas(-1)}>
+          <ChevronDown aria-hidden />
+        </button>
+      </span>
+      {aDroite && <span className="af-champ-mot">{aDroite}</span>}
     </div>
   );
 }
 
 // ──────────────────────────────────────────────────────
-//  Segments (liste fermée : code stocké, libellé affiché)
+//  Réponses au choix (liste fermée : code stocké, libellé affiché)
 // ──────────────────────────────────────────────────────
+
+/** Flèches, Début et Fin entre les réponses d'un groupe role="radiogroup". */
+export function toucheRadio(e: KeyboardEvent<HTMLElement>): void {
+  const radios = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'));
+  const i = radios.findIndex((el) => el === document.activeElement);
+  const suivant = i < 0 ? -1 : indexSuivant(e.key, i, radios.length, "deux");
+  if (suivant < 0) return;
+  e.preventDefault();
+  radios[suivant].focus();
+  radios[suivant].click();
+}
+
+/** Seule la réponse choisie est dans l'ordre de Tab (la première si rien n'est choisi). */
+export const tabRadio = (choisi: boolean, rien: boolean, i: number) => (choisi || (rien && i === 0) ? 0 : -1);
 
 export function Segments<T extends string>({
   options,
@@ -293,14 +230,14 @@ export function Segments<T extends string>({
   label: string;
 }) {
   return (
-    <div className="cand-segments" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
+    <div className="cnd-segments" role="radiogroup" aria-label={label} onKeyDown={toucheRadio}>
+      {options.map((o, i) => (
         <button
           key={o.valeur}
           type="button"
           role="radio"
           aria-checked={valeur === o.valeur}
-          className="cand-segment"
+          tabIndex={tabRadio(valeur === o.valeur, valeur === null, i)}
           onClick={() => onChange(o.valeur)}
         >
           {o.libelle}
@@ -311,107 +248,58 @@ export function Segments<T extends string>({
 }
 
 // ──────────────────────────────────────────────────────
-//  Liste déroulante (facultative : « Pas de réponse » en tête)
+//  Case à cocher
 // ──────────────────────────────────────────────────────
 
-export function Liste<T extends string>({
-  id,
-  options,
-  valeur,
-  onChange,
-  vide,
-}: {
-  id?: string;
-  options: { valeur: T; libelle: string }[];
-  valeur: T | null;
-  onChange: (v: T | null) => void;
-  /** Libellé de l'absence de réponse. */
-  vide: string;
-}) {
+export function Case({ coche, onChange, children, aide }: { coche: boolean; onChange: (v: boolean) => void; children: ReactNode; aide?: ReactNode }) {
+  const id = useId();
   return (
-    <div className="cand-select-wrap">
-      <select
-        id={id}
-        className="cand-select"
-        value={valeur ?? ""}
-        onChange={(e) => onChange(e.target.value === "" ? null : (e.target.value as T))}
-      >
-        <option value="">{vide}</option>
-        {options.map((o) => (
-          <option key={o.valeur} value={o.valeur}>
-            {o.libelle}
-          </option>
-        ))}
-      </select>
-      <ChevronDown size={15} aria-hidden />
+    <div className="cnd-case">
+      <label>
+        <input
+          type="checkbox"
+          checked={coche}
+          aria-describedby={aide ? id : undefined}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <span className="cnd-case-carre" aria-hidden>
+          <Check />
+        </span>
+        <span>{children}</span>
+      </label>
+      {aide && (
+        <p id={id} className="af-champ-mot">
+          {aide}
+        </p>
+      )}
     </div>
   );
 }
 
 // ──────────────────────────────────────────────────────
-//  Case à cocher
-// ──────────────────────────────────────────────────────
-
-export function Case({ coche, onChange, children }: { coche: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
-  return (
-    <label className="cand-check">
-      <input type="checkbox" checked={coche} onChange={(e) => onChange(e.target.checked)} />
-      <span className="cand-check-box" aria-hidden>
-        <Check size={12} strokeWidth={3} />
-      </span>
-      <span>{children}</span>
-    </label>
-  );
-}
-
-// ──────────────────────────────────────────────────────
-//  Indicateur « Enregistré »
+//  Enregistrement automatique
 // ──────────────────────────────────────────────────────
 
 /** « refuse » : l'API refuse le brouillon (texte au-delà de deux fois son
  *  maximum) ; nouvel essai à la prochaine modification seulement. */
 export type EtatEnregistrement = "enregistre" | "enregistrement" | "hors-ligne" | "echec" | "refuse" | "local";
 
-export function Enregistrement({ etat }: { etat: EtatEnregistrement }) {
+/** « Enregistré à 14 h 32 » : `le` est l'heure du brouillon que le serveur garde. */
+export function Enregistrement({ etat, le }: { etat: EtatEnregistrement; le: Date | null }) {
+  const texte: Record<EtatEnregistrement, string> = {
+    enregistre: le
+      ? `Enregistré ${memeJour(le, new Date()) ? `à ${heure(le)}` : `le ${jourMois(le)}`}`
+      : "Tout s’enregistre au fil de la saisie",
+    enregistrement: "Enregistrement…",
+    "hors-ligne": `Hors ligne, gardé sur ce ${ORDI}`,
+    echec: "Échec, nouvel essai dans 10 s",
+    refuse: "Non enregistré, un texte est trop long",
+    local: `Gardé sur ce ${ORDI}`,
+  };
   return (
-    <span className="cand-save" data-etat={etat} role="status" aria-live="polite">
-      {etat === "enregistrement" && (
-        <>
-          <Loader2 size={12} className="animate-spin" aria-hidden />
-          Enregistrement…
-        </>
-      )}
-      {etat === "enregistre" && (
-        <>
-          <Cloud size={13} aria-hidden />
-          Enregistré
-        </>
-      )}
-      {etat === "hors-ligne" && (
-        <>
-          <CloudOff size={13} aria-hidden />
-          Hors ligne — gardé sur ce {ORDI}
-        </>
-      )}
-      {etat === "echec" && (
-        <>
-          <AlertCircle size={13} aria-hidden />
-          Échec, nouvel essai dans 10 s
-        </>
-      )}
-      {etat === "refuse" && (
-        <>
-          <AlertCircle size={13} aria-hidden />
-          Non enregistré : texte trop long
-        </>
-      )}
-      {etat === "local" && (
-        <>
-          <Cloud size={13} aria-hidden />
-          Gardé sur ce {ORDI}
-        </>
-      )}
-    </span>
+    <p className="cnd-enregistre" data-souci={["hors-ligne", "echec", "refuse"].includes(etat) || undefined} role="status" aria-live="polite">
+      {texte[etat]}
+    </p>
   );
 }
 
@@ -428,11 +316,12 @@ export function Enregistrement({ etat }: { etat: EtatEnregistrement }) {
 export function MarkdownSansLien({ content, className }: { content: string; className?: string }) {
   return (
     <div
+      className={cn("cnd-md", className)}
       onClickCapture={(e) => {
         if ((e.target as HTMLElement).closest("a")) e.preventDefault();
       }}
     >
-      <Markdown content={content} className={className} />
+      <Markdown content={content} />
     </div>
   );
 }
@@ -441,52 +330,10 @@ export function MarkdownSansLien({ content, className }: { content: string; clas
 //  Emblème du mod, teinté par la couleur du texte (masque CSS)
 // ──────────────────────────────────────────────────────
 
-/** Les emblèmes du mod sont blancs sur fond transparent : on s'en sert comme
- *  masque pour les peindre dans la couleur voulue (crème, or, gris). */
+/** Les emblèmes du mod sont blancs sur fond transparent : ils servent de masque et prennent
+ *  la couleur du texte. */
 export function Emblem({ src, taille, className }: { src: string | undefined; taille: number; className?: string }) {
-  if (!src) return <span aria-hidden className={className} style={{ width: taille, height: taille }} />;
-  const masque = `url("${src}")`;
-  return (
-    <span
-      aria-hidden
-      className={cn("cand-emblem", className)}
-      style={{ width: taille, height: taille, WebkitMaskImage: masque, maskImage: masque }}
-    />
-  );
-}
-
-// ──────────────────────────────────────────────────────
-//  En-tête de page et section
-// ──────────────────────────────────────────────────────
-
-export function EnTete({
-  surtitre,
-  titre,
-  chapo,
-  droite,
-}: {
-  surtitre: ReactNode;
-  titre: string;
-  chapo: ReactNode;
-  droite?: ReactNode;
-}) {
-  return (
-    <header className="cand-head">
-      <div>
-        <div className="cand-eyebrow">{surtitre}</div>
-        <h1 className="cand-title">{titre}</h1>
-        <p className="cand-lead">{chapo}</p>
-      </div>
-      {droite}
-    </header>
-  );
-}
-
-export function Section({ titre, chapo }: { titre: string; chapo?: ReactNode }) {
-  return (
-    <div className="cand-section">
-      <h2 className="cand-section-title">{titre}</h2>
-      {chapo && <p className="cand-section-lead">{chapo}</p>}
-    </div>
-  );
+  const style: CSSProperties = { width: taille, height: taille };
+  if (src) style.WebkitMaskImage = style.maskImage = `url("${src}")`;
+  return <span aria-hidden className={cn(src && "cnd-embleme", className)} style={style} />;
 }

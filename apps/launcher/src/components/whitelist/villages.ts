@@ -55,7 +55,7 @@ export const HABILLAGE_VILLAGES: Record<string, HabillageVillage> = {
   },
   Iwagakure: {
     emblem: villageIwa,
-    description: "La Roche. Une défense que rien n'ébranle.",
+    description: "La Roche. Une défense que rien n’ébranle.",
   },
   Amegakure: {
     emblem: villageAme,

@@ -1,15 +1,14 @@
-// Onglet 3 « Village » (partie RP), §2.3 et décision Q4 du 24/10, maquette L3.
+// Étape 3 « Village » (partie RP), §2.3 et décision Q4 du 24/10.
 //
-// Le village est le seul choix de faction : liste fermée de l'API (six
-// villages, Déserteur exclu, comme en jeu), avec les vrais emblèmes du mod ;
-// verrouillé à la création en jeu (Q13). Aucun choix de clan : tous se
-// rejoignent en jeu, lors des sessions de clan annoncées sur le Discord (Q4).
-// Les clans du village choisi sont montrés pour information seulement.
+// Le village est le seul choix de faction : liste fermée de l'API (six villages, Déserteur
+// exclu, comme en jeu), avec les vrais emblèmes du mod ; verrouillé à la création en jeu
+// (Q13). Aucun choix de clan : tous se rejoignent en jeu, lors des sessions de clan
+// annoncées sur le Discord. Ceux du village choisi sont montrés pour information.
 
-import { Check, Info, UsersRound } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { useFormulaire } from "../contexte";
 import { HABILLAGE_CLANS, HABILLAGE_VILLAGES } from "../villages";
-import { Champ, Emblem, Section } from "../ui";
+import { Emblem, tabRadio, toucheRadio } from "../ui";
 
 export function OngletVillage() {
   const { f, maj, options, montrerErreurs, erreursApi } = useFormulaire();
@@ -19,14 +18,11 @@ export function OngletVillage() {
 
   return (
     <>
-      <Section
-        titre="Ton village"
-        chapo="Ton personnage naît dans l'un des six villages. C'est le seul choix de faction de la candidature."
-      />
+      <p className="cnd-intro">Ton personnage naît dans l’un des six villages, et ce choix ne change plus ensuite.</p>
 
-      <Champ label="Village" ancre="village" aide="Verrouillé à la création en jeu : il ne change plus ensuite." erreur={erreur}>
-        <div className="cand-villages" role="radiogroup" aria-label="Village">
-          {options.villages.map((v) => {
+      <div className="af-champ" data-champ="village">
+        <div className="cnd-villages" role="radiogroup" aria-label="Village" onKeyDown={toucheRadio}>
+          {options.villages.map((v, i) => {
             const choisi = f.village === v.valeur;
             const habillage = HABILLAGE_VILLAGES[v.valeur];
             return (
@@ -35,73 +31,54 @@ export function OngletVillage() {
                 type="button"
                 role="radio"
                 aria-checked={choisi}
-                className="cand-village"
-                title={`${v.valeur} · ${v.pays}`}
+                tabIndex={tabRadio(choisi, village === null, i)}
+                title={v.pays}
                 onClick={() => {
                   if (!choisi) maj("village", v.valeur);
                 }}
               >
-                <span className="cand-village-emblem">
-                  <Emblem src={habillage?.emblem} taille={36} />
+                <Emblem src={habillage?.emblem} taille={46} />
+                <span>
+                  <strong>{v.court}</strong>
+                  {habillage && <small>{habillage.description}</small>}
                 </span>
-                <span className="min-w-0">
-                  <span className="cand-village-name block">{v.court}</span>
-                  <span className="cand-village-meta block">{v.valeur}</span>
-                  {habillage && <span className="cand-village-desc block">{habillage.description}</span>}
-                </span>
-                {choisi && (
-                  <span className="cand-village-tick" aria-hidden>
-                    <Check size={11} strokeWidth={3} />
-                  </span>
-                )}
               </button>
             );
           })}
         </div>
-      </Champ>
-
-      <section className="cand-clanbox" aria-label="Les clans">
-        <div className="cand-clanbox-head">
-          <span className="cand-clanbox-icon" aria-hidden>
-            <UsersRound size={15} />
-          </span>
-          <div className="min-w-0">
-            <h3 className="cand-clanbox-title">Et le clan ?</h3>
-            <p className="cand-clanbox-text">
-              Les clans se rejoignent lors des <strong>sessions de clan</strong> annoncées sur le Discord. Ton
-              personnage commence donc <strong>sans clan</strong>, avec le nom de famille choisi à l'onglet
-              Personnage.
-            </p>
-          </div>
-        </div>
-        {village && (
-          <div className="cand-clanbox-list">
-            <div className="cand-clanbox-label">
-              {clans.length > 0
-                ? `Les clans de ${village.court}, pour information`
-                : `Pas de clan à ${village.valeur} pour l'instant`}
-            </div>
-            {clans.length > 0 && (
-              <ul className="cand-clanchips" aria-label={`Clans de ${village.court}`}>
-                {clans.map((c) => {
-                  const habillage = HABILLAGE_CLANS[c.nom];
-                  return (
-                    <li key={c.nom} className="cand-clanchip" title={habillage ? `${c.nom} · ${habillage.trait}` : c.nom}>
-                      <Emblem src={habillage?.emblem} taille={18} />
-                      {c.nom}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+        {erreur && (
+          <p className="af-champ-erreur" role="alert">
+            <AlertCircle aria-hidden />
+            <span>{erreur}</span>
+          </p>
         )}
-      </section>
-
-      <div className="cand-note">
-        <Info size={14} aria-hidden />
-        <span>Les organisations (ANBU, Akatsuki…) se rejoignent elles aussi en jeu, jamais à la candidature.</span>
       </div>
+
+      <h2 className="cnd-sous-titre">Et le clan ?</h2>
+      <p className="cnd-mot">
+        Tu commences sans clan : on en rejoint un en jeu, pendant les sessions annoncées sur le Discord. Les organisations
+        (ANBU, Akatsuki…) se rejoignent aussi en jeu.
+      </p>
+      {village && (
+        <>
+          <p className="cnd-mot">
+            {clans.length > 0 ? `Pour information, les clans de ${village.court} :` : `Pas de clan à ${village.court} pour l’instant.`}
+          </p>
+          {clans.length > 0 && (
+            <ul className="cnd-clans" aria-label={`Clans de ${village.court}`}>
+              {clans.map((c) => {
+                const habillage = HABILLAGE_CLANS[c.nom];
+                return (
+                  <li key={c.nom} title={habillage?.trait}>
+                    <Emblem src={habillage?.emblem} taille={22} />
+                    {c.nom}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
     </>
   );
 }

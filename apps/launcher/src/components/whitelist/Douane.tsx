@@ -1,4 +1,4 @@
-// Réservation d'une séance de douane (§3.3, Q5, Q12), maquette L9.
+// Réservation d'une séance de douane (§3.3, Q5, Q12).
 //
 // Séances avec capacité ouvertes par le staff ; le candidat réserve une
 // place, l'API lui attribue une heure de convocation (vagues de 30 min pour
@@ -6,34 +6,27 @@
 // H + 30 min (réglages lus dans l'API). Rappel 1 h avant, dans le fil. Pas
 // de limite de séances manquées pour la beta (Q12).
 
-import { useMemo, useState, type CSSProperties } from "react";
-import { useNavigate } from "react-router";
-import {
-  ArrowRight,
-  BellRing,
-  CalendarCheck,
-  CalendarX,
-  Check,
-  Info,
-  Loader2,
-  Mic,
-  RefreshCw,
-  Shield,
-  Users,
-} from "lucide-react";
-import {
-  annulerReservation,
-  reserverSeance,
-  type EtatDouane,
-  type SeanceDouane,
-} from "../../lib/candidature";
+import { useMemo, useState } from "react";
+import { annulerReservation, reserverSeance, type EtatDouane, type SeanceDouane } from "../../lib/candidature";
 import { formatIpcError } from "../../lib/errors";
+import { Bouton, Etat, Message, Modale } from "../affiches";
 import { SyncIndicator, type ChatSync } from "../chat/ChatThread";
-import { Modal } from "../system/Modal";
-import { GrilleConvocation } from "./blocs";
-import { cleJour, compteARebours, dateDe, heure, jourLong, jourSemaine, majuscule, MIN_MS, quand } from "./format";
+import { openDiscordInvite } from "../home/discord";
+import { Convocation } from "./blocs";
+import { cleJour, compteARebours, dateDe, heure, jourLong, jourSemaine, majuscule, MIN_MS } from "./format";
 import { useMaintenant } from "./horloge";
-import { EnTete } from "./ui";
+import { tabRadio, toucheRadio } from "./ui";
+
+/** Onglet Douane avant l'écrit accepté : il dit quand il s'ouvre. */
+export function DouaneFermee() {
+  return (
+    <Message titre="Ton écrit d’abord" pose="veilleur">
+      Une fois qu’il est accepté, tu choisis ici ta séance de douane : l’oral d’entrée, à la voix et en jeu.
+    </Message>
+  );
+}
+
+const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 
 function LigneSeance({
   seance,
@@ -50,66 +43,26 @@ function LigneSeance({
   actuelle: boolean;
   onChoisir: () => void;
 }) {
-  const debut = new Date(seance.startAt);
-  const fin = new Date(seance.endAt);
   const libres = seance.placesRestantes;
   const complet = seance.complet || libres <= 0;
-  const heures = Math.max(1, Math.round((fin.getTime() - debut.getTime()) / (60 * MIN_MS)));
   const indisponible = complet || bloqueeAvant !== null || actuelle;
-  const prises = Math.max(0, seance.placesTotal - libres);
   return (
-    <div className="cand-seance" data-choisie={choisie || undefined} data-complet={indisponible || undefined}>
-      <div>
-        <div className="cand-seance-time">
-          {heure(debut)} – {heure(fin)}
-        </div>
-        <div className="cand-seance-sub">
-          {seance.nbExaminateurs} examinateur{seance.nbExaminateurs > 1 ? "s" : ""} · {heures} h
-        </div>
-      </div>
-      <div>
-        <div className="cand-places">
-          {complet ? (
-            <strong>Complet</strong>
-          ) : (
-            <>
-              <strong>
-                {libres} place{libres > 1 ? "s" : ""}
-              </strong>{" "}
-              sur {seance.placesTotal}
-            </>
-          )}
-          {seance.vagues.length > 0 && (
-            <span className="ml-2 text-[11.5px] text-foreground-muted">
-              · convocation{seance.vagues.length > 1 ? "s" : ""} à{" "}
-              {seance.vagues.map((v) => heure(new Date(v))).join(", ")}
-            </span>
-          )}
-        </div>
-        {seance.placesTotal <= 40 && (
-          <div className="cand-places-bar" aria-hidden>
-            {Array.from({ length: seance.placesTotal }, (_, i) => (
-              <i key={i} data-libre={i >= prises || undefined} />
-            ))}
-          </div>
+    <li data-choisie={choisie || undefined} data-indisponible={indisponible || undefined}>
+      <strong>
+        {heure(new Date(seance.startAt))} à {heure(new Date(seance.endAt))}
+      </strong>
+      <span>
+        {complet ? "Complet" : `${pluriel(libres, "place")} sur ${seance.placesTotal}`}, {pluriel(seance.nbExaminateurs, "examinateur")}
+        {seance.vagues.length > 0 && (
+          <small>
+            Convocation{seance.vagues.length > 1 ? "s" : ""} à {seance.vagues.map((v) => heure(new Date(v))).join(", ")}
+          </small>
         )}
-      </div>
-      <button type="button" className="cand-btn" disabled={indisponible} onClick={onChoisir} aria-pressed={choisie}>
-        {actuelle ? (
-          "Ta séance"
-        ) : choisie ? (
-          <>
-            <Check size={14} strokeWidth={3} aria-hidden /> Choisie
-          </>
-        ) : complet ? (
-          "Complet"
-        ) : bloqueeAvant ? (
-          `Dès le ${jourLong(bloqueeAvant)}`
-        ) : (
-          "Choisir"
-        )}
-      </button>
-    </div>
+      </span>
+      <Bouton disabled={indisponible} onClick={onChoisir} aria-pressed={choisie}>
+        {actuelle ? "Ta séance" : choisie ? "Choisie" : complet ? "Complet" : bloqueeAvant ? `Dès ${jourLong(bloqueeAvant)}` : "Choisir"}
+      </Bouton>
+    </li>
   );
 }
 
@@ -123,7 +76,6 @@ type Props = {
 };
 
 export function DouaneSeances({ douane, chargement, sync, onActualiser, onChange }: Props) {
-  const navigate = useNavigate();
   const [changer, setChanger] = useState(false);
   const [jour, setJour] = useState<string | null>(null);
   const [choisie, setChoisie] = useState<string | null>(null);
@@ -164,6 +116,8 @@ export function DouaneSeances({ douane, chargement, sync, onActualiser, onChange
       : null;
   const idChoisi = choisie ?? proposee?.id ?? null;
   const seance = douane?.seances.find((s) => s.id === idChoisi) ?? null;
+  // Heure qu'aurait une réservation maintenant ; l'API la fixe à la réservation.
+  const prevue = dateDe(seance?.convocationIndicative) ?? new Date(seance?.startAt ?? 0);
 
   async function reserver() {
     if (!seance) return;
@@ -196,170 +150,110 @@ export function DouaneSeances({ douane, chargement, sync, onActualiser, onChange
   const derniere = douane?.derniereReservation ?? null;
   const derniereLe = dateDe(derniere?.convocationAt);
 
+  const annulee = derniere?.motifAnnulation?.trim().replace(/\.$/, "");
+  const fenetre = reservation?.fenetre.etat;
+
   return (
     <>
-      <EnTete
-        surtitre={
-          douane?.phase === "DOUANE_A_REVOIR" ? (
-            <>
-              Douane à revoir<span className="cand-eyebrow-sep" aria-hidden />
-              Nouvelle séance
-            </>
-          ) : (
-            <>
-              Écrit accepté<span className="cand-eyebrow-sep" aria-hidden />
-              Dernière étape
-            </>
-          )
-        }
-        titre="Ta séance de douane"
-        chapo={
-          enJeu
-            ? "La douane est l'oral d'entrée, en jeu et à la voix. Choisis une séance : tu seras convoqué à une heure précise, avec les autres candidats."
-            : "L'oral d'entrée, à la voix, face à un examinateur. Choisis une séance : tu seras convoqué à une heure précise ; les consignes arrivent dans le fil."
-        }
-      />
-
-      <SyncIndicator variant="block" className="mb-5" sync={sync} onRetry={onActualiser} />
-
-      {derniere && derniereLe && !reservation && (
-        <div className="cand-note mb-6" data-ton="warning">
-          <Info size={14} aria-hidden />
-          <span>
-            {derniere.statut === "MISSED"
-              ? `Ta séance du ${quand(derniereLe)} a été manquée : l'entrée a fermé à ${heure(new Date(derniere.fermeAt))}. Réserve une autre séance.`
-              : `Ta place du ${quand(derniereLe)} a été annulée${
-                  derniere.motifAnnulation ? ` : ${derniere.motifAnnulation.trim().replace(/\.$/, "")}` : ""
-                }. Tu peux réserver une autre séance.`}
-          </span>
-        </div>
-      )}
+      <SyncIndicator sync={sync} onRetry={onActualiser} />
 
       {!douane ? (
-        <div className="cand-chargement" role="status">
-          {chargement ? "Chargement des séances…" : "Séances indisponibles pour l'instant."}
-        </div>
+        chargement ? (
+          <Etat ton="attente">Chargement des séances…</Etat>
+        ) : (
+          <p className="cnd-mot">Séances indisponibles pour l’instant.</p>
+        )
       ) : (
         <>
-          {reservation && convocation && ouvre && ferme && (
-            <section className="cand-status" style={{ "--cand-ton": "var(--color-success)" } as CSSProperties}>
-              <div className="cand-status-kicker">Place réservée</div>
-              <h2 className="cand-status-title">
-                {majuscule(jourLong(convocation))} · {heure(convocation)}
+          {reservation && convocation && ouvre && ferme ? (
+            <section className="cnd-etat">
+              <h2>
+                {majuscule(jourLong(convocation))}, {heure(convocation)}
               </h2>
-              <p className="cand-status-text">
-                Convocation {compteARebours(convocation, now)}.{" "}
-                {enJeu
-                  ? `Arrive dans la fenêtre d'entrée : tu attendras ton tour dans le hall, ${retard} minutes au plus.`
-                  : "Les consignes de l'oral arrivent dans le fil de ta candidature."}
+              <p>
+                {!enJeu
+                  ? `Ton oral, ${compteARebours(convocation, now)} : les consignes arrivent dans tes échanges avec le staff.`
+                  : fenetre === "OUVERTE"
+                    ? "L’entrée est ouverte : lance-toi depuis l’accueil."
+                    : fenetre === "FERMEE"
+                      ? "L’entrée est fermée : réserve une autre séance."
+                      : `Convocation ${compteARebours(convocation, now)} : « Passer la douane » s’ouvre sur l’accueil ${jourLong(ouvre)} à ${heure(ouvre)}.`}
               </p>
-              <GrilleConvocation convocation={convocation} ouvre={ouvre} ferme={ferme} avanceMin={avance} retardMin={retard} />
-              {enJeu && (
-                <div className="mt-5 flex items-center gap-5">
-                  {reservation.fenetre.etat === "OUVERTE" ? (
-                    // Entrée ouverte : l'aperçu s'allume et mène au vrai bouton, sur l'accueil.
-                    <button
-                      type="button"
-                      className="cand-play-preview"
-                      data-actif
-                      title="Le bouton est actif sur l'accueil"
-                      onClick={() => navigate("/home")}
-                    >
-                      <Shield size={18} aria-hidden /> Passer la douane
-                    </button>
-                  ) : (
-                    <div className="cand-play-preview" aria-label="Aperçu du bouton de l'accueil">
-                      <Shield size={18} aria-hidden /> Passer la douane
-                    </div>
-                  )}
-                  <div className="text-[12.5px] leading-relaxed text-foreground-subtle">
-                    Sur l'accueil, ce bouton remplace « Jouer ».
-                    <br />
-                    {reservation.fenetre.etat === "OUVERTE"
-                      ? "L'entrée est ouverte : lance-toi depuis l'accueil."
-                      : reservation.fenetre.etat === "FERMEE"
-                        ? "L'entrée est fermée : réserve une autre séance."
-                        : `Il s'active le ${jourLong(ouvre)} à ${heure(ouvre)}.`}
-                    {reservation.fenetre.etat === "OUVERTE" && (
-                      <div className="mt-2">
-                        <button type="button" className="cand-link" onClick={() => navigate("/home")}>
-                          Aller à l'accueil <ArrowRight size={12} aria-hidden />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-              <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-border pt-4">
-                <button
-                  type="button"
-                  className="cand-btn"
-                  disabled={!douane.peutChanger || action.enCours}
-                  onClick={() => setChanger((v) => !v)}
-                  aria-expanded={changer}
-                >
-                  <CalendarCheck size={14} aria-hidden /> {changer ? "Garder cette séance" : "Changer de séance"}
-                </button>
-                <button
-                  type="button"
-                  className="cand-link !text-foreground-muted"
-                  disabled={action.enCours}
-                  onClick={() => setConfirmerAnnulation(true)}
-                >
-                  <CalendarX size={13} aria-hidden /> Annuler ma réservation
-                </button>
-                <span className="ml-auto text-[11.5px] text-foreground-muted">Un empêchement ? Annule pour libérer la place.</span>
+              <Convocation convocation={convocation} ouvre={ouvre} ferme={ferme} />
+              <div className="af-actions">
+                {enJeu && fenetre === "OUVERTE" && (
+                  <Bouton variante="petit" to="/home">
+                    Aller à l’accueil
+                  </Bouton>
+                )}
+                <Bouton disabled={!douane.peutChanger || action.enCours} onClick={() => setChanger((v) => !v)} aria-expanded={changer}>
+                  {changer ? "Garder cette séance" : "Changer de séance"}
+                </Bouton>
+                <Bouton variante="lien" disabled={action.enCours} onClick={() => setConfirmerAnnulation(true)}>
+                  Annuler ma réservation
+                </Bouton>
               </div>
-              {action.erreur && !montrerListe && <p className="mt-3 text-[12px] text-[#f87171]">{action.erreur}</p>}
+              {action.erreur && !montrerListe && !confirmerAnnulation && <Etat ton="erreur">{action.erreur}</Etat>}
+              {!changer && enJeu && (
+                <p className="cnd-mot">
+                  Prépare ton micro : tu entres sous ton pseudo, tu attends dans le hall ({retard} minutes au plus) et ton
+                  personnage se crée après.
+                </p>
+              )}
+            </section>
+          ) : (
+            <section className="cnd-etat">
+              <h2>{derniere?.statut === "MISSED" ? "Séance manquée" : derniereLe && derniere ? "Place annulée" : "Choisis ta séance"}</h2>
+              <p>
+                {derniere && derniereLe
+                  ? derniere.statut === "MISSED"
+                    ? `L’entrée a fermé à ${heure(new Date(derniere.fermeAt))} ${jourLong(derniereLe)} : réserve une autre séance.`
+                    : `Ta place ${jourLong(derniereLe)} à ${heure(derniereLe)} a été annulée${annulee ? ` (${annulee})` : ""} : réserve une autre séance.`
+                  : enJeu
+                    ? "L’oral d’entrée, à la voix et en jeu : tu seras convoqué à une heure précise, avec les autres candidats."
+                    : "L’oral d’entrée, à la voix : tu seras convoqué à une heure précise, les consignes arrivent dans tes échanges."}
+              </p>
+              {!douane.peutReserver && douane.raison && <p className="cnd-mot">{douane.raison}</p>}
             </section>
           )}
 
-          {!reservation && !douane.peutReserver && douane.raison && (
-            <div className="cand-note mb-6">
-              <Info size={14} aria-hidden />
-              <span>{douane.raison}</span>
-            </div>
-          )}
-
           {montrerListe && (douane.peutReserver || (reservation && douane.peutChanger)) && (
-            <div className={reservation ? "mt-8" : undefined}>
-              {reservation && (
-                <h3 className="mb-3 font-display text-[22px] font-normal tracking-wide text-foreground">Choisir une autre séance</h3>
-              )}
+            <section className="cnd-choix">
+              {reservation && <h2 className="cnd-sous-titre">Choisir une autre séance</h2>}
               {jours.length === 0 ? (
-                <div className="cand-card">
-                  <div className="text-[13px] font-semibold text-foreground">Aucune séance ouverte pour l'instant</div>
-                  <p className="mb-0 mt-1 text-[12.5px] leading-relaxed text-foreground-muted">
-                    Les séances sont ouvertes par l'équipe et annoncées sur le Discord. Cette page se met à jour toute seule.
+                <>
+                  <p className="cnd-mot">
+                    Aucune séance ouverte pour l’instant : elles sont annoncées sur le Discord, et cette page se met à jour
+                    toute seule.
                   </p>
-                  <button type="button" className="cand-link mt-3" onClick={onActualiser}>
-                    <RefreshCw size={12} aria-hidden /> Actualiser
-                  </button>
-                </div>
+                  <div className="af-actions">
+                    <Bouton onClick={onActualiser}>Actualiser</Bouton>
+                    <Bouton variante="lien" onClick={() => void openDiscordInvite().catch(() => {})}>
+                      Ouvrir le Discord
+                    </Bouton>
+                  </div>
+                </>
               ) : (
                 <>
-                  <div className="cand-days" role="radiogroup" aria-label="Jour">
-                    {jours.map((j) => (
+                  <div className="cnd-jours" role="radiogroup" aria-label="Jour" onKeyDown={toucheRadio}>
+                    {jours.map((j, i) => (
                       <button
                         key={j.cle}
                         type="button"
                         role="radio"
                         aria-checked={jourCourant?.cle === j.cle}
-                        className="cand-day"
+                        aria-label={`${jourLong(j.date)}, ${pluriel(j.seances.length, "séance")}`}
+                        tabIndex={tabRadio(jourCourant?.cle === j.cle, jourCourant === null, i)}
                         onClick={() => setJour(j.cle)}
                       >
-                        <span className="cand-day-dow">{jourSemaine(j.date)}</span>
-                        <span className="cand-day-num">{j.date.getDate()}</span>
-                        <span className="cand-day-count">
-                          {j.seances.length} séance{j.seances.length > 1 ? "s" : ""}
-                        </span>
+                        <span>{jourSemaine(j.date)}</span>
+                        <strong>{j.date.getDate()}</strong>
                       </button>
                     ))}
                   </div>
 
                   {jourCourant && (
-                    <>
-                      <div className="mb-3 text-[12.5px] text-foreground-muted">{majuscule(jourLong(jourCourant.date))}</div>
+                    <ul className="cnd-seances" aria-label={`Séances, ${jourLong(jourCourant.date)}`}>
                       {jourCourant.seances.map((s) => (
                         <LigneSeance
                           key={s.id}
@@ -373,113 +267,58 @@ export function DouaneSeances({ douane, chargement, sync, onActualiser, onChange
                           }}
                         />
                       ))}
-                    </>
+                    </ul>
                   )}
 
                   {seance && (
-                    <section className="cand-card mt-7">
-                      <div className="flex items-baseline justify-between gap-4">
-                        <h3 className="m-0 font-display text-[22px] font-normal tracking-wide text-foreground">
-                          Séance du {jourLong(new Date(seance.startAt))}
-                        </h3>
-                        <span className="text-[11.5px] text-foreground-muted">Ton heure est fixée quand tu réserves</span>
-                      </div>
-                      {(() => {
-                        const h = dateDe(seance.convocationIndicative) ?? new Date(seance.startAt);
-                        return (
-                          <GrilleConvocation
-                            convocation={h}
-                            ouvre={new Date(h.getTime() - avance * MIN_MS)}
-                            ferme={new Date(h.getTime() + retard * MIN_MS)}
-                            avanceMin={avance}
-                            retardMin={retard}
-                          />
-                        );
-                      })()}
-                      <div className="mt-5 flex items-center gap-4">
-                        <button
-                          type="button"
-                          className="wl-btn-primary glow wl-btn-cta-big"
-                          disabled={action.enCours}
-                          onClick={() => void reserver()}
-                        >
-                          {action.enCours ? (
-                            <Loader2 size={16} className="animate-spin" aria-hidden />
-                          ) : (
-                            <CalendarCheck size={16} aria-hidden />
-                          )}
+                    <>
+                      <p className="cnd-mot">
+                        <b>{majuscule(jourLong(new Date(seance.startAt)))}</b>, convocation vers {heure(prevue)}, entrée de{" "}
+                        {heure(new Date(prevue.getTime() - avance * MIN_MS))} à {heure(new Date(prevue.getTime() + retard * MIN_MS))} :
+                        ton heure est fixée quand tu réserves.
+                      </p>
+                      <div className="af-actions">
+                        <Bouton variante="petit" occupe={action.enCours} onClick={() => void reserver()}>
                           {reservation ? "Prendre cette séance" : "Réserver ma place"}
-                        </button>
-                        <span className="text-[12px] leading-relaxed text-foreground-muted">
+                        </Bouton>
+                        <span className="af-champ-mot">
                           {reservation
-                            ? "Ta place actuelle n'est libérée que si la nouvelle réservation réussit."
-                            : "Tu pourras annuler ou changer de séance ici, jusqu'au dernier moment."}
+                            ? "Ta place actuelle n’est libérée que si celle-ci est prise."
+                            : "Tu pourras changer ou annuler ici, jusqu’au dernier moment."}
                         </span>
                       </div>
-                      {action.erreur && <p className="mb-0 mt-3 text-[12px] text-[#f87171]">{action.erreur}</p>}
-                    </section>
+                      {action.erreur && <Etat ton="erreur">{action.erreur}</Etat>}
+                    </>
                   )}
                 </>
               )}
-            </div>
-          )}
-
-          {reservation && !changer && enJeu && (
-            <>
-              <h3 className="mb-3 mt-9 font-display text-[22px] font-normal tracking-wide text-foreground">Avant d'y aller</h3>
-              <ul className="m-0 grid list-none grid-cols-3 gap-3 p-0">
-                {[
-                  { icon: Mic, titre: "Ton micro", texte: "L'oral se passe à la voix, dans le jeu." },
-                  { icon: Users, titre: "Sous ton pseudo", texte: "Pas encore de personnage : il se crée après la douane." },
-                  { icon: BellRing, titre: "Le rappel", texte: "1 h avant : un message dans le fil de ta candidature." },
-                ].map(({ icon: Icon, titre, texte }) => (
-                  <li key={titre} className="cand-card !p-4">
-                    <Icon size={16} className="text-gold" aria-hidden />
-                    <div className="mt-2 text-[13px] font-semibold text-foreground">{titre}</div>
-                    <div className="mt-1 text-[12px] leading-relaxed text-foreground-muted">{texte}</div>
-                  </li>
-                ))}
-              </ul>
-            </>
+            </section>
           )}
         </>
       )}
 
-      <Modal
-        open={confirmerAnnulation}
-        onClose={action.enCours ? undefined : () => setConfirmerAnnulation(false)}
-        variant="warning"
-        size="sm"
+      <Modale
+        ouverte={confirmerAnnulation}
+        onFermer={action.enCours ? undefined : () => setConfirmerAnnulation(false)}
+        titre="Annuler ta réservation ?"
+        alerte
+        actions={
+          <>
+            <Bouton onClick={() => setConfirmerAnnulation(false)} disabled={action.enCours}>
+              Garder ma place
+            </Bouton>
+            <Bouton variante="petit" onClick={() => void annuler()} occupe={action.enCours}>
+              Annuler ma place
+            </Bouton>
+          </>
+        }
       >
-        <h2 className="pr-7 pt-1 font-display text-[17px] font-semibold leading-tight tracking-wide">
-          Annuler ta réservation ?
-        </h2>
-        <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--color-foreground-subtle)]">
-          Ta place {convocation ? `du ${quand(convocation)} ` : ""}est libérée pour un autre candidat. Tu pourras en
-          réserver une autre ensuite.
+        <p>
+          Ta place {convocation ? `de ${jourLong(convocation)} à ${heure(convocation)} ` : ""}est libérée pour un autre candidat, tu
+          pourras en réserver une autre.
         </p>
-        {action.erreur && <p className="mt-3 text-[12px] text-[#f87171]">{action.erreur}</p>}
-        <div className="mt-5 flex gap-2">
-          <button
-            type="button"
-            onClick={() => setConfirmerAnnulation(false)}
-            disabled={action.enCours}
-            autoFocus
-            className="flex h-9 flex-1 items-center justify-center rounded-md border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-xs text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface-overlay)] disabled:opacity-50"
-          >
-            Garder ma place
-          </button>
-          <button
-            type="button"
-            onClick={() => void annuler()}
-            disabled={action.enCours}
-            className="flex h-9 flex-1 items-center justify-center gap-2 rounded-md bg-accent text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-70"
-          >
-            {action.enCours && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
-            Annuler la réservation
-          </button>
-        </div>
-      </Modal>
+        {action.erreur && <Etat ton="erreur">{action.erreur}</Etat>}
+      </Modale>
     </>
   );
 }

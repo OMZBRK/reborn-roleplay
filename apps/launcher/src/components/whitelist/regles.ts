@@ -33,7 +33,7 @@ export type OngletId = "vous" | "personnage" | "village" | "histoire" | "voix" |
 export type Partie = "HRP" | "RP";
 
 export const ONGLETS: { id: OngletId; numero: number; libelle: string; partie: Partie | null }[] = [
-  { id: "vous", numero: 1, libelle: "Vous", partie: "HRP" },
+  { id: "vous", numero: 1, libelle: "Toi", partie: "HRP" },
   { id: "personnage", numero: 2, libelle: "Personnage", partie: "RP" },
   { id: "village", numero: 3, libelle: "Village", partie: "RP" },
   { id: "histoire", numero: 4, libelle: "Histoire", partie: "RP" },
@@ -80,7 +80,7 @@ export const OPTIONS_DEFAUT: CandidatureOptions = {
   villages: [
     { valeur: "Konohagakure", court: "Konoha", pays: "Pays du Feu" },
     { valeur: "Sunagakure", court: "Suna", pays: "Pays du Vent" },
-    { valeur: "Kirigakure", court: "Kiri", pays: "Pays de l'Eau" },
+    { valeur: "Kirigakure", court: "Kiri", pays: "Pays de l’Eau" },
     { valeur: "Kumogakure", court: "Kumo", pays: "Pays de la Foudre" },
     { valeur: "Iwagakure", court: "Iwa", pays: "Pays de la Terre" },
     { valeur: "Amegakure", court: "Ame", pays: "Pays de la Pluie" },
@@ -101,7 +101,7 @@ export const OPTIONS_DEFAUT: CandidatureOptions = {
   listes: {
     rpYears: [
       { valeur: "JAMAIS", libelle: "Jamais" },
-      { valeur: "MOINS_D_UN_AN", libelle: "Moins d'un an" },
+      { valeur: "MOINS_D_UN_AN", libelle: "Moins d’un an" },
       { valeur: "UN_A_DEUX_ANS", libelle: "1 à 2 ans" },
       { valeur: "TROIS_A_CINQ_ANS", libelle: "3 à 5 ans" },
       { valeur: "SIX_ANS_ET_PLUS", libelle: "6 ans et plus" },
@@ -147,7 +147,7 @@ export function libelleDe<V extends string>(liste: { valeur: V; libelle: string 
 /** Formulaire tel que l'écran le tient. Les âges restent du texte pendant la
  *  frappe (chiffres seulement) ; ils partent en nombres. */
 export type Formulaire = {
-  // 1 — Vous (partie HRP)
+  // 1 — Toi (partie HRP)
   playerAge: string;
   rpYears: RpYears | null;
   narutoKnowledge: NarutoKnowledge | null;
@@ -397,7 +397,7 @@ export function messageAge(brut: string, b: Bornes): string | null {
 
 export function messageAgePerso(brut: string, b: Bornes): string | null {
   const t = brut.trim();
-  if (t === "") return "Indique l'âge de ton personnage.";
+  if (t === "") return "Indique l’âge de ton personnage.";
   if (!/^\d+$/.test(t)) return "Un nombre entier, sans lettres.";
   const n = Number(t);
   if (n < b.min || n > b.max) return `Entre ${b.min} et ${b.max} ans, les bornes du jeu.`;
@@ -489,7 +489,7 @@ export function manques(f: Formulaire, c: ContexteManques): Manque[] {
 
   if (messageAge(f.playerAge, b.playerAge)) add("vous", "playerAge", "Ton âge", f.playerAge.trim() !== "");
   if (!f.rpYears) add("vous", "rpYears", "Années de roleplay");
-  if (!f.narutoKnowledge) add("vous", "narutoKnowledge", "Connaissance de l'univers");
+  if (!f.narutoKnowledge) add("vous", "narutoKnowledge", "Connaissance de l’univers");
   texte("vous", "availability", "Tes disponibilités", b.availability);
 
   if (messagePrenom(f.firstName, b.firstName)) add("personnage", "firstName", "Prénom");

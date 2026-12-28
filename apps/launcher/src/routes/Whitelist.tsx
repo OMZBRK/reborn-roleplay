@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import { RefreshCw, WifiOff } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import {
   lireCandidature,
   lireDouane,
@@ -10,14 +10,19 @@ import {
 import { ORDI } from "../lib/plateforme";
 import { useAuthStore } from "../stores/auth-store";
 import { useWhitelistStore } from "../stores/whitelist-store";
+import { Bouton, Etat, Message, PageTravail, PanneauOnglet } from "../components/affiches";
 import { SyncIndicator, useChatFeed } from "../components/chat/ChatThread";
-import { BarreCandidature } from "../components/whitelist/Barre";
 import { DossierCandidature } from "../components/whitelist/Dossier";
-import { DouaneSeances } from "../components/whitelist/Douane";
+import { DouaneFermee, DouaneSeances } from "../components/whitelist/Douane";
 import { FormulaireCandidature } from "../components/whitelist/Formulaire";
-import { douaneOuverte, OngletsSuivi, SuiviCandidature, type VueSuivi } from "../components/whitelist/Suivi";
+import {
+  douaneOuverte,
+  HistoriqueCandidature,
+  OngletsSuivi,
+  SuiviCandidature,
+  type VueSuivi,
+} from "../components/whitelist/Suivi";
 import { ONGLETS, OPTIONS_DEFAUT, type OngletId } from "../components/whitelist/regles";
-import { EnTete } from "../components/whitelist/ui";
 
 // Onglet Whitelist : la candidature v2 et la douane
 // (docs/gameplay/CANDIDATURE_ET_DOUANE.md §1.2, §2, §3.3). L'écran suit la
@@ -27,7 +32,8 @@ import { EnTete } from "../components/whitelist/ui";
 //     rouvertes (« Corriger ma candidature ») ;
 //   - REFUSE : le suivi avec le compte à rebours, puis une nouvelle
 //     candidature complète qui repart du dossier précédent ;
-//   - les autres : suivi (frise, état, fil), « Mon dossier », « Douane ».
+//   - ACCEPTE : l'historique daté, le dossier et les échanges à relire ;
+//   - les autres : suivi (état, parcours, fil), « Mon dossier », « Douane ».
 // La phase est relue toutes les 15 s (décision du staff, écrit accepté) et
 // les séances toutes les 30 s quand elles comptent.
 //
@@ -108,6 +114,12 @@ export function Whitelist() {
     relireSuivi();
   }, [relireSuivi]);
 
+  // Le formulaire s'ouvre, part ou se referme, un autre onglet s'affiche : on repart en haut.
+  const enFormulaire = phase === "BROUILLON" || edition !== null;
+  useLayoutEffect(() => {
+    document.getElementById("reborn-main")?.scrollTo({ top: 0 });
+  }, [enFormulaire, vue]);
+
   // ── Premier chargement ─────────────────────────────────────
   if (!me.data) {
     if (horsLigne) {
@@ -128,36 +140,29 @@ export function Whitelist() {
       );
     }
     return (
-      <BarreCandidature onglets={null}>
-        <EnTete
-          surtitre="Candidature whitelist"
-          titre="Ma candidature"
-          chapo={me.loading ? "Chargement de ta candidature…" : "Ta candidature n'a pas pu être chargée."}
-        />
+      <PageTravail titre="Whitelist" pied="porte">
         {me.loading ? (
-          <div className="cand-chargement" role="status">
-            <RefreshCw size={14} className="animate-spin" aria-hidden /> Chargement…
-          </div>
+          <Etat ton="attente">Chargement de ta candidature…</Etat>
         ) : (
-          <div className="flex flex-col gap-4">
-            <SyncIndicator variant="block" sync={me.sync} onRetry={me.refresh} />
-            {aUneCopie && (
-              <div className="cand-card">
-                <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-                  <WifiOff size={14} aria-hidden /> Ton brouillon est gardé sur ce {ORDI}
-                </div>
-                <p className="mb-0 mt-1 text-[12.5px] leading-relaxed text-foreground-muted">
-                  Tu peux continuer à le remplir hors ligne : il partira sur le serveur dès que la connexion revient.
-                  L'envoi, lui, attend la connexion.
-                </p>
-                <button type="button" className="cand-btn mt-3" onClick={() => setHorsLigne(true)}>
-                  Continuer mon brouillon
-                </button>
-              </div>
-            )}
-          </div>
+          <Message
+            titre={aUneCopie ? `Ton brouillon est gardé sur ce ${ORDI}` : "Ta candidature n’a pas pu être chargée"}
+            erreur
+            actions={
+              <>
+                <Bouton onClick={me.refresh}>Réessayer</Bouton>
+                {aUneCopie && (
+                  <Bouton variante="lien" onClick={() => setHorsLigne(true)}>
+                    Continuer mon brouillon
+                  </Bouton>
+                )}
+              </>
+            }
+          >
+            {me.sync.error}
+            {aUneCopie && " Tu peux continuer à le remplir, l’envoi attendra la connexion."}
+          </Message>
         )}
-      </BarreCandidature>
+      </PageTravail>
     );
   }
 
@@ -207,49 +212,75 @@ export function Whitelist() {
     );
   }
 
+  // ── Accepté : l'historique ─────────────────────────────────
+  if (suivi.phase === "ACCEPTE") {
+    const dossier = vue === "dossier" && application;
+    return (
+      <PageTravail
+        titre="Whitelist"
+        pied="porte"
+        droite={
+          dossier && (
+            <Bouton variante="lien" icone={ArrowLeft} onClick={() => setVue("suivi")}>
+              Retour au suivi
+            </Bouton>
+          )
+        }
+      >
+        <SyncIndicator sync={me.sync} onRetry={me.refresh} />
+        {dossier ? (
+          <DossierCandidature application={dossier} options={options} />
+        ) : (
+          <HistoriqueCandidature me={me.data} options={options} onDossier={() => setVue("dossier")} />
+        )}
+      </PageTravail>
+    );
+  }
+
   // ── Suivi, dossier, douane ─────────────────────────────────
-  const vueEffective: VueSuivi =
-    vue === "douane" && avecDouane ? "douane" : vue === "dossier" && application ? "dossier" : "suivi";
+  const vueEffective: VueSuivi = vue === "dossier" && !application ? "suivi" : vue;
 
   return (
-    <BarreCandidature
-      cle={vueEffective}
-      onglets={
-        <OngletsSuivi
-          actif={vueEffective}
-          douaneOuverte={avecDouane}
-          avecDossier={!!application}
-          onChoisir={setVue}
-        />
-      }
-    >
-      {vueEffective !== "douane" && (
-        <SyncIndicator variant="block" className="mb-4" sync={me.sync} onRetry={me.refresh} />
-      )}
-      {vueEffective === "dossier" && application ? (
-        <DossierCandidature application={application} options={options} />
-      ) : vueEffective === "douane" ? (
-        <DouaneSeances
-          douane={douane.data}
-          chargement={douane.loading}
-          sync={douane.sync}
-          onActualiser={douane.refresh}
-          onChange={toutRelire}
-        />
-      ) : (
-        <SuiviCandidature
-          me={me.data}
-          douane={avecDouane ? douane.data : null}
-          onCorriger={() => setEdition("revoir")}
-          onRefaire={() => setEdition("refaire")}
-          onDouane={() => setVue("douane")}
-          onRetire={() => {
-            useWhitelistStore.getState().oublierCopieLocale();
-            setVue("suivi");
-            toutRelire();
-          }}
-        />
-      )}
-    </BarreCandidature>
+    <PageTravail titre="Whitelist" pied="porte">
+      <OngletsSuivi
+        base="cnd-suivi"
+        actif={vueEffective}
+        douaneOuverte={avecDouane}
+        avecDossier={!!application}
+        onChoisir={setVue}
+      />
+      <PanneauOnglet base="cnd-suivi" actif={vueEffective} className="cnd-suivi">
+        {vueEffective !== "douane" && <SyncIndicator sync={me.sync} onRetry={me.refresh} />}
+        {vueEffective === "dossier" && application ? (
+          <DossierCandidature application={application} options={options} />
+        ) : vueEffective === "douane" ? (
+          avecDouane ? (
+            <DouaneSeances
+              douane={douane.data}
+              chargement={douane.loading}
+              sync={douane.sync}
+              onActualiser={douane.refresh}
+              onChange={toutRelire}
+            />
+          ) : (
+            <DouaneFermee />
+          )
+        ) : (
+          <SuiviCandidature
+            me={me.data}
+            douane={avecDouane ? douane.data : null}
+            options={options}
+            onCorriger={() => setEdition("revoir")}
+            onRefaire={() => setEdition("refaire")}
+            onDouane={() => setVue("douane")}
+            onRetire={() => {
+              useWhitelistStore.getState().oublierCopieLocale();
+              setVue("suivi");
+              toutRelire();
+            }}
+          />
+        )}
+      </PanneauOnglet>
+    </PageTravail>
   );
 }
