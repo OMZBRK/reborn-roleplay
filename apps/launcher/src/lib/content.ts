@@ -1,4 +1,5 @@
 import { invoke } from "./tauri";
+import { couper } from "./texte";
 
 // ──────────────────────────────────────────────────────
 // Patch notes
@@ -20,6 +21,10 @@ export const plusRecente = (notes: PatchNoteSummary[]) =>
     (a, b) => (a && Date.parse(a.publishedAt) >= Date.parse(b.publishedAt) ? a : b),
     undefined,
   );
+
+/** Le début d'une note (220 lettres au plus dans l'API), sans les tirets de liste qu'elle y laisse. */
+export const debutDeNote = (note: PatchNoteSummary, max = 220): string =>
+  couper(note.excerpt.replace(/(^|\s)[-*]\s+/g, "$1"), max);
 
 export type PatchNoteListResponse = {
   items: PatchNoteSummary[];

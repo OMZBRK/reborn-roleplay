@@ -21,7 +21,8 @@ export function Home() {
     <Scene className="acc-page">
       <Plan key={`ciel-${decor}`} photo={nuit ? "fermeCiel" : "accueilCiel"} className="acc-plan" />
       <Geant />
-      <Plan key={`devant-${decor}`} photo={nuit ? "fermeDevant" : "accueilDevant"} className="acc-plan" />
+      {/* Sans fondu : le géant se verrait à travers le village. */}
+      <Plan photo={nuit ? "fermeDevant" : "accueilDevant"} />
       <Voile />
       <div className="acc-mascotte">
         <Mascotte pose={serveurFerme ? "oups" : "salut"} lumiere={nuit ? "nuit" : "soir"} vedette />

@@ -218,7 +218,6 @@ export function Login() {
             <Bouton variante="principal" occupe={busy} onClick={runInteractiveLogin} aria-label="Se connecter avec Microsoft">
               {busy ? "Connexion…" : "Se connecter"}
             </Bouton>
-            <p className="cnd-porte-mot">Avec le compte Microsoft de ton Minecraft Java.</p>
           </>
         )}
         {phase === "discord" && (

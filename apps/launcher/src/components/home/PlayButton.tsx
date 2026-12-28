@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { ServerStatus } from "../../lib/content";
 import { actualiserAcces, useAccesJeu } from "./acces-jeu";
-import { dateDe, duree, heure, jourLong, jourRelatif } from "../whitelist/format";
+import { dateDe, duree, heure, jourRelatif } from "../whitelist/format";
 import { useMaintenant } from "../whitelist/horloge";
 import type { AccesJeu, PhaseCandidature } from "../../lib/candidature";
 import { onTauriEvent } from "../../lib/tauri";
@@ -16,6 +16,7 @@ import { useAuthStore } from "../../stores/auth-store";
 import { useDiagnosticsStore } from "../../stores/diagnostics-store";
 import { useMcVersion } from "../../hooks/use-mc-version";
 import { useGameRunning, useGameStore, useGameWindowReady } from "../../stores/game-store";
+import { useNetworkStore } from "../../stores/network-store";
 import { useUpdateStore } from "../../stores/update-store";
 import { logout } from "../../lib/auth";
 import { formatIpcError, ipcErrorKind } from "../../lib/errors";
@@ -106,7 +107,7 @@ function legendePhase(phase: PhaseCandidature | null): string {
 type VueCandidat =
   | { kind: "verification" }
   | { kind: "erreur"; message: string }
-  | { kind: "douane"; convocation: Date | null; ouvre: Date | null; ferme: Date | null }
+  | { kind: "douane"; ferme: Date | null }
   | { kind: "avant"; convocation: Date | null; ouvre: Date | null }
   | { kind: "manquee"; convocation: Date | null; ferme: Date | null }
   | { kind: "hors-jeu" }
@@ -117,7 +118,7 @@ function vueCandidat(acces: AccesJeu | null, erreur: string | null): VueCandidat
   const convocation = dateDe(acces.convocationAt);
   const ouvre = dateDe(acces.ouvreAt);
   const ferme = dateDe(acces.fermeAt);
-  if (acces.autorise) return acces.portee === "douane" ? { kind: "douane", convocation, ouvre, ferme } : null;
+  if (acces.autorise) return acces.portee === "douane" ? { kind: "douane", ferme } : null;
   switch (acces.refus?.kind) {
     case "douane_not_open":
       return { kind: "avant", convocation, ouvre };
@@ -167,6 +168,12 @@ function takeStashedError(): ShownError | null {
 // demonte (joueur parti dans Parametres) la conclut quand meme, sinon la
 // phase resterait « checking » et verrouillerait l'entretien du jeu.
 let lastCheckSeq = 0;
+
+/** Une vérification plus courte que ça ne change pas le mot du bouton : il clignoterait
+ *  à chaque retour sur l'accueil. */
+const VERIF_VISIBLE_MS = 400;
+/** Le mot du bouton avant la vérification en cours. */
+let motAvant = "Jouer";
 
 export function PlayButton() {
   const phase = useLaunchStore((s) => s.phase);
@@ -274,6 +281,17 @@ export function PlayButton() {
       conclude("idle");
     }
   }, [setPhase]);
+
+  // Launcher coupé du serveur : le bandeau le dit déjà en haut de l'écran. Au retour de la
+  // connexion, la vérification repart toute seule.
+  const horsLigne = useNetworkStore((s) => s.status === "offline" && !s.dismissed);
+  const enLigne = useNetworkStore((s) => s.status === "online");
+  const avantEnLigne = useRef(enLigne);
+  useEffect(() => {
+    const revenu = enLigne && !avantEnLigne.current;
+    avantEnLigne.current = enLigne;
+    if (revenu && checkFailed && useLaunchStore.getState().phase === "idle") void runCheck();
+  }, [enLigne, checkFailed, runCheck]);
 
   // Montage : verification, sauf si une preparation lancee par une instance
   // precedente est encore en cours (on n'ecrase pas sa phase).
@@ -483,6 +501,15 @@ export function PlayButton() {
   const isDownloading = phase === "downloading";
   const isLaunching = phase === "launching" && !isRunning;
   const isChecking = phase === "checking" && !isRunning;
+  const [verifLongue, setVerifLongue] = useState(false);
+  useEffect(() => {
+    if (!isChecking) return;
+    const t = window.setTimeout(() => setVerifLongue(true), VERIF_VISIBLE_MS);
+    return () => {
+      window.clearTimeout(t);
+      setVerifLongue(false);
+    };
+  }, [isChecking]);
 
   const debit = useDebit(isDownloading);
 
@@ -498,6 +525,10 @@ export function PlayButton() {
       : null;
 
   const needsRelogin = !!error?.kind && RELOGIN_KINDS.has(error.kind);
+
+  // Entrée de la douane : jusqu'à quand. L'heure de convocation est sur la page de la séance.
+  const finEntree = candidat?.kind === "douane" ? candidat.ferme : null;
+  const entree = enDouane ? (finEntree ? `Entrée ouverte jusqu’à ${heure(finEntree)}` : "Entrée ouverte") : null;
 
   // La légende en une phrase, pour les lecteurs d'écran : sans les chiffres qui bougent.
   // Pour un candidat, c'est aussi la ligne affichée sous le bouton.
@@ -544,25 +575,25 @@ export function PlayButton() {
     if (needsRelogin) return "Reconnexion requise";
     if (checkFailed) return "Vérification impossible";
     if (hasUpdate && preview) return `Mise à jour ${preview.version}, ${formatBytes(preview.bytesTotal)}`;
-    if (candidat?.kind === "douane" && candidat.convocation) {
-      return `Convocation ${heure(candidat.convocation)}, ${jourLong(candidat.convocation)}`;
-    }
+    if (entree) return entree;
     if (serveurFerme) return "Le serveur ne répond pas";
     if (preview) return `v${preview.version}, prêt à lancer`;
     return "";
   })();
 
-  const label = isChecking
-    ? "Vérification"
-    : checkFailed
-      ? "Réessayer"
-      : hasUpdate
-        ? "Mettre à jour"
-        : preparer
-          ? "Préparer le jeu"
-          : enDouane
-            ? "Passer la douane"
-            : "Jouer";
+  const mot = checkFailed
+    ? "Réessayer"
+    : hasUpdate
+      ? "Mettre à jour"
+      : preparer
+        ? "Préparer le jeu"
+        : enDouane
+          ? "Passer la douane"
+          : "Jouer";
+  useEffect(() => {
+    if (!isChecking) motAvant = mot;
+  }, [isChecking, mot]);
+  const label = !isChecking ? mot : verifLongue ? "Vérification" : motAvant;
 
   const lockedLabel = !candidat
     ? "Inaccessible"
@@ -576,15 +607,23 @@ export function PlayButton() {
             ? "Oral hors jeu"
             : "Whitelist requise";
 
+  const motEntree = finEntree ? (
+    <>
+      Entrée ouverte jusqu’à <b>{heure(finEntree)}</b>
+      {finEntree > now && `, encore ${duree(finEntree.getTime() - now.getTime())}`}.
+    </>
+  ) : (
+    entree
+  );
+
   // Sous la légende d'un candidat : fenêtre d'entrée, heure d'ouverture, ou le lien vers
   // sa candidature ou sa réservation.
   const suiteCandidat = (() => {
     if (!candidat || isRunning || isDownloading || isLaunching) return null;
     switch (candidat.kind) {
       case "douane":
-        return candidat.ouvre && candidat.ferme ? (
-          <FenetreEntree ouvre={candidat.ouvre} ferme={candidat.ferme} convocation={candidat.convocation} now={now} />
-        ) : null;
+        // Déjà dit sur la ligne du dessus, sauf si une mise à jour y est annoncée.
+        return caption === entree ? null : <p>{motEntree}</p>;
       case "avant":
         return candidat.ouvre ? (
           <p>
@@ -645,6 +684,7 @@ export function PlayButton() {
       <Bouton
         variante="principal"
         className={isChecking ? "acc-verifie" : undefined}
+        data-longue={verifLongue || undefined}
         disabled={isChecking}
         aria-busy={isChecking || undefined}
         onClick={() => void handleClick()}
@@ -710,8 +750,10 @@ export function PlayButton() {
         </>
       );
     }
-    if (candidat) return <b>{caption}</b>;
-    if (isChecking || checkFailed || needsRelogin) return <span>{caption}</span>;
+    if (candidat) return entree && caption === entree ? <span>{motEntree}</span> : <b>{caption}</b>;
+    // Le temps d'une vérification courte, la ligne reste vide plutôt que de clignoter.
+    if (isChecking) return verifLongue ? <span>{caption}</span> : null;
+    if (checkFailed || needsRelogin) return <span>{caption}</span>;
     if (hasUpdate && preview) {
       return (
         <>
@@ -743,7 +785,7 @@ export function PlayButton() {
   return (
     <div className="acc-jeu">
       {/* Au-dessus du bouton, hors du flux : le bouton reste où il est. */}
-      {error && (
+      {error && !(checkFailed && horsLigne) && (
         <div role="alert" className="acc-erreur">
           <p className="af-defile">{error.message}</p>
           <div className="af-actions">
@@ -833,47 +875,12 @@ function EnLigne({ statut, erreur }: { statut: ServerStatus | null; erreur: stri
   if (!statut?.online) return <span>Connexion au serveur…</span>;
   const { online, max } = statut.players;
   const joueurs = `${online} joueur${online > 1 ? "s" : ""}`;
+  const details = [statut.version && `Serveur ${statut.version}`, statut.latencyMs != null && `latence ${statut.latencyMs} ms`]
+    .filter(Boolean)
+    .join(", ");
   return (
-    <b title={statut.latencyMs != null ? `Latence ${statut.latencyMs} ms` : undefined}>
+    <b title={details || undefined}>
       {max > 0 ? `${joueurs} sur ${max}` : `${joueurs} en ligne`}
     </b>
-  );
-}
-
-/**
- * Fenêtre d'entrée de la douane : H − 15 → H + 30 (bornes lues dans l'API), repère de
- * l'heure de convocation et trait « maintenant ».
- */
-function FenetreEntree({
-  ouvre,
-  ferme,
-  convocation,
-  now,
-}: {
-  ouvre: Date;
-  ferme: Date;
-  convocation: Date | null;
-  now: Date;
-}) {
-  const total = Math.max(1, ferme.getTime() - ouvre.getTime());
-  const part = (t: number) => Math.max(0, Math.min(1, (t - ouvre.getTime()) / total));
-  const reste = ferme.getTime() - now.getTime();
-  return (
-    <div className="acc-fenetre" role="group" aria-label={`Fenêtre d’entrée de la douane, de ${heure(ouvre)} à ${heure(ferme)}`}>
-      <p>
-        Entrée ouverte jusqu’à <b>{heure(ferme)}</b>
-        {reste > 0 && `, encore ${duree(reste)}`}.
-      </p>
-      <div className="acc-fenetre-piste" aria-hidden>
-        <span className="acc-fenetre-plein" style={{ transform: `scaleX(${part(now.getTime())})` }} />
-        {convocation && (
-          <span
-            className="acc-fenetre-heure"
-            style={{ left: `${part(convocation.getTime()) * 100}%` }}
-            title={`Convocation : ${heure(convocation)}`}
-          />
-        )}
-      </div>
-    </div>
   );
 }
