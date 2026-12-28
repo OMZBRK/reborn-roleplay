@@ -31,6 +31,27 @@ public final class LumiereRegles {
         return plafond * Math.min(1f, intensite / plein);
     }
 
+    /** Force du vent par temps clair : de quoi pousser les nuages et bouger l'herbe. */
+    static final float BRISE = 0.12f;
+
+    /**
+     * Force du vent dite au mod, 0 à 1 : la brise du temps clair, qui monte (ou tombe, sous la brume) avec la météo, sans saut
+     * d'une météo à l'autre.
+     *
+     * @param type      une des constantes de {@link MeteoClient}
+     * @param intensite 0 à 1, fondus compris
+     */
+    public static float vent(byte type, float intensite) {
+        float plein = switch (type) {
+            case MeteoClient.PLUIE -> 0.6f;
+            case MeteoClient.SABLE -> 0.8f;
+            case MeteoClient.BRUME -> 0.03f;
+            case MeteoClient.BLIZZARD, MeteoClient.TEMPETE -> 1f;
+            default -> BRISE;
+        };
+        return intensite > 0f ? BRISE + (plein - BRISE) * Math.min(1f, intensite) : BRISE;   // NaN compris
+    }
+
     /** Hauteur du soleil une fois le ciel penché : {@code haut} est sa hauteur sans pencher (cosinus de son angle). */
     public static float hautPenche(float haut, float degres) {
         return (float) (haut * Math.cos(Math.toRadians(degres)));

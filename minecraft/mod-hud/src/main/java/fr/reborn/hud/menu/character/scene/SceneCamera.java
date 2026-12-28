@@ -1,5 +1,6 @@
 package fr.reborn.hud.menu.character.scene;
 
+import fr.reborn.hud.lumiere.LumiereLien;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -42,7 +43,7 @@ public final class SceneCamera {
         from = to = s;
         startMs = System.currentTimeMillis();
         durMs = 1;
-        active = true;
+        activer(true);
     }
 
     /** Travelling vers {@code s} en {@code ms} millisecondes (depuis la position courante). */
@@ -56,7 +57,14 @@ public final class SceneCamera {
 
     public static void setSway(float k) { sway = k; }
 
-    public static void stop() { active = false; }
+    public static void stop() { activer(false); }
+
+    /** Reborn Light le sait dès cette image : ni ciel ni nuages dans le vide noir, et le ciel de retour avec le monde. */
+    private static void activer(boolean on) {
+        if (active == on) return;
+        active = on;
+        LumiereLien.scene(on);
+    }
 
     public static Shot current() { return current(true); }
 

@@ -23,7 +23,7 @@ public final class FiltresEcran {
         Identifier voulu = fr.reborn.hud.ko.KoClient.actif() ? fr.reborn.hud.ko.KoClient.FILTRE
                 : ByakuganClient.filtreVoulu() ? ByakuganClient.FILTRE
                 : ModeConcentration.filtreVoulu() ? ModeConcentration.FILTRE
-                : MeteoClient.actif() ? MeteoClient.FILTRE : null;
+                : MeteoClient.filtreVoulu() ? MeteoClient.FILTRE : null;
         Identifier courant = mc.gameRenderer.spectatedEntityPostEffect();
         if (voulu != null) {
             if (!voulu.equals(courant)) ((GameRendererByakuganAccessor) mc.gameRenderer).reborn$setPostEffect(voulu);

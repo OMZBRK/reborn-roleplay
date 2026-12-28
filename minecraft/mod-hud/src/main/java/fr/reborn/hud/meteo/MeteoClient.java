@@ -1,6 +1,7 @@
 package fr.reborn.hud.meteo;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import fr.reborn.hud.lumiere.LumiereLien;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -16,14 +17,18 @@ import net.minecraft.resources.Identifier;
  * à jour à chaque image (type, intensité, temps), plus le brouillard en distance du jeu ({@code FogRendererMeteoMixin}) ;
  * poussière 3D et vent dans le sable ({@link #tick()}).
  *
- * <p><b>Blizzard</b> (15/10) : mur de brouillard blanc-bleuté (visibilité {@link #visibilite}, 6 à 12 blocs en tempête),
- * neige du jeu qui tombe partout ({@code ClientLevelMeteoMixin}), flocons rapides en diagonale et rafales de poudreuse au
+ * <p><b>Blizzard</b> (15/10) : mur de brouillard blanc-bleuté (visibilité {@link MeteoCourbes#visibilite}, 6 à 12 blocs en
+ * tempête), neige du jeu qui tombe partout ({@code ClientLevelMeteoMixin}), flocons rapides en diagonale et rafales de poudreuse au
  * ras du sol portés par le vent, bise ; voile froid très léger sur l'écran. <b>Tempête de sable</b> : même principe en
  * ocre — mur de sable, grains et volutes chassés par le vent, souffle sourd, voile chaud. Le brouillard suit le jour et
  * la nuit (il s'assombrit avec le ciel).
  *
  * <p>Changement de météo : l'intensité redescend à 0 puis la nouvelle monte (fondu ~2 s, ~3 s pour les tempêtes : on
  * « entre » dans le mur). L'intensité « vit » un peu toute seule (rafales lentes ±15 %).
+ *
+ * <p><b>Lumières Complète et Cinéma</b> : Reborn Light dessine lui-même les précipitations et l'ambiance
+ * ({@link LumiereLien#prendMeteo}). Ici ne restent alors que l'état, les fondus, le brouillard, la cadence des éclairs et tous
+ * les sons ; particules, colonnes, éclaboussures et filtre reviennent au tick où il s'arrête.
  */
 public final class MeteoClient {
 
@@ -54,14 +59,6 @@ public final class MeteoClient {
     /** Tempête dense (blizzard ou tempête de sable) en cours ? */
     public static boolean tempete() { return (type == BLIZZARD || type == TEMPETE) && intensite > 0.002f; }
 
-    /**
-     * Visibilité (blocs) du blizzard et de la tempête de sable selon l'intensité — <b>même courbe que le plugin</b>
-     * ({@code MeteoCommand.visibilite}) : 100 % → 6 blocs, 90 % → ~8, 75 % → 12, 55 % → ~21, 25 % → ~48.
-     */
-    public static float visibilite(float i) {
-        return (float) (6.0 * Math.exp(4.0 * Math.log(2.0) * (1.0 - Math.max(0f, Math.min(1f, i)))));
-    }
-
     /** Heure figée par les bancs de captures, pour comparer deux images à rafale égale. NaN en jeu. */
     public static double heureFigee = Double.NaN;
 
@@ -83,7 +80,7 @@ public final class MeteoClient {
     }
 
     /** Direction du vent (radians, plan horizontal) : tourne lentement autour d'une direction moyenne. */
-    private static double angleVent() {
+    public static double angleVent() {
         double t = horloge();
         return 0.6 + 0.35 * Math.sin(t * 0.05) + 0.12 * Math.sin(t * 0.31);
     }
@@ -97,6 +94,8 @@ public final class MeteoClient {
         tonnerre = 20 + (int) (Math.random() * 40);
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null) mc.level.setSkyFlashTime(2);
+        // réglage « Éclairs » coupé : le jeu n'illumine pas le ciel, l'éclair ramifié ne se montre pas non plus
+        if (!mc.options.hideLightningFlash().get()) LumiereLien.eclair(intensite());
     }
 
     /** À chaque tick client : éclairs et tonnerre (orage), poussière et vent (sable). La pluie a ses sons du jeu. */
@@ -114,28 +113,36 @@ public final class MeteoClient {
                     net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER, net.minecraft.sounds.SoundSource.WEATHER,
                     1.2f + 0.8f * i, 0.8f + rnd.nextFloat() * 0.2f, false);
         }
-        if (type == SABLE) { poussiere(mc, i, rnd); volutes(mc, i, rnd, true, 0.86f, 0.70f, 0.50f, 0.0); }
-        if (type == BRUME) volutes(mc, i, rnd, false, 0.88f, 0.90f, 0.92f, 0.0);
-        if (type == PLUIE) embruns(mc, i, rnd);
+        if (!LumiereLien.prendMeteo()) particules(mc, i, rnd);
         if (type == SABLE && sonTicks % 50 == 0) {
             mc.level.playLocalSound(x, y + 1, z, net.minecraft.sounds.SoundEvents.ELYTRA_FLYING,
                     net.minecraft.sounds.SoundSource.WEATHER, 0.08f + 0.22f * i, 0.55f + rnd.nextFloat() * 0.15f, false);
         }
-        if (type == BLIZZARD) {
-            flocons(mc, i, rnd, false);
-            volutes(mc, i * 0.8f, rnd, false, 0.93f, 0.96f, 1.0f, 0.22 + 0.5 * i);
-            if (sonTicks % 45 == 0) {                                   // bise : souffle plus aigu que le sable
-                mc.level.playLocalSound(x, y + 1, z, net.minecraft.sounds.SoundEvents.ELYTRA_FLYING,
-                        net.minecraft.sounds.SoundSource.WEATHER, 0.10f + 0.26f * i, 0.95f + rnd.nextFloat() * 0.2f, false);
-            }
+        if (type == BLIZZARD && sonTicks % 45 == 0) {                   // bise : souffle plus aigu que le sable
+            mc.level.playLocalSound(x, y + 1, z, net.minecraft.sounds.SoundEvents.ELYTRA_FLYING,
+                    net.minecraft.sounds.SoundSource.WEATHER, 0.10f + 0.26f * i, 0.95f + rnd.nextFloat() * 0.2f, false);
         }
-        if (type == TEMPETE) {
-            flocons(mc, i, rnd, true);
-            volutes(mc, i, rnd, true, 0.86f, 0.70f, 0.50f, 0.35 + 0.6 * i);
-            if (sonTicks % 40 == 0) {                                   // souffle sourd et grains
-                mc.level.playLocalSound(x, y + 1, z, net.minecraft.sounds.SoundEvents.ELYTRA_FLYING,
-                        net.minecraft.sounds.SoundSource.WEATHER, 0.14f + 0.3f * i, 0.5f + rnd.nextFloat() * 0.12f, false);
+        if (type == TEMPETE && sonTicks % 40 == 0) {                    // souffle sourd et grains
+            mc.level.playLocalSound(x, y + 1, z, net.minecraft.sounds.SoundEvents.ELYTRA_FLYING,
+                    net.minecraft.sounds.SoundSource.WEATHER, 0.14f + 0.3f * i, 0.5f + rnd.nextFloat() * 0.12f, false);
+        }
+    }
+
+    /** Ce que notre météo ajoute dans le monde à ce tick : poussière, volutes, embruns, flocons ou grains. */
+    private static void particules(Minecraft mc, float i, net.minecraft.util.RandomSource rnd) {
+        switch (type) {
+            case SABLE -> { poussiere(mc, i, rnd); volutes(mc, i, rnd, true, 0.86f, 0.70f, 0.50f, 0.0); }
+            case BRUME -> volutes(mc, i, rnd, false, 0.88f, 0.90f, 0.92f, 0.0);
+            case PLUIE -> embruns(mc, i, rnd);
+            case BLIZZARD -> {
+                flocons(mc, i, rnd, false);
+                volutes(mc, i * 0.8f, rnd, false, 0.93f, 0.96f, 1.0f, 0.22 + 0.5 * i);
             }
+            case TEMPETE -> {
+                flocons(mc, i, rnd, true);
+                volutes(mc, i, rnd, true, 0.86f, 0.70f, 0.50f, 0.35 + 0.6 * i);
+            }
+            default -> { }
         }
     }
 
@@ -294,7 +301,7 @@ public final class MeteoClient {
         double d = 0.5 - Math.cos(f * Math.PI) / 2.0;
         double a = (f * 2.0 + d) / 3.0 * Math.PI * 2.0;                     // angle céleste (0 = midi)
         float sx = (float) -Math.sin(a), sy = (float) Math.cos(a), sz = 0f;
-        float pente = fr.reborn.hud.lumiere.LumiereLien.inclinaison();      // lumière améliorée : son soleil penche vers le sud
+        float pente = LumiereLien.inclinaison();                             // lumière améliorée : son soleil penche vers le sud
         if (pente != 0f) {
             sz = fr.reborn.hud.lumiere.LumiereRegles.sudPenche(sy, pente);
             sy = fr.reborn.hud.lumiere.LumiereRegles.hautPenche(sy, pente);
@@ -331,8 +338,15 @@ public final class MeteoClient {
      */
     private static float lacet = 0f, dernierLacet = Float.NaN, tangage = 0f;
 
-    /** Le filtre météo doit-il être affiché ? */
+    /** Une météo est là, fondus compris. */
     public static boolean actif() { return type != CLAIR && intensite > 0.002f; }
+
+    /**
+     * Le filtre plein écran doit-il être affiché ? Jamais quand Reborn Light dessine la météo : son objectif mouillé et son
+     * étalonnage bleu habillent la pluie plate du jeu ; par-dessus de vraies gouttes, ils assombriraient l'image deux fois et
+     * changeraient la teinte de nos brouillards.
+     */
+    public static boolean filtreVoulu() { return actif() && !LumiereLien.prendMeteo(); }
 
     /** Appelé à chaque image : fondus, puis mise à jour de la texture de paramètres. */
     public static void frame() {

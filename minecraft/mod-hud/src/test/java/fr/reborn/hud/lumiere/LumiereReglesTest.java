@@ -43,6 +43,22 @@ class LumiereReglesTest {
     }
 
     @Test
+    void leVentPartDeLaBriseEtNeSautePasDUneMeteoALAutre() {
+        assertEquals(LumiereRegles.BRISE, LumiereRegles.vent(MeteoClient.CLAIR, 0f));
+        assertEquals(LumiereRegles.BRISE, LumiereRegles.vent((byte) 42, 1f), "météo inconnue : temps clair");
+        for (byte m : METEOS) {
+            assertEquals(LumiereRegles.BRISE, LumiereRegles.vent(m, 0f), "le fondu part de la brise et y revient");
+            assertEquals(LumiereRegles.BRISE, LumiereRegles.vent(m, Float.NaN));
+            for (int i = 1; i <= 120; i++) {
+                float v = LumiereRegles.vent(m, i / 100f), avant = LumiereRegles.vent(m, (i - 1) / 100f);
+                assertTrue(v >= 0f && v <= 1f && Math.abs(v - avant) < 0.01f, "météo " + m + " à " + i + " % : " + v);
+            }
+        }
+        assertEquals(1f, LumiereRegles.vent(MeteoClient.BLIZZARD, 1f));
+        assertTrue(LumiereRegles.vent(MeteoClient.BRUME, 1f) < LumiereRegles.BRISE, "sous la brume, plus un souffle");
+    }
+
+    @Test
     void leSoleilPencheVersLeSudSansChangerDeLongueur() {
         // midi : droit au-dessus ; penché de 28°, il descend un peu et part vers +Z
         float haut = LumiereRegles.hautPenche(1f, 28f), sud = LumiereRegles.sudPenche(1f, 28f);
