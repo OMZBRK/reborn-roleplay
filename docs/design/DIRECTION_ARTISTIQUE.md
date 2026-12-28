@@ -251,21 +251,32 @@ L'utilisateur veut rester en pixel art, **sans coût de performance**. Règles d
    la colonne bas-droite ou l'OST (revue du 02/11) ; la vignette suit la narration entière, seul le texte fait ses
    fondus de page.
 
-## 7. Identité de marque Reborn : logo, palette, typo, gabarit réseaux (19/10, v3 violet du 22/10)
+## 7. Identité de marque Reborn : logo, palette, typo, gabarit réseaux (19/10, v4 rouge du 28/12)
 
 Pour la **communication** (Discord, réseaux, invitation), pas pour les écrans du mod : le thème Akatsuki laque / or
 du §1 reste celui du jeu. Demande de l'utilisateur : « calque-toi sur notre logo et fais un truc qualitatif » ; la
 série rouge laque « façon Ketto » (nuages génériques, fleurs de prunier, titre pinceau procédural) a été rejetée
 comme « faite avec l'IA ». La v1 (Shippori Mincho + Tenor Sans, volute en ombre) a été jugée « bien dans l'ensemble »
 mais **police pas aimée** et **un peu fade** : v2 (Reggae One, validée le 22/10). Le 22/10, la série passe **en violet**,
-la couleur de l'avatar du bot Discord (v3 ci-dessous). Planche complète, avec les 4 pistes typographiques :
-`Maquettes/communication/identite_reborn/00_planche_identite.png`.
+la couleur de l'avatar du bot Discord (v3). Le 28/12, l'utilisateur demande **le rouge** : v4, le même que le nouveau
+launcher. **Seules les couleurs changent** : logo, police, gabarit, grain et composition sont ceux de la v3.
+**La v4 est préparée, pas encore posée sur Discord.** Planche complète, avec les 4 pistes typographiques :
+`Maquettes/communication/identite_reborn_rouge/00_planche_identite.png` (avant / après : `01_avant_apres.png`).
 
 - **Logo** : l'emblème de nuages en volutes peint au pinceau, fourni par l'utilisateur (blanc cassé sur bleu nuit,
   et sa déclinaison crayon rose poudré). Il est **extrait tel quel** du fichier fourni (seuil sur le canal rouge,
   frange sèche du pinceau et texture de touche conservées, poussières retirées) : jamais redessiné, déformé,
   recoloré hors palette, ni doté d'ombre portée ou de lueur. Zone de protection : ¼ de sa hauteur ; taille mini 24 px.
-- **Palette v3** (calée sur l'avatar du bot, logo blanc cassé sur violet ; remplace ~~les bleus nuit de la v2~~) :
+- **Palette v4** (rouge du launcher ; remplace ~~le violet de la v3~~) : Nuit `#140C10` (bords, vignettage, ombre des
+  volutes), Laque sombre `#5F1220` (fond courant), Laque profonde `#8E1527` (cœur de la lumière, derrière l'emblème),
+  **Laque** `#A0182B` (barre des cadres du bot), **Crème** `#F3E6CF` (titres), Crème claire `#FBF3E6` (emblème), Crème
+  sable `#EAD9BE` (lignes), Cuivre `#E0A07A` (volutes des visuels de marque), Or clair `#EDC37E` (**touche
+  principale** : surtitre, filet de 3 px, filets de l'arrivée ; l'or `#D9A95E` du launcher y était trop peu lisible).
+  **Accents de salon** : bienvenue crème `#F3E6CF`, informations pêche `#FFB199`, whitelist jade `#7FD0A4`, règlement
+  vermillon `#FF6F55`, annonces or vif `#FFD84A`, réseaux framboise `#FF8096`, recrutement turquoise `#63CFD0`, spoils
+  abricot `#FF9A38`. Ni bleu, ni violet, ni rose froid : posés sur du rouge, ils redeviennent mauves. Contraste des
+  textes mesuré sur les images : 4,99 au plus bas (`_sources/controle.py`).
+- **Palette v3, remplacée** (violet, 22/10 ; ses accents servent encore de couleurs de données au panel) :
   Nuit violette `#260830` (bords, vignettage, ombre des volutes), Prune `#3F0F4B` (fond courant), Violet Reborn
   `#571B61` (cœur de la lumière, derrière l'emblème), Violet vif `#6A2177` (barre des cadres du bot), **Blanc pur**
   `#FFFFFF` (titres seulement), Blanc cassé `#FCF6F4` (emblème), Lilas `#D0B9CC` (lignes) et `#C99BD2` (volutes des
@@ -273,24 +284,26 @@ la couleur de l'avatar du bot Discord (v3 ci-dessous). Planche complète, avec l
   **Accents de salon**, discrets et accordés au violet (teinte de la grande volute + point devant la ligne) :
   bienvenue rose `#EEB8A2`, informations pervenche `#9DB4F0`, whitelist menthe `#8FD3B6`, règlement corail `#F09A8A`,
   annonces or pâle `#EBCB86`, réseaux glycine `#C7A6F0`, recrutement turquoise `#84D0D0`, spoils abricot `#F2B07A`
-  (volute à 17 %). Pas de violet criard, pas de dégradé vif ni de lueur : la lumière est le halo du logo derrière
+  (volute à 17 %).
+- **Lumière** (v3 et v4) : pas de couleur criarde, pas de dégradé vif ni de lueur : la lumière est le halo du logo derrière
   l'emblème ; le relief vient des volutes, du vignettage et du grain.
 - **Typographie** (SIL Open Font License 1.1, téléchargées depuis `github.com/google/fonts`, licences jointes dans
   `_sources/fonts/`). Quatre pistes comparées sur le même gabarit : A Dela Gothic One (capitale display large),
   B Big Shoulders Display Black (grotesque condensée), **C Reggae One (trait d'encre dessiné, retenue)**, D Fraunces
   Black (serif à fort contraste). **Reggae One** (Fontworks) pour les titres : fûts qui s'effilent en pointe comme les
-  volutes du pinceau, caractère ninja sans faux pinceau ni kanji, lisible à 50 % ; capitales, approche +3 %, blanc pur.
-  **Archivo** (variable) pour le surtitre (largeur 115, graisse 700, capitales, approche +26 %, rose) et les lignes
+  volutes du pinceau, caractère ninja sans faux pinceau ni kanji, lisible à 50 % ; capitales, approche +3 %, crème.
+  **Archivo** (variable) pour le surtitre (largeur 115, graisse 700, capitales, approche +26 %, or clair) et les lignes
   (graisse 500). Changer de piste : `PISTE` dans `_sources/marque.py`, puis `python generer.py`.
 - **Gabarit des bannières de salon** (1200 × 340, export @2x 2400 × 680, rendu natif en @2x) : emblème 206 px à
-  gauche (marge 76 px), filet rose 3 px à 46 px, bloc texte à 42 px du filet, centré sur l'emblème (surtitre
+  gauche (marge 76 px), filet or clair 3 px à 46 px, bloc texte à 42 px du filet, centré sur l'emblème (surtitre
   REBORN ROLEPLAY / titre 84 px, corps commun à la série / point couleur du salon + ligne 23 px), et dans le tiers
   droit **une volute du logo agrandie 2,35× à la couleur du salon**, avec son ombre décalée, qui sort du cadre.
   D'une bannière à l'autre ne changent **que le titre, la ligne, la volute et l'accent**. Texte lisible à 50 %.
 - **Image d'arrivée** du bot (même format) : composition centrée, petit emblème, grand BIENVENUE, « SUR REBORN
-  ROLEPLAY » en rose entre deux filets, volutes lilas de part et d'autre.
-- **Serveur** : icône 512 = l'avatar du bot refait net (emblème à 70 % sur le violet, bords sombres, sûre dans la
+  ROLEPLAY » en or clair entre deux filets, volutes cuivre de part et d'autre.
+- **Serveur** : icône 512 = l'avatar du bot refait net (emblème à 70 % sur la laque, bords sombres, sûre dans la
   découpe ronde), bannière 960 × 540 et fond d'invitation 1920 × 1080 (emblème + logotype REBORN / — ROLEPLAY —,
-  volutes lilas).
-- **Sources** : `Maquettes/communication/identite_reborn/_sources/` (`python generer.py`, Pillow + numpy, aucune
-  IA générative) ; livré dans `apps/bot/assets/bienvenue.png` et `Discord/posts/joueurs/img/`.
+  volutes cuivre). L'avatar du bot (`bot/avatar_bot_rouge.png`) est la même image que l'icône.
+- **Sources** : `Maquettes/communication/identite_reborn_rouge/_sources/` (`python generer.py`, Pillow + numpy, aucune
+  IA générative) ; livré dans `apps/bot/assets/bienvenue.png` et `Discord/posts/joueurs-rouge/`. Étapes de pose et retour
+  au violet : `identite_reborn_rouge/APPLIQUER.md`. La v3 violette reste intacte dans `identite_reborn/`.

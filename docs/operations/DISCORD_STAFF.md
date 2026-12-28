@@ -236,7 +236,7 @@ Reborn, **dégradé dans la palette** (première proposition ; pour le staff, **
 | Responsables de pôle (RP, Lore, MJ, Build, Whitelist) | or pâle `#E8CC94` | oui |
 | Administrateur, Modérateur, Helper | `#C2B59A` → `#9C8F78` (du plus clair au plus éteint) | oui |
 | Pôles (Animateur, Builder, Lore…) | aucune couleur | non |
-| Joueurs : Whitelisté / Citoyen | violet Reborn `#8B5CF6` (rôle whitelisté du jeu) | non |
+| Joueurs : Whitelisté / Citoyen | ~~violet `#8B5CF6`~~ → crème `#F3E6CF` sur le Discord joueurs (28/12, à appliquer) | non |
 
 `#A0182B` reste réservé aux **barres d'embed et aux bannières** : en couleur de pseudo il est trop sombre sur le
 fond Discord.

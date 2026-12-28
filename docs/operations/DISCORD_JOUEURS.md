@@ -71,21 +71,29 @@ Pas de vocal libre au départ (Ketto n'en a pas) : à ajouter si la communauté 
 
 Du plus haut au plus bas ; « séparé » = groupé dans la liste des membres, comme chez Ketto.
 
+> **Couleurs rouges du 28/12 : préparées, pas encore appliquées.** Le serveur porte les couleurs « avant » tant que
+> l'utilisateur n'a pas validé les images. Ne changent que les couleurs : ni nom, ni ordre, ni permission. Les teintes
+> vives vont au staff, la crème et le sable aux joueurs ; toutes ont un contraste d'au moins 4,5 sur les deux fonds
+> sombres de Discord (`#313338` et `#1A1A1E`).
+
 | Rôle | Couleur | Séparé | Permissions serveur |
 |---|---|---|---|
 | `🔒 \| Bot(s)` | — | oui | Rôle du bot, réglé à la main (tout en haut, **garde Administrateur** — décision du 22/10) |
 | `\| Fondateur` | or `#D9A95E` | oui | **Administrateur** (le seul) |
-| `\| Direction` | rouge `#F06A78` | oui | Gérer salons, rôles, pseudos, événements ; logs ; expulser, bannir, exclure ; messages, fils, épingles ; vocal ; @everyone ; sondages |
-| `\| Head of Reborn` | vermillon `#F28A5C` | oui | Gérer rôles et pseudos ; événements ; logs ; expulser, exclure ; messages, fils, épingles ; déplacer, muet |
-| `\| Lead Staff` · `\| Lead Roleplay` · `\| Lead Communication` | ambre `#EBA352` | oui | Événements, logs, exclure, messages, fils, épingles, déplacer, muet (+ rôles et pseudos pour Lead Staff ; sondages pour Lead Communication) |
-| `\| Modération` | bleu `#8FB8E8` | oui | Pseudos, logs, expulser, exclure, messages, fils, déplacer, muet |
-| `\| Recrutement` | rose `#E8A0C0` | oui | Déplacer, muet — examinateurs des oraux (le « Resp. Douane » de Ketto) |
-| `\| Maître du jeu` · `\| Développement` | terre `#D9A27E` · jade `#8FC7AE` | oui | aucune |
+| `\| Direction` | rouge clair `#FF6B70` (avant `#F06A78`) | oui | Gérer salons, rôles, pseudos, événements ; logs ; expulser, bannir, exclure ; messages, fils, épingles ; vocal ; @everyone ; sondages |
+| `\| Head of Reborn` | vermillon `#FF7F50` (avant `#F28A5C`) | oui | Gérer rôles et pseudos ; événements ; logs ; expulser, exclure ; messages, fils, épingles ; déplacer, muet |
+| `\| Lead Staff` · `\| Lead Roleplay` · `\| Lead Communication` | ambre `#F79A3E` (avant `#EBA352`) | oui | Événements, logs, exclure, messages, fils, épingles, déplacer, muet (+ rôles et pseudos pour Lead Staff ; sondages pour Lead Communication) |
+| `\| Modération` | corail pâle `#FFAF9F` (avant bleu `#8FB8E8`) | oui | Pseudos, logs, expulser, exclure, messages, fils, déplacer, muet |
+| `\| Recrutement` | rose `#F09DBB` (avant `#E8A0C0`) | oui | Déplacer, muet — examinateurs des oraux (le « Resp. Douane » de Ketto) |
+| `\| Maître du jeu` · `\| Développement` | terre `#CF9A7B` (avant `#D9A27E`) · jade `#8FC7AE` | oui | aucune |
 | `Staff` | — | non | aucune — socle porté par tout le staff, ouvre `🛡️ \| Staff` |
 | `Server Booster` | natif | oui | géré par Discord (apparaît au premier boost) |
-| `\| Whitelisté` | violet `#8B5CF6` | non | aucune — écrire dans `médias` et `clips` ; se verra depuis le launcher (à définir) |
+| `\| Whitelisté` | crème `#F3E6CF` (avant violet `#8B5CF6`) | non | aucune — écrire dans `médias` et `clips` ; se verra depuis le launcher (à définir) |
+| `Shinobi Reborn` · `Communication` · `Youtube / Streamer` | jaune `#F1C40F` · pêche `#E8C3A8` (avant bleu `#3498DB`) · or pâle `#F0D68C` (avant violet `#8262AD`) | non · non · oui | rôles créés à la main, permissions non gérées par le plan |
+| `Membre` | sable `#B9A699` (avant bleu gris `#8389B3`) | oui | non gérées par le plan ; rôle de base de tout arrivant |
 
-Mêmes noms et couleurs que le Discord staff ([`DISCORD_STAFF.md`](./DISCORD_STAFF.md) §4 bis), en plus court.
+Mêmes noms que le Discord staff ([`DISCORD_STAFF.md`](./DISCORD_STAFF.md) §4 bis), en plus court. Mêmes couleurs aussi
+jusqu'au passage au rouge : le Discord staff garde les siennes.
 
 | | Visiteur (règlement non accepté) | Membre (après « Terminer ») | Whitelisté | Staff |
 |---|---|---|---|---|
@@ -156,7 +164,7 @@ d'arrivée. Communauté : pas de message fixe.
 composants v2 dans `DISCORD_BIENVENUE_CHANNEL_ID` : ligne `@pseudo` au-dessus, puis un cadre laque contenant la
 bannière `apps/bot/assets/bienvenue.png` et le pied `-# <émoji> **Reborn Roleplay** • 1 234 membres`. **Seul le nouveau
 membre est notifié** (jamais @everyone ni rôle). Options : `DISCORD_BIENVENUE_EMOJI` (le logo en émoji du serveur,
-`<:reborn:ID>`, comme le logo Ketto du pied), `DISCORD_BIENVENUE_COULEUR` (barre du cadre, défaut #6A2177 = violet de l avatar du bot ; plus de ligne « Pour commencer », 22/10).
+`<:reborn:ID>`, comme le logo Ketto du pied), `DISCORD_BIENVENUE_COULEUR` (barre du cadre, défaut `#A0182B`, laque Reborn, depuis le 28/12 ; plus de ligne « Pour commencer », 22/10).
 
 **Anti-flood** (fenêtre de 60 s) : jusqu'à `DISCORD_BIENVENUE_SEUIL_GROUPE` arrivées (8) → un message chacune ; au-delà
 → **un message par minute** qui cite les arrivants (20 au plus, « et N autres »), **sans ping** ; au-delà de
