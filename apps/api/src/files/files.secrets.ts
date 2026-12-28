@@ -126,7 +126,15 @@ export function remettreSecrets(enPlace: string, nouveau: string): string {
   const anciens = new Map(
     lignesSecretes(enPlace.split('\n')).map((s) => [s.chemin, s.valeur]),
   );
-  if (anciens.size === 0) return nouveau;
+  if (anciens.size === 0) {
+    // Fichier vidé par une écriture coupée, ou retiré : rien à remettre.
+    if (nouveau.includes(MASQUE.slice(1, -1))) {
+      throw new SecretTouche(
+        'Les secrets de ce fichier ne sont plus sur le serveur : seul le propriétaire le remet en état.',
+      );
+    }
+    return nouveau;
+  }
 
   const lignes = nouveau.split('\n');
   const presents = new Set<string>();

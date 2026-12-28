@@ -215,10 +215,9 @@ export class FilesService {
       this.refuserCommande(rel, enPlace, contenu);
       return contenu;
     }
-    if (enPlace === null) return contenu;
     try {
       return Buffer.from(
-        remettreSecrets(enPlace, contenu.toString('utf8')),
+        remettreSecrets(enPlace ?? '', contenu.toString('utf8')),
         'utf8',
       );
     } catch (e) {

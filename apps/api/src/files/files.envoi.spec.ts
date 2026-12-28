@@ -207,6 +207,14 @@ describe('fichiers — envoi en corps brut', () => {
       ),
     );
     expect(disque.get(chemin)?.toString()).toContain(secret);
+    // Vidé par une écriture coupée : « (masqué) » ne prend pas la place du secret.
+    disque.set(chemin, Buffer.alloc(0));
+    expect(await messageDe(ecrire(chemin, masque).expect(403))).toContain(
+      'seul le propriétaire',
+    );
+    disque.delete(chemin);
+    await ecrire(chemin, masque).expect(403);
+    expect(disque.has(chemin)).toBe(false);
   });
 
   it('au-dessus de 8 Mo : refusé, avec une phrase claire', async () => {
