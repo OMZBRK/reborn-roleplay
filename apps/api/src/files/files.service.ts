@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { Role } from '@prisma/client';
 import type { IncomingMessage } from 'node:http';
 import * as posix from 'node:path/posix';
+import { setTimeout as attendre } from 'node:timers/promises';
 import SftpClient from 'ssh2-sftp-client';
 import { AuditService } from '../audit/audit.service';
 import type { RequestUser } from '../auth/current-user.decorator';
@@ -51,6 +52,8 @@ const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp']);
 const MAX_READ_BYTES = 4_000_000;
 /** Éléments regardés dans un dossier déplacé, sous-dossiers compris. */
 const DOSSIER_ELEMENTS_MAX = 500;
+/** Attente d'une écriture en cours sur le même fichier ; au-delà, sa connexion est perdue. */
+const TOUR_MAX_MS = 60_000;
 
 export interface FileEntry {
   name: string;
@@ -82,6 +85,8 @@ type Contenu = Omit<FileContent, 'ecriture'>;
 @Injectable()
 export class FilesService {
   private readonly logger = new Logger(FilesService.name);
+  /** Dernière écriture demandée par fichier, tant qu'elle n'est pas finie. */
+  private readonly ecritures = new Map<string, Promise<void>>();
 
   constructor(
     private readonly config: ConfigService,
@@ -326,6 +331,36 @@ export class FilesService {
     }
   }
 
+  /**
+   * Une écriture à la fois par fichier. À deux, leurs morceaux se mélangeaient,
+   * et la seconde contrôlait une version en place à moitié écrite.
+   */
+  private async chacunSonTour<T>(
+    rel: string,
+    faire: () => Promise<T>,
+  ): Promise<T> {
+    const cle = rel.toLowerCase();
+    const avant = this.ecritures.get(cle);
+    const ecriture = (async () => {
+      if (avant)
+        await Promise.race([
+          avant,
+          attendre(TOUR_MAX_MS, undefined, { ref: false }),
+        ]);
+      return faire();
+    })();
+    const fin = ecriture.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.ecritures.set(cle, fin);
+    try {
+      return await ecriture;
+    } finally {
+      if (this.ecritures.get(cle) === fin) this.ecritures.delete(cle);
+    }
+  }
+
   // ─────────────────────────── Opérations ───────────────────────────
 
   async list(role: Role, rawPath?: string): Promise<DirListing> {
@@ -486,14 +521,16 @@ export class FilesService {
     const remote = this.remote(rel);
     let buf = Buffer.from(content, 'utf8');
     if (buf.length > LIMITES.texte) throw texteTropLong();
-    await this.withSftp(async (sftp) => {
-      // Refuse d'écraser un dossier ; écriture directe (pas de `.bak`).
-      if ((await sftp.exists(remote)) === 'd') {
-        throw new BadRequestException('La cible est un dossier.');
-      }
-      buf = await this.preparer(sftp, role, rel, buf);
-      await sftp.put(buf, remote);
-    });
+    await this.chacunSonTour(rel, () =>
+      this.withSftp(async (sftp) => {
+        // Refuse d'écraser un dossier ; écriture directe (pas de `.bak`).
+        if ((await sftp.exists(remote)) === 'd') {
+          throw new BadRequestException('La cible est un dossier.');
+        }
+        buf = await this.preparer(sftp, role, rel, buf);
+        await sftp.put(buf, remote);
+      }),
+    );
     void this.audit.log({
       actorId,
       action: 'files.write',
@@ -515,13 +552,15 @@ export class FilesService {
     const rel = this.assertAllowed(role, rawPath, true);
     const remote = this.remote(rel);
     let buf = await recevoir(corps, posix.basename(rel));
-    await this.withSftp(async (sftp) => {
-      if ((await sftp.exists(remote)) === 'd') {
-        throw new BadRequestException('La cible est un dossier.');
-      }
-      buf = await this.preparer(sftp, role, rel, buf);
-      await sftp.put(buf, remote);
-    });
+    await this.chacunSonTour(rel, () =>
+      this.withSftp(async (sftp) => {
+        if ((await sftp.exists(remote)) === 'd') {
+          throw new BadRequestException('La cible est un dossier.');
+        }
+        buf = await this.preparer(sftp, role, rel, buf);
+        await sftp.put(buf, remote);
+      }),
+    );
     void this.audit.log({
       actorId,
       action: 'files.upload',
@@ -696,7 +735,7 @@ export class FilesService {
         const abs = this.remote(f.rel);
         const dir = posix.dirname(abs);
         if ((await sftp.exists(dir)) !== 'd') await sftp.mkdir(dir, true);
-        await sftp.put(f.buf, abs);
+        await this.chacunSonTour(f.rel, () => sftp.put(f.buf, abs));
       }
     });
 

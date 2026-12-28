@@ -38,6 +38,9 @@ describe('fichiers — envoi en corps brut', () => {
   let app: INestApplication<App>;
   let user: RequestUser;
   const disque = new Map<string, Buffer>();
+  /** Fichiers en cours d'écriture, et combien ont été écrits à deux. */
+  const ouverts = new Set<string>();
+  let ensemble = 0;
   const journal: LogInput[] = [];
 
   const je = (role: Role, mfa = true) => {
@@ -90,6 +93,7 @@ describe('fichiers — envoi en corps brut', () => {
     for (const niveau of ['log', 'warn', 'error'] as const)
       jest.spyOn(Logger.prototype, niveau).mockImplementation(() => undefined);
     disque.clear();
+    ensemble = 0;
     journal.length = 0;
     const moduleRef = await Test.createTestingModule({
       controllers: [FilesController],
@@ -130,7 +134,17 @@ describe('fichiers — envoi en corps brut', () => {
     const sftp = {
       exists: (p: string) => Promise.resolve(disque.has(p) ? '-' : false),
       get: (p: string) => Promise.resolve(disque.get(p)),
-      put: (b: Buffer, p: string) => Promise.resolve(disque.set(p, b)),
+      // Comme le vrai : le fichier est vidé, puis rempli morceau par morceau.
+      put: async (b: Buffer, p: string) => {
+        if (ouverts.has(p)) ensemble++;
+        ouverts.add(p);
+        disque.set(p, Buffer.alloc(0));
+        for (let i = 0; i < b.length; i += MO) {
+          await new Promise((r) => setTimeout(r, 20));
+          disque.set(p, b.subarray(0, i + MO));
+        }
+        ouverts.delete(p);
+      },
       delete: (p: string) => Promise.resolve(disque.delete(p)),
       mkdir: () => Promise.resolve(),
     };
@@ -160,6 +174,39 @@ describe('fichiers — envoi en corps brut', () => {
     await envoyer(PACK, Buffer.alloc(LIMITES.fichier)).expect(201);
     await envoyer('plugins/Nexo/pack/vide.txt', Buffer.alloc(0)).expect(201);
     expect(disque.get('plugins/Nexo/pack/vide.txt')).toHaveLength(0);
+  });
+
+  it('deux envois ensemble sur le même fichier se suivent, sans se mélanger', async () => {
+    const envois = ['a', 'b', 'c'].map((c) => Buffer.alloc(4 * MO, c));
+    await Promise.all(envois.map((o) => envoyer(PACK, o).expect(201)));
+    expect(ensemble).toBe(0);
+    expect(envois.some((o) => disque.get(PACK)?.equals(o))).toBe(true);
+    // Un envoi qui échoue laisse la place au suivant.
+    const service = app.get<{ withSftp: unknown }>(FilesService);
+    const marche = service.withSftp;
+    service.withSftp = () => {
+      service.withSftp = marche;
+      return Promise.reject(new Error('coupé'));
+    };
+    const statuts = await Promise.all(
+      envois.map(async (o) => (await envoyer(PACK, o)).status),
+    );
+    expect(statuts.sort()).toEqual([201, 201, 500]);
+  });
+
+  it('deux enregistrements ensemble gardent les secrets du fichier', async () => {
+    const chemin = 'plugins/ShinobiCore/config.yml';
+    const secret = 'secret-d-essai-jamais-reel-0123456789';
+    const config = `reborn:\n  mode: dev\n  game-secret: "${secret}"\n`;
+    disque.set(chemin, Buffer.from(config));
+    je(Role.ADMIN);
+    const masque = config.replace(`"${secret}"`, '"(masqué)"');
+    await Promise.all(
+      ['a', 'b', 'c'].map((mode) =>
+        ecrire(chemin, masque.replace('dev', mode)).expect(201),
+      ),
+    );
+    expect(disque.get(chemin)?.toString()).toContain(secret);
   });
 
   it('au-dessus de 8 Mo : refusé, avec une phrase claire', async () => {
