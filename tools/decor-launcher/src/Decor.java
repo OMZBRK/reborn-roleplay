@@ -59,7 +59,7 @@ final class Decor {
             }
         }
         double[] zone = opt.get("zone") == null ? null : java.util.Arrays.stream(opt.get("zone").split(",")).mapToDouble(Double::parseDouble).toArray();
-        m.charger(Path.of((String) conf.get("region")), (cx, cz) -> {
+        m.charger(chemin((String) conf.get("region")), (cx, cz) -> {
             if (zone != null) return cx * 16 + 15 >= zone[0] && cx * 16 <= zone[2] && cz * 16 + 15 >= zone[1] && cz * 16 <= zone[3];
             double x = cx * 16 + 8 - pos[0], z = cz * 16 + 8 - pos[2], d = Math.sqrt(x * x + z * z);
             if (d < marge) return true;
@@ -81,7 +81,7 @@ final class Decor {
             } else for (double[] p : points(q)) m.poser((int) Math.floor(p[0]), (int) Math.floor(p[1]), (int) Math.floor(p[2]), bloc);
         }
         Object pack = conf.get("pack");
-        Modeles mod = new Modeles(Path.of(((String) conf.get("jar")).replace("%APPDATA%", System.getenv("APPDATA"))), pack == null ? null : Path.of((String) pack));
+        Modeles mod = new Modeles(chemin((String) conf.get("jar")), pack == null ? null : Path.of((String) pack));
         if (conf.get("eclats") != null) for (var e : Json.objet(conf.get("eclats")).entrySet()) mod.eclats.put(e.getKey(), (Double) e.getValue());
         Scene sc = new Scene(m, mod, (int) Json.nombre(conf.get("sol_au_loin"), -30));
         m.etats.clear();
@@ -110,6 +110,15 @@ final class Decor {
     }
 
     /** Points d'une lampe seule (« place ») ou d'une couronne (« cercle » : x, y, z, rayon). */
+    /** Un chemin de vues.json : %NOM% vaut la variable d'environnement NOM. */
+    private static Path chemin(String s) {
+        return Path.of(java.util.regex.Pattern.compile("%(\\w+)%").matcher(s).replaceAll(m -> {
+            String v = System.getenv(m.group(1));
+            if (v == null) throw new IllegalArgumentException("variable d'environnement absente : " + m.group(1));
+            return java.util.regex.Matcher.quoteReplacement(v);
+        }));
+    }
+
     private static java.util.List<double[]> points(Map<String, Object> q) {
         java.util.List<double[]> r = new java.util.ArrayList<>();
         if (q.get("place") != null) r.add(Json.nombres(q.get("place")));

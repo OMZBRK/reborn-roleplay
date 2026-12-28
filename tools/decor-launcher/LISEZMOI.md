@@ -45,7 +45,7 @@ Une image toute noire veut dire que la caméra est dans un mur ou sous le sol.
 
 ## Les autres parties de `vues.json`
 
-- `region`, `jar` : où lire la map et le jar de Minecraft.
+- `region`, `jar` : où lire la map et le jar de Minecraft. `%NOM%` est remplacé par la variable d'environnement : mets le dossier de la map de Konoha dans `REBORN_MAP`.
 - `remplacements` : blocs de chantier (laine, émeraude) remplacés à l'image. À vider quand la map sera finie.
 - `lumieres` : jour, soir, nuit, aube. L'astre se place par `[cap, hauteur]` ; cap 0 = nord, 90 = est, 180 = sud, 270 = ouest.
 - `eclats` : force d'un bloc lumineux vu de face, pour qu'il ne soit pas blanc brûlé.
