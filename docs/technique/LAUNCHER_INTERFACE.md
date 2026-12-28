@@ -1,9 +1,32 @@
-# Launcher : ce que consomme l'interface
+# Launcher : l'interface et ce qu'elle consomme
 
 > Code : `apps/launcher/src/lib/repos.ts`, `src/styles/globals.css`, `src/components/Mascotte.tsx`,
 > `src-tauri/src/veille.rs`. Rédigé le **2026-12-26**, après le retour d'un joueur (Ryzen 5 8640HS, puce Radeon 760M :
 > launcher ouvert à 7,5 % du processeur et 512 Mo, dont l'essentiel dans « WebView2 GPU Process »).
-> Complété le **2026-12-28** avec le style « Affiches » (feuilles de `src/styles/affiches/`).
+> Complété le **2026-12-28** avec le style « Affiches » (0.5.0).
+
+## Le style « Affiches »
+
+Une page = une affiche : un décor de Konoha, un très grand titre, peu de mots. Nuit `#140C10`, laque `#A0182B`, crème
+`#F3E6CF` ; l'or `#D9A95E` seulement pour l'argent et le filet du bouton. Angles droits, titres en Big Shoulders, texte en
+Archivo. Pas de verre dépoli, pas d'écriture chinoise ou japonaise.
+
+| Quoi | Où (`apps/launcher/`) |
+|---|---|
+| Pièces communes : boutons, onglets, champs, fenêtres, décors | `src/components/affiches/`, tout passe par `index.ts` |
+| Menu, tiroir « Plus », cloche, profil | `src/components/coque/` ; l'ordre des pages est dans `navigation.ts` |
+| Styles : une feuille par zone | `src/styles/affiches/` : `socle` (couleurs, pièces), `coque`, `accueil`, `candidat`, `lecture`, `outils` |
+| Images, deux tailles chacune | `src/assets/affiches/`, adresses dans `src/components/affiches/images.ts` |
+| Mascotte animée | `src/components/Mascotte.tsx` ; dessinée par `tools/mascotte/` |
+| Photos de la map de Konoha | `tools/decor-launcher/` (`LISEZMOI.md`) : à refaire quand la map change |
+
+- **Trois sortes de page** : `Scene` (photo plein écran : accueil, connexion, Personnages), `Bande` (photo en haut : Règlement,
+  Lore, Patch Notes), `PageTravail` (titre simple et décor sombre en bas : tout le reste).
+- **On ne montre que du vrai** : sans donnée, la page le dit. Sans l'apparence d'un personnage, l'emblème de son clan. Les
+  exemples restent dans `src/dev/demo.ts`, absent du launcher livré.
+- **Voir une page sans le vrai launcher** : `pnpm --filter @reborn/launcher dev`, puis `http://localhost:1420/home?demo=accueil` (`&os=mac`
+  pour le Mac). La liste des scénarios est en haut de `src/dev/demo.ts`.
+- **Réglages retirés** parce qu'aucun code ne les lisait : l'onglet Notifications, « Connexion automatique » et « Langue ».
 
 ## Mesures
 
