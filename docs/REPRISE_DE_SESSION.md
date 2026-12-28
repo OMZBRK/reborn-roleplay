@@ -10,7 +10,8 @@
 
 **Reborn Roleplay** est un serveur Minecraft de roleplay **Naruto** (MC 26.3, Java 25), avec son launcher, son
 API, son panel staff, son bot Discord, un mod client qui porte toute l'interface (`reborn-hud`) et des plugins
-serveur qui portent le gameplay (les six `Shinobi*`). L'objectif est une **beta jouable le 31 décembre 2026** :
+serveur qui portent le gameplay (les huit `Shinobi*`). L'objectif : **bilan le 15 janvier 2027, puis Alpha 1 à Konoha**
+([`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis, [`pilotage/BILAN_ALPHA_1.md`](./pilotage/BILAN_ALPHA_1.md)) :
 « créer un perso → entrer dans Konoha → combattre → apprendre des techniques → mourir / renaître → jouer RP ».
 L'utilisateur (Omar) dirige le projet, conçoit la DA, teste en jeu et décide ; le staff du serveur suit
 l'avancement sur Trello et Miro.

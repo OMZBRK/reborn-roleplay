@@ -5,7 +5,7 @@
 > 2026-10-13** après la consolidation de toutes les sessions de travail (8 septembre → 12 octobre).
 >
 > Légende : ✅ fait et en service · 🟢 fait, à tester en jeu · 🟡 en cours / partiel · ⏳ pas commencé ·
-> ❓ décision attendue de l'utilisateur · ⚠️ point de vigilance
+> ❓ décision attendue de l'utilisateur · ⏸️ mis de côté · ⚠️ point de vigilance
 >
 > Le **présent technique** (versions, adresses) est dans [`ETAT_DES_LIEUX.md`](./ETAT_DES_LIEUX.md), le **plan**
 > dans [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md), le **pourquoi** des décisions dans
@@ -16,6 +16,12 @@
 ## 0. Où en est-on — en une minute
 
 - **Cap : bilan du 15 janvier 2027, puis Alpha 1 à Konoha** (nouveau calendrier, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis).
+  Où en est chaque système, quatre séances d'essai et les décisions à prendre : [`pilotage/BILAN_ALPHA_1.md`](./pilotage/BILAN_ALPHA_1.md).
+- 🟢 **Ménage du code et petits défauts (28/12)** — **codé, essayé sur un serveur local, à publier.** MagicSpells sort des plugins et du
+  panel. Le mode de jeu du serveur est rendu après un KO, `/staff build`, le mode examinateur et la douane (avant : survie ou créatif).
+  Plus de vol gardé après un mode staff pris en construction. Moins de travail sur le fil principal : `ko-state.yml` et `ata-state.yml`
+  s'écrivent à part, un seul enregistrement du personnage par mise à terre. Un KO sans personnage ne bloque plus l'enregistrement.
+  Panel : fichiers jusqu'à 8 Mo, écritures l'une après l'autre, journal en une seule chaîne. **Reste** : l'essai à plusieurs.
 - 🟢 **Demandes du staff, lot 1 (27/12)** — **serveur build toujours en créatif** : plugin `RebornBuild` 1.0.0, posé à la main sur le
   build seulement ([`README`](../minecraft/plugin-build/README.md)). **Jetons dans le Poste de garde** : F7 › Outils › Jetons, dès
   Modérateur, chaque don au journal ([`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md),
@@ -24,14 +30,15 @@
 - 🟢 **Demandes du staff, lot 2 : le panel (27/12)** — **Transferts** : s'envoyer des fichiers entre membres du staff, effacés quand
   chacun les a récupérés ou au bout de 7 jours. **Avancées** : sur quoi chacun travaille, avec ses réalisations en miniature
   ([`design/PANEL_V3.md`](./design/PANEL_V3.md) §2). Essayés avec une vraie base et plusieurs grades dans un vrai navigateur.
-  **Reste** : la mise en ligne ([`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 ter) et le premier vrai message privé du bot.
+  En ligne depuis le 28/12 ([`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 ter). **Reste** : le premier vrai message
+  privé du bot.
 - 🟢 **Carte du panel (27/12)** — le monde vu du ciel dans le panel, pour poser météo, lumières invisibles et créatures en cliquant :
   c'est le panneau de gestion de Reborn Light et de notre météo. Page essayée avec la vraie API, partie jeu avec un vrai serveur
   (`RebornConsole` 1.2.0, ShinobiCore), lampes et zone de pluie vues de nuit dans le vrai jeu, en lumière Normale et Améliorée
   (`reborn-light` 1.4.0-r2) ([`design/PANEL_V3.md`](./design/PANEL_V3.md) §6.6,
   [`technique/CONSOLE_SERVEUR.md`](./technique/CONSOLE_SERVEUR.md) §7, [`technique/LUMIERES_POSEES.md`](./technique/LUMIERES_POSEES.md)).
-  **Reste** : la mise en ligne, dessiner la vraie map, et l'essai avec des joueurs connectés.
-- ❓ **Rôles et permissions en jeu (27/12)** — planche de conception livrée, rien de codé : attend les réponses de l'utilisateur.
+  En ligne depuis le 28/12 (`reborn-hud` 0.5.7, manifest 3.2.7). **Reste** : dessiner la vraie map, et l'essai avec des joueurs connectés.
+- ⏸️ **Rôles et permissions en jeu (27/12)** — planche de conception livrée, rien de codé : **mis de côté** par l'utilisateur le 28/12.
 - ⏳ **Sons et effets sonores trop agressifs** (retour du staff, 27/12) — à reprendre, hors du lot en cours.
 - 🟢 **Apprentissage des affinités (27/12)** — Katon, Suiton, Raiton, Doton et Fūton s'apprennent par une vraie épreuve : canaliser,
   composer, maîtriser l'élément. Livrée par le développeur de l'apprentissage, relue, allégée et jouée de bout en bout dans le vrai
@@ -47,7 +54,8 @@
   coûtent moins que 30 cochons sur une puce Intel. **Reste** : l'essai à deux joueurs et
   les dégâts à régler ([`technique/CREATURES.md`](./technique/CREATURES.md) §9).
 - 🟢 **Panel staff v3 (25/12)** — nouvelle navigation, huit grades de plus, console des serveurs, page « Équipe et grades », téléphone.
-  Deux relectures de sécurité, essai avec une vraie base et un vrai serveur. Mise en ligne : [`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis.
+  Deux relectures de sécurité, essai avec une vraie base et un vrai serveur. **En ligne** depuis le 25/12
+  ([`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis).
 - ✅ **Launcher plus léger (27/12)** — 0.4.3 publiée, Windows et Mac. Accueil de 4,7 % à 0,7 % du processeur, de 6,9 % à 0,4 % une fois
   réduit ; la page dort quand la fenêtre est cachée ; Distant Horizons et les shaders sont signalés comme lourds
   ([`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md)). Reste : le retour d'un joueur sur puce intégrée AMD.
@@ -56,9 +64,9 @@
   mise à jour depuis la 0.3.40. Pas de compte Apple : « Ouvrir quand même » à la première ouverture
   ([`operations/RELEASING.md`](./operations/RELEASING.md) « La suite de commandes », [guide joueur](./guides/INSTALLER_SUR_MAC.md)).
 - 🟢 **Emplacements de techniques (24/12)** — huit techniques par personnage, posées dans la fiche hors combat ; les techniques de
-  nature du combat s'apprennent par parchemin ou professeur. Publié sur le dev le 24/12 (`reborn-hud` 0.5.2, manifest 3.2.2),
-  **livré éteint** (`/emplacements systeme on`). **Suite (25/12)** : emplacements de **tous rangs**, **aucun délai**, un jeton pour
-  remplacer ; rangs D à S confirmés. Codé, essayé avec le vrai client : `reborn-hud` 0.5.3 puis ShinobiCore, publié sur le dev (manifest 3.2.3) ; emplacements allumés sur le dev (`/emplacements systeme on`, 24/12 à 23 h 13). Reste
+  nature du combat s'apprennent par parchemin ou professeur. Publié sur le dev le 24/12 (`reborn-hud` 0.5.2, manifest 3.2.2) et
+  **allumé sur le dev** le soir même (`/emplacements systeme on`). **Suite (25/12)** : emplacements de **tous rangs**, **aucun
+  délai**, un jeton pour remplacer ; rangs D à S confirmés ; publié sur le dev (`reborn-hud` 0.5.3, manifest 3.2.3). Reste
   l'essai à deux joueurs ([`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md) §7-§8).
 - 🟢 **Mascotte (25/12)** — la grenouille en tenue rouge Reborn, dans le launcher **0.4.1** : Règlement et Lore en grand et animée,
   Boutique, Documentation, Feed, Shaders, carte, tickets, pages vides et erreurs. Images faites par code (`tools/mascotte`,
@@ -169,7 +177,7 @@
 
 | Livrable du Sprint 1 | État | Détail |
 |---|---|---|
-| Design **Stats** | ✅ | 6 stats, option B (23/09) — [`gameplay/STATS_ET_PROGRESSION.md`](./gameplay/STATS_ET_PROGRESSION.md) |
+| Design **Stats** | ✅ | 6 stats, option B (23/09) — [`gameplay/STATS_ET_PROGRESSION.md`](./gameplay/STATS_ET_PROGRESSION.md). **Passage à 4 stats décidé le 20/12, pas codé** |
 | Design **Progression** | ✅ | Grades RP (9 grades, 08/10) + XP invisible → points de stats (10/10) |
 | Design **Parchemins** | ✅ | Règles validées le 08/10 — [`gameplay/APPRENTISSAGE.md`](./gameplay/APPRENTISSAGE.md) |
 | Design **KO / mort RP** | ✅ | Implémenté KO-1 à KO-7 — [`gameplay/KO_ET_MORT_RP.md`](./gameplay/KO_ET_MORT_RP.md) |
@@ -213,7 +221,7 @@ dans Reborn Combat.
 **Déplacement** — ✅ Naruto run, dash, double saut, saut de chakra, voies de mobilité ; ⏳ 3 styles de course
 (Sprint 2).
 
-**Statistiques & équilibrage** — ✅ en service ; ⚠️ dégâts pas à l'échelle des PV (playtest) ; ❓ points / plafond
+**Statistiques & équilibrage** — ✅ en service avec 6 stats ; ⏳ passage à **4 stats** (Force, Vitesse, Vitalité, Chakra) décidé le 20/12, pas codé ; ⚠️ dégâts pas à l'échelle des PV (playtest) ; ❓ points / plafond
 (5/15 ou 6/20 évoqués) à discuter avec le staff.
 
 ### 📖 RP
@@ -254,7 +262,7 @@ lieux placés « à l'œil », à corriger en jeu (`/carte set`).
 | **Poste de garde** (panel staff en jeu) + Infirmerie | ✅ en prod (0.4.157 → 0.4.160) ; ⏳ casier dans l'API, synchro des grades staff panel → jeu | [`staff/GUIDE_STAFF_EN_JEU.md`](./staff/GUIDE_STAFF_EN_JEU.md) |
 | **Sélection / création de personnage en scène** | ✅ 0.4.167-0.4.168 ; ❓ palettes par clan ; vignettes de coiffures à agrandir | [`gameplay/PERSONNAGES.md`](./gameplay/PERSONNAGES.md) |
 | **Candidature v2, douane en jeu, « Mes personnages »** | ✅ en ligne et validée en jeu le 26/10 : launcher 0.3.48-0.3.49 (candidature v2, Mes personnages, serveur donné par l'API), API, panel v2, ShinobiCore + Guardian 0.2.0 sur le dev (douane active, `REBORN_SERVER_ID=dev`) ; ⏳ retirer les salons d'oral du Discord (lot L), douane à reporter sur la prod à la bascule | [`gameplay/CANDIDATURE_ET_DOUANE.md`](./gameplay/CANDIDATURE_ET_DOUANE.md) |
-| **Panel staff v3** (navigation par métier, 8 grades de plus, console des serveurs, page Équipe, téléphone) | 🟢 codé, essayé avec une vraie base et un vrai serveur le 25/12, validé sur captures ; ⏳ mise en ligne, puis essai par le staff ; ❓ liste des joueurs présents dans la console, fichiers récents à l'accueil | [`design/PANEL_V3.md`](./design/PANEL_V3.md), [`technique/CONSOLE_SERVEUR.md`](./technique/CONSOLE_SERVEUR.md) |
+| **Panel staff v3** (navigation par métier, 8 grades de plus, console des serveurs, page Équipe, téléphone) | ✅ en ligne depuis le 25/12 ; Transferts, Avancées et Carte depuis le 28/12 ; ⏳ essai par le staff ; ❓ liste des joueurs présents dans la console, fichiers récents à l'accueil | [`design/PANEL_V3.md`](./design/PANEL_V3.md), [`technique/CONSOLE_SERVEUR.md`](./technique/CONSOLE_SERVEUR.md) |
 | Panel staff v2, remplacé par le v3 (épuré, capacités par grade, devs et modélisateurs gardent fichiers, modèles et techniques) | ✅ en ligne depuis le 26/10 ; onglet Personnages de la fiche joueur ; ❓ statistiques | [`design/PANEL_V2.md`](./design/PANEL_V2.md), [`technique/STATISTIQUES.md`](./technique/STATISTIQUES.md) |
 | **Missions / entraînements** | 💡 idées consolidées, pas de système en jeu (hors roadmap beta) | [`gameplay/MISSIONS.md`](./gameplay/MISSIONS.md) |
 | **Benchmark mods et serveurs RP** | ✅ étude du 12/10 (Nydo, Ninshu, Solve/FSC/Ketto/Zenkai) ; lots A→E proposés, ❓ décisions 11-16 ci-dessous | [`etudes/BENCHMARK_MODS_ET_SERVEURS.md`](./etudes/BENCHMARK_MODS_ET_SERVEURS.md) |
@@ -304,13 +312,15 @@ lieux placés « à l'œil », à corriger en jeu (`/carte set`).
 | Pack Nexo et datapack `reborn_effets` du dev | seulement dans `Downloads` | Les versionner dans `minecraft/server-config/` |
 | `tools/map-render`, `tools/ui-art` | outils de génération utilisés en octobre | Vérifier qu'ils sont commités |
 | Mot de passe SFTP du dev | passé en clair dans plusieurs conversations | **Le changer** sur Minestrator, puis mettre à jour le keyring |
+| `ShinobiCore/dependency-reduced-pom.xml` | réécrit à chaque construction | Ne plus le suivre dans Git |
+| `volonte.yml` (`VolonteQte`) | encore écrit sur le fil principal | Reprendre `util/FichierDiffere`, comme `ko-state.yml` |
 | IP des serveurs dans la doc d'un dépôt **public** | retirées d'`ETAT_DES_LIEUX.md` le 12/10 ; elles restent dans `operations/` (nécessaires pour se connecter au VPS), dans `archives/` et dans l'historique Git | ❓ les sortir aussi d'`operations/` (vers `secrets/`) ? |
 
 ---
 
 ## 6. Tester la 0.4.169 (à faire avec deux comptes, serveur dev)
 
-1. Clic droit sur un corps KO : rien ne s'ouvre, rappel « Menu d'interaction (R) ». R + clic : menu complet.
+1. Clic droit sur un corps KO : rien ne s'ouvre, un rappel dit la touche. Concentration (Y) maintenue + clic : menu complet.
 2. « Attraper à la gorge » : la prise tient plus de 30 s ; s'accroupir lâche le corps.
 3. « Demander une RPK » : message au tchat staff. Valider : la victime reste en vie, le demandeur voit « Achever »
    et « Exécution ».

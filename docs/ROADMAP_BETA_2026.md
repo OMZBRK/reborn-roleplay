@@ -25,13 +25,14 @@
   sélection / création de personnage en scène, chat, HUD combat, Byakugan.
 - ⚠️ Le §3.3 ci-dessous (rangs à l'XP) est **remplacé** : les grades se donnent en RP et l'XP donne des points de
   stats — [`gameplay/STATS_ET_PROGRESSION.md`](./gameplay/STATS_ET_PROGRESSION.md).
-- ⚠️ Les dates des Sprints 2 à 4 n'ont pas été recalées ; le ship reste visé au 31 décembre.
+- ⚠️ Les dates des Sprints 2 à 4 n'ont pas été recalées. ~~Le ship reste visé au 31 décembre~~ : remplacé par le §0 bis.
 
 ---
 
 ## 0 bis. Nouveau calendrier (24/12/2026)
 
 > Remplace la sortie du 31 décembre 2026 et les totaux de techniques des §3.1 et §3.2.
+> Pour préparer le 15 janvier (état des systèmes, séances d'essai, décisions) : [`pilotage/BILAN_ALPHA_1.md`](./pilotage/BILAN_ALPHA_1.md).
 
 | Quand | Quoi |
 |---|---|
@@ -67,7 +68,7 @@ Livrer un **gameplay loop complet et jouable** :
 
 Cohérent bout-en-bout. **Pas parfait, jouable.**
 
-**Deadline : 31 décembre 2026.** 17 semaines depuis le 4 septembre.
+~~**Deadline : 31 décembre 2026.**~~ **Remplacée par le calendrier du §0 bis** : bilan le 15 janvier 2027, puis Alpha 1.
 
 **Chemin critique** :
 `Stats → Progression → Combat → Bibliothèque de parchemins → KO/Médical → Faction → Build → Playtest → Ship`
