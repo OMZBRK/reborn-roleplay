@@ -34,7 +34,7 @@ reborn-roleplay/
 │   ├── plugin-ost/         Paper — broadcast OST + zones + late-join
 │   ├── shinobi/            6 plugins Paper/Purpur (Maven) : Core, Abilities,
 │   │                       Combat, Learning, Sense, Tail
-│   └── server-config/      templates server.properties / MagicSpells / Nexo
+│   └── server-config/      templates Nexo (objets et pack de ressources)
 ├── tools/
 │   ├── blockbench-reborn-compositor/  plugin Blockbench — compositeur de skins
 │   ├── blockbench-handpaint/          plugin Blockbench — AO / Shade hand-paint

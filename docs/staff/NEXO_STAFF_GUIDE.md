@@ -8,7 +8,7 @@ depuis **panel.reborn-rp.com → onglet Fichiers**, sans rebuild ni accès SFTP.
 
 ## 0. Prérequis
 
-- Grade **Modélisateur** (accès `Nexo`) ou **Développeur** (accès `Nexo` + MagicSpells/MythicMobs/ModelEngine).
+- Grade **Modélisateur** (accès `Nexo`) ou **Développeur** (accès `Nexo` + MythicMobs/ModelEngine).
 - Panel → **Fichiers** → tu vois ta racine `Nexo — modèles & items`.
 - Ton modèle exporté depuis **Blockbench** en *Java Item* (`.json`) + sa/ses texture(s) `.png`.
 
@@ -36,9 +36,9 @@ ci-dessous) :
 - `pack/assets/reborn/textures/item/<id>.png` + `<id>.png.mcmeta` (animation),
 - `items/<id>.yml` (`Pack.model: reborn:item/<id>`),
 
-puis **recharge Nexo automatiquement**. Il te rend `nexo:<id>` + un **snippet
-MagicSpells `itemdisplay`** prêt à coller. Reconnecte-toi en jeu pour récupérer
-le pack. Rien d'autre à toucher.
+puis **recharge Nexo automatiquement**. Il te rend `nexo:<id>` (l'extrait
+MagicSpells éventuellement affiché à côté ne sert plus). Reconnecte-toi en jeu
+pour récupérer le pack. Rien d'autre à toucher.
 
 > Le reste de ce guide décrit la voie **manuelle** (modèles 3D Blockbench,
 > câblage fin) — utile quand tu dépasses le simple effet animé.
@@ -163,30 +163,14 @@ depuis le panel → `/nexo reload pack`.
 
 ---
 
-## 4. Utiliser le modèle animé dans un spell MagicSpells
+## 4. Utiliser le modèle animé dans une technique
 
-MagicSpells n'a rien à animer : il doit juste **afficher l'item Nexo**. La façon
-moderne = un effet `itemdisplay` (ou `armorstand`) qui montre l'item à l'impact.
-
-D'abord, récupère l'identifiant exact à donner à MagicSpells :
+MagicSpells est retiré du serveur depuis le 28/12/2026 : un modèle Nexo ne se branche plus sur un sort en YAML, les
+techniques se font dans **Reborn Combat**. L'identifiant exact d'un item reste donné par :
 
 ```
 /nexo iteminfo mon_item     → te montre l'item-model (ex. nexo:mon_item)
 ```
-
-Puis dans la config du spell :
-
-```yaml
-effects:
-  impact:
-    position: target
-    effect: itemdisplay
-    item: nexo:mon_item        # ou un magic item paper + itemmodel: nexo:mon_item
-    duration: 24               # en ticks
-    scale: 2.0
-```
-
-L'animation de la texture joue toute seule pendant que l'item est affiché.
 
 ---
 

@@ -456,13 +456,13 @@ levier du bloc `stats:` de `ShinobiCore/config.yml`, rechargeable par `/sc reloa
 | Commande | `/stats` (alias `/fiche`) — `alloc`, `respec`, staff : `voir`, `give`, `set`, `reset` |
 | Profil technique | `technique/TechniqueProfile` — clés `scaling`, `nature`, `cost-kind`, `cost-factor`, `scaling-mode`, `attribution-millis` |
 | Coûts | ShinobiAbilities `jutsu/TechniqueCosts` (rang → coût, chakra **ou endurance**) |
-| M1 | ShinobiCombat `CombatListener` (taï) et `KenjutsuEnduranceGate` (ken, sort MS) |
+| M1 | ShinobiCombat `CombatListener` (taï et ken) ; le M1 ken par sort MagicSpells est retiré depuis le 28/12/2026 |
 
-### 9.2 Les trois moteurs d'effets et les M1
+### 9.2 Les moteurs d'effets et les M1
 
-Les techniques infligent leurs dégâts **hors de ShinobiCore** : MagicSpells
-(`cast forcecast`), MythicMobs (et ModelEngine, piloté par MythicMobs), ou un effet
-Java interne. Aucun fichier de sort n'a besoin de connaître les stats :
+Les techniques infligent leurs dégâts **hors de ShinobiCore** : MythicMobs (et
+ModelEngine, piloté par MythicMobs), ou un effet Java interne. Aucun fichier de sort
+n'a besoin de connaître les stats :
 
 1. Au lancer, `JutsuExecutionManager` ouvre une **fenêtre d'attribution** (4 s par
    défaut, `attribution-millis` par technique pour une invocation qui dure).
@@ -474,14 +474,13 @@ Java interne. Aucun fichier de sort n'a besoin de connaître les stats :
 3. `scaling-mode: MANUAL` coupe l'automatisme pour une technique : le sort se scale
    lui-même via `%power%` (commande) ou `%shinobi_eff_ninjutsu%` (PlaceholderAPI).
 
-**M1 vs sort.** Un `damage` MythicMobs ou un `pain` MagicSpells lancé par un joueur
-est indiscernable d'un coup de poing (`ENTITY_ATTACK`, auteur = joueur). Le seul
+**M1 vs sort.** Un `damage` MythicMobs lancé par un joueur est indiscernable d'un
+coup de poing (`ENTITY_ATTACK`, auteur = joueur). Le seul
 signal fiable est `PrePlayerAttackEntityEvent` (Paper), émis au début d'un **vrai**
 swing : il laisse un jeton (attaquant, cible, tick) consommé par le premier coup
 correspondant. `CombatListener` ne traite plus que ces coups-là — un katon lancé
 katana en main ne devient plus un « M1 » à 3 dégâts qui mange l'endurance. Le M1
-taï est scalé à la source par Taïjutsu ; le M1 ken (sort MS `MS_KENJTSU_M1`) ouvre
-une fenêtre « mêlée armée » de 700 ms scalée par Kenjutsu.
+est scalé à la source, par Taïjutsu à mains nues et par Kenjutsu avec une arme.
 
 ### 9.3 Écarts assumés par rapport au texte de la spec
 
@@ -501,9 +500,9 @@ ShinobiCombat est présent ; sinon repli chakra.
 ### 9.4 Points d'attention pour le playtest
 
 - **Échelle des dégâts vs PV.** Les PV passent à 300 → 1 000 ; les M1 font 3-8 et les
-  sorts MS / MM ce que leur YAML dit. Les dégâts ne sont pas encore sur l'échelle des
+  sorts MythicMobs ce que leur YAML dit. Les dégâts ne sont pas encore sur l'échelle des
   PV — c'est un réglage de contenu, pas de formule.
-- **Une fenêtre par lanceur** : un M1 kenjutsu lancé juste après une technique remplace
+- **Une fenêtre par lanceur** : une technique lancée juste après une autre remplace
   sa fenêtre.
 - `PrePlayerAttackEntityEvent` est résolu par réflexion ; s'il manquait sur Purpur 26.2,
   le log le dit au boot et le comportement redevient celui d'avant (tout coup direct =

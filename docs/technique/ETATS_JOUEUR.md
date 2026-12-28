@@ -114,7 +114,7 @@ Persistance : **Y** = fichier YAML, **P** = champ du personnage, **M** = mémoir
 
 | État | Stockage | Ce qu'il fait | Manque |
 |---|---|---|---|
-| Garde | `combat/CombatListener` `blocking` | −70 % des dégâts, −25 d'endurance par coup, M1 de l'attaquant annulé, tout sort MagicSpells annulé | vérifie seulement « personnage + pas KO » ; pas de verrou après garde brisée ; **non nettoyée au KO** ; l'immobilité n'est imposée que par le mod |
+| Garde | `combat/CombatListener` `blocking` | −70 % des dégâts, −25 d'endurance par coup, M1 de l'attaquant annulé, technique refusée (`controle.GARDE`) | vérifie seulement « personnage + pas KO » ; pas de verrou après garde brisée ; **non nettoyée au KO** ; l'immobilité n'est imposée que par le mod |
 | Parade (320 ms) | `blockStartMs` | coup annulé, attaquant étourdi 16 t | — |
 | Étourdi | `stunnedUntil` (fournit `StunService`) | lenteur VII ; sacoche en lecture, ramassage refusé, sprint refusé | **n'empêche ni M1, ni garde, ni dash, ni technique, ni mobilité** ; jamais nettoyé |
 | Endurance, essoufflé | `StaminaManager` (par **joueur**) | coûts M1, garde, sprint, dash | jamais remise à zéro au changement de personnage |
@@ -229,8 +229,8 @@ en garde, masquage des noms (« Inconnu »).
 > entrées d'essai** (34 catégories × 6 rangs, `<catégorie>_dummy_<rang>`) qui partagent un effet par catégorie. Les
 > « états » posés aujourd'hui sont des **effets de potion vanilla** (lenteur, cécité, nausée, poison, faiblesse,
 > fatigue, surbrillance, vitesse) ou du feu. **Rien** ne rend aujourd'hui un joueur intangible, invisible (hors staff),
-> possédé, scellé, blindé ou en saignement. Aucun sort MagicSpells n'applique d'état. Les effets touchent **tout le
-> monde dans la zone, alliés compris** (pas de filtre d'équipe).
+> possédé, scellé, blindé ou en saignement. Les effets touchent **tout le monde dans la zone, alliés compris** (pas de
+> filtre d'équipe).
 
 | Source (fichier) | Ce qui est posé aujourd'hui | Devient |
 |---|---|---|
@@ -1122,7 +1122,7 @@ affiche la **raison** du refus. Ordre conseillé : ceux qui ont des trous d'abor
 | ShinobiAbilities | `jutsu/JutsuExecutionManager` (`gateOrWarn` **et** `doFire`), `jutsu/JutsuListener`, `jutsu/JutsuHotbarManager`, `jutsu/IncantationManager` (interruption) | `TECHNIQUE(type)`, `CANALISER` |
 | ShinobiAbilities | `mobility/MobilityListener` (`groundGame`, `rideEligible`), `NarutoRun`, `MobilityPathTwoModule`, `Allure`, `ShinobiDash`, `DoubleJump`, `WallJump`, `Climb`, `FloorShockwave`, `TrailManager`, `training/ParkourRunner`, `command/ParkourCommand`, `CoreServices` | `TROTTER`, `SPRINTER`, `SAUTER`, `MOBILITE(type)`, `TELEPORTE_PAR_COMMANDE` |
 | ShinobiAbilities | `parchemin/LibraryService`, `VolService`, `SeanceService`, `techniques/LearningMinigame`, `ConcentrationGame`, `TechniquesService`, `fuinjutsu/SealingLink` | `INTERAGIR`, `CANALISER`, `TECHNIQUE` |
-| ShinobiCombat | `combat/CombatListener` (M1, `startBlocking`, dash / esquive / saut de chakra / keriox), `KenjutsuEnduranceGate` | `FRAPPER(type)`, `GARDER`, `MOBILITE(combat)` |
+| ShinobiCombat | `combat/CombatListener` (M1, `startBlocking`, dash / esquive / saut de chakra / keriox) | `FRAPPER(type)`, `GARDER`, `MOBILITE(combat)` |
 | ShinobiTail | `trigger/TriggerListener`, `transform/TransformationManager`, `command/TailCommand` (`union`) | `TECHNIQUE(bijū)`, cadre (duel, staff, zone) |
 | ShinobiSense | `GenjutsuManager`, `DojutsuManager`, `SenseService`, `SenseCommand`, `ByakuganVision` | `TECHNIQUE(gen / dōjutsu)`, `peutCibler`, `VISIBLE` |
 | ShinobiCore | `inventory/InventoryManager` (`lockReason`, lâcher par la sacoche), `inventory/Ramassage`, `ko/action/CorpsService` (`/corps`), `PorterManager`, `duel/DuelService` (`unavailable`, `broken`), `medic/PalmHealing`, `TreatmentApplier`, `BandageListener`, `medic/yeux/YeuxCommand`, `character/MeditationManager`, `sit/*`, `cinematic/CinematicPlayback` (départ), `chat/TypingManager`, `ko/KoListener` (commandes, chuchotement), `staff/panel/StaffPanel.onChat` (muet), `dummy/DummyListener` | `OUVRIR_SACOCHE`, `MODIFIER_SACOCHE`, `LACHER`, `RAMASSER`, `PORTER`, `EXECUTER`, `SOIGNER`, `PARLER`, `COMMANDES`, `CHANGER_PERSO`, `VISIBLE`, `FRAPPER` |

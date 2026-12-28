@@ -17,7 +17,7 @@
 | Plugin | Dossier | Build | Dépendances (`softdepend`) | Rôle |
 |---|---|---|---|---|
 | **ShinobiCore** | `minecraft/shinobi/ShinobiCore` | Maven | PlaceholderAPI, RebornConsole (tous deux facultatifs) | Moteur : personnages, chakra, stats, XP, grades, KO, médical, mort RP, inventaire RP, emotes, Poste de garde, carte, météo, lumières posées, boutique |
-| **ShinobiAbilities** | `minecraft/shinobi/ShinobiAbilities` | Maven | ShinobiCore, MagicSpells, ShinobiTail | Contenu Naruto : catalogue de techniques (`abilities.yml`), lancer, mobilité (Naruto run, dash, sauts), parchemins, bibliothèques, apprentissage |
+| **ShinobiAbilities** | `minecraft/shinobi/ShinobiAbilities` | Maven | ShinobiCore, ShinobiTail | Contenu Naruto : catalogue de techniques (`abilities.yml`), lancer, mobilité (Naruto run, dash, sauts), parchemins, bibliothèques, apprentissage |
 | **ShinobiCombat** | `minecraft/shinobi/ShinobiCombat` | Maven | ShinobiCore | Combat M1 kenjutsu / taïjutsu, parade, endurance, HUD combat |
 | **ShinobiLearning** | `minecraft/shinobi/ShinobiLearning` | Maven | ShinobiCore, ShinobiAbilities | Académie, équipes Genin, transmission de maîtrise par un sensei |
 | **ShinobiSense** | `minecraft/shinobi/ShinobiSense` | Maven | ShinobiCore, ShinobiAbilities, ShinobiTail | Perception : radar de chakra, genjutsu, dōjutsu ; le **Byakugan** est repris par ShinobiCore depuis le lot 5 (§4 duodecies) |
@@ -164,7 +164,6 @@ Résolution commune : `character/PlayerIds` (`online(sender, arg)` = le joueur q
 | Plugin | Commande | Alias | Perm. | Ce qu'elle fait |
 |---|---|---|---|---|
 | ShinobiCombat | `/resetcd [joueur]` | — | `shinobicombat.resetcd` | Remet les recharges à zéro (test) |
-| ShinobiCombat | `/scendurance [joueur] <n>` | — | `shinobicombat.endurance` | Débite l'endurance (pont MagicSpells) |
 | ShinobiCombat | `/lookdown` | — | `shinobicombat.lookdown` | Force la caméra vers le sol |
 | ShinobiLearning | `/academy` | `academie`, `ecole` | `shinobilearning.use` | Cursus de l'académie, outils d'instructeur |
 | ShinobiLearning | `/squad` | `equipe`, `team` | `shinobilearning.use` | Équipe Genin, transmission sensei |
@@ -2194,7 +2193,7 @@ couverts que par les tests et le serveur simulé.
 
 | Section | Contient |
 |---|---|
-| `jutsu` | apprentissage requis, `kenjutsu-exige-arme` (vrai : une arme à l'étui, dégainée ou en main), dépassement, coûts par stats, maîtrise, lancer rapide, incantation, MagicSpells |
+| `jutsu` | apprentissage requis, `kenjutsu-exige-arme` (vrai : une arme à l'étui, dégainée ou en main), dépassement, coûts par stats, maîtrise, lancer rapide, incantation |
 | `mobility` | jetons aériens, ressenti, Naruto run, **`allure`** (marche, trot, sprint, coût d'endurance du sprint, relance ; 14/10), **`marche-eau`** (`enabled`, `chakra-par-seconde.immobile` 0.3 / `marche` 0.5 / `trot` 0.8 / `sprint` 1.5 ; 15/10), **`marche-mur`** (C1b, tableau ci-dessous), contrôle aérien, double saut, saut mural, onde au sol, dash, escalade, pistes, entraînement |
 | `techniques` | répétitions des pompes, `concentration` (épreuve d'équilibre) |
 | `fuinjutsu` | sceaux |

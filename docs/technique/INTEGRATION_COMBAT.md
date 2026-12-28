@@ -576,7 +576,7 @@ l'ombre, la Copie payée pour rien (§4.1 et §4.4).
 - Arbre : un autre clan voit les techniques Uchiha, un clic lui répond « Technique réservée au clan Uchiha. » sans prendre de point.
 - Voisins : fiche (F8), arbre (F9), concentration (Y), menu du joueur visé, tchat, sacoche, première personne, méditation. Trois
   défauts d'affichage corrigés : la roue ci-dessus, dix cœurs de monture pendant la méditation, ses phrases en anglais.
-- Le banc n'avait pas Nexo, ModelEngine ni MagicSpells pour cette relecture (mémoire).
+- Le banc n'avait pas Nexo ni ModelEngine pour cette relecture (mémoire), ni MagicSpells, retiré du serveur depuis (28/12).
 
 **Pas vérifié avec cette livraison** : la touche F10 (réglages de Plasmo Voice, qui n'écoutent qu'un vrai clavier) ; deux vrais joueurs, donc la latence et ce que chacun voit de l'autre ; le son ; la mémoire sur
 un PC de 4 Go ; le mod 2.45 face au plugin 1.74 ; le scénario complet `mod-hud/tools/banc_armes.txt` ; le modpack et le launcher

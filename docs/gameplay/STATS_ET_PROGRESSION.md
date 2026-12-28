@@ -80,7 +80,7 @@ plus deux ressources. Genjutsu absent de la beta.
   playtest.
 - **Roue des natures** : Katon › Fūton › Raiton › Doton › Suiton › Katon — ×1,25 dans le sens du cycle, ×0,8
   contre.
-- **Fenêtre d'attribution** : les sorts MagicSpells / MythicMobs / ModelEngine infligent leurs dégâts hors de
+- **Fenêtre d'attribution** : les sorts MythicMobs / ModelEngine infligent leurs dégâts hors de
   ShinobiCore ; tout dégât du lanceur pendant 4 s après le lancer (0,7 s pour la mêlée) est rattaché à sa technique
   et multiplié selon ses stats. Option `scaling-mode: MANUAL` + `%power%` pour un sort qui se scale lui-même.
 
