@@ -513,8 +513,9 @@ export function PlayButton() {
 
   const debit = useDebit(isDownloading);
 
-  // Serveur fermé : seulement quand rien d'autre ne passe avant (vérification, mise à
-  // jour, erreur de session). Le lancement reste possible, d'un lien sous le bouton.
+  // Serveur muet : dit sous le bouton, et seulement quand rien d'autre ne passe avant
+  // (vérification, mise à jour, erreur de session). « Jouer » reste là : l'API n'interroge
+  // qu'un serveur (REBORN_SERVER_HOST), pas forcément celui où ce compte est envoyé.
   const { statut, erreur: erreurStatut, ferme } = useStatutServeur();
   const serveurFerme = ferme && !candidat && phase === "ready" && !isRunning && !checkFailed && !hasUpdate;
 
@@ -676,10 +677,10 @@ export function PlayButton() {
   const commande = (() => {
     if (demoProgress != null) return <Jauge mot="Mise à jour" part={demoProgress} />;
     if (isRunning) return <EtatPrincipal>{portee === "douane" ? "En douane" : "En jeu"}</EtatPrincipal>;
-    if (isBlocked) return <EtatPrincipal>{isWhitelistGated ? lockedLabel : "Inaccessible"}</EtatPrincipal>;
+    // Avant l'état verrouillé : un candidat qui revient sur l'accueil retrouve son avancement.
     if (isDownloading) return <Jauge mot="Mise à jour" part={partTelechargement(progress)} />;
     if (isLaunching) return <Jauge mot="Préparation" part={partLancement(launch)} />;
-    if (serveurFerme) return <EtatPrincipal>Serveur fermé</EtatPrincipal>;
+    if (isBlocked) return <EtatPrincipal>{isWhitelistGated ? lockedLabel : "Inaccessible"}</EtatPrincipal>;
     return (
       <Bouton
         variante="principal"
@@ -759,23 +760,13 @@ export function PlayButton() {
         <>
           <b>Mise à jour {preview.version}</b>
           <span>{formatBytes(preview.bytesTotal)}</span>
-          {ferme && <span>Serveur fermé</span>}
-        </>
-      );
-    }
-    if (serveurFerme) {
-      return (
-        <>
-          <b>Le serveur ne répond pas.</b>
-          <Bouton variante="lien" onClick={() => void handleClick()}>
-            Lancer quand même
-          </Bouton>
+          {ferme && <span>Le serveur ne répond pas</span>}
         </>
       );
     }
     return (
       <>
-        <EnLigne statut={statut} erreur={erreurStatut} />
+        {serveurFerme ? <b>Le serveur ne répond pas</b> : <EnLigne statut={statut} erreur={erreurStatut} />}
         <span>Launcher {pkg.version}</span>
         <span>Minecraft {mcVersion}</span>
       </>

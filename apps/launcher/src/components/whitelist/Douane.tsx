@@ -104,7 +104,7 @@ export function DouaneSeances({ douane, chargement, sync, onActualiser, onChange
   }, [douane?.seances]);
 
   const jourCourant = jours.find((j) => j.cle === jour) ?? jours[0] ?? null;
-  const montrerListe = !reservation || changer;
+  const montrerListe = (!reservation || changer) && !!douane && (douane.peutReserver || (!!reservation && douane.peutChanger));
   // Première réservation : la première séance libre du jour affiché est
   // proposée d'emblée (maquette L9), le candidat garde la main sur le choix.
   const proposee =
@@ -152,6 +152,8 @@ export function DouaneSeances({ douane, chargement, sync, onActualiser, onChange
 
   const annulee = derniere?.motifAnnulation?.trim().replace(/\.$/, "");
   const fenetre = reservation?.fenetre.etat;
+  // Au bas de la liste, sinon sous l'état : la séance refusée a pu disparaître de la liste relue.
+  const erreur = action.erreur && !confirmerAnnulation ? <Etat ton="erreur">{action.erreur}</Etat> : null;
 
   return (
     <>
@@ -193,7 +195,7 @@ export function DouaneSeances({ douane, chargement, sync, onActualiser, onChange
                   Annuler ma réservation
                 </Bouton>
               </div>
-              {action.erreur && !montrerListe && !confirmerAnnulation && <Etat ton="erreur">{action.erreur}</Etat>}
+              {!montrerListe && erreur}
               {!changer && enJeu && (
                 <p className="cnd-mot">
                   Prépare ton micro : tu entres sous ton pseudo, tu attends dans le hall ({retard} minutes au plus) et ton
@@ -214,10 +216,11 @@ export function DouaneSeances({ douane, chargement, sync, onActualiser, onChange
                     : "L’oral d’entrée, à la voix : tu seras convoqué à une heure précise, les consignes arrivent dans tes échanges."}
               </p>
               {!douane.peutReserver && douane.raison && <p className="cnd-mot">{douane.raison}</p>}
+              {!montrerListe && erreur}
             </section>
           )}
 
-          {montrerListe && (douane.peutReserver || (reservation && douane.peutChanger)) && (
+          {montrerListe && (
             <section className="cnd-choix">
               {reservation && <h2 className="cnd-sous-titre">Choisir une autre séance</h2>}
               {jours.length === 0 ? (
@@ -287,11 +290,11 @@ export function DouaneSeances({ douane, chargement, sync, onActualiser, onChange
                             : "Tu pourras changer ou annuler ici, jusqu’au dernier moment."}
                         </span>
                       </div>
-                      {action.erreur && <Etat ton="erreur">{action.erreur}</Etat>}
                     </>
                   )}
                 </>
               )}
+              {erreur}
             </section>
           )}
         </>
