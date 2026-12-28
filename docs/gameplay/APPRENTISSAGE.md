@@ -1,6 +1,6 @@
 # Apprentissage des techniques — parchemins, bibliothèques, séances
 
-> **Fiche système, à jour au 2026-12-27** (épreuve des éléments, §4.2 ; bibliothèques v2, puis vols et secrets, codés le 13/10, §3, non déployés). Lots 1 à 3 en production (`reborn-hud` 0.4.166 et plus), lot 4
+> **Fiche système, à jour au 2026-12-27** (épreuve des éléments, §4.2 ; bibliothèques v2, vols et secrets, §3, sur le serveur dev depuis le 13/10). Lots 1 à 3 en production (`reborn-hud` 0.4.166 et plus), lot 4
 > (mort RP) et concentration du chakra sur le serveur dev avec la 0.4.169. Les règles ont été décidées avec
 > l'équipe les 8 et 9 octobre ; la réflexion d'origine est dans
 > [`archives/conception/PROPOSITION_PARCHEMINS_2026-10-08.md`](../archives/conception/PROPOSITION_PARCHEMINS_2026-10-08.md).
@@ -61,8 +61,8 @@
 > **Bibliothèques v2**, codées le 2026-10-13 avec les choix par défaut de l'entrée « Bibliothèques v2 » de
 > [`DECISIONS.md`](../pilotage/DECISIONS.md) (révisables). Spec : [`BIBLIOTHEQUES_V2_PROPOSITION.md`](./BIBLIOTHEQUES_V2_PROPOSITION.md).
 > **Vols et secrets** ajoutés le même jour (§3.7, §3.8 ; entrée « Vols possibles, secrets paramétrables » de
-> `DECISIONS.md`). **Pas encore déployé** sur le dev ni publié (ShinobiAbilities, ShinobiCore et `reborn-hud` à
-> livrer ensemble).
+> `DECISIONS.md`). **Sur le serveur dev depuis le 13/10** (ShinobiAbilities, ShinobiCore et `reborn-hud`
+> 0.4.174) ; reste l'essai en jeu à deux.
 
 ### 3.1 Deux étagères
 
@@ -371,8 +371,8 @@ Code : `SeanceService.onCharacterDeath` (écoute `CharacterDeathEvent`), `SlotRe
 | Lancer l'apprentissage dès le clic sur « Apprendre » | idée de l'utilisateur, non faite |
 | Apprentissage des techniques de clan | à concevoir (système « vraiment immersif ») |
 | Rouleau posable en meuble Nexo (une variante par rang) | à faire |
-| Bibliothèques v2 : déploiement dev (ShinobiCore + ShinobiAbilities + `reborn-hud`) et test en jeu | à faire |
+| Bibliothèques v2 (sur le dev depuis le 13/10) : test en jeu | à faire |
 | Bibliothèques v2 : plusieurs meubles reliés (fonds > 9 cases), dépôt par glisser-déposer | idées, non faites |
-| Vols et secrets : déploiement dev (ShinobiCore pour l'alerte `vol` + ShinobiAbilities + `reborn-hud`) et test en jeu | à faire |
+| Vols et secrets (sur le dev depuis le 13/10) : test en jeu, à deux | à faire |
 | **Meuble Nexo « étagère à rouleaux »** : poser le meuble crée sa bibliothèque personnelle (comme `/bibliotheque perso`, une par personnage), le casser la défait et rend le fonds ; à l'achat à l'échoppe. Côté code : écouter `NexoFurniturePlaceEvent` / `NexoFurnitureBreakEvent` (dépendance Nexo facultative) et appeler `LibraryService.create(…, PERSONNELLE…)` / `delete` ; côté pack : modèle 3D + entrée Nexo | **proposé, non fait** (demande un modèle et la dépendance Nexo) |
 | `ShinobiCore` en prod sans les derniers ajouts : la concentration reste inerte tant que ShinobiAbilities n'y est pas | info |

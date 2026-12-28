@@ -1,6 +1,6 @@
 # Entreprises — restaurant, forge, échoppe
 
-> **Codé le 14/10, non publié** (ShinobiCore, package `entreprise/`). Décision du 14/10 : « Qui nomme les cuisiniers ?
+> **Codé le 14/10, sur le serveur dev depuis le 15/10** (ShinobiCore, package `entreprise/`). Décision du 14/10 : « Qui nomme les cuisiniers ?
 > Ce sera comme pour le menu Faction / section : un truc **entreprise**, créée et gérée par le staff dans un premier
 > temps pour exister. » Premier usage : la nourriture ([`NOURRITURE.md`](./NOURRITURE.md)) — **un cuisinier est un
 > membre d'une entreprise de type RESTAURANT**. Game Plan : [`../GAMEPLAN.md`](../GAMEPLAN.md) §21, §27, §37.

@@ -5,6 +5,10 @@
 > retour (« 7.4 KO : le nom n'est pas teinté »). Prévoir **deux comptes** (A et B), un compte **staff** et, pour
 > quelques tests, un troisième joueur (C).
 >
+> **Depuis (28/12/2026)** : le menu d'interaction s'ouvre avec **Y maintenue**, puis un clic (plus R). Le combat a été remplacé le
+> 24/12 : ses essais sont dans [`../gameplay/COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §7. Les séances à deux à faire d'abord sont
+> dans le [bilan de l'Alpha 1](../pilotage/BILAN_ALPHA_1.md) §4.
+>
 > Avant de commencer : redémarrage du serveur fait, `/nexo reload all` fait, console sans `NoClassDefFoundError`
 > ni `Invalid plugin.yml` (`Enabling ShinobiCore` puis chaque addon).
 
@@ -64,10 +68,10 @@ Les systèmes publiés après cette liste ont leur propre recette dans leur fich
 ## 4. HUD et écrans
 
 - [ ] 4.1 Vitals : PV, chakra, **barre or = satiété** avec repère à 90 %, icônes voix.
-- [ ] 4.2 **H** (éditeur de HUD) : déplacer, redimensionner, preset, aide ; l'élément « Recharges » est en haut à
+- [ ] 4.2 Échap → **INTERFACE** (éditeur de HUD) : déplacer, redimensionner, preset, aide ; l'élément « Recharges » est en haut à
   gauche sous les vitals.
-- [ ] 4.3 **J** (viseur), **O** (caméra), **P** (photo : filtre, cadre), **G** (galerie : favori, détail,
-  retouche, partage), **.** (démarches/emotes), Échap (Signaler, Se déconnecter), cosmétiques (Repositionner).
+- [ ] 4.3 Viseur (au pied de l'éditeur de HUD), caméra (Paramètres), **P** (photo : filtre, cadre ; la galerie s'ouvre dedans :
+  favori, détail, retouche, partage), **.** (démarches/emotes), Échap (Signaler, Se déconnecter), cosmétiques (Repositionner).
 - [ ] 4.4 Chat + réglages du chat, tablist, carte (**M**), échoppe, réglages : tout s'ouvre, rien ne déborde.
 - [ ] 4.5 FPS dans chaque écran proches des FPS en jeu (noter les valeurs si chute).
 - [ ] 4.6 Recharges : en combat puis en course chakraïque → icônes **nettes** (taille exacte) en 1080p et 1366×768.
@@ -79,8 +83,8 @@ Les systèmes publiés après cette liste ont leur propre recette dans leur fich
 - [ ] 5.3 Ctrl, Ctrl (le second maintenu) → **sprint** ~5 s, barre fine au-dessus de la barre d'action, traînée de
   fumée vue par les autres.
 - [ ] 5.4 Barre vide → retour au trot, plus de sprint avant 30 %.
-- [ ] 5.5 Course ninja (**L**) pendant un sprint → le sprint s'arrête, la course garde sa vitesse.
-- [ ] 5.6 Dash (**V**), double saut, saut de chakra (Shift + Espace), grappin, tyrolienne : fonctionnent hors KO.
+- [ ] 5.5 Course ninja (**X**) pendant un sprint → le sprint s'arrête, la course garde sa vitesse.
+- [ ] 5.6 Dash (**G**), double saut, saut de chakra (Shift + Espace), grappin, tyrolienne : fonctionnent hors KO.
 - [ ] 5.7 En FAIM (satiété 0 %) → pas de sprint ni de course ninja.
 
 ## 6. Inventaire, ramassage
@@ -100,9 +104,9 @@ Les systèmes publiés après cette liste ont leur propre recette dans leur fich
 - [ ] 6.12 `/sc itemgive` barre pleine → l'objet arrive dans le sac, pas dans des cases cachées.
 - [ ] 6.13 En KO / porté / étourdi → sacoche en lecture seule, Q et F refusés.
 
-## 7. Interaction (R)
+## 7. Interaction (Y maintenue)
 
-- [ ] 7.1 R + clic sur un joueur : Saluer, Se présenter, Message privé, Ami, Ausculter, Tendre, Donner des ryo,
+- [ ] 7.1 Y maintenue + clic sur un joueur : Saluer, Se présenter, Message privé, Ami, Ausculter, Tendre, Donner des ryo,
   Proposer un duel. Plus d'entrée « Échanger ».
 - [ ] 7.2 **Tendre** un objet à B → B voit « A te tend … — F prendre · Retour refuser » ; F → l'objet passe, notif
   des deux côtés. Sacoche de B pleine → refus « plus de place ».
@@ -110,7 +114,7 @@ Les systèmes publiés après cette liste ont leur propre recette dans leur fich
 
 ## 8. Duel
 
-- [ ] 8.1 R → Proposer un duel → petite ligne chez B (Entrée / Retour) ; bandeau « proposé à… » chez A.
+- [ ] 8.1 Y → Proposer un duel → petite ligne chez B (Entrée / Retour) ; bandeau « proposé à… » chez A.
 - [ ] 8.2 Accepter → 3-2-1 (aucun coup ni technique), indicateur fin en haut (nom, temps, abandon).
 - [ ] 8.3 0 PV ou 0 chakra → VICTOIRE / DEFAITE, pas de KO ; PV et chakra d'avant rendus.
 - [ ] 8.4 S'éloigner à 30 blocs, tiers qui frappe, téléport > 16 blocs → annulé ; 5 min → nul.
@@ -118,6 +122,9 @@ Les systèmes publiés après cette liste ont leur propre recette dans leur fich
 - [ ] 8.6 Annonce grise reçue à moins de 24 blocs.
 
 ## 9. Combat et états
+
+> **Dépassé pour le combat** : les coups, la garde et la parade sont ceux de Reborn Combat depuis le 24/12. Suivre
+> [`../gameplay/COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §7. Restent à essayer ici : 9.5 et 9.6.
 
 - [ ] 9.1 Finition de combo sur B (sans garde) → B **immobile 1 s** (ni marche, saut, coup, garde, dash,
   technique) ; un Kai allié ne le libère pas.
@@ -135,7 +142,7 @@ Les systèmes publiés après cette liste ont leur propre recette dans leur fich
 - [ ] 10.3 Chez A : le **nom RP de B est teinté** avec un petit 痛 accolé ; rien ne s'empile au-dessus.
 - [ ] 10.4 A vise B → « [F] Exécuter » ; **maintenir F** → anneau d'or autour du viseur ; B tombe **inconscient**.
   Relâcher avant la fin → annulé ; s'accroupir ou être frappé → interrompu.
-- [ ] 10.5 A porte B en douleur (R → Porter) → chez B : « Espace · se débattre » + fil fin ; 8 appuis → libéré,
+- [ ] 10.5 A porte B en douleur (Y → « Porter (sans accord) ») → chez B : « Espace · se débattre » + fil fin ; 8 appuis → libéré,
   6 s sans pouvoir être repris. Porté en KO → **rien** à l'écran.
 - [ ] 10.6 C met A KO pendant qu'il porte B → B est déposé au sol aussitôt.
 - [ ] 10.7 B à 0 PV → **agonie** : il rampe 45 s, **aucun HUD**, pas de contour de bloc, aucune mention de « /aide ».
@@ -143,7 +150,7 @@ Les systèmes publiés après cette liste ont leur propre recette dans leur fich
 - [ ] 10.9 **Inconscient** : aucun HUD sauf le tchat et le bloc KO ; « /hopital » apparaît **seulement après 5 min**.
 - [ ] 10.10 B KO : tente de frapper, lancer un projectile, grappin, changer de personnage → tout refusé.
 - [ ] 10.11 B KO se déconnecte 2 min puis revient → le compte à rebours reprend où il était ; RPK en attente conservé.
-- [ ] 10.12 A sur B KO sans RPK → menu R « **Demander un RPK** », pas d'invite F.
+- [ ] 10.12 A sur B KO sans RPK → menu d'interaction (Y) « **Demander un RPK** », pas d'invite F.
 - [ ] 10.13 RPK validé par le staff → F « Confirmer · mort RP définitive » (4 s), second appui maintenu → scène de
   mort (10 s).
 - [ ] 10.14 Corps d'un mort portable ; dépôt au sol (jamais en l'air) ; prise à la gorge.

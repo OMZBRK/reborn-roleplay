@@ -1,7 +1,7 @@
 # Bibliothèques v2 — proposition (implémentée)
 
 > **Statut : implémentée (choix par défaut du 13/10)**, codée le 2026-10-13 (ShinobiAbilities, API sac de
-> ShinobiCore, `reborn-hud`) ; **pas encore déployée ni publiée**. Choix retenus (révisables) : entrée « Bibliothèques
+> ShinobiCore, `reborn-hud`) ; **sur le serveur dev depuis le 13/10** (`reborn-hud` 0.4.174). Choix retenus (révisables) : entrée « Bibliothèques
 > v2 » de [`DECISIONS.md`](../pilotage/DECISIONS.md) — ~~non-membre voit sans prendre~~ (remplacé le même jour
 > par les **vols possibles** et les **secrets paramétrables**, `APPRENTISSAGE.md` §3.7 et §3.8), lecture sur place Clan /
 > Académie / Palais avec maître (rang S exclu), bibliothèque personnelle créée par le joueur (une par personnage). Ce

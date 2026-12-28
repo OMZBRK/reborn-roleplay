@@ -5,7 +5,7 @@
 > le chantier nourriture** (GAMEPLAN §12), qui doit d'ailleurs créer le registre des modificateurs décrit ici (§4.4).
 > **Toutes les recommandations ont été validées le 14/10** (§11, avec les variantes de l'utilisateur) et **l'étape 0
 > (correctifs urgents) est codée** le 14/10 (§9, « Étape 0 faite »). **Étapes 1 à 9 codées le 17/10** sur validation
-> de l'utilisateur (§9, « Étapes 1 à 9 faites ») — **non publié** ; ce qui reste et pourquoi y est listé.
+> de l'utilisateur (§9, « Étapes 1 à 9 faites »), **sur le serveur dev depuis le 18/10** (`reborn-hud` 0.4.189) ; ce qui reste et pourquoi y est listé.
 >
 > Sources : [`../GAMEPLAN.md`](../GAMEPLAN.md) §1.5 (états validés le 13/10), §13 (Player State System), §34 (Logia →
 > équivalents chakra) ; fiches [`../gameplay/KO_ET_MORT_RP.md`](../gameplay/KO_ET_MORT_RP.md),
@@ -340,7 +340,7 @@ Légende colonne « Catalogue » : ✅ effet codé · 🧪 entrée d'essai (effe
 | Racine (ANBU) | Sceau de la langue (Zekka) | interdit de parler de la Racine | `BAILLON(sujet)` — RP pur (on ne filtre pas le tchat), visible au staff | levée par le poseur | ❌ (nom dans le banc du mod) | S |
 | Barrières (kekkai) | Shishienjin, barrière de détection | enfermer, détecter | `ENFERME(zone)` ; détection = alerte au poseur | briser la barrière (dégâts) | ❌ | P |
 
-**Ce que le combat 1.74 pose vraiment** (prêt le 25/12, pas encore publié ; [`COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §5) :
+**Ce que le combat 1.74 pose vraiment** (sur le dev depuis le 25/12 ; [`COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §5) :
 
 | Technique | État posé | Fin |
 |---|---|---|

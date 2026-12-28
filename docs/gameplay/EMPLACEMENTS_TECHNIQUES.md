@@ -1,9 +1,9 @@
 # Emplacements de techniques
 
-> **Fiche système, 25/12/2026.** Codé et essayé sur un serveur local avec le vrai client (§7), livré **éteint** :
-> `/emplacements systeme on` l'allume. Première version : `reborn-hud` 0.5.2, ShinobiCore, ShinobiAbilities et RebornCombat r3.
+> **Fiche système, 28/12/2026.** Codé et essayé sur un serveur local avec le vrai client (§7). **Allumé sur le serveur dev depuis le
+> 24/12** (`/emplacements systeme on`) ; reste l'essai à deux joueurs. Un serveur neuf démarre éteint. Première version : `reborn-hud` 0.5.2, ShinobiCore, ShinobiAbilities et RebornCombat r3.
 > **Emplacements de tous rangs, sans délai** : `reborn-hud` 0.5.3 et ShinobiCore, **le mod d'abord** (§5).
-> **Avec le combat 1.74** (prêt, pas encore publié ni joué) : techniques de clan, du Kenjutsu et du Jūken, rangs ci-dessous.
+> **Avec le combat 1.74** (publié sur le dev le 25/12) : techniques de clan, du Kenjutsu et du Jūken, rangs ci-dessous.
 > Décisions : [`DECISIONS.md`](../pilotage/DECISIONS.md), 24/12, planche « Pour l'alpha », puis « tous rangs, sans délai ».
 > Voir aussi [`COMBAT_ARMES.md`](./COMBAT_ARMES.md) (le combat) et [`APPRENTISSAGE.md`](./APPRENTISSAGE.md) (les parchemins).
 

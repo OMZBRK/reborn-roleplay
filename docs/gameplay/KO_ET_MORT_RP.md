@@ -1,8 +1,9 @@
 # KO, blessures, soins et mort RP
 
-> **Fiche système, à jour au 2026-10-14** (serveur dev : ShinobiCore et ShinobiAbilities du 14/10, `reborn-hud`
-> 0.4.175 ; **la douleur, l'exécution unifiée et le portage en douleur du 14/10 sont codés, non publiés**, §1 bis,
-> §6 bis, §8). Elle décrit **ce qui est codé**, pas une intention. La réflexion de départ (références GTA RP,
+> **Fiche système, à jour au 2026-12-28** : la douleur, l'exécution unifiée et le portage en douleur (§6 bis, §8) sont **sur le
+> serveur dev depuis le 15/10** (`reborn-hud` 0.4.176), la refonte des états depuis le 18/10 (0.4.189). **Reste l'essai à deux
+> comptes** (§12). « Menu R » : ce menu s'ouvre aujourd'hui avec **Concentration (Y) maintenue**, puis un clic.
+> La fiche décrit **ce qui est codé**, pas une intention. La réflexion de départ (références GTA RP,
 > GMod, Arma…) et les variantes écartées sont dans
 > [`archives/conception/PROPOSITION_KO_PAINRP_2026-10-06.md`](../archives/conception/PROPOSITION_KO_PAINRP_2026-10-06.md) ;
 > l'alignement sur le Game Plan RedLine (*KO / Pain System*) dans [`../GAMEPLAN.md`](../GAMEPLAN.md) §11.
@@ -59,7 +60,7 @@ combat hors zone ──► PV ≤ 5 % ──► ⓪ DOULEUR (debout, à bout de 
 | **Porté** | Quelqu'un le porte (douleur, KO, mort) | Le porteur s'accroupit ; en douleur : se débattre (Espace) ; reprendre des forces | En douleur : Espace pour se débattre | — |
 | **Mort RP** 屍 | Exécution d'un KO avec RPK validé | Sélection de personnage | Rien (scène de mort, §9) | Porter, fouiller, constater |
 
-> **Refonte des états (17/10, non publiée)** — [`../technique/ETATS_JOUEUR.md`](../technique/ETATS_JOUEUR.md) §9 :
+> **Refonte des états (17/10, sur le dev depuis le 18/10)** — [`../technique/ETATS_JOUEUR.md`](../technique/ETATS_JOUEUR.md) §9 :
 > ce tableau est désormais la couche **Vital** du service des états, et « ce qu'on peut faire » vient de la matrice
 > `etats.yml` (mêmes règles qu'ici). Changements visibles : **pas de garde en douleur** ; un corps à terre n'ouvre plus le
 > menu R et ne saute plus (le mod bloque en avance) ; le **jinchūriki sauvé par son bijū ne tombe plus du tout** (ni
@@ -218,14 +219,14 @@ quelqu'un l'a soigné sur place.
 Un « terrain d'entraînement portatif » à deux : il assouplit la règle « combat libre seulement sur les terrains ».
 Code : `ShinobiCore/…/duel/DuelService.java`, `DuelCommand.java` ; mod `duel/DuelClient`, `DuelHud`.
 
-1. **Proposer** — menu d'interaction (R, clic sur un joueur) → « Proposer un duel », ou `/duel proposer <joueur>`.
+1. **Proposer** — menu d'interaction (Y maintenue, clic sur un joueur) → « Proposer un duel », ou `/duel proposer <joueur>`.
    À 8 blocs au plus (`duel.distance-proposition`). Refusé si l'un des deux n'a pas de personnage, est à terre /
    KO, en ATA, déjà en duel, en mode construction, ou sur un terrain d'entraînement (le combat y est déjà libre).
    Anti-spam : 10 s entre deux propositions d'un joueur, 60 s avant de reproposer à la même personne (levé dès qu'un
    duel commence, pour la revanche). Deux propositions croisées valent acceptation.
 2. **Répondre** — la cible voit deux petites lignes au-dessus de la barre d'action (minuscule sceau 決 « X te propose
    un duel », puis « Entrée accepter · Retour refuser · 30 s » en petit, fil d'or d'1 px qui se vide). Touches
-   **Entrée** / **Retour arrière** (rebindables : « Duel : accepter / refuser »), ou **R** puis clic sur le mot
+   **Entrée** / **Retour arrière** (rebindables : « Duel : accepter / refuser »), ou **Y** maintenue puis clic sur le mot
    « accepter » / « refuser » (souligné au survol), ou le menu d'interaction sur le proposant
    (« Duel proposé ▸ Accepter / Refuser »), ou `/duel accepter|refuser [joueur]`. Sans réponse en 30 s
    (`duel.expiration-secondes`), la proposition tombe. Le proposant voit une ligne grise « Duel proposé à X — en
@@ -236,8 +237,8 @@ Code : `ShinobiCore/…/duel/DuelService.java`, `DuelCommand.java` ; mod `duel/D
 4. **Combat** — comme sur un terrain d'entraînement : **pas de KO, pas de blessure, pas de journal d'agression,
    pas de FearRP, aucune XP de combat**. Techniques permises (`duel.techniques: false` = mains nues et armes). Une
    annonce discrète part aux joueurs à 24 blocs (« ⚔ X et Y s'affrontent en duel », noms tels que chacun les connaît,
-   `duel.annonce.*`). Indicateur fin en haut au centre : « 決 adversaire · 4:56 · abandon » (R puis clic sur
-   « abandon ») ; il passe en rouge pâle au-delà de 80 % de la distance maximale.
+   `duel.annonce.*`). Indicateur fin en haut au centre : « 決 adversaire · 4:56 » (abandon :
+   `/duel abandonner`, la Concentration est refusée en duel) ; il passe en rouge pâle au-delà de 80 % de la distance maximale.
 5. **Fin** — dans tous les cas, **les deux retrouvent exactement leurs PV et leur chakra d'avant le duel**, puis 3 s
    pendant lesquelles ils ne peuvent plus se toucher (`duel.grace-secondes`). Fin : un mot centré en fondu (VICTOIRE /
    DÉFAITE / MATCH NUL / DUEL ANNULÉ), un filet d'or fin, la raison en petit gris (≈ 3 s).
@@ -300,8 +301,8 @@ blessures à chaque KO. L'encyclopédie médicale, les armoires et les traitemen
 
 ## 6. Agir sur un corps — le menu d'interaction
 
-**Touche R, puis clic sur un corps à terre ou inconscient.** L'ancien menu en coffre (clic droit) a été
-**retiré** le 2026-10-11 : un clic droit sur un corps rappelle seulement d'utiliser R.
+**Concentration (Y) maintenue, puis clic sur un corps à terre ou inconscient** (avant le 08/11 : touche R). L'ancien menu en coffre
+(clic droit) a été **retiré** le 2026-10-11 : un clic droit sur un corps rappelle seulement la touche.
 
 | Action | Effet |
 |---|---|
@@ -322,8 +323,8 @@ blessures à chaque KO. L'encyclopédie médicale, les armoires et les traitemen
 - **Le porteur qui tombe KO dépose** aussitôt ce qu'il porte (et lâche la gorge ou l'exécution en cours) ; même chose
   s'il tombe en douleur, meurt ou est gelé (14/10). Les lenteurs du porteur, de la gorge et de l'exécution ne sont plus
   des potions (rien ne reste après un crash).
-- Sur un **joueur conscient** (pas en douleur), « Porter » et « Fouiller » sont **grisés** (« à terre ou en douleur »,
-  « à terre ») : ils envoyaient des commandes qui n'existent pas ; la demande d'accord de RedLine reste à faire.
+- Sur un **joueur conscient** (pas en douleur), « Porter (avec son accord) » et « Fouiller (avec son accord) » envoient une
+  **demande** : il accepte ou refuse (Entrée / Retour). La fouille consentie est en lecture seule (décidé et codé le 24/10).
 - Code : `ko/action/CorpsService.java`, mod `interaction/InteractionMenus.forBody` / `forPain` / `animation`,
   `InteractionItem.disabled`, `ko/CorpsClient.java`, `ko/ExecuterClient.java` (touche F).
 
@@ -504,11 +505,11 @@ ni parler, ni lancer de commande, ni ouvrir d'inventaire, ni être blessé.
 
 | Sujet | État |
 |---|---|
-| **Douleur, exécution à la touche F, portage en douleur, style KO unique, HUD masqué** (14/10, v2 après retours) : codés (ShinobiCore + `reborn-hud`), **non publiés** ; captures `Maquettes/gameplan/06_ko/v2/` ; banc `REBORN_KO_DEBUG=douleur` (captures `Maquettes/gameplan/06_ko/`) ; à tester à deux comptes | à publier puis tester |
+| **Douleur, exécution à la touche F, portage en douleur, style KO unique, HUD masqué** (14/10, v2 après retours) : codés (ShinobiCore + `reborn-hud`), **sur le dev depuis le 15/10** ; captures `Maquettes/gameplan/06_ko/v2/` ; banc `REBORN_KO_DEBUG=douleur` (captures `Maquettes/gameplan/06_ko/`) | à tester à deux comptes |
 | Animation de douleur (démarche « blessé ») | non faite : la douleur ne change que la vitesse |
-| Demande de portage / de fouille d'une personne consciente (accord, Espace pour se dégager — RedLine) | à faire (entrées grisées en attendant) |
-| Tester la 0.4.169 à **deux comptes** (RPK, exécution, scène de mort, corps) | à faire |
-| **Duel consenti** (§4.1) : codé le 13/10 (ShinobiCore, ShinobiAbilities, `reborn-hud`), **non publié** ; banc de captures `REBORN_DUEL_DEBUG=1` (`run/screenshots/duel_*.png`) ; à tester à deux comptes | à publier puis tester |
+| Demande de portage / de fouille d'une personne consciente (accord, Espace pour se dégager — RedLine) | fait le 24/10 ; à tester à deux comptes |
+| Tester à **deux comptes** (RPK, exécution, scène de mort, corps) : séance 2 du [bilan](../pilotage/BILAN_ALPHA_1.md) §4 | à faire |
+| **Duel consenti** (§4.1) : codé le 13/10 (ShinobiCore, ShinobiAbilities, `reborn-hud`), **sur le dev depuis le 14/10** ; banc de captures `REBORN_DUEL_DEBUG=1` (`run/screenshots/duel_*.png`) | à tester à deux comptes |
 | Créer la technique `volonte` (ou décider `pour-tous`) | à faire |
 | Animations EmoteCraft des exécutions | à créer (staff animation) |
 | Vente des exécutions en boutique | non branchée |

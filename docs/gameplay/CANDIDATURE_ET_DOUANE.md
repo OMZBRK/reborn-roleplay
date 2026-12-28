@@ -1,7 +1,8 @@
 # Candidature, douane et « Mes personnages »
 
-> **Statut : proposition du 24/10, rien n'est codé.** Aucune maquette n'est faite. Relue et corrigée le 24/10
-> (34 points : erreurs, contradictions, sécurité, manques). Treize questions attendent une réponse (§7).
+> **Statut : codé, en ligne et validé en jeu le 26/10** (launcher 0.3.48-0.3.49, API, panel, douane sur le serveur dev ;
+> [`../CHANTIERS.md`](../CHANTIERS.md) §3). Les treize questions sont tranchées (§7). **Reste** : retirer les salons d'oral du Discord
+> (lot L). Le texte ci-dessous est la conception du 24/10 : ses « aujourd'hui » et « à coder » datent d'avant le code.
 >
 > **Dépôt public** : les faiblesses de sécurité sont résumées ici (§3.12), sans mode d'emploi.
 >

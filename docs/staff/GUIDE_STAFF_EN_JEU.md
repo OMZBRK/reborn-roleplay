@@ -1,7 +1,8 @@
 # Guide staff en jeu
 
 > **Pour le staff du serveur.** Ce qu'il faut savoir pour modérer et animer en jeu : le Poste de garde, les
-> grades staff, et les commandes rangées par situation. À jour au 2026-10-14 (Poste de garde v3, non publié). L'annuaire complet des commandes est dans
+> grades staff, et les commandes rangées par situation. À jour au 2026-10-14 (Poste de garde v3, en ligne depuis le 15/10).
+> Le « menu R » cité plus bas s'ouvre aujourd'hui avec **Y maintenue**, puis un clic. L'annuaire complet des commandes est dans
 > [`../technique/PLUGINS_REFERENCE.md`](../technique/PLUGINS_REFERENCE.md).
 >
 > Le panel web (`panel.reborn-rp.com` : whitelist, tickets, fichiers…) est un autre outil ; ajouter un modèle 3D

@@ -1,6 +1,6 @@
 # Nourriture, satiété, régénération passive — le cuisinier est un joueur
 
-> **v3 validée le 14/10, codée le même jour (non publiée)** — recommandations retenues : plat chaud 10 min (A), ration
+> **v3 validée le 14/10, codée le même jour, sur le serveur dev depuis le 15/10** — recommandations retenues : plat chaud 10 min (A), ration
 > sèche à l'échoppe (A), cuisiniers = membres d'une **entreprise RESTAURANT** créée par le staff
 > ([`ENTREPRISES.md`](./ENTREPRISES.md)), panier réservé aux cuisiniers, payer en tendant les ryo, défaut de faim
 > corrigé. Ce qui est codé, protocole, réglages et écarts : §13. Captures du code :

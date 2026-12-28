@@ -1,8 +1,8 @@
 # Combat d'armes et techniques
 
-> **Fiche système, à jour au 25/12/2026.** Décrit le combat **1.74 / 2.90 : joué sur un serveur local contre des adversaires simulés, pas encore publié**. En
-> ligne depuis le 24/12, la version d'avant (1.32 / 2.45) : ni Kenjutsu, ni Jūken, ni techniques Uchiha, et l'esquive
-> revient plus vite. Elle a été jouée avec le vrai client sur un serveur local, jamais à deux vrais joueurs.
+> **Fiche système, à jour au 28/12/2026.** Décrit le combat **1.74 / 2.90, publié sur le serveur dev le 25/12**. Joué avec le vrai
+> client sur un serveur local, contre des adversaires simulés ; **jamais à deux vrais joueurs** (essais : §7). La version d'avant
+> (1.32 / 2.45, en ligne le 24/12) n'avait ni Kenjutsu, ni Jūken, ni techniques Uchiha.
 >
 > Remplace les coups à mains nues (M1) et la garde de ShinobiCombat, sauf accroché à un mur.
 > Côté technique : [`../technique/INTEGRATION_COMBAT.md`](../technique/INTEGRATION_COMBAT.md).
@@ -152,8 +152,8 @@ personnage, les techniques se paient avec son chakra, et perdre mène au KO de R
 
 ## 5. Les techniques
 
-> **Huit techniques choisies à l'avance** : codé, livré éteint ([`EMPLACEMENTS_TECHNIQUES.md`](./EMPLACEMENTS_TECHNIQUES.md)).
-> Allumé, seules les techniques connues et posées partent, sur les touches 1 à 8.
+> **Huit techniques choisies à l'avance** : allumé sur le dev depuis le 24/12 ([`EMPLACEMENTS_TECHNIQUES.md`](./EMPLACEMENTS_TECHNIQUES.md)).
+> Seules les techniques connues et posées partent, sur les touches 1 à 8.
 
 Cinq natures, neuf techniques chacune, plus celles de certains styles et de certains clans. **Celles des natures et du clan Uchiha
 partent de tous les styles** ; le Taïjutsu et le Shikotsumyaku n'en ont pas d'autres.
@@ -335,7 +335,7 @@ staff, sauf mention.
 
 | Sujet | Aujourd'hui | Question |
 |---|---|---|
-| Apprentissage | 7 styles sont ouverts à tous, le Shikotsumyaku au clan Kaguya, le Jūken au clan Hyūga ; les 45 techniques de nature à qui a l'affinité | codé : les [emplacements](./EMPLACEMENTS_TECHNIQUES.md) les font apprendre par parchemin ou professeur. Quand les allumer ? |
+| Apprentissage | 7 styles sont ouverts à tous, le Shikotsumyaku au clan Kaguya, le Jūken au clan Hyūga ; les 45 techniques de nature à qui a l'affinité | codé : les [emplacements](./EMPLACEMENTS_TECHNIQUES.md) les font apprendre par parchemin ou professeur, allumés sur le dev depuis le 24/12. Quel rythme pour l'alpha ? |
 | Techniques Kenjutsu et Jūken | décidé le 25/12 : dégâts doublés (`degats-techniques-style`), la Ruée des dix lames et les 64 Poings valent un enchaînement gratuit de six coups | 2.0 est-il le bon chiffre ? Les **Lions Jumeaux** ne sont pas doublés : ils durent 20 s, et doublés ils enlevaient 145 PV en un seul enchaînement. Leur force d'origine est à mesurer en jeu |
 | Boule de Feu Suprême | 51 PV mesurés à elle seule, contre 23 pour la Boule de feu | trop forte ? |
 | Rang S | 15 000 de chakra : presque toute la réserve d'un personnage neuf (16 000) | garder ainsi ? |

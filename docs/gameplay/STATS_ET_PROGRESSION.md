@@ -9,6 +9,10 @@
 > | **Grade** (Genin → Kage) | **Points de Mérite** + bonus passifs | Décision RP (examen, mérite) | Oui |
 > | **Points de stats** | Répartis dans les 6 stats (`/stats`, touche K) | Niveaux + bonus du staff | Oui |
 >
+> **Décidé le 20/12, pas codé : passer à quatre stats** — Force (remplace Taïjutsu et Kenjutsu), Vitesse (remplace Contrôle),
+> Vitalité (l'ancienne Vigueur) et Chakra ; Ninjutsu disparaît ([`DECISIONS.md`](../pilotage/DECISIONS.md), 20/12). Maquettes à valider
+> avant le code. En attendant, le jeu tourne avec les six stats décrites ici.
+>
 > Historique des décisions : spec technique [`../technique/SPEC_STATS_SERVICE.md`](../technique/SPEC_STATS_SERVICE.md),
 > étude comparative et audit dans [`../archives/`](../archives/), ancienne fiche grades
 > [`../archives/conception/GRADES_2026-10-08.md`](../archives/conception/GRADES_2026-10-08.md).

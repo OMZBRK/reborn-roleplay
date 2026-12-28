@@ -1,6 +1,6 @@
 # Monnaie et banque — la bourse, le compte, le guichet
 
-> **Statut : décidé le 15/10 (réponses aux 12 questions, §14), codé le 15/10, publié sur le dev le 15/10 (hud 0.4.179, manifest 3.1.135). Recette du 17/10 : **bourse validée en jeu** ; **banque pas encore testée** (guichet, compte, coffre à paliers, virement, échange garanti : §20).** Game Plan n° 19 (Monnaie)
+> **Statut : décidé le 15/10 (réponses aux 12 questions, §14), codé le 15/10, publié sur le dev le 15/10 (hud 0.4.179, manifest 3.1.135).** **Bourse validée en jeu le 17/10, banque le 05/11** (guichet, coffre à paliers, virement, échange garanti : §20). Game Plan n° 19 (Monnaie)
 > et n° 20 (Banque). Ce qui est codé, le protocole, les réglages, les objets à modéliser et ce qui reste : §15 à §20.
 > Proposition d'origine (14/10) gardée ci-dessous comme spécification, corrigée là où les décisions l'ont changée.
 >
@@ -582,8 +582,9 @@ Catalogue Nexo : `minecraft/server-config/nexo/items/reborn_monnaie.yml`.
 
 ## 20. À tester (à deux comptes A et B, après publication)
 
-> **17/10** : la **bourse** est validée en jeu (porter, poser, tendre, payer à l'échoppe) ; la **banque** (guichet,
-> compte, coffre à paliers, virement, échange garanti, guichetier, testament, solde) reste **à tester**.
+> La **bourse** est validée en jeu depuis le 17/10 (porter, poser, tendre, payer à l'échoppe), la **banque** depuis le 05/11
+> (guichet, compte, coffre à paliers, virement, échange garanti). Rien n'est noté pour le guichetier joueur, le testament et la
+> solde : à vérifier.
 
 Préparation (A staff, sur le dev) : viser un comptoir, `/banque guichet ajouter konoha "Banque de Konoha"` ;
 `/banque tresor konoha ajouter 20000 "test"` ; pour tester sans attendre : `banque.mort-rp.gel-jours: 0` et
