@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { useTauriEvent } from "../hooks/use-tauri-event";
 import { apostrophes } from "../lib/errors";
 import type { GameDiagnostic, ModsPurgedEvent } from "../lib/launcher";
@@ -23,7 +23,7 @@ type Item = {
 };
 
 const PURGED = "MODS_PURGED";
-/** Codes reglés depuis la page Mods et Shaders (bouton « Purger les mods incompatibles »). */
+/** Codes reglés depuis la page Mods et Shaders (bouton « Retirer les mods incompatibles », cité par diagnostics.rs). */
 const MODS_CODES = new Set<string>([PURGED, "MOD_MC_VERSION_MISMATCH", "FABRIC_MOD_RESOLUTION_FAILED"]);
 /** Au-dela, les plus anciens sortent (la pile ne doit pas couvrir l'ecran). */
 const MAX_ITEMS = 4;
@@ -63,6 +63,7 @@ function purgedDiagnostic(e: ModsPurgedEvent): GameDiagnostic | null {
 
 export function DiagnosticToast() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [items, setItems] = useState<Item[]>([]);
   const seen = useRef<Set<string>>(new Set());
 
@@ -160,7 +161,7 @@ export function DiagnosticToast() {
                     Voir les mods
                   </Bouton>
                 )}
-                {!isPurge && (
+                {!isPurge && pathname !== "/journal" && (
                   <Bouton variante="lien" onClick={openLogsPanel}>
                     Ouvrir le journal
                   </Bouton>

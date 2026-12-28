@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, RefreshCw } from "lucide-react";
+import { ArrowRight, ChevronDown, RefreshCw } from "lucide-react";
 import { getVersion } from "@tauri-apps/api/app";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { Bouton, Modale } from "../affiches";
@@ -125,7 +125,10 @@ export function UpdateModal({
       </div>
       {update?.body && (
         <details className="af-maj-notes">
-          <summary>Ce qui change</summary>
+          <summary>
+            Ce qui change
+            <ChevronDown aria-hidden />
+          </summary>
           <p className="af-defile">{update.body}</p>
         </details>
       )}

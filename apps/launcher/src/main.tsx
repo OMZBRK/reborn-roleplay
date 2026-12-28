@@ -5,7 +5,7 @@ import { suivreRepos } from "./lib/repos";
 import "./styles/globals.css";
 import "./styles/affiches/index.css";
 
-// Fenêtre derrière une autre, ou personne devant : plus rien ne se redessine.
+// Fenêtre cachée ou derrière une autre : le carré « mise à jour prête » ne bouge plus.
 suivreRepos();
 
 // C'est la page qui reçoit les fichiers glissés dans la fenêtre

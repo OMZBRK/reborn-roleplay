@@ -339,6 +339,14 @@ function sansTiret(text: string): string {
   );
 }
 
+/** « Accès refusé. (os error 5) — accès refusé : vérifie… » : Windows donne la cause, le Rust
+ *  la redit avant sa consigne. Une seule fois suffit, et le numéro ne parle qu'à Windows. */
+function sansRedite(text: string): string {
+  return text
+    .replace(/\s*\(os error \d+\)/gi, "")
+    .replace(/(?:acc[eè]s refus[eé]|access is denied|permission denied)\.?\s+—\s+acc[eè]s refus[eé]\s*:\s*/iu, "accès refusé — ");
+}
+
 /** L'apostrophe courbe, comme partout à l'écran (le Rust et l'API écrivent la droite).
  *  Un chemin garde la sienne : on doit pouvoir le recopier. */
 export function apostrophes(text: string): string {
@@ -378,7 +386,7 @@ function extract(err: unknown): { kind: string | null; message: string } {
  * le backend, completee au besoin d'une consigne propre au `kind`.
  *
  * @param context action qui a echoue, ajoutee en tete (« Impossible
- *   d'envoyer le message ») — facultatif.
+ *   d'envoyer le message ») — facultatif ; a oublier sous un titre qui le dit deja.
  */
 export function formatIpcError(err: unknown, context?: string): string {
   const { kind, message } = extract(err);
@@ -399,7 +407,7 @@ export function formatIpcError(err: unknown, context?: string): string {
   }
 
   // Espaces insécables, sinon « ou : se retrouvent seuls en bout de ligne.
-  text = sansTiret(text).replace(/« /g, "«\u00a0").replace(/ ([»:;?!])/g, "\u00a0$1");
+  text = sansTiret(sansRedite(text)).replace(/« /g, "«\u00a0").replace(/ ([»:;?!])/g, "\u00a0$1");
   const ctx = context?.trim().replace(/[\s.:;,]+$/, "");
   return apostrophes(ctx ? `${ctx}. ${text}` : text);
 }

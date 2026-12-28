@@ -136,7 +136,8 @@
 @font-face {
   font-family: "ArcadePix";
   src: url("../assets/fonts/arcadepix.ttf") format("truetype");
-  font-weight: normal;
+  /* Une seule graisse, donnée pour toutes : sinon le navigateur épaissit les pixels lui-même. */
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }

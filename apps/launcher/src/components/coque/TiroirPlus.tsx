@@ -7,6 +7,7 @@ import { useWhitelistStore, type WhitelistStatus } from "../../stores/whitelist-
 import { Etat, Tiroir } from "../affiches";
 import { openDiscordInvite, useDiscord } from "../home/discord";
 import pkg from "../../../package.json";
+import { useCandidat } from "./compte";
 import { useCoque } from "./coque-store";
 import { useSignaux } from "./Menu";
 import { PAGES, PLUS, type PageId } from "./navigation";
@@ -34,7 +35,10 @@ export function TiroirPlus({ declencheur, deja }: { declencheur: RefObject<HTMLE
 function Contenu({ deja }: { deja: readonly PageId[] }) {
   const fermer = useCoque((s) => s.fermer);
   const signaux = useSignaux();
-  const whitelist = useWhitelistStore((s) => s.status);
+  const candidat = useCandidat();
+  const statut = useWhitelistStore((s) => s.status);
+  // Un joueur est forcément accepté : pas besoin d'avoir ouvert la page pour le savoir.
+  const whitelist = candidat ? statut : "accepted";
 
   const detail = (id: PageId) => {
     const n = signaux[id]?.compte;
@@ -89,7 +93,7 @@ function Discord() {
         }}
       >
         Discord
-        {discord && <small className="af-tiroir-pousse">{discord.online.toLocaleString("fr-FR")} en ligne</small>}
+        {discord && <small className="af-tiroir-pousse" title={`${discord.members.toLocaleString("fr-FR")} membres`}>{discord.online.toLocaleString("fr-FR")} en ligne</small>}
         <ExternalLink aria-hidden />
         <span className="reborn-sr-only"> (s’ouvre dans ton navigateur)</span>
       </button>

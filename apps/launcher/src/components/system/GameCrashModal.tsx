@@ -156,7 +156,7 @@ export function GameCrashModal({ report: reportProp, onClose, onRelaunch }: Prop
             {copied ? "Copié" : "Copier la fin du journal"}
           </Bouton>
           <Bouton onClick={openLogsPanel}>Ouvrir le journal</Bouton>
-          <Bouton variante="petit" onClick={handleRelaunch}>
+          <Bouton variante="petit" data-premier onClick={handleRelaunch}>
             Relancer
           </Bouton>
         </>

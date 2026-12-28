@@ -12,8 +12,9 @@ type Props = {
   titre: ReactNode;
   children?: ReactNode;
   /**
-   * Boutons du bas, à droite. À l'ouverture, le focus va au premier champ à remplir, sinon
-   * au premier de ces boutons : mets « Annuler » d'abord devant un geste sans retour.
+   * Boutons du bas, à droite. À l'ouverture, le focus va au bouton marqué `data-premier`,
+   * sinon au premier champ à remplir, sinon au premier de ces boutons : mets « Annuler »
+   * d'abord devant un geste sans retour.
    */
   actions?: ReactNode;
   large?: boolean;
@@ -41,6 +42,7 @@ function Cadre({ onFermer, titre, children, actions, large, devant, alerte, clas
     if (boite && !boite.contains(document.activeElement)) {
       const tous = focusables(boite);
       const cible =
+        tous.find((el) => el.matches("[data-premier]")) ??
         tous.find((el) => el.matches("input, textarea, select")) ??
         tous.find((el) => el.closest(".af-modale-actions")) ??
         boite;
@@ -50,6 +52,16 @@ function Cadre({ onFermer, titre, children, actions, large, devant, alerte, clas
       if (avant && document.contains(avant)) avant.focus({ preventScroll: true });
     };
   }, []);
+
+  // Le bouton qui avait le focus a disparu (« Installer » devient une jauge) : le focus reste
+  // dans la fenêtre du dessus, il ne tombe pas derrière elle.
+  useEffect(() => {
+    const boite = cadre.current;
+    const toutes = document.querySelectorAll(".af-modale");
+    if (boite && toutes[toutes.length - 1] === boite && document.activeElement === document.body) {
+      boite.focus({ preventScroll: true });
+    }
+  });
 
   // Capture : la fenêtre passe avant ce qu'elle recouvre (panneau, visionneuse).
   useEffect(() => {

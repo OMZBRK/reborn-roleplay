@@ -29,6 +29,18 @@
   position: absolute;
   inset: 0 0 0 var(--af-menu);
 }
+/* La page en erreur se lit à la place de la page : même marge, même décor. */
+.af-contenu > .reborn-route-error {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 54px var(--af-droite) 60px var(--af-gauche);
+}
+.reborn-route-error > .af-message {
+  position: relative;
+}
+:not(.af-contenu) > .reborn-route-error > .af-pied {
+  display: none;
+}
 
 /* ---------- Menu ---------- */
 .af-menu {
@@ -142,9 +154,8 @@
 }
 .af-profil {
   display: grid;
-  grid-template-columns: 40px auto 14px;
+  grid-template-columns: 40px minmax(0, 111px);
   align-items: center;
-  justify-content: start;
   gap: 9px;
   text-align: left;
   cursor: pointer;
@@ -157,12 +168,12 @@
   background: var(--af-laque-nuit);
   font: 800 25px/1 var(--af-titre);
 }
-.af-profil > .lucide {
-  width: 14px;
-  height: 14px;
-  color: var(--af-doux);
+.af-profil-nom .lucide {
+  flex: none;
+  width: 13px;
+  height: 13px;
 }
-.af-profil:hover > .lucide {
+.af-profil:hover .lucide {
   color: var(--af-creme);
 }
 .af-profil-nom {
@@ -171,21 +182,21 @@
 }
 .af-profil-nom b {
   display: block;
-  max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 15px;
   font-weight: 680;
   line-height: 19px;
 }
+/* Seize lettres au plus (la limite de Minecraft) tiennent sur la ligne. */
 .af-profil-nom .af-profil-long {
-  font-size: 13px;
+  font-size: 12.5px;
+  letter-spacing: -0.01em;
 }
 .af-profil-nom i {
-  display: block;
-  max-width: 96px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: var(--af-doux);
   font-size: 13px;
   font-style: normal;
@@ -369,7 +380,15 @@
 }
 /* La page descend d'autant : son titre et ses onglets restent visibles et cliquables. */
 .af-contenu:has(> .af-bandeau) > .reborn-route-view {
-  top: 48px;
+  top: 64px;
+}
+/* Photo en haut de page : elle commence sous le bandeau, la mascotte garde sa tête. */
+.af-contenu:has(> .af-bandeau) > .reborn-route-view:has(.af-bande) {
+  top: 92px;
+}
+/* Une scène est fixée à la fenêtre : seul son grand titre descend. */
+.af-contenu:has(> .af-bandeau) :is(.acc-geant, .cnd-porte-titre) {
+  margin-top: 44px;
 }
 .af-bandeau--fait {
   background: var(--af-nuit-haute);
@@ -385,6 +404,10 @@
 }
 
 /* ---------- Avis du jeu (DiagnosticToast) ---------- */
+.reborn-app-shell:has(.acc-nouvelle) .af-avis-jeu {
+  /* Sur l'accueil, au-dessus de la dernière nouvelle. */
+  bottom: 180px;
+}
 .af-avis-jeu {
   position: fixed;
   z-index: 60;
@@ -480,7 +503,18 @@
   font: 800 29px/34px var(--af-titre);
 }
 .af-maj-notes summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--af-creme);
   cursor: pointer;
+}
+.af-maj-notes summary > .lucide {
+  width: 16px;
+  height: 16px;
+}
+.af-maj-notes[open] summary > .lucide {
+  transform: rotate(180deg);
 }
 .af-maj-notes p {
   max-height: 130px;

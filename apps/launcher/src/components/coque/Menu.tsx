@@ -156,9 +156,11 @@ function Profil() {
         </span>
         <span className="af-profil-nom">
           <b className={cn(nom.length > 11 && "af-profil-long")}>{nom}</b>
-          <i>{grade}</i>
+          <i>
+            {grade}
+            <ChevronsUpDown aria-hidden />
+          </i>
         </span>
-        <ChevronsUpDown aria-hidden />
       </button>
       {/* Un candidat n'a pas encore de bourse : on ne la montre que si elle n'est pas vide. */}
       {(!candidat || !!pieces) && (

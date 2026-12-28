@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { selonOs } from "../../lib/plateforme";
-import { Bouton, Message } from "../affiches";
+import { Bouton, Message, PiedDecor } from "../affiches";
 
 // Coque des pages chargées à la demande (App.tsx + AuthenticatedLayout) :
 //   - RouteFallback : indicateur sobre pendant le chargement d'un chunk de
@@ -68,6 +68,7 @@ export class RouteErrorBoundary extends Component<BoundaryProps, BoundaryState> 
     if (!this.state.failed) return this.props.children;
     return (
       <div className="reborn-route-error">
+        <PiedDecor decor="porte" />
         <Message
           erreur
           titre="Page indisponible"
