@@ -1,28 +1,25 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { motion } from "framer-motion";
-import { AlertTriangle, Loader2, Paperclip, RefreshCw, Send, WifiOff, X } from "lucide-react";
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { AlertTriangle, ImagePlus, Loader2, Paperclip, WifiOff, X } from "lucide-react";
 import { uploadAttachment } from "../../lib/content";
+import { cn } from "../../lib/cn";
 import { formatIpcError, ipcErrorKind } from "../../lib/errors";
+import { moment, poids } from "../../lib/moment";
 import { usePolling } from "../../hooks/use-polling";
+import { Bouton, Etat, ZoneTexte } from "../affiches";
 
-// Fil de discussion partagé entre les tickets (routes/Tickets.tsx) et le
-// chat de candidature whitelist (components/whitelist/StatusChatPage.tsx) :
+// Fil de discussion partagé entre les tickets (routes/Tickets.tsx) et la
+// candidature (components/whitelist/Suivi.tsx) :
 //   - useChatFeed : sondage toutes les 5 s via usePolling (pas de
 //     chevauchement, pause pendant une partie, annulation au démontage).
-//     Un échec n'est plus avalé : il remonte dans `sync`, le fil affiche un
-//     indicateur discret « Hors ligne — nouvel essai… » avec la vraie cause,
-//     et le tour suivant reprend tout seul. Sert aussi aux autres données
-//     sondées de ces pages (liste des tickets, avancement whitelist).
-//   - ChatThread : bulles, saisie (Ctrl+Entrée), pièces jointes (images
-//     uploadées dès la sélection), bandeau d'erreur d'envoi.
-// Les classes wl-* viennent de globals.css : visuel identique aux deux
-// anciennes copies.
+//     Un échec n'est pas avalé : il remonte dans `sync`, le fil affiche une
+//     ligne « Hors ligne, nouvel essai… » avec la vraie cause, et le tour
+//     suivant reprend tout seul. Sert aussi aux autres données sondées de
+//     ces pages (liste des tickets, avancement de la candidature).
+//   - ChatThread : messages, réponse (Ctrl+Entrée), pièces jointes (images
+//     envoyées dès la sélection), erreur d'envoi avec brouillon gardé.
+// Styles : .out-fil*, .out-message*, .out-alerte et .out-synchro (affiches/outils.css).
 
 export const CHAT_POLL_MS = 5000;
-
-/** Anneau de focus clavier (visible uniquement à la navigation au clavier). */
-export const FOCUS_RING =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
 export type ChatAuthor = "me" | "staff" | "system";
 
@@ -147,10 +144,10 @@ export function isAllowedImage(file: File): boolean {
 
 /** « Fichier ignoré : « x.pdf ». Seules les images… » (3 noms au plus). */
 export function rejectedFilesMessage(files: File[]): string {
-  const shown = files.slice(0, 3).map((f) => `« ${f.name} »`).join(", ");
+  const shown = files.slice(0, 3).map((f) => `«\u00a0${f.name}\u00a0»`).join(", ");
   const more = files.length > 3 ? ` et ${files.length - 3} autre${files.length > 4 ? "s" : ""}` : "";
   const head = files.length > 1 ? "Fichiers ignorés" : "Fichier ignoré";
-  return `${head} : ${shown}${more}. Seules les images PNG, JPEG, WebP ou GIF de moins de 8 Mo peuvent être jointes.`;
+  return `${head}\u00a0: ${shown}${more}. Seules les images PNG, JPEG, WebP ou GIF de moins de 8 Mo peuvent être jointes.`;
 }
 
 type LocalAttachment = {
@@ -164,81 +161,95 @@ type LocalAttachment = {
 };
 
 // ──────────────────────────────────────────────────────────
-// Bandeau d'erreur
+// Erreur et synchronisation
 // ──────────────────────────────────────────────────────────
 
-/** Bandeau d'erreur rouge (message réel + « Réessayer » / fermeture au besoin). */
+/** Une erreur dans la page : la vraie cause, « Réessayer » et la croix au besoin. */
 export function InlineError({
   message,
   onRetry,
   retrying = false,
   onDismiss,
   large = false,
-  className = "",
+  className,
 }: {
   message: string;
   onRetry?: () => void;
   retrying?: boolean;
   onDismiss?: () => void;
-  /** Texte plus grand (bandeaux de page). */
+  /** Texte plus grand (en tête de page). */
   large?: boolean;
   className?: string;
 }) {
   return (
-    <div
-      role="alert"
-      className={`flex items-start gap-2 rounded-md border border-danger/40 bg-danger/10 text-danger ${
-        large ? "px-4 py-3 text-sm" : "px-3 py-2 text-xs"
-      } ${className}`}
-    >
-      <AlertTriangle size={large ? 16 : 14} className="mt-px shrink-0" />
-      <span className="min-w-0 flex-1 break-words">{message}</span>
+    <div role="alert" className={cn("out-alerte", large && "out-alerte--large", className)}>
+      <AlertTriangle aria-hidden />
+      <span>{message}</span>
       {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          disabled={retrying}
-          className={`inline-flex shrink-0 items-center gap-1 rounded-sm font-medium underline-offset-2 hover:underline disabled:opacity-60 ${FOCUS_RING}`}
-        >
-          <RefreshCw size={12} className={retrying ? "animate-spin" : undefined} />
+        <Bouton variante="lien" onClick={onRetry} occupe={retrying}>
           Réessayer
-        </button>
+        </Bouton>
       )}
       {onDismiss && (
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label="Masquer ce message"
-          className={`shrink-0 rounded-sm opacity-70 hover:opacity-100 ${FOCUS_RING}`}
-        >
-          <X size={14} />
+        <button type="button" onClick={onDismiss} aria-label="Masquer ce message" className="out-croix">
+          <X aria-hidden />
         </button>
       )}
     </div>
   );
 }
 
+/**
+ * Ligne discrète quand le dernier sondage a échoué : l'état, la vraie cause et
+ * « Réessayer ». `pill` (défaut) tient en pied de fil ; `block` empile pour une
+ * colonne étroite (liste des tickets).
+ */
+export function SyncIndicator({
+  sync,
+  onRetry,
+  variant = "pill",
+  className,
+}: {
+  sync: ChatSync;
+  onRetry: () => void;
+  variant?: "pill" | "block";
+  className?: string;
+}) {
+  if (!sync.error) return null;
+  const Icone = sync.offline ? WifiOff : AlertTriangle;
+  return (
+    <div role="status" aria-live="polite" className={cn("out-synchro", variant === "block" && "out-synchro--bloc", className)}>
+      <Icone aria-hidden />
+      <b>{sync.offline ? "Hors ligne" : "Synchronisation interrompue"}, nouvel essai…</b>
+      <span title={sync.error}>{sync.error}</span>
+      <Bouton variante="lien" onClick={onRetry}>
+        Réessayer
+      </Bouton>
+    </div>
+  );
+}
+
 // ──────────────────────────────────────────────────────────
-// Fil + saisie
+// Fil + réponse
 // ──────────────────────────────────────────────────────────
 
 type ChatThreadProps = {
   messages: ChatMessage[];
-  /** Premier chargement en cours : petit indicateur dans le fil. */
+  /** Premier chargement en cours. */
   loading?: boolean;
   sync: ChatSync;
   onRetry: () => void;
   /** Envoie le message. Rejette en cas d'échec : l'erreur est affichée et
-   *  le brouillon (texte + pièces jointes) conservé. */
+   *  le brouillon (texte et pièces jointes) gardé. */
   onSend: (content: string, attachmentUrls?: string[]) => Promise<void>;
-  /** Message système affiché en tête du fil. */
+  /** Petite ligne en tête du fil. */
   intro: ReactNode;
-  /** Libellé de l'auteur pour ses propres messages (« Toi », « Vous »). */
+  /** Nom affiché sur ses propres messages (« Toi »). */
   meLabel: string;
   placeholder: string;
-  /** Remplace la zone de saisie (ex. ticket fermé). */
+  /** Remplace la réponse (ticket fermé, décision rendue). */
   closedNotice?: ReactNode;
-  /** Bandeaux de la page (suppression…), affichés au-dessus de la saisie. */
+  /** Erreurs propres à la page (suppression…), au-dessus de la réponse. */
   extra?: ReactNode;
 };
 
@@ -262,9 +273,11 @@ export function ChatThread({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const zoneRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  // Vrai tant que l'utilisateur est en bas du fil : les nouveaux messages
-  // y font défiler ; s'il remonte lire l'historique, on ne le déplace pas.
+  const titreId = useId();
+  // Vrai tant que le joueur est en bas du fil : les nouveaux messages y font
+  // défiler ; s'il remonte lire l'historique, on ne le déplace pas.
   const stickRef = useRef(true);
 
   useLayoutEffect(() => {
@@ -278,7 +291,6 @@ export function ChatThread({
   }
 
   const uploading = attachments.some((a) => a.uploading);
-  const canSend = !sending && !uploading && draft.trim().length > 0;
 
   async function uploadOne(file: File) {
     const id = `${Date.now()}-${file.name}-${Math.random().toString(36).slice(2, 8)}`;
@@ -287,10 +299,10 @@ export function ChatThread({
       const url = await uploadAttachment(file);
       setAttachments((prev) => prev.map((a) => (a.id === id ? { ...a, url, uploading: false } : a)));
     } catch (err) {
-      // Échec : on retire la puce et on affiche la vraie cause (cumulée
+      // Échec : on retire la pièce et on affiche la vraie cause (cumulée
       // avec les autres refus de la même sélection).
       setAttachments((prev) => prev.filter((a) => a.id !== id));
-      const message = formatIpcError(err, `Envoi de « ${file.name} » impossible`);
+      const message = formatIpcError(err, `Envoi de «\u00a0${file.name}\u00a0» impossible`);
       setError((prev) => (prev ? `${prev} ${message}` : message));
     }
   }
@@ -306,7 +318,11 @@ export function ChatThread({
 
   async function handleSend() {
     const content = draft.trim();
-    if (!content || sending || uploading) return;
+    if (sending || uploading) return;
+    if (!content) {
+      zoneRef.current?.focus();
+      return;
+    }
     setSending(true);
     setError(null);
     stickRef.current = true;
@@ -330,307 +346,122 @@ export function ChatThread({
   }
 
   return (
-    <>
-      <div className="wl-chat" ref={listRef} onScroll={handleScroll}>
-        <motion.div
-          className="wl-msg-system"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-        >
-          <em>{intro}</em>
-        </motion.div>
-
-        {loading && messages.length === 0 && (
-          <div className="flex items-center justify-center gap-2 py-4 text-xs text-foreground-muted">
-            <Loader2 size={14} className="animate-spin" />
-            Chargement des messages…
-          </div>
-        )}
-
+    <section className="out-fil" aria-labelledby={titreId}>
+      <p id={titreId} className="out-fil-intro">
+        {intro}
+      </p>
+      <div className="out-fil-liste af-defile" ref={listRef} onScroll={handleScroll}>
+        {loading && messages.length === 0 && <Etat ton="attente">Chargement des messages…</Etat>}
         {messages.map((m) => (
-          <ChatBubble key={m.id} message={m} meLabel={meLabel} />
+          <MessageDuFil key={m.id} message={m} meLabel={meLabel} />
         ))}
-
-        <SyncIndicator sync={sync} onRetry={onRetry} />
       </div>
-
-      {error && (
-        <InlineError className="mb-3" message={error} onDismiss={() => setError(null)} />
-      )}
+      <SyncIndicator sync={sync} onRetry={onRetry} />
       {extra}
-
       {closedNotice ?? (
-        <div className="wl-chat-input-wrap">
+        <div className="out-reponse">
           {/* readOnly plutôt que disabled pendant l'envoi : le champ garde le
               focus clavier, on peut enchaîner sans recliquer. */}
-          <textarea
-            className="wl-chat-input"
+          <ZoneTexte
+            label="Ta réponse"
+            zoneRef={zoneRef}
+            lignes={2}
             placeholder={placeholder}
-            aria-label="Message"
-            rows={1}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            valeur={draft}
+            onChange={setDraft}
             onKeyDown={handleKeyDown}
             readOnly={sending}
           />
           {attachments.length > 0 && (
-            <div className="wl-chat-pending-attachments">
+            <ul className="out-pieces" aria-label="Images jointes">
               {attachments.map((a) => (
-                <span key={a.id} className="wl-attachment-chip">
-                  {a.uploading ? (
-                    <Loader2 size={12} className="animate-spin" />
-                  ) : (
-                    <Paperclip size={12} />
-                  )}
-                  <span className="truncate">{a.name}</span>
-                  <span className="wl-attachment-size">
-                    {a.uploading ? "envoi…" : formatBytes(a.size)}
-                  </span>
-                  <button
-                    type="button"
-                    className={`wl-attachment-remove ${FOCUS_RING}`}
-                    onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== a.id))}
-                    aria-label={`Retirer ${a.name}`}
-                  >
-                    <X size={11} />
-                  </button>
-                </span>
+                <PieceJointe
+                  key={a.id}
+                  nom={a.name}
+                  detail={a.uploading ? "envoi…" : poids(a.size)}
+                  occupe={a.uploading}
+                  onRetirer={() => setAttachments((prev) => prev.filter((x) => x.id !== a.id))}
+                />
               ))}
-            </div>
+            </ul>
           )}
-          <div className="wl-chat-actions">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept={IMAGE_ACCEPT}
-              multiple
-              style={{ display: "none" }}
-              onChange={handlePickFiles}
-            />
-            <button
-              type="button"
-              className={`wl-chat-icon-btn ${FOCUS_RING}`}
+          {error && <InlineError message={error} onDismiss={() => setError(null)} />}
+          <div className="af-actions">
+            <Bouton variante="petit" onClick={() => void handleSend()} occupe={sending} disabled={uploading}>
+              Envoyer
+            </Bouton>
+            <input ref={fileInputRef} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={handlePickFiles} />
+            <Bouton
+              variante="lien"
+              icone={ImagePlus}
               onClick={() => fileInputRef.current?.click()}
-              aria-label="Joindre une image"
-              title="Joindre une image (PNG, JPEG, WebP ou GIF)"
+              title="PNG, JPEG, WebP ou GIF, moins de 8 Mo"
               disabled={sending}
             >
-              <Paperclip size={16} />
-            </button>
-            <button
-              type="button"
-              className={`wl-chat-send ${FOCUS_RING}`}
-              aria-label="Envoyer"
-              onClick={() => void handleSend()}
-              disabled={!canSend}
-            >
-              {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-            </button>
+              Joindre une image
+            </Bouton>
           </div>
         </div>
       )}
-    </>
+    </section>
   );
 }
 
-/**
- * Indicateur discret quand le dernier sondage a échoué : « Hors ligne —
- * nouvel essai… » + la vraie cause + « Réessayer ». `pill` (défaut) tient
- * sur une ligne en bas d'un fil ; `block` passe à la ligne pour les
- * colonnes étroites (liste des tickets).
- */
-export function SyncIndicator({
-  sync,
-  onRetry,
-  variant = "pill",
-  className = "",
+/** Une image à envoyer : son nom, son poids, et la croix pour la retirer. */
+export function PieceJointe({
+  nom,
+  detail,
+  occupe = false,
+  disabled,
+  onRetirer,
 }: {
-  sync: ChatSync;
-  onRetry: () => void;
-  variant?: "pill" | "block";
-  className?: string;
+  nom: string;
+  detail?: string;
+  occupe?: boolean;
+  disabled?: boolean;
+  onRetirer: () => void;
 }) {
-  if (!sync.error) return null;
-  const Icon = sync.offline ? WifiOff : AlertTriangle;
-  const label = `${sync.offline ? "Hors ligne" : "Synchronisation interrompue"} — nouvel essai…`;
-  if (variant === "block") {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className={`rounded-md border border-warning/30 bg-warning-soft/70 px-2.5 py-1.5 text-[11px] leading-snug text-warning ${className}`}
-      >
-        <div className="flex items-center gap-1.5">
-          <Icon size={12} className="shrink-0" />
-          <span className="min-w-0 flex-1 font-medium">{label}</span>
-          <button
-            type="button"
-            onClick={onRetry}
-            className={`shrink-0 rounded-sm underline-offset-2 hover:underline ${FOCUS_RING}`}
-          >
-            Réessayer
-          </button>
-        </div>
-        <div
-          className="mt-0.5 line-clamp-2 text-foreground-muted [overflow-wrap:anywhere]"
-          title={sync.error}
-        >
-          {sync.error}
-        </div>
-      </div>
-    );
-  }
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={`flex max-w-full items-center gap-2 self-center rounded-full border border-warning/30 bg-warning-soft/70 px-3 py-1 text-[11.5px] text-warning ${className}`}
-    >
-      <Icon size={12} className="shrink-0" />
-      <span className="shrink-0 whitespace-nowrap font-medium">{label}</span>
-      {/* line-clamp plutôt que truncate : un texte nowrap imposerait sa
-          largeur au fil (débordement horizontal de la page). */}
-      <span
-        className="min-w-0 line-clamp-1 text-foreground-muted [overflow-wrap:anywhere]"
-        title={sync.error}
-      >
-        {sync.error}
-      </span>
-      <button
-        type="button"
-        onClick={onRetry}
-        className={`shrink-0 rounded-sm underline-offset-2 hover:underline ${FOCUS_RING}`}
-      >
-        Réessayer
+    <li className="out-piece">
+      {occupe ? <Loader2 className="animate-spin" aria-hidden /> : <Paperclip aria-hidden />}
+      <span>{nom}</span>
+      {detail && <small>{detail}</small>}
+      <button type="button" className="out-croix" disabled={disabled} onClick={onRetirer} aria-label={`Retirer ${nom}`}>
+        <X aria-hidden />
       </button>
-    </div>
+    </li>
   );
 }
 
-// Bulle individuelle : un message « me » aligné à droite, un message staff
-// à gauche avec avatar + badge violet « Staff » + nom Discord, un message
-// système en bandeau central.
-function ChatBubble({ message, meLabel }: { message: ChatMessage; meLabel: string }) {
-  if (message.author === "system") {
-    return (
-      <motion.div
-        className="wl-msg-system"
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-      >
-        <em>{message.content}</em>
-      </motion.div>
-    );
-  }
-
-  const time = formatTime(message.createdAt);
-  const timeEl = (
-    <span
-      style={{
-        color: "var(--color-foreground-muted)",
-        fontSize: 11,
-        fontFamily: "var(--font-mono)",
-      }}
-    >
-      {time}
-    </span>
-  );
-
-  if (message.author === "staff") {
-    return (
-      <motion.div
-        className="wl-msg wl-msg-staff"
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-      >
-        <div
-          className="wl-msg-avatar"
-          style={{ background: "linear-gradient(135deg,#8b5cf6,#a78bfa)" }}
-        >
-          {(message.authorName ?? "S").charAt(0).toUpperCase()}
-        </div>
-        <div className="wl-msg-body">
-          <div className="wl-msg-meta">
-            <span className="wl-msg-author">{message.authorName ?? "Staff"}</span>
-            <span
-              className="wl-role-badge"
-              style={{ ["--role-color" as string]: "var(--color-role-staff)" }}
-            >
-              Staff
-            </span>
-            {timeEl}
-          </div>
-          {message.content && (
-            <div className="wl-msg-bubble wl-msg-bubble-staff">{message.content}</div>
-          )}
-          <AttachmentLinks attachments={message.attachments} />
-        </div>
-      </motion.div>
-    );
-  }
-
+function MessageDuFil({ message, meLabel }: { message: ChatMessage; meLabel: string }) {
+  if (message.author === "system") return <p className="out-message out-message--systeme">{message.content}</p>;
+  const staff = message.author === "staff";
+  const nom = message.authorName ?? "";
   return (
-    <motion.div
-      className="wl-msg wl-msg-me"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-    >
-      <div className="wl-msg-body">
-        <div className="wl-msg-meta" style={{ justifyContent: "flex-end" }}>
-          {timeEl}
-          <span className="wl-msg-author">{meLabel}</span>
-        </div>
-        {message.content && (
-          <div className="wl-msg-bubble wl-msg-bubble-me">{message.content}</div>
-        )}
-        <AttachmentLinks attachments={message.attachments} />
-      </div>
-    </motion.div>
+    <article className={cn("out-message", staff && "out-message--staff")}>
+      <p className="out-message-tete">
+        <b>{staff ? (nom ? `${nom}, staff` : "Staff") : meLabel}</b>
+        <small>{moment(message.createdAt)}</small>
+      </p>
+      {message.content && <p className="out-message-texte">{message.content}</p>}
+      {message.attachments.length > 0 && (
+        <p className="out-message-pieces">
+          {message.attachments.map((a, i) => (
+            <a key={`${a.url}-${i}`} href={a.url} target="_blank" rel="noreferrer">
+              <Paperclip aria-hidden />
+              <span>{nomDuLien(a.url)}</span>
+            </a>
+          ))}
+        </p>
+      )}
+    </article>
   );
 }
 
-function AttachmentLinks({ attachments }: { attachments: { url: string }[] }) {
-  if (attachments.length === 0) return null;
-  return (
-    <div className="wl-msg-attachments">
-      {attachments.map((a, i) => (
-        <a
-          key={`${a.url}-${i}`}
-          href={a.url}
-          target="_blank"
-          rel="noreferrer"
-          className={`wl-attachment-chip ${FOCUS_RING}`}
-        >
-          <Paperclip size={12} />
-          <span className="truncate">{shortenUrl(a.url)}</span>
-        </a>
-      ))}
-    </div>
-  );
-}
-
-function formatBytes(n: number): string {
-  if (n < 1024) return `${n} o`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} ko`;
-  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} Mo`;
-  return `${(n / 1024 / 1024 / 1024).toFixed(2)} Go`;
-}
-
-function formatTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
-function shortenUrl(url: string): string {
+function nomDuLien(url: string): string {
   try {
     const u = new URL(url);
-    const parts = u.pathname.split("/").filter(Boolean);
-    return parts[parts.length - 1] ?? u.host;
+    return u.pathname.split("/").filter(Boolean).pop() ?? u.host;
   } catch {
     return url.slice(0, 32);
   }
