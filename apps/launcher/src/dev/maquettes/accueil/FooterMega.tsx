@@ -1,8 +1,8 @@
 import { ExternalLink } from "lucide-react";
-import pkg from "../../../package.json";
-import { useMcVersion } from "../../hooks/use-mc-version";
-import { DISCORD_INVITE_URL } from "../../lib/content";
-import { openDiscordInvite } from "./DiscordCard";
+import pkg from "../../../../package.json";
+import { useMcVersion } from "../../../hooks/use-mc-version";
+import { DISCORD_INVITE_URL } from "../../../lib/content";
+import { openDiscordInvite } from "../../../components/home/discord";
 
 // Mega-footer de la Home : brand + tech stack + social + links.
 //

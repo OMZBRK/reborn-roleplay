@@ -82,7 +82,7 @@ import type {
   WhitelistMeResponse,
   WhitelistMessage,
 } from "../lib/content";
-import type { PendingSharesResult, ScreenshotItem, ShotFeed } from "../lib/screenshots";
+import type { PendingSharesResult, ScreenshotItem, ShotFeed, ShotView } from "../lib/screenshots";
 import type {
   AccesJeu,
   BrouillonVue,
@@ -103,7 +103,8 @@ import type {
   VoixVue,
 } from "../lib/candidature";
 import type { MesPersonnages, PersonnageCompte } from "../lib/personnages";
-import konoha from "../assets/login/konoha_vrai.jpg";
+import vueHokage from "../assets/affiches/vue_hokage.webp";
+import { PHOTOS } from "../components/affiches/images";
 
 // ──────────────────────────────────────────────────────
 //  Scénarios
@@ -118,6 +119,9 @@ const SCENARIOS = {
   crash: "crash du jeu et fenêtre de rapport",
   "hors-ligne": "API injoignable (bandeau hors-ligne)",
   "erreur-jouer": "« Jouer » refusé : session Minecraft expirée",
+  "mise-a-jour": "accueil : mise à jour des mods à télécharger (52 Mo, une dizaine de secondes)",
+  "serveur-ferme": "accueil : le serveur ne répond pas",
+  connexion: "écran de connexion : comptes enregistrés, puis Discord à relier",
   parametres: "Paramètres, onglet Jeu",
   candidature: "candidat : candidature en cours (brouillon serveur, voix déposée), « Jouer » refusé",
   "candidature-complete": "candidat : candidature complète, prête à partir (onglet Envoi)",
@@ -130,6 +134,8 @@ const SCENARIOS = {
   "douane-manquee": "candidat : séance manquée il y a 20 min (« Séance manquée », réserver une autre séance)",
   "douane-a-revoir": "candidat : douane à revoir, nouvelle séance réservable dès maintenant pour demain",
   "premier-personnage": "joueur avec son seul premier personnage (Mes personnages : emplacement libre)",
+  "personnages-nombreux": "nom très long, civil sans village connu, mort RP et supprimé (Mes personnages)",
+  "candidat-neuf": "candidat qui n'a encore rien écrit",
   "sans-personnage": "joueur whitelisté sans personnage (Mes personnages vide, « Lancer le jeu »)",
   vide: "pages vides : aucun ticket, patch note, mod, capture ni personnage",
   erreurs: "pages en erreur : /patchnotes plante, captures illisibles, feed et personnages injoignables",
@@ -180,6 +186,7 @@ const EMPLACEMENT = ((raison) =>
 
 /** Scénarios « candidat » : compte PLAYER, candidature v2 et douane. */
 const CANDIDATS = new Set<Scenario>([
+  "candidat-neuf",
   "candidature",
   "candidature-complete",
   "suivi",
@@ -258,6 +265,9 @@ const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(re
 /** Erreur au format du contrat IPC (cf lib/errors.ts). */
 const ipcError = (kind: string, message: string) => ({ kind, message });
 
+/** Scénario « hors-ligne » : ce que répond le Rust quand l'API ne répond pas. */
+const INJOIGNABLE = () => ipcError("network", "Impossible de joindre le serveur Reborn : délai dépassé.");
+
 const str = (a: Args, key: string): string => (typeof a[key] === "string" ? (a[key] as string) : "");
 
 const pad = (n: number, w = 2) => String(n).padStart(w, "0");
@@ -274,7 +284,7 @@ const DATA_DIR = MAC
 /** Chemin sous DATA_DIR, avec le séparateur du système simulé. */
 const chemin = (...parties: string[]) => [DATA_DIR, ...parties].join(MAC ? "/" : "\\");
 const MANIFEST_VERSION = "3.1.149";
-const MC_VERSION = "26.2";
+const MC_VERSION = "26.3";
 
 // ──────────────────────────────────────────────────────
 //  Compte, préférences, machine
@@ -350,32 +360,60 @@ const UPDATE_PREVIEW: UpdatePreview = {
   launcherOutdated: false,
 };
 
+/** Scénario « mise-a-jour » : ce qui reste à télécharger. */
+const MISE_A_JOUR: UpdatePreview = {
+  ...UPDATE_PREVIEW,
+  plan: [31_400_000, 14_800_000, 8_300_000].map((size, i) => ({
+    file: { path: `mods/demo-${i + 1}.jar`, sha256: "0".repeat(64), size, url: "https://example.test/mod.jar", required: true },
+    reason: "missing",
+  })),
+  bytesTotal: 54_500_000,
+};
+let modsAJour = true;
+
+/** Le même rythme que manifest/download.rs : un paquet toutes les 250 ms. */
+async function telecharger(): Promise<UpdateStatus> {
+  const { plan, bytesTotal, version } = MISE_A_JOUR;
+  for (let recu = 0; recu < bytesTotal; recu += 1_100_000 + Math.random() * 700_000) {
+    emitEvent("manifest:progress", {
+      completed: recu > 46_200_000 ? 2 : recu > 31_400_000 ? 1 : 0,
+      total: plan.length,
+      bytesDownloaded: Math.round(recu),
+      bytesTotal,
+      currentFile: plan[0].file.path,
+    });
+    await wait(250);
+  }
+  modsAJour = true;
+  return { kind: "updated", version, filesDownloaded: plan.length };
+}
+
 let badges: Badges = { unreadTickets: 1, unreadPatchnotes: 1, coins: 1250 };
 
 // ──────────────────────────────────────────────────────
-//  Mods (modpack joueur 26.2, cf docs/ETAT_DES_LIEUX.md)
+//  Mods (modpack joueur 26.3, cf docs/ETAT_DES_LIEUX.md)
 // ──────────────────────────────────────────────────────
 
 const MOD_FILES: Array<[file: string, id: string, version: string, mc: string, size: number]> = [
-  ["fabric-api-0.156.0+26.2.jar", "fabric-api", "0.156.0+26.2", "~26.2", 2_412_331],
+  ["fabric-api-0.156.0+26.3.jar", "fabric-api", "0.156.0+26.3", "~26.3", 2_412_331],
   ["fabric-language-kotlin-1.13.7+kotlin.2.2.21.jar", "fabric-language-kotlin", "1.13.7+kotlin.2.2.21", "*", 7_652_118],
-  ["sodium-fabric-0.7.3+mc26.2.jar", "sodium", "0.7.3+mc26.2", "~26.2", 1_284_906],
-  ["sodium-extra-fabric-0.7.1+mc26.2.jar", "sodiumextra", "0.7.1+mc26.2", ">=26.2", 368_412],
-  ["lithium-fabric-0.20.1+mc26.2.jar", "lithium", "0.20.1+mc26.2", "26.2", 812_377],
-  ["entityculling-fabric-1.9.4-mc26.2.jar", "entityculling", "1.9.4", "26.2.x", 276_530],
-  ["YetAnotherConfigLib-3.8.0+26.2-fabric.jar", "yet_another_config_lib_v3", "3.8.0+26.2-fabric", "~26.2", 1_102_884],
-  ["entity_texture_features_26.2-fabric-7.0.2.jar", "entity_texture_features", "7.0.2", ">=26.2", 1_418_005],
-  ["firstperson-fabric-2.6.1-mc26.2.jar", "firstperson", "2.6.1", "26.2.x", 318_772],
-  ["plasmovoice-fabric-26.2-2.1.17.jar", "plasmovoice", "2.1.17", ">=26.2", 9_812_440],
-  ["emotecraft-for-MC26.2-3.4.0-fabric.jar", "emotecraft", "3.4.0", "26.2.x", 1_726_119],
-  ["PlayerAnimationLibMerged-1.2.6+mc26.2.jar", "player-animation-lib", "1.2.6", "~26.2", 512_330],
-  ["reborn-hud-0.4.192.jar", "reborn-hud", "0.4.192", "26.2", 28_734_512],
-  ["reborn-integrity-0.3.1.jar", "reborn-integrity", "0.3.1", "26.2", 18_442],
-  ["reborn-ost-0.2.5.jar", "reborn-ost", "0.2.5", "26.2", 214_908],
+  ["sodium-fabric-0.7.3+mc26.3.jar", "sodium", "0.7.3+mc26.3", "~26.3", 1_284_906],
+  ["sodium-extra-fabric-0.7.1+mc26.3.jar", "sodiumextra", "0.7.1+mc26.3", ">=26.3", 368_412],
+  ["lithium-fabric-0.20.1+mc26.3.jar", "lithium", "0.20.1+mc26.3", "26.3", 812_377],
+  ["entityculling-fabric-1.9.4-mc26.3.jar", "entityculling", "1.9.4", "26.3.x", 276_530],
+  ["YetAnotherConfigLib-3.8.0+26.3-fabric.jar", "yet_another_config_lib_v3", "3.8.0+26.3-fabric", "~26.3", 1_102_884],
+  ["entity_texture_features_26.3-fabric-7.0.2.jar", "entity_texture_features", "7.0.2", ">=26.3", 1_418_005],
+  ["firstperson-fabric-2.6.1-mc26.3.jar", "firstperson", "2.6.1", "26.3.x", 318_772],
+  ["plasmovoice-fabric-26.3-2.1.17.jar", "plasmovoice", "2.1.17", ">=26.3", 9_812_440],
+  ["emotecraft-for-MC26.3-3.4.0-fabric.jar", "emotecraft", "3.4.0", "26.3.x", 1_726_119],
+  ["PlayerAnimationLibMerged-1.2.6+mc26.3.jar", "player-animation-lib", "1.2.6", "~26.3", 512_330],
+  ["reborn-hud-0.4.192.jar", "reborn-hud", "0.4.192", "26.3", 28_734_512],
+  ["reborn-integrity-0.3.1.jar", "reborn-integrity", "0.3.1", "26.3", 18_442],
+  ["reborn-ost-0.2.5.jar", "reborn-ost", "0.2.5", "26.3", 214_908],
   // Optionnels activés.
-  ["iris-fabric-1.9.6+mc26.2.jar", "iris", "1.9.6+mc26.2", "~26.2", 2_903_551],
-  ["zoomify-2.14.6+26.2.jar", "zoomify", "2.14.6+26.2", "26.2", 1_027_640],
-  ["entity_model_features-3.0.1+26.2.jar", "entity_model_features", "3.0.1", ">=26.2", 1_288_417],
+  ["iris-fabric-1.9.6+mc26.3.jar", "iris", "1.9.6+mc26.3", "~26.3", 2_903_551],
+  ["zoomify-2.14.6+26.3.jar", "zoomify", "2.14.6+26.3", "26.3", 1_027_640],
+  ["entity_model_features-3.0.1+26.3.jar", "entity_model_features", "3.0.1", ">=26.3", 1_288_417],
 ];
 
 const MODS: ModEntry[] = MOD_FILES.map(([fileName, modId, modVersion, mc, sizeBytes]) => ({
@@ -388,23 +426,62 @@ const MODS: ModEntry[] = MOD_FILES.map(([fileName, modId, modVersion, mc, sizeBy
   incompatibleWithTarget: false,
 }));
 
-/** Captures d'écran : le décor de la connexion sert d'image. */
-const CAPTURES: ScreenshotItem[] = [3, 26, 51].map((heures, i) => ({
+// Un vieux mod resté dans le dossier : « Incompatible », bouton de purge actif.
+MODS.push({
+  fileName: "ok-zoomer-9.0.0+1.21.jar",
+  absolutePath: chemin("mods", "ok-zoomer-9.0.0+1.21.jar"),
+  modId: "ok_zoomer",
+  modVersion: "9.0.0+1.21",
+  minecraftConstraint: "1.21.x",
+  sizeBytes: 412_100,
+  incompatibleWithTarget: true,
+});
+
+/** Captures d'écran : les décors du launcher servent d'images. */
+const DECORS = [
+  PHOTOS.sceneBoutique.src,
+  PHOTOS.accueilDevant.src,
+  PHOTOS.carteVillage.src,
+  PHOTOS.scenePersonnages.src,
+  PHOTOS.candidatDevant.src,
+  PHOTOS.fermeDevant.src,
+  vueHokage,
+];
+let captures: ScreenshotItem[] = [3, 5, 26, 29, 51, 76, 200].map((heures, i) => ({
   fileName: `${localStamp(NOW - heures * HOUR, { date: "-", mid: "_", time: "." })}.png`,
-  path: konoha,
+  path: DECORS[i % DECORS.length],
   modifiedMs: NOW - heures * HOUR,
-  sizeBytes: 2_140_000 + i * 310_000,
+  sizeBytes: 2_140_000 + ((i * 7) % 5) * 310_000,
   width: 1920,
   height: 1080,
   favorite: i === 1,
 }));
 
+/** Le fil communautaire, en deux pages. */
+let partages: ShotView[] = [
+  { auteur: "Sora", decor: 1, heures: 2, aimes: 12, legende: "Le tournoi de ce soir, vu des gradins." },
+  { auteur: "Hana", decor: 2, heures: 7, aimes: 31, legende: null },
+  { auteur: "Daiki", decor: 3, heures: 20, aimes: 8, legende: "Konoha depuis le toit de la Tour." },
+  { auteur: "Kazuki", decor: 4, heures: 30, aimes: 4, legende: "Première tenue de mission." },
+  { auteur: "Sora", decor: 5, heures: 52, aimes: 19, legende: null },
+].map((p, i) => ({
+  id: `shot-${i + 1}`,
+  url: DECORS[p.decor],
+  caption: p.legende,
+  width: 1920,
+  height: 1080,
+  likeCount: p.aimes,
+  likedByMe: i === 1,
+  createdAt: new Date(NOW - p.heures * HOUR).toISOString(),
+  author: { id: p.auteur, name: p.auteur, avatarUrl: null },
+}));
+
 let optionalMods: OptionalMod[] = [
-  { filename: "iris-fabric-1.9.6+mc26.2.jar", sizeBytes: 2_903_551, enabled: true, installed: true },
-  { filename: "zoomify-2.14.6+26.2.jar", sizeBytes: 1_027_640, enabled: true, installed: true },
-  { filename: "entity_model_features-3.0.1+26.2.jar", sizeBytes: 1_288_417, enabled: true, installed: true },
-  { filename: "NoChatReports-FABRIC-26.2-v2.14.0.jar", sizeBytes: 154_212, enabled: false, installed: false },
-  { filename: "DistantHorizons-2.3.6-b-26.2-fabric.jar", sizeBytes: 12_408_771, enabled: false, installed: false },
+  { filename: "iris-fabric-1.9.6+mc26.3.jar", sizeBytes: 2_903_551, enabled: true, installed: true },
+  { filename: "zoomify-2.14.6+26.3.jar", sizeBytes: 1_027_640, enabled: true, installed: true },
+  { filename: "entity_model_features-3.0.1+26.3.jar", sizeBytes: 1_288_417, enabled: true, installed: true },
+  { filename: "NoChatReports-FABRIC-26.3-v2.14.0.jar", sizeBytes: 154_212, enabled: false, installed: false },
+  { filename: "DistantHorizons-2.3.6-b-26.3-fabric.jar", sizeBytes: 12_408_771, enabled: false, installed: false },
 ];
 
 // ──────────────────────────────────────────────────────
@@ -977,6 +1054,29 @@ let tickets: TicketDetail[] = [
   },
 ];
 
+// Pris en charge depuis plus de 4 h : « Demander une reprise ».
+tickets.splice(1, 0, {
+  id: "5b1f6c3e-9d24-4a70-8c51-e0a7d3f2b964",
+  category: "REPORT_PLAYER",
+  subject: "Un joueur bloque l'entrée du marché",
+  status: "IN_PROGRESS",
+  createdAt: ago(9 * HOUR),
+  updatedAt: ago(8 * HOUR),
+  assignee: { username: "raiden.admin" },
+  assignedAt: ago(8 * HOUR),
+  messages: [
+    {
+      id: "tm-6",
+      authorId: user.id,
+      authorName: "Kazuki",
+      isStaff: false,
+      content: "Il se met devant la porte et empêche les autres de passer.",
+      attachments: [{ url: "https://example.test/files/porte-du-marche.png" }],
+      createdAt: ago(9 * HOUR),
+    },
+  ],
+});
+
 function ticketSummary(t: TicketDetail): TicketSummary {
   const last = t.messages[t.messages.length - 1];
   return {
@@ -1001,7 +1101,7 @@ const PATCHNOTES: PatchNoteDetail[] = [
     id: "pn-0-4-192",
     version: "0.4.192",
     title: "Menu R avec accord, masques et HUD n°4",
-    thumbnail: null,
+    thumbnail: PHOTOS.scenePersonnages.src,
     pinned: true,
     publishedAt: ago(5 * HOUR),
     excerpt:
@@ -1022,7 +1122,7 @@ const PATCHNOTES: PatchNoteDetail[] = [
     id: "pn-0-4-191",
     version: "0.4.191",
     title: "Couleur d'aura attribuée par le staff",
-    thumbnail: null,
+    thumbnail: PHOTOS.sceneBoutique.src,
     pinned: false,
     publishedAt: ago(5 * DAY),
     excerpt:
@@ -1046,7 +1146,7 @@ const PATCHNOTES: PatchNoteDetail[] = [
     id: "pn-0-4-189",
     version: "0.4.189",
     title: "États du joueur refondus",
-    thumbnail: null,
+    thumbnail: PHOTOS.carteVillage.src,
     pinned: false,
     publishedAt: ago(8 * DAY),
     excerpt: "États du joueur refondus, garde tenue et coup de garde à la parade, fouille dans la sacoche RP.",
@@ -1245,7 +1345,7 @@ const MOD_TREE: Array<[id: string, version: string, children?: string[]]> = [
   ["entityculling", "1.9.4"],
   [
     "fabric-api",
-    "0.156.0+26.2",
+    "0.156.0+26.3",
     FABRIC_API_MODULES.map((m, i) => `${m} ${1 + (i % 4)}.${i % 7}.${(i * 3) % 11}+${fakeHash(m)}`),
   ],
   [
@@ -1258,25 +1358,25 @@ const MOD_TREE: Array<[id: string, version: string, children?: string[]]> = [
       "org_jetbrains_kotlinx_kotlinx-serialization-json-jvm 1.9.0",
     ],
   ],
-  ["fabricloader", "0.19.3", ["mixinextras 0.5.0"]],
+  ["fabricloader", "0.20.1", ["mixinextras 0.5.0"]],
   ["firstperson", "2.6.1"],
   [
     "iris",
-    "1.9.6+mc26.2",
+    "1.9.6+mc26.3",
     ["io_github_douira_glsl-transformer 2.0.1", "org_anarres_jcpp 1.4.14", "org_antlr_antlr4-runtime 4.13.1"],
   ],
   ["java", "25"],
-  ["lithium", "0.20.1+mc26.2"],
+  ["lithium", "0.20.1+mc26.3"],
   ["minecraft", MC_VERSION],
   ["plasmovoice", "2.1.17"],
   ["player-animation-lib", "1.2.6"],
   ["reborn-hud", "0.4.192"],
   ["reborn-integrity", "0.3.1"],
   ["reborn-ost", "0.2.5"],
-  ["sodium", "0.7.3+mc26.2"],
-  ["sodiumextra", "0.7.1+mc26.2"],
-  ["yet_another_config_lib_v3", "3.8.0+26.2-fabric"],
-  ["zoomify", "2.14.6+26.2"],
+  ["sodium", "0.7.3+mc26.3"],
+  ["sodiumextra", "0.7.1+mc26.3"],
+  ["yet_another_config_lib_v3", "3.8.0+26.3-fabric"],
+  ["zoomify", "2.14.6+26.3"],
 ];
 
 function modListSpecs(): LogSpec[] {
@@ -1315,7 +1415,7 @@ const STARTUP: LogSpec[] = [
   },
   { err: "WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module" },
   { err: "WARNING: Restricted methods will be blocked in a future release unless native access is enabled" },
-  `[${TS}] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft ${MC_VERSION} with Fabric Loader 0.19.3`,
+  `[${TS}] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft ${MC_VERSION} with Fabric Loader 0.20.1`,
   ...modListSpecs(),
   `[${TS}] [main/INFO] (FabricLoader/Mixin) SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/C:/Users/Kazuki/AppData/Roaming/RebornRoleplay/libraries/net/fabricmc/sponge-mixin/0.16.5+mixin.0.8.7/sponge-mixin-0.16.5+mixin.0.8.7.jar Service=Knot/Fabric Env=CLIENT`,
   `[${TS}] [main/INFO] (FabricLoader/Mixin) Compatibility level set to JAVA_25`,
@@ -1495,7 +1595,7 @@ function crashSpecs(at: number): LogSpec[] {
     "\tProcessor Vendor: AuthenticAMD",
     "\tProcessor Name: AMD Ryzen 7 5800X 8-Core Processor",
     "\tGraphics card #0 name: NVIDIA GeForce RTX 3070",
-    `\tLaunched Version: fabric-loader-0.19.3-${MC_VERSION}`,
+    `\tLaunched Version: fabric-loader-0.20.1-${MC_VERSION}`,
     "\tBackend library: LWJGL version 3.3.6",
     "\tBackend API: NVIDIA GeForce RTX 3070/PCIe/SSE2 GL version 4.6.0 NVIDIA 566.36",
     "\tWindow size: 1920x1080",
@@ -1565,7 +1665,7 @@ const LAUNCHED: LaunchedGame = {
     ? chemin("runtime", "java-runtime-epsilon", "mac-os-arm64", "java-runtime-epsilon", "jre.bundle", "Contents", "Home", "bin", "java")
     : chemin("runtime", "java-runtime-epsilon", "windows-x64", "java-runtime-epsilon", "bin", "javaw.exe"),
   minecraftVersion: MC_VERSION,
-  fabricVersion: "0.19.3",
+  fabricVersion: "0.20.1",
   // ?demo=douane : « douane » (posé par install()).
   scope: "play",
   serverId: "build",
@@ -1756,7 +1856,7 @@ async function prepareGame(): Promise<PreparedGame> {
     }
     step(5, "Fabric Loader");
     await wait(350);
-    return { minecraftVersion: MC_VERSION, fabricVersion: "0.19.3" };
+    return { minecraftVersion: MC_VERSION, fabricVersion: "0.20.1" };
   } finally {
     game.launching = false;
   }
@@ -1910,6 +2010,8 @@ function candidatInitial(scenario: Scenario): EtatCandidat {
     prochaineSeanceDes: null,
   };
   switch (scenario) {
+    case "candidat-neuf":
+      return { ...vide, phase: "BROUILLON" };
     case "candidature":
     case "candidature-complete":
       return {
@@ -2435,6 +2537,10 @@ interface Commands {
   rules_current: RulesDocument;
   lore_current: LoreDocument;
   screenshots_list: ScreenshotItem[];
+  screenshots_toggle_favorite: string[];
+  screenshots_delete: null;
+  screenshots_share: ShotView;
+  shots_toggle_like: { liked: boolean; likeCount: number };
   screenshots_process_pending_shares: PendingSharesResult;
   shots_feed: ShotFeed;
 }
@@ -2518,9 +2624,44 @@ const REN: PersonnageCompte = {
   dossier: null,
 };
 
+/** Prénom et nom à la longueur maximale, civil, sans N° encore attribué. */
+const LONG: PersonnageCompte = {
+  ...REN,
+  characterId: "31f0c2aa-5b1d-4e0e-8a57-0d6b7c2f9e41",
+  playerId: null,
+  playerNumber: null,
+  firstName: "Wakamatsumarunosuke",
+  lastName: "Kawamuramizunomori",
+  clan: null,
+  village: "Kumogakure",
+  type: "CIVIL",
+  rank: null,
+  sex: null,
+  age: null,
+  state: "ALIVE",
+  playMinutes: 4,
+  createdAt: null,
+  lastSeenAt: null,
+};
+
+const SUPPRIME: PersonnageCompte = {
+  ...REN,
+  characterId: "a4c1d7be-08f3-4f6c-9f0b-5c2e61b7d908",
+  playerId: 131,
+  playerNumber: "00131",
+  firstName: "Sora",
+  lastName: "Tanabe",
+  clan: null,
+  village: "Sunagakure",
+  rank: "ACADEMICIEN",
+  state: "DELETED",
+  playMinutes: 95,
+};
+
 function personnagesDemo(scenario: Scenario): MesPersonnages {
   if (CANDIDATS.has(scenario) || scenario === "sans-personnage" || scenario === "vide") return { characters: [] };
   if (scenario === "premier-personnage") return { characters: [KAITO] };
+  if (scenario === "personnages-nombreux") return { characters: [LONG, REN, SUPPRIME] };
   return { characters: [KAITO, REN] };
 }
 
@@ -2533,7 +2674,10 @@ function createHandlers(scenario: Scenario): Handlers {
   Object.assign(window, { __rebornDemo: { brouillonAilleurs: cand.brouillonAilleurs } });
   return {
     // ── Compte ──
-    auth_resume_session: session,
+    auth_resume_session: () => {
+      if (scenario === "connexion") throw ipcError("no_stored_credentials", "Aucune session enregistrée.");
+      return session();
+    },
     auth_me: () => user,
     auth_refresh_access: () => user,
     auth_login_microsoft: async () => {
@@ -2577,14 +2721,26 @@ function createHandlers(scenario: Scenario): Handlers {
       await wait(600);
       return { ok: false, cause: "délai dépassé" };
     },
-    server_status: () => ({
-      online: true,
-      players: { online: 23, max: 120 },
-      version: `Purpur ${MC_VERSION}`,
-      motd: "Reborn Roleplay, Naruto Edition",
-      latencyMs: 38,
-      fetchedAt: new Date().toISOString(),
-    }),
+    server_status: () => {
+      if (scenario === "hors-ligne") throw INJOIGNABLE();
+      return scenario === "serveur-ferme"
+        ? {
+            online: false,
+            players: { online: 0, max: 0 },
+            version: null,
+            motd: null,
+            latencyMs: null,
+            fetchedAt: new Date().toISOString(),
+          }
+        : {
+            online: true,
+            players: { online: 23, max: 120 },
+            version: `Purpur ${MC_VERSION}`,
+            motd: "Reborn Roleplay, Naruto Edition",
+            latencyMs: 38,
+            fetchedAt: new Date().toISOString(),
+          };
+    },
     // Carte « Discord officiel » de l'accueil ; « hors-ligne » montre l'état
     // « compteur indisponible » (le bouton garde son lien de repli).
     community_discord: async () => {
@@ -2611,9 +2767,11 @@ function createHandlers(scenario: Scenario): Handlers {
     launcher_emplacement: () => EMPLACEMENT,
     launcher_check_update: async () => {
       await wait(200);
-      return UPDATE_PREVIEW;
+      if (scenario === "hors-ligne") throw INJOIGNABLE();
+      return modsAJour ? UPDATE_PREVIEW : MISE_A_JOUR;
     },
     launcher_apply_update: async () => {
+      if (!modsAJour) return telecharger();
       await wait(800);
       return { kind: "up_to_date", version: MANIFEST_VERSION };
     },
@@ -2633,9 +2791,17 @@ function createHandlers(scenario: Scenario): Handlers {
         `${pad(d.getUTCHours())}-${pad(d.getUTCMinutes())}-${pad(d.getUTCSeconds())}`;
       return chemin("logs", `reborn-${stamp}.log`);
     },
-    launcher_mods_list: () => (scenario === "vide" ? [] : MODS),
-    launcher_mods_purge: () => [],
-    launcher_list_optional_mods: () => optionalMods.map((m) => ({ ...m })),
+    launcher_mods_list: () => {
+      if (scenario === "erreurs") throw ipcError("io", `Impossible de lire le dossier « ${chemin("mods")} » : accès refusé.`);
+      return scenario === "vide" ? [] : MODS.slice();
+    },
+    launcher_mods_purge: async () => {
+      await wait(400);
+      const retires = MODS.filter((m) => m.incompatibleWithTarget).map((m) => m.fileName);
+      for (const f of retires) MODS.splice(MODS.findIndex((m) => m.fileName === f), 1);
+      return retires;
+    },
+    launcher_list_optional_mods: () => (scenario === "vide" ? [] : optionalMods.map((m) => ({ ...m }))),
     launcher_set_mod_pref: (a) => {
       const filename = str(a, "filename");
       const enabled = a.enabled === true;
@@ -2651,7 +2817,7 @@ function createHandlers(scenario: Scenario): Handlers {
     launcher_clean_obsolete: async () => {
       await wait(600);
       return {
-        removed: ["sodium-fabric-0.7.2+mc26.2.jar", "reborn-hud-0.4.190.jar"],
+        removed: ["sodium-fabric-0.7.2+mc26.3.jar", "reborn-hud-0.4.190.jar"],
         freedMb: 31.4,
       };
     },
@@ -2702,11 +2868,15 @@ function createHandlers(scenario: Scenario): Handlers {
     },
 
     // ── Tickets ──
-    tickets_list: () =>
-      tickets
+    tickets_list: () => {
+      if (scenario === "erreurs") {
+        throw ipcError("network", "Impossible de joindre le serveur Reborn (délai dépassé) — vérifie ta connexion.");
+      }
+      return tickets
         .slice()
         .sort((x, y) => y.updatedAt.localeCompare(x.updatedAt))
-        .map(ticketSummary),
+        .map(ticketSummary);
+    },
     tickets_detail: (a) => findTicket(str(a, "id")),
     tickets_create: async (a) => {
       await wait(400);
@@ -2766,6 +2936,7 @@ function createHandlers(scenario: Scenario): Handlers {
     // ── Contenus ──
     patchnotes_list: (a) => {
       if (scenario === "vide") return { items: [], total: 0 };
+      if (scenario === "hors-ligne") throw INJOIGNABLE();
       // Réponse mal formée : la page plante au rendu (RouteErrorBoundary).
       if (scenario === "erreurs") return { items: [null as unknown as PatchNoteSummary], total: 1 };
       const page = typeof a.page === "number" && a.page > 0 ? a.page : 1;
@@ -2790,14 +2961,50 @@ function createHandlers(scenario: Scenario): Handlers {
               : "Accès refusé. (os error 5) — accès refusé : vérifie que le dossier n'est pas en lecture seule ni bloqué par l'antivirus."),
         );
       }
-      return scenario === "vide" ? [] : CAPTURES;
+      return scenario === "vide" ? [] : captures.map((c) => ({ ...c }));
+    },
+    screenshots_toggle_favorite: (a) => {
+      captures = captures.map((c) => (c.fileName === str(a, "fileName") ? { ...c, favorite: !c.favorite } : c));
+      return captures.filter((c) => c.favorite).map((c) => c.fileName);
+    },
+    screenshots_delete: async (a) => {
+      await wait(300);
+      captures = captures.filter((c) => c.fileName !== str(a, "fileName"));
+      return null;
+    },
+    screenshots_share: async (a) => {
+      await wait(700);
+      const capture = captures.find((c) => c.fileName === str(a, "fileName"));
+      if (!capture) throw ipcError("not_found", "Cette capture n'existe plus.");
+      const partage: ShotView = {
+        id: `shot-${Date.now()}`,
+        url: capture.path,
+        caption: str(a, "caption") || null,
+        width: capture.width,
+        height: capture.height,
+        likeCount: 0,
+        likedByMe: false,
+        createdAt: new Date().toISOString(),
+        author: { id: user.id, name: "Kazuki", avatarUrl: null },
+      };
+      partages = [partage, ...partages];
+      return partage;
+    },
+    shots_toggle_like: (a) => {
+      const id = str(a, "shotId");
+      partages = partages.map((p) =>
+        p.id === id ? { ...p, likedByMe: !p.likedByMe, likeCount: p.likeCount + (p.likedByMe ? -1 : 1) } : p,
+      );
+      const p = partages.find((x) => x.id === id);
+      return { liked: p?.likedByMe ?? false, likeCount: p?.likeCount ?? 0 };
     },
     screenshots_process_pending_shares: () => ({ shared: 0, failed: 0 }),
-    shots_feed: () => {
+    shots_feed: (a) => {
       if (scenario === "erreurs") {
         throw ipcError("network", "Impossible de joindre le serveur Reborn (délai dépassé) — vérifie ta connexion.");
       }
-      return { items: [], nextCursor: null };
+      if (scenario === "vide") return { items: [], nextCursor: null };
+      return str(a, "cursor") ? { items: partages.slice(3), nextCursor: null } : { items: partages.slice(0, 3), nextCursor: "page-2" };
     },
   };
 }
@@ -2952,6 +3159,9 @@ function install(scenario: Scenario): void {
     tickets = [];
     badges = { ...badges, unreadTickets: 0, unreadPatchnotes: 0 };
   }
+
+  if (scenario === "mise-a-jour") modsAJour = false;
+  if (scenario === "connexion") user = { ...user, discord: null };
 
   const handlers = createHandlers(scenario);
   const lookup = (cmd: string) =>

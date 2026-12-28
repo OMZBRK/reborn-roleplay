@@ -32,6 +32,7 @@ import {
 import { WindowControls } from "../../../components/shell/WindowControls";
 import { ROLE_META } from "../../../components/sidebar/role";
 import { JOUEUR } from "./donnees";
+import "../anciens.css";
 import "./candidature.css";
 
 type ItemRail = { id: string; label: string; icon: LucideIcon; dot?: boolean };
