@@ -3,8 +3,9 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { suivreRepos } from "./lib/repos";
 import "./styles/globals.css";
+import "./styles/affiches/index.css";
 
-// Fenêtre derrière une autre, ou personne devant : plus rien ne se redessine.
+// Fenêtre cachée ou derrière une autre : le carré « mise à jour prête » ne bouge plus.
 suivreRepos();
 
 // C'est la page qui reçoit les fichiers glissés dans la fenêtre
@@ -80,4 +81,4 @@ async function start(): Promise<void> {
   }
 }
 
-start().catch((e: unknown) => console.error("[boot] démarrage de l'interface impossible :", e));
+start().catch((e: unknown) => console.error("[boot] démarrage de l’interface impossible :", e));

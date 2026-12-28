@@ -11,7 +11,7 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowRight, CalendarClock, Check, Clock, Lock, PenLine, X } from "lucide-react";
 import { ChatThread, type ChatMessage } from "../../../components/chat/ChatThread";
-import { DiscordGlyph } from "../../../components/home/FooterMega";
+import { DiscordGlyph } from "../accueil/FooterMega";
 import { CoqueCandidature } from "./Coque";
 import { useAllerEcran } from "./contexte";
 import {

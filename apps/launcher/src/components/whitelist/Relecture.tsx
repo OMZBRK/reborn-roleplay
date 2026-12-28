@@ -1,9 +1,9 @@
-// Relecture d'un dossier, groupée Partie HRP / Partie RP, repliable par
-// onglet (maquette L6) : onglet Envoi (avec « Modifier ») et « Mon dossier »
-// une fois la candidature envoyée (lecture seule).
+// Relecture d'un dossier, étape par étape et repliable : étape Envoi (avec « Modifier »)
+// et « Mon dossier » une fois la candidature envoyée (lecture seule).
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Loader2, Lock, Pause, Play } from "lucide-react";
+import { ChevronDown, Pause, Play } from "lucide-react";
+import { Bouton } from "../affiches";
 import type { CandidatureOptions } from "../../lib/candidature";
 import { formatIpcError } from "../../lib/errors";
 import { mmss } from "./format";
@@ -71,23 +71,14 @@ export function LecteurCompact({
   }
 
   return (
-    <span className="inline-flex flex-wrap items-center gap-2.5">
-      <button
-        type="button"
-        className="cand-play !h-7 !w-7"
-        aria-label={lecture.enLecture ? "Pause" : "Réécouter"}
-        onClick={() => void cliquer()}
-      >
-        {chargement ? (
-          <Loader2 size={12} className="animate-spin" />
-        ) : lecture.enLecture ? (
-          <Pause size={12} fill="currentColor" />
-        ) : (
-          <Play size={12} fill="currentColor" className="ml-px" />
-        )}
-      </button>
-      {mmss(lecture.position ?? dureeSec ?? 0)} / {mmss(max)}
-      {(erreur || lecture.erreur) && <span className="text-[11px] text-foreground-muted">{erreur ?? lecture.erreur}</span>}
+    <span className="cnd-ecoute">
+      <Bouton variante="lien" icone={lecture.enLecture ? Pause : Play} occupe={chargement} onClick={() => void cliquer()}>
+        {lecture.enLecture ? "Pause" : "Écouter"}
+      </Bouton>
+      <span className="cnd-temps">
+        {mmss(lecture.position ?? dureeSec ?? 0)} <small>/ {mmss(max)}</small>
+      </span>
+      {(erreur || lecture.erreur) && <span className="af-champ-mot">{erreur ?? lecture.erreur}</span>}
     </span>
   );
 }
@@ -111,28 +102,21 @@ function lignes(d: DonneesRelecture, onglet: OngletId): Ligne[] {
     libelle,
     valeur: v ? (
       <>
-        {markdown ? (
-          <MarkdownSansLien
-            content={markdownSur(v)}
-            className="cand-md cand-defile max-h-[360px] overflow-y-auto pr-3 [&_h2]:!mb-1 [&_h2]:!mt-4 [&_h2]:!text-[18px] [&_h2]:!font-normal [&_h2]:!tracking-wide [&_h2]:!text-gold-bright [&_h2:first-child]:!mt-0 [&_blockquote]:border-l-2 [&_blockquote]:border-gold/60 [&_blockquote]:pl-3"
-          />
-        ) : (
-          <span className="block">{v}</span>
-        )}
-        <span className="mt-1 block text-[11px] text-foreground-muted">
-          {markdown && `${nombre(mots(v))} mots · `}
+        {markdown ? <MarkdownSansLien content={markdownSur(v)} className="cnd-relu-texte af-defile" /> : <span className="cnd-relu-texte">{v}</span>}
+        <small>
+          {markdown && `${nombre(mots(v))} mots, `}
           {nombre(longueur(v))} caractères
-        </span>
+        </small>
       </>
     ) : (
-      "À compléter"
+      "À remplir"
     ),
     vide: !v,
   });
   const v = (cle: string, libelle: string, val: string | null | undefined): Ligne => ({
     cle,
     libelle,
-    valeur: val || "À compléter",
+    valeur: val || "À remplir",
     vide: !val,
   });
   switch (onglet) {
@@ -158,10 +142,10 @@ function lignes(d: DonneesRelecture, onglet: OngletId): Ligne[] {
       const out = [
         v("firstName", "Prénom", f.firstName.trim() || null),
         v("lastName", "Nom de famille", f.lastName.trim() || null),
-        { cle: "nomEnJeu", libelle: "Nom en jeu", valeur: nom || "À compléter", vide: !nom },
+        { cle: "nomEnJeu", libelle: "Nom en jeu", valeur: nom || "À remplir", vide: !nom },
         v("characterType", "Type", libelleDe(l.characterType, f.characterType)),
         v("characterSex", "Sexe", libelleDe(l.characterSex, f.characterSex)),
-        v("characterAge", "Âge", f.characterAge ? `${f.characterAge} ans${tr ? ` · ${tr}` : ""}` : null),
+        v("characterAge", "Âge", f.characterAge ? `${f.characterAge} ans${tr ? `, ${tr.toLowerCase()}` : ""}` : null),
       ];
       if (d.ancien?.appearance) out.push(t("appearance", "Caractère et apparence (ancien formulaire)", d.ancien.appearance));
       return out;
@@ -169,8 +153,8 @@ function lignes(d: DonneesRelecture, onglet: OngletId): Ligne[] {
     case "village": {
       const village = options.villages.find((x) => x.valeur === f.village);
       return [
-        v("village", "Village", village ? `${village.court} · ${village.valeur}` : f.village),
-        { cle: "clan", libelle: "Clan", valeur: "Sans clan · les clans se rejoignent lors des sessions de clan" },
+        v("village", "Village", village ? village.valeur : f.village),
+        { cle: "clan", libelle: "Clan", valeur: "Sans clan, on en rejoint un en jeu" },
       ];
     }
     case "histoire":
@@ -220,65 +204,36 @@ export function BlocRelecture({
   const n = manques?.length ?? 0;
   const manquants = new Set((manques ?? []).map((m) => m.champ));
   return (
-    <div className="cand-review">
-      <button type="button" className="cand-review-head" aria-expanded={ouvert} onClick={onBascule}>
-        <span className="cand-review-title">
-          {o?.numero} · {o?.libelle}
-        </span>
-        {manques === undefined ? null : verrouille ? (
-          <span className="cand-review-state inline-flex items-center gap-1 text-foreground-muted">
-            <Lock size={12} aria-hidden /> Validé
-          </span>
-        ) : n === 0 ? (
-          <span className="cand-review-state inline-flex items-center gap-1 text-success">
-            <Check size={13} strokeWidth={3} aria-hidden /> Complet
-          </span>
-        ) : (
-          <span className="cand-review-state text-gold">{n} à compléter</span>
+    <section className="cnd-relu">
+      <div className="cnd-relu-tete">
+        <h2>
+          <button type="button" aria-expanded={ouvert} onClick={onBascule}>
+            {o?.libelle}
+            <ChevronDown aria-hidden />
+          </button>
+        </h2>
+        {manques !== undefined && (verrouille || n > 0) && (
+          <span className="af-champ-mot">{verrouille ? "Validé par le staff" : `${n} à remplir`}</span>
         )}
         {onModifier && !verrouille && (
-          <span
-            role="link"
-            tabIndex={0}
-            className="cand-link ml-3"
-            onClick={(e) => {
-              e.stopPropagation();
-              onModifier();
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.stopPropagation();
-                onModifier();
-              }
-            }}
-          >
+          <Bouton variante="lien" onClick={onModifier} aria-label={`Modifier : ${o?.libelle}`}>
             Modifier
-          </span>
+          </Bouton>
         )}
-        <ChevronDown
-          size={16}
-          className="ml-2 text-foreground-muted transition-transform"
-          style={{ transform: ouvert ? "rotate(180deg)" : undefined }}
-          aria-hidden
-        />
-      </button>
+      </div>
       {ouvert && (
-        <div className="cand-review-body">
+        <dl>
           {lignes(donnees, onglet).map((l) => (
-            <div key={l.cle} className="cand-review-row">
-              <span className="cand-review-key">
-                {l.libelle}
-                {!l.vide && manquants.has(l.cle) && (
-                  <span className="mt-0.5 block text-[11px] font-semibold text-[#f87171]">à compléter</span>
-                )}
-              </span>
-              <span className="cand-review-val" data-vide={l.vide || undefined}>
-                {l.valeur}
-              </span>
+            <div key={l.cle}>
+              <dt>{l.libelle}</dt>
+              <dd data-vide={l.vide || undefined}>
+                {l.vide && manques === undefined ? "Non renseigné" : l.valeur}
+                {!l.vide && manquants.has(l.cle) && <small data-souci>À corriger</small>}
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
       )}
-    </div>
+    </section>
   );
 }

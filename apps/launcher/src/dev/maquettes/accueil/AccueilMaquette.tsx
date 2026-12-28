@@ -13,15 +13,15 @@
 //    Discord » (§5.3, « sous les actualités »).
 
 import { Bell, Coins, DoorOpen } from "lucide-react";
-import { NewsCard } from "../../../components/home/NewsCard";
-import { PartnersRow } from "../../../components/home/PartnersRow";
-import { FooterMega } from "../../../components/home/FooterMega";
+import { NewsCard } from "./NewsCard";
+import { PartnersRow } from "./PartnersRow";
+import { FooterMega } from "./FooterMega";
 import {
   NEWS_RP_CARD,
   PATCH_CARD,
   WHITELIST_CARD,
   WHITELIST_CARD_STATES,
-} from "../../../lib/mock-data";
+} from "./mock-data";
 import { CarteDiscord } from "./CarteDiscord";
 import { CoqueLauncher } from "./CoqueLauncher";
 import { HeroAccueil } from "./HeroAccueil";

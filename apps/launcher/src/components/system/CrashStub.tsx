@@ -38,7 +38,7 @@ const CAUSE_PRIORITY: readonly string[] = [
 ];
 
 const DEFAULT_SUMMARY =
-  "Le jeu s'est fermé de manière inattendue. La fin du journal ci-dessous indique généralement la cause.";
+  "Le jeu s’est fermé de manière inattendue. La fin du journal ci-dessous indique généralement la cause.";
 
 /** Assemble message et conseil d'un diagnostic en phrases distinctes. Le
  *  message d'un rapport de crash finit souvent sur le texte brut de

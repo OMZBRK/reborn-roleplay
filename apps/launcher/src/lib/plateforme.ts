@@ -28,4 +28,4 @@ export const ORDI = selonOs("PC", "Mac");
 export const TOUCHE = selonOs("Ctrl", "Cmd");
 
 /** « Afficher dans l'explorateur » / « Afficher dans le Finder ». */
-export const EXPLORATEUR = selonOs("l'explorateur", "le Finder");
+export const EXPLORATEUR = selonOs("l’explorateur", "le Finder");

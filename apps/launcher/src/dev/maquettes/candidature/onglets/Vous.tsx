@@ -3,7 +3,7 @@
 
 import { useId, useState } from "react";
 import { BadgeCheck } from "lucide-react";
-import { DiscordGlyph } from "../../../../components/home/FooterMega";
+import { DiscordGlyph } from "../../accueil/FooterMega";
 import { useDossier } from "../contexte";
 import {
   BORNES,

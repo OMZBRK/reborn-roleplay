@@ -10,6 +10,7 @@
 //   http://localhost:1420/src/dev/maquettes/accueil/apercu.html
 //   http://localhost:1420/src/dev/maquettes/accueil/apercu.html?ecran=accueil-douane&pleine=1
 
+import "../anciens.css";
 import "./accueil.css";
 import { AccueilMaquette } from "./AccueilMaquette";
 import { MesPersonnagesMaquette } from "./MesPersonnages";

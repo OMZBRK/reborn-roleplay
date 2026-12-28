@@ -1,32 +1,22 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import {
-  AlertTriangle,
-  CalendarPlus,
-  Clock,
-  DoorOpen,
-  Download,
-  FileText,
-  Lock,
-  LogIn,
-  Play,
-  RefreshCw,
-  Square,
-  X,
-} from "lucide-react";
-import { LiquidProgress } from "./LiquidProgress";
+import type { ServerStatus } from "../../lib/content";
 import { actualiserAcces, useAccesJeu } from "./acces-jeu";
-import { dateDe, duree, heure, jourLong, jourRelatif } from "../whitelist/format";
+import { dateDe, duree, heure, jourRelatif } from "../whitelist/format";
 import { useMaintenant } from "../whitelist/horloge";
 import type { AccesJeu, PhaseCandidature } from "../../lib/candidature";
 import { onTauriEvent } from "../../lib/tauri";
-import "./douane.css";
-import { Modal } from "../system/Modal";
+import { Bouton, EtatPrincipal, Modale } from "../affiches";
+import { partLancement, partTelechargement, useDebit } from "./avancement";
+import { DeuxiemeJeu } from "./DeuxiemeJeu";
+import { useStatutServeur } from "./statut-serveur";
+import pkg from "../../../package.json";
 import { useLaunchStore } from "../../stores/launch-store";
 import { useAuthStore } from "../../stores/auth-store";
 import { useDiagnosticsStore } from "../../stores/diagnostics-store";
 import { useMcVersion } from "../../hooks/use-mc-version";
 import { useGameRunning, useGameStore, useGameWindowReady } from "../../stores/game-store";
+import { useNetworkStore } from "../../stores/network-store";
 import { useUpdateStore } from "../../stores/update-store";
 import { logout } from "../../lib/auth";
 import { formatIpcError, ipcErrorKind } from "../../lib/errors";
@@ -39,18 +29,14 @@ import {
   type UpdatePreview,
 } from "../../lib/launcher";
 
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)]";
-
 /** Filet de securite : si `game:started` n'arrive pas apres un lancement
  *  reussi (evenement perdu), le bouton ne reste pas bloque sur « Preparation ». */
 const STARTED_EVENT_GRACE_MS = 5_000;
 
 function formatBytes(n: number): string {
-  if (n < 1024) return `${n} o`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} Ko`;
-  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} Mo`;
-  return `${(n / 1024 / 1024 / 1024).toFixed(2)} Go`;
+  if (n < 1024) return `${Math.round(n)} o`;
+  const [valeur, unite] = n < 1024 ** 2 ? [n / 1024, "Ko"] : n < 1024 ** 3 ? [n / 1024 ** 2, "Mo"] : [n / 1024 ** 3, "Go"];
+  return `${valeur.toLocaleString("fr-FR", { maximumFractionDigits: unite === "Go" ? 2 : 1 })} ${unite}`;
 }
 
 const BUSY_PHASES = new Set(["blocked", "running", "launching", "downloading", "checking"]);
@@ -101,17 +87,17 @@ function legendePhase(phase: PhaseCandidature | null): string {
     case "ECRIT_A_REVOIR":
       return "Candidature à corriger";
     case "DOUANE_A_RESERVER":
-      return "Écrit accepté · réserve ta douane";
+      return "Écrit accepté, réserve ta douane";
     case "DOUANE_A_REVOIR":
-      return "Douane à revoir · nouvelle séance";
+      return "Douane à revoir, choisis une nouvelle séance";
     case "REFUSE":
       return "Candidature refusée";
     case "DOUANE_RESERVEE":
       // Arrivé au hall, entrée fermée : la décision de l'examinateur suit.
-      return "Douane passée · décision à venir";
+      return "Douane passée, décision à venir";
     case "ACCEPTE":
       // Accès validé mais compte encore PLAYER : l'API refuserait le jeton.
-      return "Accès validé · compte à mettre à jour";
+      return "Accès validé, compte à mettre à jour";
     default:
       return "Candidature whitelist requise";
   }
@@ -121,7 +107,7 @@ function legendePhase(phase: PhaseCandidature | null): string {
 type VueCandidat =
   | { kind: "verification" }
   | { kind: "erreur"; message: string }
-  | { kind: "douane"; convocation: Date | null; ouvre: Date | null; ferme: Date | null }
+  | { kind: "douane"; ferme: Date | null }
   | { kind: "avant"; convocation: Date | null; ouvre: Date | null }
   | { kind: "manquee"; convocation: Date | null; ferme: Date | null }
   | { kind: "hors-jeu" }
@@ -132,7 +118,7 @@ function vueCandidat(acces: AccesJeu | null, erreur: string | null): VueCandidat
   const convocation = dateDe(acces.convocationAt);
   const ouvre = dateDe(acces.ouvreAt);
   const ferme = dateDe(acces.fermeAt);
-  if (acces.autorise) return acces.portee === "douane" ? { kind: "douane", convocation, ouvre, ferme } : null;
+  if (acces.autorise) return acces.portee === "douane" ? { kind: "douane", ferme } : null;
   switch (acces.refus?.kind) {
     case "douane_not_open":
       return { kind: "avant", convocation, ouvre };
@@ -145,7 +131,7 @@ function vueCandidat(acces: AccesJeu | null, erreur: string | null): VueCandidat
   }
 }
 
-/** Erreur affichee sous le bouton, avec son `kind` IPC (null si ce n'est pas
+/** Erreur affichee au-dessus du bouton, avec son `kind` IPC (null si ce n'est pas
  *  une erreur IPC) : il decide du bouton d'action de l'encadre. */
 type ShownError = { message: string; kind: string | null };
 
@@ -163,6 +149,9 @@ const RELOGIN_KINDS = new Set([
   "unauthorized",
 ]);
 
+/** Installation abîmée : l'encadré mène à « Réparer » dans Paramètres, Jeu. */
+const REPARER_KINDS = new Set(["runtime", "libraries", "assets", "fabric", "spawn"]);
+
 // Le joueur peut quitter l'accueil pendant une longue preparation (premier
 // lancement, telechargement) : l'appel continue cote Rust, mais ce bouton
 // est demonte. Son issue passe alors par le launch-store (phase) et par
@@ -179,6 +168,12 @@ function takeStashedError(): ShownError | null {
 // demonte (joueur parti dans Parametres) la conclut quand meme, sinon la
 // phase resterait « checking » et verrouillerait l'entretien du jeu.
 let lastCheckSeq = 0;
+
+/** Une vérification plus courte que ça ne change pas le mot du bouton : il clignoterait
+ *  à chaque retour sur l'accueil. */
+const VERIF_VISIBLE_MS = 400;
+/** Le mot du bouton avant la vérification en cours. */
+let motAvant = "Jouer";
 
 export function PlayButton() {
   const phase = useLaunchStore((s) => s.phase);
@@ -286,6 +281,17 @@ export function PlayButton() {
       conclude("idle");
     }
   }, [setPhase]);
+
+  // Launcher coupé du serveur : le bandeau le dit déjà en haut de l'écran. Au retour de la
+  // connexion, la vérification repart toute seule.
+  const horsLigne = useNetworkStore((s) => s.status === "offline" && !s.dismissed);
+  const enLigne = useNetworkStore((s) => s.status === "online");
+  const avantEnLigne = useRef(enLigne);
+  useEffect(() => {
+    const revenu = enLigne && !avantEnLigne.current;
+    avantEnLigne.current = enLigne;
+    if (revenu && checkFailed && useLaunchStore.getState().phase === "idle") void runCheck();
+  }, [enLigne, checkFailed, runCheck]);
 
   // Montage : verification, sauf si une preparation lancee par une instance
   // precedente est encore en cours (on n'ecrase pas sa phase).
@@ -495,61 +501,51 @@ export function PlayButton() {
   const isDownloading = phase === "downloading";
   const isLaunching = phase === "launching" && !isRunning;
   const isChecking = phase === "checking" && !isRunning;
+  const [verifLongue, setVerifLongue] = useState(false);
+  useEffect(() => {
+    if (!isChecking) return;
+    const t = window.setTimeout(() => setVerifLongue(true), VERIF_VISIBLE_MS);
+    return () => {
+      window.clearTimeout(t);
+      setVerifLongue(false);
+    };
+  }, [isChecking]);
 
-  const percent = progress
-    ? Math.min(
-        100,
-        Math.round((progress.bytesDownloaded / Math.max(progress.bytesTotal, 1)) * 100),
-      )
-    : 0;
+  const debit = useDebit(isDownloading);
 
-  // % de l'etape assets (seule a sous-progression). null pour les autres
-  // etapes -> la barre progresse a mi-etape sans valeur figee.
+  // Serveur fermé : seulement quand rien d'autre ne passe avant (vérification, mise à
+  // jour, erreur de session). Le lancement reste possible, d'un lien sous le bouton.
+  const { statut, erreur: erreurStatut, ferme } = useStatutServeur();
+  const serveurFerme = ferme && !candidat && phase === "ready" && !isRunning && !checkFailed && !hasUpdate;
+
+  // % de l'etape assets (seule a sous-progression) ; null pour les autres.
   const launchPercent =
     launch && launch.total
       ? Math.min(100, Math.round(((launch.current ?? 0) / Math.max(launch.total, 1)) * 100))
       : null;
 
-  // Progression globale du lancement pour la barre liquide : chaque etape
-  // pese 1/totalSteps. Seule l'etape assets a une sous-progression : elle
-  // s'annonce d'abord avec current=0 sans total (game.rs), compte alors
-  // pour 0 (a mi-etape, la barre reculait au premier vrai paquet) ; les
-  // autres etapes comptent a mi-parcours tant qu'elles tournent.
-  const launchOverall = (() => {
-    if (!launch) return 0;
-    const sub = launch.total
-      ? Math.min(1, (launch.current ?? 0) / launch.total)
-      : launch.current != null
-        ? 0
-        : 0.5;
-    return Math.min(1, (launch.step - 1 + sub) / Math.max(launch.totalSteps, 1));
-  })();
-
   const needsRelogin = !!error?.kind && RELOGIN_KINDS.has(error.kind);
 
+  // Entrée de la douane : jusqu'à quand. L'heure de convocation est sur la page de la séance.
+  const finEntree = candidat?.kind === "douane" ? candidat.ferme : null;
+  const entree = enDouane ? (finEntree ? `Entrée ouverte jusqu’à ${heure(finEntree)}` : "Entrée ouverte") : null;
+
+  // La légende en une phrase, pour les lecteurs d'écran : sans les chiffres qui bougent.
+  // Pour un candidat, c'est aussi la ligne affichée sous le bouton.
   const caption = (() => {
     if (isRunning) {
       if (!windowReady && gameRunning) return "Ouverture de Minecraft…";
-      return portee === "douane" ? "Partie en cours · hall de la douane" : "Partie en cours";
+      return portee === "douane" ? "Partie en cours, hall de la douane" : "Partie en cours";
     }
     // Téléchargement et préparation : leur progression d'abord, candidat compris.
-    if (isDownloading) {
-      const dl = progress ? formatBytes(progress.bytesDownloaded) : "0 Mo";
-      const tot = progress
-        ? formatBytes(progress.bytesTotal)
-        : preview
-          ? formatBytes(preview.bytesTotal)
-          : "";
-      return `${preview?.version ? `Patch ${preview.version} · ` : ""}${dl}${tot ? ` / ${tot}` : ""}`;
-    }
+    if (isDownloading) return preview?.version ? `Mise à jour vers le patch ${preview.version}` : "Mise à jour en cours";
     if (isLaunching) {
       if (!launch) return "Préparation du lancement…";
-      const pct = launchPercent != null ? ` ${launchPercent} %` : "…";
-      return `Étape ${launch.step}/${launch.totalSteps} · ${launch.label}${pct}`;
+      return `Étape ${launch.step} sur ${launch.totalSteps}, ${nomEtape(launch.label)}`;
     }
     if (candidat) {
       if (hasUpdate && preview && candidat.kind !== "douane") {
-        return `Mise à jour ${preview.version} · ${formatBytes(preview.bytesTotal)}`;
+        return `Mise à jour ${preview.version}, ${formatBytes(preview.bytesTotal)}`;
       }
       switch (candidat.kind) {
         case "verification":
@@ -562,7 +558,7 @@ export function PlayButton() {
             : "Ta séance de douane";
         case "manquee":
           return candidat.convocation
-            ? `Convocation de ${heure(candidat.convocation)}${candidat.ferme ? ` · entrée fermée à ${heure(candidat.ferme)}` : ""}`
+            ? `Convocation de ${heure(candidat.convocation)}${candidat.ferme ? `, entrée fermée à ${heure(candidat.ferme)}` : ""}`
             : "Entrée de la séance fermée";
         case "hors-jeu":
           return "Oral hors du jeu pour le moment";
@@ -575,422 +571,316 @@ export function PlayButton() {
     if (isBlocked) return "Launcher trop ancien, mise à jour requise";
     if (isChecking) return "Vérification des fichiers…";
     // Avant « prêt à lancer » ou « Vérification impossible », qui
-    // contrediraient l'encadré « session expirée » juste en dessous.
+    // contrediraient l'encadré « session expirée » juste au-dessus.
     if (needsRelogin) return "Reconnexion requise";
     if (checkFailed) return "Vérification impossible";
-    if (hasUpdate && preview) return `Mise à jour ${preview.version} · ${formatBytes(preview.bytesTotal)}`;
-    if (candidat?.kind === "douane" && candidat.convocation) {
-      return `Convocation ${heure(candidat.convocation)} · ${jourLong(candidat.convocation)}`;
-    }
-    if (preview) return `v${preview.version} · prêt à lancer`;
-    return " ";
+    if (hasUpdate && preview) return `Mise à jour ${preview.version}, ${formatBytes(preview.bytesTotal)}`;
+    if (entree) return entree;
+    if (serveurFerme) return "Le serveur ne répond pas";
+    if (preview) return `v${preview.version}, prêt à lancer`;
+    return "";
   })();
 
-  const label = isChecking
-    ? "Vérification"
-    : checkFailed
-      ? "RÉESSAYER"
-      : isRunning
-        ? portee === "douane"
-          ? "EN DOUANE"
-          : "EN JEU"
-        : hasUpdate
-          ? "METTRE À JOUR"
-          : preparer
-            ? "PRÉPARER LE JEU"
-            : enDouane
-              ? "PASSER LA DOUANE"
-              : "JOUER";
+  const mot = checkFailed
+    ? "Réessayer"
+    : hasUpdate
+      ? "Mettre à jour"
+      : preparer
+        ? "Préparer le jeu"
+        : enDouane
+          ? "Passer la douane"
+          : "Jouer";
+  useEffect(() => {
+    if (!isChecking) motAvant = mot;
+  }, [isChecking, mot]);
+  const label = !isChecking ? mot : verifLongue ? "Vérification" : motAvant;
 
   const lockedLabel = !candidat
     ? "Inaccessible"
     : candidat.kind === "avant"
-      ? "PASSER LA DOUANE"
+      ? "Passer la douane"
       : candidat.kind === "manquee"
-        ? "SÉANCE MANQUÉE"
+        ? "Séance manquée"
         : candidat.kind === "verification"
-          ? "VÉRIFICATION"
+          ? "Vérification"
           : candidat.kind === "hors-jeu"
-            ? "ORAL HORS JEU"
+            ? "Oral hors jeu"
             : "Whitelist requise";
 
-  // Emplacement fixe sous la legende pour un candidat (quand rien d'autre
-  // ne l'occupe) : fenetre d'entree, heure d'ouverture, lien vers la
-  // candidature ou la reservation.
-  const emplacementCandidat = (() => {
-    if (!candidat || isRunning) return null;
+  const motEntree = finEntree ? (
+    <>
+      Entrée ouverte jusqu’à <b>{heure(finEntree)}</b>
+      {finEntree > now && `, encore ${duree(finEntree.getTime() - now.getTime())}`}.
+    </>
+  ) : (
+    entree
+  );
+
+  // Sous la légende d'un candidat : fenêtre d'entrée, heure d'ouverture, ou le lien vers
+  // sa candidature ou sa réservation.
+  const suiteCandidat = (() => {
+    if (!candidat || isRunning || isDownloading || isLaunching) return null;
     switch (candidat.kind) {
       case "douane":
-        return candidat.ouvre && candidat.ferme ? (
-          <FenetreEntree ouvre={candidat.ouvre} ferme={candidat.ferme} convocation={candidat.convocation} now={now} />
-        ) : null;
+        // Déjà dit sur la ligne du dessus, sauf si une mise à jour y est annoncée.
+        return caption === entree ? null : <p>{motEntree}</p>;
       case "avant":
         return candidat.ouvre ? (
-          <Encart icone={<Clock className="h-3.5 w-3.5" />}>
-            {jeuPrepare ? "Jeu prêt · entrée" : "Entrée"} possible à partir de <b>{heure(candidat.ouvre)}</b>
+          <p>
+            {jeuPrepare ? "Jeu prêt, entrée" : "Entrée"} possible à partir de <b>{heure(candidat.ouvre)}</b>
             {candidat.ouvre.getTime() > now.getTime() ? `, dans ${duree(candidat.ouvre.getTime() - now.getTime())}` : ""}.
-          </Encart>
+          </p>
         ) : null;
       case "manquee":
         return (
-          <SecondaryLink icon={<CalendarPlus className="h-3.5 w-3.5" />} accent onClick={() => navigate("/whitelist?vue=douane")}>
+          <Bouton variante="lien" to="/whitelist?vue=douane">
             Réserver une autre séance
-          </SecondaryLink>
+          </Bouton>
         );
       case "candidature": {
         if (candidat.phase === "ACCEPTE") {
           return (
-            <SecondaryLink icon={<FileText className="h-3.5 w-3.5" />} onClick={() => navigate("/tickets")}>
+            <Bouton variante="lien" to="/tickets">
               Ouvrir un ticket
-            </SecondaryLink>
+            </Bouton>
           );
         }
         const douane = candidat.phase === "DOUANE_A_RESERVER" || candidat.phase === "DOUANE_A_REVOIR";
         return (
-          <SecondaryLink
-            icon={<FileText className="h-3.5 w-3.5" />}
-            onClick={() => navigate(douane ? "/whitelist?vue=douane" : "/whitelist")}
-          >
+          <Bouton variante="lien" to={douane ? "/whitelist?vue=douane" : "/whitelist"}>
             {douane ? "Réserver ma séance" : "Ma candidature"}
-          </SecondaryLink>
+          </Bouton>
         );
       }
       case "hors-jeu":
         return (
-          <SecondaryLink icon={<FileText className="h-3.5 w-3.5" />} onClick={() => navigate("/whitelist")}>
+          <Bouton variante="lien" to="/whitelist">
             Voir les consignes
-          </SecondaryLink>
+          </Bouton>
         );
       case "erreur":
         return (
-          <div
-            role="alert"
-            className="flex w-full items-start gap-2 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-left text-xs leading-snug text-danger"
-          >
-            <AlertTriangle className="mt-px h-3.5 w-3.5 flex-shrink-0" />
-            <span className="line-clamp-2 min-w-0 flex-1 break-words" title={candidat.message}>
-              {candidat.message}
-            </span>
-            <ErrorAction icon={<RefreshCw className="h-3 w-3" />} onClick={actualiserAcces}>
+          <p role="alert">
+            {candidat.message}{" "}
+            <Bouton variante="lien" onClick={actualiserAcces}>
               Réessayer
-            </ErrorAction>
-          </div>
+            </Bouton>
+          </p>
         );
       default:
         return null;
     }
   })();
 
-  // w-full : la pile prend la largeur (fixe) de la colonne d'action de
-  // l'accueil ; légende et encadré d'erreur s'y bornent et reviennent à la
-  // ligne au lieu d'élargir la colonne.
-  return (
-    <div className="flex w-full min-w-0 flex-col items-center gap-3">
-      {/* Hauteur de la barre liquide (84 px) réservée aussi pour le bouton :
-          passer de « Jouer » à « Préparation » ne décale rien. */}
-      <div className="flex min-h-[84px] w-full items-center justify-center">
-        {demoProgress != null ? (
-          <LiquidProgress progress={demoProgress} title="Téléchargement" />
-        ) : isBlocked && !isRunning ? (
-          <LockedButton label={isWhitelistGated ? lockedLabel : "Inaccessible"} />
-        ) : isDownloading ? (
-          <LiquidProgress progress={percent / 100} title="Téléchargement" />
-        ) : isLaunching ? (
-          <LiquidProgress progress={launchOverall} title="Préparation" />
-        ) : (
-          <PrimaryButton
-            label={label}
-            disabled={isChecking || isRunning}
-            checking={isChecking}
-            icon={
-              (enDouane && !hasUpdate && !checkFailed) || (isRunning && portee === "douane") ? (
-                <DoorOpen className="h-[26px] w-[26px]" strokeWidth={2} />
-              ) : preparer && !hasUpdate && !checkFailed && !isRunning ? (
-                <Download className="h-[26px] w-[26px]" strokeWidth={2} />
-              ) : undefined
-            }
-            onClick={() => void handleClick()}
-          />
-        )}
-      </div>
-
-      <div
-        className="min-h-5 max-w-full text-center text-[11px] uppercase tracking-[0.18em] text-foreground-muted"
-        aria-live="polite"
+  // Le grand bouton, ou l'état affiché à sa place : toujours 80 px de haut, rien ne bouge.
+  const commande = (() => {
+    if (demoProgress != null) return <Jauge mot="Mise à jour" part={demoProgress} />;
+    if (isRunning) return <EtatPrincipal>{portee === "douane" ? "En douane" : "En jeu"}</EtatPrincipal>;
+    if (isBlocked) return <EtatPrincipal>{isWhitelistGated ? lockedLabel : "Inaccessible"}</EtatPrincipal>;
+    if (isDownloading) return <Jauge mot="Mise à jour" part={partTelechargement(progress)} />;
+    if (isLaunching) return <Jauge mot="Préparation" part={partLancement(launch)} />;
+    if (serveurFerme) return <EtatPrincipal>Serveur fermé</EtatPrincipal>;
+    return (
+      <Bouton
+        variante="principal"
+        className={isChecking ? "acc-verifie" : undefined}
+        data-longue={verifLongue || undefined}
+        disabled={isChecking}
+        aria-busy={isChecking || undefined}
+        onClick={() => void handleClick()}
       >
-        {caption}
-      </div>
+        {label}
+      </Bouton>
+    );
+  })();
 
-      {/* Emplacement de hauteur fixe sous la légende : « Arrêter le jeu »,
-          l'encadré d'erreur (deux lignes au plus) ou « Mettre à jour le
-          launcher », sinon rien. Prêt, en jeu et erreur gardent ainsi la
-          même hauteur : la colonne étant centrée, chaque changement d'état
-          faisait sauter le bouton et descendre les Actualités. */}
-      <div className="flex min-h-[52px] w-full items-start justify-center">
-        {error ? (
-          <div
-            role="alert"
-            className="flex w-full items-start gap-2 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-left text-xs leading-snug text-danger"
-          >
-            <AlertTriangle className="mt-px h-3.5 w-3.5 flex-shrink-0" />
-            <span className="line-clamp-2 min-w-0 flex-1 break-words" title={error.message}>
-              {error.message}
-            </span>
-            {needsRelogin ? (
-              <ErrorAction icon={<LogIn className="h-3 w-3" />} onClick={() => void relogin()}>
-                Se reconnecter
-              </ErrorAction>
-            ) : phase === "blocked" && !isWhitelistGated && !isRunning ? (
-              <ErrorAction
-                icon={<Download className="h-3 w-3" />}
-                onClick={() => useUpdateStore.getState().requestOpen()}
-              >
-                Mettre à jour
-              </ErrorAction>
-            ) : isRunning ? (
-              // Échec de « Arrêter le jeu » : l'encadré prend la place du
-              // bouton, on garde de quoi réessayer.
-              <ErrorAction
-                icon={<Square className="h-2.5 w-2.5" fill="currentColor" />}
-                onClick={() => setStopConfirm(true)}
-              >
-                Arrêter
-              </ErrorAction>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setError(null)}
-              aria-label="Masquer l'erreur"
-              className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded opacity-70 hover:opacity-100 ${FOCUS_RING}`}
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </div>
-        ) : isRunning ? (
-          <button
-            type="button"
-            onClick={() => setStopConfirm(true)}
-            disabled={stopping}
-            className={`inline-flex items-center gap-2 rounded-lg border border-danger/40 bg-danger/10 px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-danger transition-colors hover:border-danger/70 hover:bg-danger/20 disabled:cursor-wait disabled:opacity-70 ${FOCUS_RING}`}
-          >
-            {stopping ? (
-              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Square className="h-3 w-3" fill="currentColor" />
-            )}
+  // La ligne sous le bouton : ce qui se passe, ou qui est en ligne.
+  const ligne = (() => {
+    if (isRunning) {
+      return (
+        <>
+          {!windowReady && gameRunning ? (
+            <b>Ouverture de Minecraft…</b>
+          ) : portee === "douane" ? (
+            <b>Hall de la douane</b>
+          ) : null}
+          <Bouton variante="lien" onClick={() => setStopConfirm(true)} disabled={stopping}>
             {stopping ? "Arrêt en cours…" : "Arrêter le jeu"}
-          </button>
-        ) : emplacementCandidat ? (
-          emplacementCandidat
-        ) : phase === "blocked" && !isWhitelistGated ? (
-          <button
-            type="button"
-            onClick={() => useUpdateStore.getState().requestOpen()}
-            className={`inline-flex items-center gap-2 rounded-lg border border-border-strong bg-surface-elevated px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-foreground-subtle transition-colors hover:border-accent/60 hover:text-white ${FOCUS_RING}`}
-          >
-            <Download className="h-3.5 w-3.5" />
+          </Bouton>
+          <Bouton variante="lien" to="/journal">
+            Journal du jeu
+          </Bouton>
+          <DeuxiemeJeu />
+        </>
+      );
+    }
+    if (isDownloading) {
+      const total = progress?.bytesTotal ?? preview?.bytesTotal;
+      return (
+        <>
+          <b>{preview?.version ? `Patch ${preview.version}` : "Mise à jour"}</b>
+          <span>
+            {formatBytes(progress?.bytesDownloaded ?? 0)}
+            {total ? ` sur ${formatBytes(total)}` : ""}
+          </span>
+          {debit !== null && <span className="acc-droite">{formatBytes(debit)}/s</span>}
+        </>
+      );
+    }
+    if (isLaunching) {
+      return launch ? (
+        <>
+          <b>
+            Étape {launch.step} sur {launch.totalSteps}
+          </b>
+          <span>{nomEtape(launch.label)}</span>
+          {launchPercent != null && <span className="acc-droite">{launchPercent} %</span>}
+        </>
+      ) : (
+        <span>Préparation du lancement…</span>
+      );
+    }
+    if (isBlocked && !isWhitelistGated) {
+      return (
+        <>
+          <span>{caption}</span>
+          <Bouton variante="lien" onClick={() => useUpdateStore.getState().requestOpen()}>
             Mettre à jour le launcher
-          </button>
-        ) : null}
-      </div>
+          </Bouton>
+        </>
+      );
+    }
+    if (candidat) return entree && caption === entree ? <span>{motEntree}</span> : <b>{caption}</b>;
+    // Le temps d'une vérification courte, la ligne reste vide plutôt que de clignoter.
+    if (isChecking) return verifLongue ? <span>{caption}</span> : null;
+    if (checkFailed || needsRelogin) return <span>{caption}</span>;
+    if (hasUpdate && preview) {
+      return (
+        <>
+          <b>Mise à jour {preview.version}</b>
+          <span>{formatBytes(preview.bytesTotal)}</span>
+          {ferme && <span>Serveur fermé</span>}
+        </>
+      );
+    }
+    if (serveurFerme) {
+      return (
+        <>
+          <b>Le serveur ne répond pas.</b>
+          <Bouton variante="lien" onClick={() => void handleClick()}>
+            Lancer quand même
+          </Bouton>
+        </>
+      );
+    }
+    return (
+      <>
+        <EnLigne statut={statut} erreur={erreurStatut} />
+        <span>Launcher {pkg.version}</span>
+        <span>Minecraft {mcVersion}</span>
+      </>
+    );
+  })();
 
-      <Modal
-        open={stopConfirm}
-        onClose={stopping ? undefined : () => setStopConfirm(false)}
-        variant="warning"
-        size="sm"
-      >
-        <h2 className="pr-7 pt-1 font-display text-[17px] font-semibold leading-tight tracking-wide">
-          Arrêter le jeu ?
-        </h2>
-        <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--color-foreground-subtle)]">
-          Minecraft va être fermé immédiatement, comme une fermeture forcée. Quand c'est
-          possible, préfère quitter depuis le menu du jeu.
-        </p>
-        <div className="mt-5 flex gap-2">
-          <button
-            type="button"
-            onClick={() => setStopConfirm(false)}
-            disabled={stopping}
-            autoFocus
-            className={`flex h-9 flex-1 items-center justify-center rounded-md border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-xs text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface-overlay)] disabled:opacity-50 ${FOCUS_RING}`}
-          >
-            Annuler
-          </button>
-          <button
-            type="button"
-            onClick={() => void confirmStop()}
-            disabled={stopping}
-            className={`flex h-9 flex-1 items-center justify-center gap-2 rounded-md bg-[var(--color-danger)] text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-70 ${FOCUS_RING}`}
-          >
-            {stopping ? (
-              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Square className="h-3 w-3" fill="currentColor" />
-            )}
-            {stopping ? "Arrêt en cours…" : "Arrêter le jeu"}
-          </button>
+  return (
+    <div className="acc-jeu">
+      {/* Au-dessus du bouton, hors du flux : le bouton reste où il est. */}
+      {error && !(checkFailed && horsLigne) && (
+        <div role="alert" className="acc-erreur">
+          <p className="af-defile">{error.message}</p>
+          <div className="af-actions">
+            {needsRelogin ? (
+              <Bouton onClick={() => void relogin()}>Se reconnecter</Bouton>
+            ) : phase === "blocked" && !isWhitelistGated && !isRunning ? (
+              <Bouton onClick={() => useUpdateStore.getState().requestOpen()}>Mettre à jour</Bouton>
+            ) : isRunning ? (
+              // Échec de « Arrêter le jeu » : de quoi réessayer.
+              <Bouton onClick={() => setStopConfirm(true)}>Arrêter</Bouton>
+            ) : error.kind && REPARER_KINDS.has(error.kind) ? (
+              <Bouton to="/settings?tab=game">Réparer le jeu</Bouton>
+            ) : null}
+            <Bouton variante="lien" onClick={() => setError(null)} aria-label="Masquer l’erreur">
+              Masquer
+            </Bouton>
+          </div>
         </div>
-      </Modal>
-    </div>
-  );
-}
+      )}
 
-/** Bouton d'action dans l'encadré d'erreur (se reconnecter, mettre à jour). */
-function ErrorAction({
-  icon,
-  onClick,
-  children,
-}: {
-  icon: ReactNode;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex flex-shrink-0 items-center gap-1.5 self-center whitespace-nowrap rounded border border-danger/50 px-2 py-1 text-[11px] font-medium leading-none text-danger transition-colors hover:border-danger/80 hover:bg-danger/20 ${FOCUS_RING}`}
-    >
-      {icon}
-      {children}
-    </button>
-  );
-}
+      {commande}
+      <div className="acc-etat" title={!candidat && phase === "ready" && !isRunning ? caption : undefined}>
+        {ligne}
+      </div>
+      {suiteCandidat && <div className="acc-suite">{suiteCandidat}</div>}
+      <p className="reborn-sr-only" role="status">
+        {caption}
+      </p>
 
-function LockedButton({ label }: { label: string }) {
-  return (
-    <div className="group relative inline-block">
-      <button
-        type="button"
-        disabled
-        className="inline-flex items-center gap-3 rounded-[14px] border border-border-strong bg-surface-elevated px-9 py-4 font-display text-[28px] tracking-[0.08em] text-foreground-muted"
-        style={{ minWidth: 240, cursor: "not-allowed" }}
+      <Modale
+        ouverte={stopConfirm}
+        onFermer={stopping ? undefined : () => setStopConfirm(false)}
+        titre="Arrêter le jeu ?"
+        alerte
+        actions={
+          <>
+            <Bouton onClick={() => setStopConfirm(false)} disabled={stopping}>
+              Annuler
+            </Bouton>
+            <Bouton variante="petit" onClick={() => void confirmStop()} occupe={stopping}>
+              {stopping ? "Arrêt en cours…" : "Arrêter le jeu"}
+            </Bouton>
+          </>
+        }
       >
-        <Lock className="h-[22px] w-[22px]" strokeWidth={2.2} />
-        <span>{label}</span>
-      </button>
+        Minecraft va être fermé immédiatement, comme une fermeture forcée. Quand c’est possible, préfère quitter depuis le menu
+        du jeu.
+      </Modale>
     </div>
   );
 }
 
-function PrimaryButton({
-  label,
-  disabled,
-  checking,
-  icon,
-  onClick,
-}: {
-  label: string;
-  disabled: boolean;
-  checking: boolean;
-  /** Icone a la place du triangle « lecture » (porte de la douane). */
-  icon?: ReactNode;
-  onClick: () => void;
-}) {
-  // Libelle long (« PASSER LA DOUANE ») : marges elargies pour ne pas
-  // toucher l'icone, qui reste en absolu a gauche.
-  const marges = label.length > 8 ? "px-[60px]" : "px-12";
-  // Icone absolute-positioned a gauche pour ne pas decaler le centrage du
-  // texte. Sans ca, "Créer mon personnage" (21 chars) tirait le label
-  // hors-centre vs "JOUER" (5 chars) qui paraissait centre.
+/** Les étapes de game.rs, en mots de joueur ; une étape inconnue garde son nom. */
+const ETAPES: Record<string, string> = {
+  "Runtime Java": "Java",
+  "Métadonnées Minecraft": "version de Minecraft",
+  "Bibliothèques & natives": "bibliothèques du jeu",
+  "Téléchargement des ressources": "ressources du jeu",
+  "Fabric Loader": "Fabric",
+  "Démarrage du jeu": "démarrage du jeu",
+};
+const nomEtape = (label: string) => ETAPES[label] ?? label;
+
+/** Le bouton pendant que ça avance : la laque le remplit (transform), le pourcentage à droite. */
+function Jauge({ mot, part }: { mot: string; part: number }) {
+  const pourcent = Math.min(100, Math.round(part * 100));
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`reborn-pulse-glow group relative flex items-center justify-center rounded-[14px] ${marges} py-4 font-display text-[28px] tracking-[0.08em] text-white transition-transform duration-200 hover:-translate-y-0.5 disabled:cursor-default disabled:opacity-80 disabled:hover:translate-y-0 ${FOCUS_RING} focus-visible:outline-[var(--color-gold-bright)]`}
-      style={{
-        background: "linear-gradient(180deg, var(--color-accent-hover) 0%, var(--color-accent) 100%)",
-        border: "1px solid rgba(255,255,255,0.08)",
-        minWidth: 240,
-      }}
+    <div
+      role="progressbar"
+      aria-label={mot}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pourcent}
+      className="af-principal af-principal--calme acc-jauge"
     >
-      <span className="absolute left-5 flex items-center">
-        {checking ? (
-          <RefreshCw className="h-[26px] w-[26px] animate-spin" strokeWidth={2} />
-        ) : (
-          (icon ?? <Play className="h-[26px] w-[26px]" strokeWidth={2} fill="currentColor" />)
-        )}
-      </span>
-      <span className="text-center">{label}</span>
-    </button>
-  );
-}
-
-/**
- * Fenetre d'entree de la douane : H − 15 → H + 30 (bornes lues dans l'API),
- * repere de l'heure de convocation et curseur « maintenant ». Tient dans
- * l'emplacement de 52 px sous la legende.
- */
-function FenetreEntree({
-  ouvre,
-  ferme,
-  convocation,
-  now,
-}: {
-  ouvre: Date;
-  ferme: Date;
-  convocation: Date | null;
-  now: Date;
-}) {
-  const span = Math.max(1, ferme.getTime() - ouvre.getTime());
-  const pct = (t: number) => `${Math.max(0, Math.min(100, ((t - ouvre.getTime()) / span) * 100))}%`;
-  const reste = ferme.getTime() - now.getTime();
-  return (
-    <div className="reborn-douane-fenetre" role="group" aria-label="Fenêtre d'entrée de la douane">
-      <div className="reborn-douane-fenetre-tete">
-        <span>
-          Entrée ouverte <b>{heure(ouvre)} → {heure(ferme)}</b>
-        </span>
-        {reste > 0 && <span className="reborn-douane-fenetre-reste">ferme dans {duree(reste)}</span>}
-      </div>
-      <div className="reborn-douane-fenetre-piste" aria-hidden>
-        <span className="reborn-douane-fenetre-rempli" style={{ width: pct(now.getTime()) }} />
-        {convocation && (
-          <span
-            className="reborn-douane-fenetre-h"
-            style={{ left: pct(convocation.getTime()) }}
-            title={`Convocation : ${heure(convocation)}`}
-          />
-        )}
-        <span className="reborn-douane-fenetre-curseur" style={{ left: pct(now.getTime()) }} />
-      </div>
+      <span className="acc-jauge-plein" style={{ transform: `scaleX(${part})` }} />
+      <span>{mot}</span>
+      <span>{pourcent} %</span>
     </div>
   );
 }
 
-function Encart({ icone, children }: { icone: ReactNode; children: ReactNode }) {
+/** Joueurs en ligne, d'après le vrai statut du serveur. */
+function EnLigne({ statut, erreur }: { statut: ServerStatus | null; erreur: string | null }) {
+  if (erreur) return <span title={erreur}>Statut du serveur indisponible</span>;
+  // Première lecture en cours, ou une seule réponse manquée : on n'annonce rien de faux.
+  if (!statut?.online) return <span>Connexion au serveur…</span>;
+  const { online, max } = statut.players;
+  const joueurs = `${online} joueur${online > 1 ? "s" : ""}`;
+  const details = [statut.version && `Serveur ${statut.version}`, statut.latencyMs != null && `latence ${statut.latencyMs} ms`]
+    .filter(Boolean)
+    .join(", ");
   return (
-    <div className="reborn-douane-encart">
-      <span className="reborn-douane-encart-icone">{icone}</span>
-      <span>{children}</span>
-    </div>
-  );
-}
-
-/** Bouton secondaire de l'emplacement (meme dessin que « Journal du jeu »). */
-function SecondaryLink({
-  icon,
-  accent,
-  onClick,
-  children,
-}: {
-  icon: ReactNode;
-  accent?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex items-center gap-2 rounded-lg border bg-surface-elevated px-4 py-2 text-[11px] uppercase tracking-[0.14em] transition-colors hover:text-white ${
-        accent ? "border-gold/50 text-gold hover:border-gold" : "border-border-strong text-foreground-subtle hover:border-accent/60"
-      } ${FOCUS_RING}`}
-    >
-      {icon}
-      {children}
-    </button>
+    <b title={details || undefined}>
+      {max > 0 ? `${joueurs} sur ${max}` : `${joueurs} en ligne`}
+    </b>
   );
 }

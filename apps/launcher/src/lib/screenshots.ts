@@ -100,56 +100,21 @@ export async function toggleShotLike(
   return invoke("shots_toggle_like", { shotId });
 }
 
-/**
- * Style d'arrière-plan d'une vignette. Utilise `background-image` (longhand)
- * quand l'image réelle est dispo pour que le `background-size: cover` des
- * classes CSS continue de s'appliquer ; sinon le dégradé mock (`art`).
- */
+/** L'image de la capture en fond d'une vignette. */
 export function shotBackground(shot: ScreenshotRecord): CSSProperties {
-  return shot.src
-    ? { backgroundImage: `url("${shot.src}")` }
-    : { background: shot.art };
+  return { backgroundImage: `url("${shot.src}")` };
 }
 
-// ── Mapping vers le modèle d'affichage ───────────────────────────────
-
-const DATE_FMT = new Intl.DateTimeFormat("fr-FR", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
-const TIME_FMT = new Intl.DateTimeFormat("fr-FR", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-function humanSize(bytes: number): string {
-  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1000))} KB`;
-}
-
-/**
- * Transforme un `ScreenshotItem` disque en `ScreenshotRecord` d'affichage.
- * Les captures locales n'ont ni serveur ni joueur associé → champs neutres.
- * `src` est l'URL asset (convertFileSrc) rendue par les vignettes.
- */
+/** Fichier du disque → capture affichée. */
 export function toRecord(item: ScreenshotItem): ScreenshotRecord {
-  const d = new Date(item.modifiedMs);
   return {
     id: item.fileName,
     fileName: item.fileName,
-    src: convertFileSrc(item.path),
     title: item.fileName.replace(/\.(png|jpe?g)$/i, ""),
-    server: "",
-    player: "",
-    date: DATE_FMT.format(d),
-    time: TIME_FMT.format(d),
-    size: humanSize(item.sizeBytes),
-    resolution:
-      item.width && item.height ? `${item.width} × ${item.height}` : "—",
-    pinned: item.favorite,
+    src: convertFileSrc(item.path),
     modifiedMs: item.modifiedMs,
     sizeBytes: item.sizeBytes,
-    art: "linear-gradient(135deg, rgba(30,32,44,0.9), rgba(10,11,16,0.95))",
+    resolution: item.width && item.height ? `${item.width} × ${item.height}` : null,
+    pinned: item.favorite,
   };
 }

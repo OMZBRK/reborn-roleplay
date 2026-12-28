@@ -1,58 +1,57 @@
-import { useState } from "react";
-import { useLocation, useNavigate } from "react-router";
-import { AnimatePresence, motion } from "framer-motion";
-import { SplashHeader } from "../components/content-pages/SplashHeader";
-import { CategoryGrid } from "../components/content-pages/CategoryGrid";
-import { LORE_CATEGORIES, type Category } from "../lib/content-data";
+import { useEffect, useRef } from "react";
+import { Navigate, useNavigate, useParams } from "react-router";
+import { Bande, Lecture, ListeMots } from "../components/affiches";
+import { TexteHtml } from "../components/Markdown";
+import { LORE_CATEGORIES } from "../lib/content-data";
+import { remonter } from "../lib/remonter";
 
-type LocationState = { level?: 1 | 2 } | null;
+// Lore : les dossiers à gauche (/lore/<dossier>), une longue page à lire à droite.
+
+const DOSSIERS = LORE_CATEGORIES.map((c) => ({ id: c.id, label: c.name }));
 
 export function Lore() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const initialLevel = ((location.state as LocationState)?.level ?? 1) as 1 | 2;
-  const [level, setLevel] = useState<1 | 2>(initialLevel);
+  const { slug } = useParams();
+  const naviguer = useNavigate();
+  const page = useRef<HTMLDivElement>(null);
+  const dossier = LORE_CATEGORIES.find((c) => c.id === (slug ?? LORE_CATEGORIES[0].id));
 
-  function handlePick(cat: Category) {
-    navigate(`/lore/${cat.id}`);
-  }
+  // Un autre dossier se lit depuis le début, bande comprise.
+  const ouvert = useRef(dossier?.id);
+  useEffect(() => {
+    if (ouvert.current === dossier?.id) return;
+    ouvert.current = dossier?.id;
+    remonter(page.current);
+  }, [dossier?.id]);
+
+  if (!dossier) return <Navigate to="/lore" replace />;
 
   return (
-    <div className="relative h-full">
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={`lore-${level}`}
-          initial={{ opacity: 0, y: level === 1 ? -40 : 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: level === 2 ? -40 : 40 }}
-          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-          className="absolute inset-0 flex flex-col"
-        >
-          {level === 1 ? (
-            <SplashHeader
-              variant="lore"
-              title="LORE"
-              subtitle={
-                <>
-                  Le monde a une <em>mémoire</em>
-                </>
-              }
-              badgeLine1="Univers"
-              badgeLine2="REBORN"
-              onScroll={() => setLevel(2)}
-            />
-          ) : (
-            <CategoryGrid
-              variant="lore"
-              title="Le monde Shinobi"
-              accentWord="Shinobi"
-              categories={LORE_CATEGORIES}
-              onPickCategory={handlePick}
-              onCollapse={() => setLevel(1)}
-            />
-          )}
-        </motion.div>
-      </AnimatePresence>
+    <div ref={page}>
+      <Bande titre="Lore" photo="lore" mascotte="lore" />
+      <Lecture
+        longue
+        liste={
+          <ListeMots
+            grande
+            etiquette="Dossiers du lore"
+            mots={DOSSIERS}
+            actif={dossier.id}
+            onChoisir={(id) => void naviguer(`/lore/${id}`, { replace: true })}
+          />
+        }
+      >
+        <article key={dossier.id} className="lec-entre af-texte">
+          <h2>{dossier.name}</h2>
+          <TexteHtml lecture className="lec-chapeau" html={`<p>${dossier.intro}</p>`} />
+          {dossier.sections.map((s) => (
+            <section key={s.title} className="lec-section">
+              {s.era && <small className="af-petit">{s.era}</small>}
+              <h3>{s.title}</h3>
+              <TexteHtml lecture html={s.body} />
+            </section>
+          ))}
+        </article>
+      </Lecture>
     </div>
   );
 }

@@ -7,7 +7,7 @@ import type { DonneesBrouillon, PhaseCandidature } from "../lib/candidature";
 //   - `phase` : dernière phase lue dans GET /whitelist/me (l'onglet Whitelist
 //     la relit à chaque ouverture) ;
 //   - `status` : la même chose en quatre valeurs, pour la pastille du rail
-//     (Sidebar, WhitelistBadge) et la relecture du rôle après l'acceptation
+//     (menu) et la relecture du rôle après l'acceptation
 //     (AuthenticatedLayout) ;
 //   - `copieLocale` : le brouillon gardé sur CE PC, en plus du brouillon
 //     serveur. Il sert hors ligne et quand le serveur n'a pas pu enregistrer ;

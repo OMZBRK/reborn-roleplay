@@ -9,7 +9,7 @@ export function BandeDeplacement() {
   if (!estMac) return null;
   return (
     <div
-      className="absolute inset-x-0 top-0 -z-10 h-8"
+      className="absolute inset-x-0 top-0 -z-10 h-11"
       data-tauri-drag-region=""
       onClick={(e) => e.stopPropagation()}
     />

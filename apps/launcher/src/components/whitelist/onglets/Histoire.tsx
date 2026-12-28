@@ -1,18 +1,16 @@
-// Onglet 4 « Histoire » (partie RP), §2.3 et Q10, maquette L4.
+// Étape 4 « Histoire » (partie RP), §2.3 et Q10.
 //
-// Barre Markdown légère comme Ketto (G · I · S · Titre · Liste · Citation),
-// qui insère la syntaxe autour de la sélection. Compteur mots + caractères
-// (« 312 mots · 1 840 / 12 000 »), bornes de l'API (150 à 12 000) ; la zone
-// grandit avec le texte, rien n'est jamais coupé. En plus de Ketto : un
-// aperçu de la mise en forme, tel que le staff le lira. Puis les objectifs
-// et le support visuel.
+// Mise en forme Markdown légère (G, I, S, Titre, Liste, Citation), qui insère la syntaxe
+// autour de la sélection, et un aperçu tel que le staff le lira. Bornes de l'API (150 à
+// 12 000 caractères) ; la zone grandit avec le texte, rien n'est jamais coupé. Puis les
+// objectifs et le support visuel.
 
-import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { Eye, PenLine } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { TOUCHE } from "../../../lib/plateforme";
+import { Champ, ZoneTexte } from "../../affiches";
 import { useFormulaire } from "../contexte";
 import { longueur, markdownSur, messageSupport, messageTexte } from "../regles";
-import { Champ, ChampTexte, Compteur, Facultatif, MarkdownSansLien, Section, ZoneTexte } from "../ui";
+import { ChampTexte, Compteur, Groupe, MarkdownSansLien } from "../ui";
 
 type Outil = {
   id: string;
@@ -20,18 +18,15 @@ type Outil = {
   titre: string;
   /** Lettre du raccourci annoncé par `titre` (avec Ctrl, ou Cmd sur Mac). */
   touche?: string;
-  style?: string;
   avant: string;
   apres?: string;
   ligne?: boolean;
 };
 
 const OUTILS: Outil[] = [
-  { id: "g", libelle: "G", titre: `Gras (${TOUCHE}+B)`, touche: "b", style: "font-bold", avant: "**", apres: "**" },
-  { id: "i", libelle: "I", titre: `Italique (${TOUCHE}+I)`, touche: "i", style: "italic", avant: "*", apres: "*" },
-  { id: "s", libelle: "S", titre: "Barré", style: "line-through", avant: "~~", apres: "~~" },
-];
-const OUTILS_LIGNE: Outil[] = [
+  { id: "g", libelle: "G", titre: `Gras (${TOUCHE}+B)`, touche: "b", avant: "**", apres: "**" },
+  { id: "i", libelle: "I", titre: `Italique (${TOUCHE}+I)`, touche: "i", avant: "*", apres: "*" },
+  { id: "s", libelle: "S", titre: "Barré", avant: "~~", apres: "~~" },
   { id: "titre", libelle: "Titre", titre: "Titre de partie", avant: "## ", ligne: true },
   { id: "liste", libelle: "Liste", titre: "Liste à puces", avant: "- ", ligne: true },
   { id: "citation", libelle: "Citation", titre: "Citation", avant: "> ", ligne: true },
@@ -42,8 +37,14 @@ export function OngletHistoire() {
   const b = options.bornes;
   const zone = useRef<HTMLTextAreaElement>(null);
   const [apercu, setApercu] = useState(false);
+  // L'aperçu remplace le champ, donc la barre d'outils avec lui : le clavier reste sur son bouton.
+  const bascule = useRef<HTMLButtonElement>(null);
+  const suivre = useRef(false);
+  useEffect(() => {
+    if (suivre.current) bascule.current?.focus({ preventScroll: true });
+    suivre.current = false;
+  }, [apercu]);
   const [quitte, setQuitte] = useState(false);
-  const idSupport = useId();
   const [supportQuitte, setSupportQuitte] = useState(false);
 
   const message = messageTexte(f.history, b.history);
@@ -83,91 +84,69 @@ export function OngletHistoire() {
     appliquer(outil);
   }
 
+  const barre = (
+    <span className="cnd-outils" role="toolbar" aria-label="Mise en forme">
+      {!apercu &&
+        OUTILS.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            data-outil={o.id}
+            title={o.titre}
+            aria-label={o.titre}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => appliquer(o)}
+          >
+            {o.libelle}
+          </button>
+        ))}
+      <button
+        ref={bascule}
+        type="button"
+        className="af-lien"
+        onClick={() => {
+          suivre.current = true;
+          setApercu((v) => !v);
+        }}
+      >
+        {apercu ? "Écrire" : "Aperçu"}
+      </button>
+    </span>
+  );
+
   return (
     <>
-      <Section
-        titre="Son histoire"
-        chapo="Le cœur de ta candidature. Écris comme tu veux : la barre met en forme, l'aperçu montre ce que le staff lira."
-      />
-
-      <Champ
-        label="Histoire du personnage"
-        ancre="history"
-        droite={<Compteur valeur={f.history} bornes={b.history} avecMots />}
-        aide="D'où vient ton personnage, qui l'a formé, ce qu'il cherche. Les mots sont comptés à titre indicatif."
-        erreur={erreurHistoire}
-      >
-        <div className="cand-editor" data-invalid={erreurHistoire !== null || undefined}>
-          <div className="cand-toolbar" role="toolbar" aria-label="Mise en forme">
-            {OUTILS.map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                className={`cand-tool ${o.style ?? ""}`}
-                title={o.titre}
-                aria-label={o.titre}
-                disabled={apercu}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => appliquer(o)}
-              >
-                {o.libelle}
-              </button>
-            ))}
-            <span className="cand-tool-sep" aria-hidden />
-            {OUTILS_LIGNE.map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                className="cand-tool"
-                title={o.titre}
-                disabled={apercu}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => appliquer(o)}
-              >
-                {o.libelle}
-              </button>
-            ))}
-            <span className="flex-1" />
-            <button type="button" className="cand-tool gap-1.5" aria-pressed={!apercu} onClick={() => setApercu(false)}>
-              <PenLine size={13} aria-hidden /> Écrire
-            </button>
-            <button type="button" className="cand-tool gap-1.5" aria-pressed={apercu} onClick={() => setApercu(true)}>
-              <Eye size={13} aria-hidden /> Aperçu
-            </button>
+      {apercu ? (
+        <Groupe label="L’histoire de ton personnage" droite={barre} ancre="history" aide={<Compteur valeur={f.history} bornes={b.history} avecMots />} erreur={erreurHistoire}>
+          <div className="cnd-apercu af-defile">
+            {f.history.trim() ? (
+              // Un lien deviné par le Markdown (adresse nue) n'ouvre rien ici.
+              <MarkdownSansLien content={markdownSur(f.history)} />
+            ) : (
+              "Rien à afficher pour l’instant."
+            )}
           </div>
-          {apercu ? (
-            <div className="cand-editor-preview">
-              {f.history.trim() ? (
-                // Un lien deviné par le Markdown (adresse nue) n'ouvre rien ici.
-                <MarkdownSansLien
-                  content={markdownSur(f.history)}
-                  className="[&_blockquote]:border-l-2 [&_blockquote]:border-gold/60 [&_blockquote]:pl-3 [&_blockquote_p]:italic [&_del]:opacity-70"
-                />
-              ) : (
-                <p className="m-0 text-[13px] text-foreground-muted">Rien à afficher pour l'instant.</p>
-              )}
-            </div>
-          ) : (
-            <ZoneTexte
-              zoneRef={zone}
-              valeur={f.history}
-              onChange={(v) => maj("history", v)}
-              onBlur={() => setQuitte(true)}
-              onKeyDown={raccourci}
-              minLignes={12}
-              invalide={erreurHistoire !== null}
-              placeholder="Raconte d'où vient ton personnage…"
-            />
-          )}
-          <div className="cand-editor-foot">
-            <span>Mise en forme Markdown · le staff lit la version mise en forme</span>
-            <span>La zone s'agrandit avec ton texte</span>
-          </div>
+        </Groupe>
+      ) : (
+        <div data-champ="history">
+          <ZoneTexte
+            label="L’histoire de ton personnage"
+            droite={barre}
+            zoneRef={zone}
+            valeur={f.history}
+            onChange={(v) => maj("history", v)}
+            onBlur={() => setQuitte(true)}
+            onKeyDown={raccourci}
+            lignes={7}
+            placeholder="D’où il vient, qui l’a formé, ce qu’il cherche."
+            aide={<Compteur valeur={f.history} bornes={b.history} avecMots />}
+            erreur={erreurHistoire}
+          />
         </div>
-      </Champ>
+      )}
 
       <ChampTexte
-        label="Objectifs roleplay"
+        label="Ses objectifs"
         ancre="objectives"
         valeur={f.objectives}
         onChange={(v) => maj("objectives", v)}
@@ -175,29 +154,24 @@ export function OngletHistoire() {
         message={messageTexte(f.objectives, b.objectives)}
         forcer={montrerErreurs}
         erreurApi={erreursApi.objectives}
-        aide="Ce qu'il veut devenir, ce que tu veux lui faire vivre : court, moyen et long terme."
+        placeholder="Ce qu’il veut devenir et ce que tu veux lui faire vivre, à court, moyen et long terme."
+        lignes={4}
       />
 
-      <Champ
-        label="Support visuel"
-        htmlFor={idSupport}
-        ancre="support"
-        droite={<Facultatif />}
-        aide="Un lien YouTube, Canva ou une image qui montre ton personnage."
-        erreur={erreursApi.support ?? (supportVisible ? erreurSupport : null)}
-      >
-        <input
-          id={idSupport}
-          className="cand-input"
+      <div data-champ="support">
+        <Champ
+          label="Un support visuel"
+          droite="facultatif"
+          aide="Un lien YouTube, Canva ou une image qui montre ton personnage."
+          erreur={erreursApi.support ?? (supportVisible ? erreurSupport : null)}
           placeholder="https://"
-          value={f.support}
+          valeur={f.support}
+          onChange={(v) => maj("support", v)}
+          onBlur={() => setSupportQuitte(true)}
           autoComplete="off"
           spellCheck={false}
-          aria-invalid={supportVisible || !!erreursApi.support || undefined}
-          onChange={(e) => maj("support", e.target.value)}
-          onBlur={() => setSupportQuitte(true)}
         />
-      </Champ>
+      </div>
     </>
   );
 }

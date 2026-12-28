@@ -1,0 +1,344 @@
+/* Accueil du joueur (routes/Home.tsx), bouton de lancement et connexion. Préfixe : .acc-
+   Pièces communes et variables --af-* : socle.css. */
+
+/* ---------- La scène ---------- */
+.acc-page > .af-voile {
+  background:
+    linear-gradient(to right, rgba(16, 7, 10, 0.7) 0, rgba(16, 7, 10, 0.5) 130px, rgba(16, 7, 10, 0) 236px),
+    linear-gradient(to top, rgba(16, 7, 10, 0.92) 0, rgba(16, 7, 10, 0.74) 130px, rgba(16, 7, 10, 0) 300px);
+}
+.acc-plan {
+  animation: af-apparait 0.4s ease-out both;
+}
+.acc-mascotte {
+  position: absolute;
+  left: 1006px;
+  top: 388px;
+  --mascotte-taille: 252px;
+}
+.acc-action {
+  position: absolute;
+  left: 236px;
+  top: 640px;
+  animation-delay: 0.08s;
+}
+
+/* ---------- Le grand REBORN ---------- */
+.acc-geant {
+  position: absolute;
+  left: 225px;
+  top: 52px;
+  color: var(--af-creme);
+  font: 900 342px/0.86 var(--af-titre);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+/* Mise à jour, préparation : le mot se remplit de gauche à droite. */
+.acc-geant[data-avance] {
+  color: #5f1220;
+}
+.acc-geant span {
+  display: block;
+  transition: transform 0.25s linear;
+}
+.acc-geant > .acc-geant-plein {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--af-creme);
+}
+
+/* ---------- Le bouton et sa ligne (PlayButton, aussi chez le candidat) ---------- */
+.acc-jeu {
+  position: relative;
+}
+/* Vérification : le bouton garde sa laque, et son mot si elle est courte. */
+.acc-verifie.af-principal:disabled {
+  background: var(--af-laque);
+  color: var(--af-creme);
+  box-shadow: inset 0 2px 0 #cf4a57, inset 0 -5px 0 #6b0e1c, 0 14px 30px rgba(10, 3, 5, 0.45);
+}
+.acc-verifie[data-longue].af-principal:disabled {
+  color: rgba(243, 230, 207, 0.72);
+}
+.acc-verifie.af-principal:disabled::after {
+  border-color: rgba(217, 169, 94, 0.62);
+}
+.acc-jauge.af-principal {
+  width: 480px;
+  justify-content: space-between;
+  overflow: hidden;
+  background: #35141b;
+  box-shadow: inset 0 2px 0 #57262e, inset 0 -5px 0 #1d0b10, 0 14px 30px rgba(10, 3, 5, 0.45);
+}
+.acc-jauge > span {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+.acc-jauge > .acc-jauge-plein {
+  position: absolute;
+  inset: 0;
+  background: var(--af-laque);
+  box-shadow: inset 0 2px 0 #cf4a57, inset 0 -5px 0 #6b0e1c;
+  transform-origin: 0 0;
+  transition: transform 0.2s linear;
+}
+.acc-jauge.af-principal::after {
+  border-color: rgba(217, 169, 94, 0.62);
+}
+.acc-etat,
+.acc-suite {
+  color: var(--af-doux);
+  font-size: 14px;
+  line-height: 20px;
+}
+.acc-etat {
+  display: flex;
+  gap: 15px;
+  min-width: 330px;
+  min-height: 20px;
+  margin-top: 16px;
+  white-space: nowrap;
+}
+.acc-jauge ~ .acc-etat {
+  width: 480px;
+}
+.acc-suite {
+  max-width: 480px;
+  margin-top: 8px;
+}
+:is(.acc-etat, .acc-suite) b {
+  color: var(--af-creme);
+  font-weight: 620;
+}
+:is(.acc-etat, .acc-suite) .af-lien {
+  color: var(--af-creme);
+}
+.acc-droite {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+/* Erreur : au-dessus du bouton, qui ne bouge pas. */
+.acc-erreur {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  bottom: calc(100% + 14px);
+  width: 520px;
+  padding: 16px 20px 18px;
+  background: var(--af-laque-nuit);
+  color: var(--af-creme);
+  font-size: 15px;
+  line-height: 22px;
+  box-shadow: inset 4px 0 0 var(--af-laque-vive), var(--af-ombre);
+  animation: af-apparait 0.16s ease-out both;
+}
+.acc-erreur > p {
+  max-height: 132px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.acc-erreur > .af-actions {
+  margin-top: 14px;
+}
+.acc-deuxieme {
+  position: relative;
+}
+.acc-comptes {
+  left: -12px;
+  bottom: calc(100% + 12px);
+  max-height: 320px;
+  overflow-y: auto;
+  white-space: normal;
+}
+.acc-comptes > :is(.af-petit, .af-etat) {
+  padding: 6px 12px;
+}
+/* À la Grande Porte (candidat, connexion), le Veilleur est juste à droite du bouton. */
+.cnd-porte .acc-jeu .af-principal {
+  padding-inline: 28px;
+}
+.cnd-porte .acc-jauge.af-principal,
+.cnd-porte .acc-jauge ~ .acc-etat {
+  width: 368px;
+}
+.cnd-porte .acc-jauge.af-principal {
+  font-size: 40px;
+}
+.cnd-porte .acc-erreur {
+  width: 372px;
+}
+
+/* ---------- La nouvelle ---------- */
+.acc-nouvelle {
+  position: absolute;
+  left: 808px;
+  top: 640px;
+  display: grid;
+  grid-template-columns: 156px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  width: 424px;
+  min-height: 104px;
+  color: var(--af-creme);
+}
+/* Une réponse rapide n'affiche pas « Un instant… » pour rien. */
+.acc-nouvelle--attente {
+  animation: af-apparait 0.2s 0.4s ease-out both;
+}
+.acc-vue {
+  width: 156px;
+  height: 104px;
+  object-fit: cover;
+  outline: 1px solid rgba(243, 230, 207, 0.22);
+  outline-offset: -1px;
+}
+.acc-nouvelle small {
+  display: block;
+}
+.acc-nouvelle strong {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 3px 0 5px;
+  font: 800 30px/32px var(--af-titre);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.acc-nouvelle strong[data-long] {
+  font-size: 24px;
+  line-height: 26px;
+}
+.acc-nouvelle em {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--af-doux);
+  font-size: 15px;
+  font-style: normal;
+  line-height: 21px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.acc-nouvelle em[data-long] {
+  -webkit-line-clamp: 3;
+}
+.acc-nouvelle .af-lien {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 21px;
+}
+a.acc-nouvelle:hover strong {
+  text-decoration: underline;
+  text-decoration-color: var(--af-laque-vive);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+/* ---------- La connexion (routes/Login.tsx) : la scène de l'accueil du candidat ---------- */
+.acc-connexion {
+  color: var(--af-creme);
+  font-size: 16px;
+  line-height: 1.5;
+}
+/* À la place du menu : l'emblème, puis les comptes déjà venus. */
+.acc-colonne {
+  position: absolute;
+  left: 32px;
+  top: 28px;
+  width: 180px;
+}
+.acc-colonne > .af-marque {
+  cursor: default;
+}
+:root[data-os="mac"] .acc-colonne {
+  top: 46px;
+}
+.acc-anciens > h2 {
+  margin: 0 0 8px;
+  font: 750 21px/1 var(--af-titre);
+}
+.acc-anciens > ul {
+  max-height: 325px;
+  overflow-y: auto;
+}
+.acc-anciens li {
+  display: flex;
+  align-items: center;
+}
+.acc-anciens li > button {
+  color: var(--af-texte);
+  cursor: pointer;
+}
+.acc-anciens li > button:first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 0;
+  text-align: left;
+}
+.acc-anciens li > button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.acc-anciens b {
+  display: block;
+  overflow: hidden;
+  font: 500 16px/22px var(--af-corps);
+  text-overflow: ellipsis;
+}
+.acc-anciens small {
+  display: block;
+  color: var(--af-doux);
+  font-size: 13px;
+  line-height: 18px;
+}
+.acc-anciens li > button:not(:disabled):hover {
+  color: var(--af-creme);
+}
+.acc-anciens li > button:first-child:not(:disabled):hover > b {
+  text-decoration: underline;
+  text-decoration-color: var(--af-laque-vive);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.acc-anciens li > button:focus-visible {
+  outline-offset: -2px;
+}
+.acc-oublier {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 40px;
+  opacity: 0.6;
+}
+.acc-oublier:is(:hover, :focus-visible):not(:disabled) {
+  opacity: 1;
+}
+.acc-oublier > .lucide {
+  width: 15px;
+  height: 15px;
+}
+.acc-etapes.cnd-porte-frise {
+  right: auto;
+  width: 742px;
+  grid-template-columns: 1fr 1fr;
+}
+.acc-etapes .af-lien {
+  margin-left: 14px;
+}
+.acc-connexion .af-principal > .lucide {
+  width: 28px;
+  height: 28px;
+}
+.acc-dev {
+  margin-top: 28px;
+  font-size: 14px;
+}
+.acc-mention {
+  position: absolute;
+  right: 48px;
+  top: 712px;
+  text-align: right;
+}
+.acc-attente > span {
+  flex-basis: 100%;
+}

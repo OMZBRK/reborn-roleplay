@@ -1,11 +1,10 @@
-// Formulaire de la candidature v2 : six onglets (maquettes L1 à L7),
+// Formulaire de la candidature v2 : six étapes à gauche, les champs à droite,
 // brouillon sûr, envoi.
 //
-// Onglets mieux que Ketto (§2.2) : un onglet complet porte une coche verte ;
-// un onglet incomplet garde son numéro et une pastille avec le nombre de
-// manques (rouge s'il contient une erreur bloquante : texte trop long, âge
-// hors bornes, nom de clan), les mêmes nombres que « Il reste à compléter ».
-// A / E changent d'onglet hors d'un champ de saisie, Ctrl+PgPréc / Ctrl+PgSuiv
+// Une étape complète passe en crème avec une coche ; une étape incomplète porte
+// le nombre de ses manques (sur fond rouge si l'un bloque : texte trop long, âge
+// hors bornes, nom de clan), une étape validée par le staff un cadenas.
+// A / E changent d'étape hors d'un champ de saisie, Ctrl+PgPréc / Ctrl+PgSuiv
 // partout, Échap revient au suivi.
 //
 // Brouillon (§2.5) : chaque modification est gardée sur ce PC
@@ -32,8 +31,8 @@
 //   - « revoir » : seules les parties rouvertes se modifient, les autres sont
 //     verrouillées → PATCH /whitelist/me.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, CloudOff, Laptop, Lock, Server } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Check, Lock } from "lucide-react";
 import {
   ecrireBrouillon,
   envoyerCandidature,
@@ -49,9 +48,10 @@ import { formatIpcError, ipcErrorKind } from "../../lib/errors";
 import { ORDI, selonOs } from "../../lib/plateforme";
 import { useAuthStore } from "../../stores/auth-store";
 import { useWhitelistStore } from "../../stores/whitelist-store";
-import { BarreCandidature } from "./Barre";
+import { Bouton, Etat, ListeMots, PageTravail } from "../affiches";
 import { FormulaireCtx, type ValeurFormulaire, type VoixLocale } from "./contexte";
-import { HEURE_MS, quand } from "./format";
+import { NoteStaff } from "./blocs";
+import { dateDe, HEURE_MS, quand } from "./format";
 import {
   depuisBrouillon,
   depuisCandidature,
@@ -69,7 +69,7 @@ import {
   type OngletId,
   type Partie,
 } from "./regles";
-import { EnTete, Enregistrement, type EtatEnregistrement } from "./ui";
+import { Enregistrement, type EtatEnregistrement } from "./ui";
 import { OngletVous } from "./onglets/Vous";
 import { OngletPersonnage } from "./onglets/Personnage";
 import { OngletVillage } from "./onglets/Village";
@@ -521,14 +521,23 @@ export function FormulaireCandidature({
     [vider],
   );
 
-  // Champ visé (« Il reste à compléter », « Aller au champ ») : on le montre et on y met le curseur.
+  // Chaque étape s'ouvre en haut de la page.
+  const page = useRef<HTMLDivElement>(null);
+  const enHaut = useCallback(() => {
+    page.current?.closest(".reborn-route-view")?.scrollTo({ top: 0 });
+  }, []);
+  useLayoutEffect(enHaut, [onglet, enHaut]);
+
+  // Champ visé (« Il te reste à remplir », « Aller au champ ») : on le montre et on y met le curseur.
   useEffect(() => {
     if (!cible) return;
     const id = window.requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`[data-champ="${cible.champ}"]`);
       if (!el) return;
       el.scrollIntoView({ block: "center", behavior: "smooth" });
-      el.querySelector<HTMLElement>("input:not([type=checkbox]), textarea, select, button")?.focus({ preventScroll: true });
+      (el.querySelector<HTMLElement>("input:not([type=checkbox]), textarea, select") ?? el.querySelector("button"))?.focus({
+        preventScroll: true,
+      });
     });
     return () => window.cancelAnimationFrame(id);
   }, [cible, onglet]);
@@ -586,7 +595,7 @@ export function FormulaireCandidature({
       setErreursApi(parChamp);
       setMontrerErreurs(true);
       setEnvoi({ kind: "erreur", message: formatIpcError(err, "Envoi de ta candidature impossible"), parChamp });
-      document.getElementById("cand-scroll")?.scrollTo({ top: 0, behavior: "smooth" });
+      enHaut();
     }
   }
 
@@ -611,177 +620,119 @@ export function FormulaireCandidature({
     discord: user?.discord?.username ?? null,
   };
 
-  const courant = ONGLETS[i];
-  const precedent = i > 0 ? ONGLETS[i - 1] : null;
   const suivant = i < ONGLETS.length - 1 ? ONGLETS[i + 1] : null;
   const n = manques.filter((m) => m.onglet === onglet).length;
   const verrou = !editable(onglet);
 
-  const onglets = (
-    <>
-      {ONGLETS.map((o) => {
-        const liste = manques.filter((m) => m.onglet === o.id);
-        const ferme = !editable(o.id);
-        const complet = o.id !== "envoi" && !ferme && liste.length === 0;
-        return (
-          <button
-            key={o.id}
-            type="button"
-            className="cand-tab"
-            data-active={onglet === o.id || undefined}
-            data-complet={complet || undefined}
-            data-verrou={ferme || undefined}
-            aria-current={onglet === o.id ? "step" : undefined}
-            title={ferme ? "Partie validée, verrouillée" : undefined}
-            onClick={() => allerA(o.id)}
-          >
-            {ferme ? (
-              <Lock size={13} className="cand-tab-lock" aria-label="verrouillé" />
-            ) : complet ? (
-              <Check size={15} strokeWidth={3} className="cand-tab-check" aria-label="complet" />
-            ) : (
-              <span className="cand-tab-num">{o.numero}</span>
-            )}
-            {o.libelle}
-            {!complet && !ferme && o.id !== "envoi" && (
-              <span
-                className="cand-tab-pill"
-                data-ton={liste.some((m) => m.dur) ? "danger" : undefined}
-                title={`${liste.length} à compléter`}
-              >
+  const etapes = ONGLETS.map((o) => {
+    const liste = manques.filter((m) => m.onglet === o.id);
+    const ferme = !editable(o.id);
+    const fait = o.id !== "envoi" && pret && !ferme && liste.length === 0;
+    return {
+      id: o.id,
+      label: (
+        <span className="cnd-etape" data-fait={fait || ferme || undefined} title={ferme ? "Validé par le staff" : undefined}>
+          {o.libelle}
+          {ferme ? (
+            <Lock aria-label="validé, verrouillé" />
+          ) : fait ? (
+            <Check aria-label="complet" />
+          ) : (
+            pret &&
+            liste.length > 0 && (
+              <span className={liste.some((m) => m.dur) ? "af-compte" : "cnd-etape-reste"} title={`${liste.length} à remplir`}>
                 {liste.length}
+                <span className="reborn-sr-only"> à remplir</span>
               </span>
-            )}
-          </button>
-        );
-      })}
-    </>
-  );
-
-  const surtitre: ReactNode =
-    courant.partie === null ? (
-      <>
-        Étape 6 sur 6<span className="cand-eyebrow-sep" aria-hidden />
-        {mode === "revoir" ? "Relecture et renvoi" : "Relecture et envoi"}
-      </>
-    ) : (
-      <>
-        Étape {courant.numero} sur 6<span className="cand-eyebrow-sep" aria-hidden />
-        Partie {courant.partie}
-        {verrou && (
-          <>
-            <span className="cand-eyebrow-sep" aria-hidden />
-            validée
-          </>
-        )}
-      </>
-    );
-
-  const chapo =
-    mode === "revoir"
-      ? "Corrige les onglets rouverts puis renvoie. Le reste de ton dossier est gardé tel quel."
-      : application
-        ? "Nouvelle candidature complète. Ton dossier précédent est repris : relis tout, corrige ce qui doit l'être et enregistre une nouvelle voix."
-        : `Le passage obligé pour rejoindre Reborn. Une quinzaine de minutes ; tout s'enregistre au fil de l'eau, tu peux reprendre plus tard, même depuis un autre ${selonOs("PC", "ordinateur")}.`;
+            )
+          )}
+        </span>
+      ),
+    };
+  });
 
   return (
     <FormulaireCtx.Provider value={valeur}>
-      <BarreCandidature onglets={onglets} aides retour={!!onRetour} cle={onglet}>
-        {onRetour && (
-          <button type="button" className="cand-back" onClick={onRetour}>
-            <ArrowLeft size={13} aria-hidden /> Retour au suivi
-          </button>
-        )}
-        <EnTete
-          surtitre={surtitre}
-          titre="Candidature whitelist"
-          chapo={chapo}
-          droite={pret ? <Enregistrement etat={enregistrement} /> : undefined}
-        />
-
-        {mode === "revoir" && application?.reviewNotes && (
-          <blockquote className="cand-quote cand-quote-tete">
-            <span className="cand-quote-who">
-              Commentaire du staff{application.reviewerName ? ` · ${application.reviewerName}` : ""}
-            </span>
-            {application.reviewNotes}
-          </blockquote>
-        )}
-
-        {conflit && (
-          <div className="cand-conflit" role="alert">
-            <div className="cand-conflit-titre">
-              <CloudOff size={15} aria-hidden /> Deux versions de ton brouillon
-            </div>
-            <p className="cand-conflit-texte">
-              Celle de ce {ORDI} date du {quand(new Date(conflit.pcLe))}, celle du serveur du {quand(new Date(conflit.serveurLe))}.
-              Laquelle reprendre ? L'autre sera remplacée.
+      <PageTravail
+        titre="Whitelist"
+        pied="porte"
+        droite={
+          onRetour && (
+            <Bouton variante="lien" icone={ArrowLeft} onClick={onRetour} title="Échap">
+              Retour au suivi
+            </Bouton>
+          )
+        }
+      >
+        <div ref={page} className="cnd-form">
+          <div className="cnd-etapes">
+            <ListeMots etiquette="Étapes de la candidature" mots={etapes} actif={onglet} onChoisir={(o) => allerA(o)} grande />
+            {pret && <Enregistrement etat={enregistrement} le={dateDe(serveurMajLe.current)} />}
+            <p className="cnd-touches" aria-hidden>
+              <kbd className="af-touche">A</kbd>
+              <kbd className="af-touche">E</kbd>
+              étape d’avant, étape d’après
             </p>
-            <div className="flex flex-wrap gap-3">
-              <button type="button" className="cand-btn" onClick={() => choisirVersion("pc")}>
-                <Laptop size={14} aria-hidden /> Celle de ce {ORDI}
-              </button>
-              <button type="button" className="cand-btn" onClick={() => choisirVersion("serveur")}>
-                <Server size={14} aria-hidden /> Celle du serveur
-              </button>
-            </div>
           </div>
-        )}
 
-        {!pret ? (
-          <div className="cand-chargement" role="status">
-            Chargement de ton brouillon…
-          </div>
-        ) : (
-          <>
-            {verrou && (
-              <div className="cand-note cand-note-verrou">
-                <Lock size={14} aria-hidden />
-                <span>
-                  Partie {courant.partie} validée par le staff : elle ne change plus. Seules les parties rouvertes se
-                  modifient.
-                </span>
+          <div className="cnd-champs">
+            {conflit && (
+              <div className="cnd-alerte" role="alert">
+                <h2 className="cnd-sous-titre">Deux versions de ton brouillon</h2>
+                <p>
+                  Celle de ce {ORDI} date du {quand(new Date(conflit.pcLe))}, celle du serveur du{" "}
+                  {quand(new Date(conflit.serveurLe))} ; l’autre sera remplacée.
+                </p>
+                <div className="af-actions">
+                  <Bouton onClick={() => choisirVersion("pc")}>Garder celle de ce {ORDI}</Bouton>
+                  <Bouton onClick={() => choisirVersion("serveur")}>Garder celle du serveur</Bouton>
+                </div>
               </div>
             )}
-            <fieldset className="cand-fieldset" disabled={verrou}>
-              {onglet === "vous" && <OngletVous />}
-              {onglet === "personnage" && <OngletPersonnage />}
-              {onglet === "village" && <OngletVillage />}
-              {onglet === "histoire" && <OngletHistoire />}
-              {onglet === "voix" && <OngletVoix />}
-            </fieldset>
-            {onglet === "envoi" && (
-              <OngletEnvoi cases={cases} setCases={setCases} envoi={envoi} onEnvoyer={() => void envoyer()} />
+
+            {mode === "revoir" && application?.reviewNotes && (
+              <NoteStaff qui={application.reviewerName ? `${application.reviewerName}, staff` : "Le staff"} texte={application.reviewNotes} />
+            )}
+            {mode === "nouvelle" && application && onglet === "vous" && (
+              <p className="cnd-intro">Ton dossier précédent est repris : relis tout, corrige et enregistre une nouvelle voix.</p>
             )}
 
-            {onglet !== "envoi" && (
-              <div className="cand-actions">
-                {precedent && (
-                  <button type="button" className="cand-prev" onClick={() => allerA(precedent.id)}>
-                    Étape précédente
-                  </button>
+            {!pret ? (
+              <Etat ton="attente">Chargement de ton brouillon…</Etat>
+            ) : (
+              <>
+                {verrou && <p className="cnd-intro">Cette partie est validée par le staff, elle ne change plus.</p>}
+                <fieldset className="cnd-fieldset" disabled={verrou}>
+                  {onglet === "vous" && <OngletVous />}
+                  {onglet === "personnage" && <OngletPersonnage />}
+                  {onglet === "village" && <OngletVillage />}
+                  {onglet === "histoire" && <OngletHistoire />}
+                  {onglet === "voix" && <OngletVoix />}
+                </fieldset>
+                {onglet === "envoi" && (
+                  <OngletEnvoi cases={cases} setCases={setCases} envoi={envoi} onEnvoyer={() => void envoyer()} />
                 )}
+
                 {suivant && (
-                  <button
-                    type="button"
-                    className="wl-btn-primary glow wl-btn-cta-big cand-cta"
-                    onClick={() => allerA(suivant.id)}
-                  >
-                    Continuer <ArrowRight size={16} aria-hidden />
-                  </button>
+                  <div className="af-actions cnd-suite">
+                    <Bouton variante="petit" onClick={() => allerA(suivant.id)}>
+                      Continuer
+                    </Bouton>
+                    <Bouton variante="lien" to="/home" title={`Tout est gardé, même pour un autre ${selonOs("PC", "ordinateur")}`}>
+                      Finir plus tard
+                    </Bouton>
+                    {!verrou && n > 0 && (
+                      <span className="af-champ-mot">
+                        {n} champ{n > 1 ? "s" : ""} à remplir ici
+                      </span>
+                    )}
+                  </div>
                 )}
-                <span className="cand-actions-note">
-                  {verrou
-                    ? "Partie validée, verrouillée."
-                    : n === 0
-                      ? "Onglet complet."
-                      : `${n} champ${n > 1 ? "s" : ""} à compléter ici · tu peux y revenir plus tard.`}
-                </span>
-              </div>
+              </>
             )}
-          </>
-        )}
-      </BarreCandidature>
+          </div>
+        </div>
+      </PageTravail>
     </FormulaireCtx.Provider>
   );
 }

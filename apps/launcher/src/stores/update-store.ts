@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
-// Store partage entre UpdateChecker (qui poll tauri-plugin-updater) et la
-// Sidebar (qui rend une pulse sur le logo R quand une update est dispo).
+// Store partage entre UpdateChecker (qui poll tauri-plugin-updater), le menu
+// (carre rouge sur l'embleme quand une update est dispo) et la cloche.
 // Le UpdateChecker reste seul responsable du flow technique (check,
 // download, install, relaunch) — ce store ne fait que diffuser le flag.
 //

@@ -1,108 +1,101 @@
-import { Layers, Lock, MapPin } from "lucide-react";
-import { Mascotte } from "../components/Mascotte";
+import { useState } from "react";
+import { ArrowDown, BookOpen } from "lucide-react";
+import { Bouton, Plan, Voile } from "../components/affiches";
+import { cn } from "../lib/cn";
 
-// Page Map — stub visuel pour annoncer la fonctionnalité à venir.
-// Pas de scan FS ni de vrai rendu : on affiche un aperçu figé + une
-// roadmap des 3 étapes de développement. L'aperçu est purement décoratif
-// (masqué aux lecteurs d'écran, contrôles hors de l'ordre de tabulation).
-//
-// TODO(map): brancher le vrai rendu sur un endpoint /v1/map/tiles ou
-// intégrer un viewer Leaflet/MapLibre quand l'asset tileset sera dispo.
+// Carte : Konoha vu du ciel, une photo du vrai village en jeu. Les lieux et leur place dans
+// l'image viennent de tools/decor-launcher ; les phrases, du lore (lib/content-data) ou de
+// ce que montre la photo. Un lieu n'a de bouton que si une page du launcher en parle.
+
+type Lieu = {
+  id: string;
+  nom: string;
+  /** Place dans la photo, de 0 à 1. */
+  x: number;
+  y: number;
+  phrase: string;
+  lien?: { to: string; label: string };
+};
+
+const LIEUX: readonly Lieu[] = [
+  {
+    id: "mont",
+    nom: "Mont des Hokage",
+    x: 0.5082,
+    y: 0.1165,
+    phrase: "Un septième visage y trône désormais.",
+    lien: { to: "/lore/konoha", label: "Lire l’histoire de Konoha" },
+  },
+  {
+    id: "tour",
+    nom: "Tour de l’Hokage",
+    x: 0.5337,
+    y: 0.3539,
+    phrase: "Au pied du mont, face au village.",
+    lien: { to: "/lore/konoha", label: "Lire l’histoire de Konoha" },
+  },
+  {
+    id: "academie",
+    nom: "Académie",
+    x: 0.4099,
+    y: 0.405,
+    phrase: "Elle a doublé en taille et forme de nouveau des cohortes complètes.",
+    lien: { to: "/lore/konoha", label: "Lire l’histoire de Konoha" },
+  },
+  { id: "halle", nom: "Halle et fontaine", x: 0.6307, y: 0.5043, phrase: "À deux pas du centre du village." },
+  {
+    id: "uchiha",
+    nom: "Quartier Uchiha",
+    x: 0.2325,
+    y: 0.6503,
+    phrase: "Reconstruit en partie, depuis le retour du clan.",
+    lien: { to: "/lore/uchiha", label: "Lire l’histoire des Uchiha" },
+  },
+  { id: "arene", nom: "Arène", x: 0.3343, y: 0.8518, phrase: "Un grand cercle, au sud du village." },
+];
+
+/** La photo fait 1280 px de large ; ses 100 premiers passent sous le menu. */
+const LARGEUR = 1280;
+const HAUTEUR = 800;
+const DECALAGE = 100;
+
 export function Map() {
+  const [choisi, setChoisi] = useState("tour");
+  const lieu = LIEUX.find((l) => l.id === choisi) ?? LIEUX[0];
   return (
-    <div className="reborn-map-page reborn-radial-bg-strong reborn-pattern-overlay">
-      <div className="reborn-map-stub">
-        {/* Petite : l'aperçu de la carte doit rester à l'écran. */}
-        <Mascotte pose="documentation" taille={120} />
-        <div className="reborn-map-stub-tag">v1.1 — EN COURS DE DÉVELOPPEMENT</div>
-        <h1 className="reborn-map-stub-title">Carte du monde</h1>
-        <p className="reborn-map-stub-sub">
-          Une vue interactive de Reborn Roleplay arrive bientôt. Tu pourras explorer
-          les villages cachés, les points d'intérêt RP et localiser tes alliés en
-          temps réel.
-        </p>
-
-        <div className="reborn-map-preview" aria-hidden>
-          <div className="reborn-map-preview-bg" />
-          <div className="reborn-map-preview-overlay">
-            <div className="reborn-map-preview-controls">
-              <button type="button" className="reborn-map-ctrl" tabIndex={-1}>
-                +
-              </button>
-              <button type="button" className="reborn-map-ctrl" tabIndex={-1}>
-                −
-              </button>
-              <button type="button" className="reborn-map-ctrl" tabIndex={-1}>
-                <Layers className="h-3 w-3" />
-              </button>
-            </div>
-            <div className="reborn-map-preview-pins">
-              <span
-                className="reborn-map-pin"
-                style={{ top: "38%", left: "28%" }}
-              >
-                <MapPin className="h-3 w-3" />
-              </span>
-              <span
-                className="reborn-map-pin reborn-map-pin--alt"
-                style={{ top: "55%", left: "62%" }}
-              >
-                <MapPin className="h-3 w-3" />
-              </span>
-              <span
-                className="reborn-map-pin reborn-map-pin--gold"
-                style={{ top: "30%", left: "70%" }}
-              >
-                <MapPin className="h-3 w-3" />
-              </span>
-            </div>
-            <div className="reborn-map-preview-coord">
-              <span>576, 64, -1648</span>
-              <span className="reborn-map-preview-coord-sep" />
-              <span>VILLAGE DE KONOHA</span>
-            </div>
-          </div>
-          <div className="reborn-map-preview-locked">
-            <div className="reborn-map-preview-locked-inner">
-              <Lock className="h-3 w-3" />
-              <span>Aperçu uniquement</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="reborn-map-roadmap" role="list" aria-label="Étapes de développement">
-          <RoadmapStep state="done" title="Cartographie initiale" sub="Capture des chunks principaux" />
-          <div className="reborn-map-roadmap-line" aria-hidden />
-          <RoadmapStep state="active" title="Pins RP" sub="Villages, clans, événements" />
-          <div className="reborn-map-roadmap-line" aria-hidden />
-          <RoadmapStep state="todo" title="Tracking live" sub="Positions des shinobis" />
-        </div>
+    <div className="lec-carte">
+      <Plan photo="carteVillage" alt="Konoha vu du ciel" style={{ left: -DECALAGE, width: LARGEUR }} />
+      <Voile />
+      <h1 className="af-grand af-monte" data-titre-page>
+        Carte
+      </h1>
+      <div role="group" aria-label="Lieux du village">
+        {LIEUX.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            aria-pressed={l.id === choisi}
+            className={cn("lec-lieu", l.id === choisi && "lec-lieu--ici")}
+            style={{ left: l.x * LARGEUR - DECALAGE, top: l.y * HAUTEUR }}
+            onClick={() => setChoisi(l.id)}
+          >
+            {l.nom}
+          </button>
+        ))}
       </div>
-    </div>
-  );
-}
-
-function RoadmapStep({
-  state,
-  title,
-  sub,
-}: {
-  state: "done" | "active" | "todo";
-  title: string;
-  sub: string;
-}) {
-  return (
-    <div className={`reborn-map-roadmap-step reborn-map-roadmap-step--${state}`} role="listitem">
-      <span className="reborn-map-roadmap-dot" aria-hidden />
-      <div>
-        <div className="reborn-map-roadmap-title">
-          {title}
-          <span className="reborn-sr-only">
-            {state === "done" ? " (terminé)" : state === "active" ? " (en cours)" : " (à venir)"}
-          </span>
-        </div>
-        <div className="reborn-map-roadmap-sub">{sub}</div>
+      <div className="lec-fiche-lieu" aria-live="polite">
+        <h2>{lieu.nom}</h2>
+        <p>{lieu.phrase}</p>
+        {lieu.lien && (
+          <Bouton variante="lien" icone={BookOpen} to={lieu.lien.to}>
+            {lieu.lien.label}
+          </Bouton>
+        )}
       </div>
+      <p className="lec-hors">
+        <ArrowDown aria-hidden />
+        Vers la Grande Porte
+      </p>
     </div>
   );
 }

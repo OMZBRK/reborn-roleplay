@@ -1,101 +1,61 @@
-// Blocs communs du suivi et de la douane (maquettes L8 et L9) : frise,
-// carte d'état, note du staff, grille de convocation.
+// Blocs communs du suivi et de la douane : le parcours en lignes (date, étape, détail), la
+// note du staff, la convocation.
 
-import type { CSSProperties, ReactNode } from "react";
-import { Check, PenLine, X } from "lucide-react";
-import { heure, jourLong, majuscule } from "./format";
+import type { ReactNode } from "react";
+import { insecables } from "../../lib/texte";
+import { heure } from "./format";
 
-export type EtapeFrise = { libelle: string; date: string; etat: "fait" | "courant" | "futur" | "refus" | "revoir" };
+export type EtapeParcours = {
+  /** « 28 novembre » ; absente tant que l'étape n'a pas eu lieu, ou si l'API ne la date pas. */
+  date?: string | null;
+  nom: string;
+  detail?: ReactNode;
+  etat: "fait" | "ici" | "suite";
+};
 
-/** Frise ① Écrit envoyé → ② Écrit relu → ③ Douane → ④ Bienvenue (§2.7). */
-export function Frise({ etapes }: { etapes: EtapeFrise[] }) {
+/** Le chemin jusqu'à l'entrée, une ligne par étape ; le tiret rouge marque celle en cours. */
+export function Parcours({ etapes }: { etapes: EtapeParcours[] }) {
   return (
-    <ol className="cand-frise m-0 list-none p-0" aria-label="Avancement">
-      {etapes.map((e, i) => (
-        <li key={e.libelle} className="cand-frise-step" data-etat={e.etat}>
-          <span className="cand-frise-dot" aria-hidden>
-            {e.etat === "fait" ? (
-              <Check size={15} strokeWidth={3} />
-            ) : e.etat === "refus" ? (
-              <X size={15} strokeWidth={3} />
-            ) : e.etat === "revoir" ? (
-              <PenLine size={13} strokeWidth={2.5} />
-            ) : (
-              i + 1
-            )}
-          </span>
-          <div className="cand-frise-label">{e.libelle}</div>
-          <div className="cand-frise-date">{e.date}</div>
+    <ol className="cnd-parcours" aria-label="Ton parcours">
+      {etapes.map((e) => (
+        <li key={e.nom} data-etat={e.etat} aria-current={e.etat === "ici" ? "step" : undefined}>
+          <span>{e.date}</span>
+          <strong>{e.nom}</strong>
+          <span>{e.detail}</span>
         </li>
       ))}
     </ol>
   );
 }
 
-export function CarteEtat({
-  ton,
-  surtitre,
-  titre,
-  children,
-}: {
-  ton: string;
-  surtitre: string;
-  titre: string;
-  children?: ReactNode;
-}) {
-  return (
-    <section className="cand-status" style={{ "--cand-ton": ton } as CSSProperties}>
-      <div className="cand-status-kicker">{surtitre}</div>
-      <h2 className="cand-status-title">{titre}</h2>
-      {children}
-    </section>
-  );
-}
-
+/** Ce que le staff a écrit, avec son nom. */
 export function NoteStaff({ qui, texte }: { qui: string; texte: string }) {
   return (
-    <blockquote className="cand-quote">
-      <span className="cand-quote-who">{qui}</span>
-      {texte}
+    <blockquote className="cnd-note">
+      <p>{insecables(texte)}</p>
+      <footer>{qui}</footer>
     </blockquote>
   );
 }
 
 /** Convocation, fenêtre d'entrée (H − 15 min à H + 30 min, réglages de l'API) et rappel. */
-export function GrilleConvocation({
-  convocation,
-  ouvre,
-  ferme,
-  avanceMin,
-  retardMin,
-}: {
-  convocation: Date;
-  ouvre: Date;
-  ferme: Date;
-  avanceMin: number;
-  retardMin: number;
-}) {
+export function Convocation({ convocation, ouvre, ferme }: { convocation: Date; ouvre: Date; ferme: Date }) {
   return (
-    <div className="cand-convoc">
+    <dl className="cnd-fiche">
       <div>
-        <div className="cand-convoc-key">Convocation</div>
-        <div className="cand-convoc-val">{heure(convocation)}</div>
-        <div className="cand-convoc-sub">{majuscule(jourLong(convocation))}</div>
+        <dt>Convocation</dt>
+        <dd>{heure(convocation)}</dd>
       </div>
       <div>
-        <div className="cand-convoc-key">Fenêtre d'entrée</div>
-        <div className="cand-convoc-val">
-          {heure(ouvre)} → {heure(ferme)}
-        </div>
-        <div className="cand-convoc-sub">
-          {avanceMin} min avant, {retardMin} min après
-        </div>
+        <dt>Entrée ouverte</dt>
+        <dd>
+          de {heure(ouvre)} à {heure(ferme)}
+        </dd>
       </div>
       <div>
-        <div className="cand-convoc-key">Rappel</div>
-        <div className="cand-convoc-val">1 h avant</div>
-        <div className="cand-convoc-sub">Message dans le fil de ta candidature</div>
+        <dt>Rappel dans tes échanges avec le staff</dt>
+        <dd>1 h avant</dd>
       </div>
-    </div>
+    </dl>
   );
 }

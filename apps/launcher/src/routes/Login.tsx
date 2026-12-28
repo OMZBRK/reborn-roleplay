@@ -1,7 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { AlertCircle, Check, Loader2 } from "lucide-react";
 import pkg from "../../package.json";
 import { useAuthStore } from "../stores/auth-store";
 import type { LauncherUser } from "../stores/auth-store";
@@ -13,10 +11,8 @@ import {
   logout,
 } from "../lib/auth";
 import { formatIpcError, isIpcErrorKind } from "../lib/errors";
-import { MicrosoftLoginButton } from "../components/login/MicrosoftLoginButton";
-import { SavedAccountsCarousel } from "../components/login/SavedAccountsCarousel";
-import { MinecraftHead } from "../components/login/MinecraftHead";
-import { DiscordGlyph } from "../components/home/FooterMega";
+import { Bouton, EMBLEME, EtatPrincipal, Mascotte, Plan, Scene, Voile } from "../components/affiches";
+import { ComptesEnregistres } from "../components/login/ComptesEnregistres";
 import { useDiscordLink } from "../hooks/use-discord-link";
 import type { SavedAccount } from "../lib/types";
 import {
@@ -26,16 +22,14 @@ import {
   readApercu,
   type ApercuPhase,
 } from "../lib/login-preview";
-import konohaBg from "../assets/login/konoha_vrai.jpg";
 
-// Écran de connexion présenté en carte d'accueil à deux étapes (façon Ketto) :
+// La connexion : la Grande Porte la nuit et le Veilleur, comme l'accueil du candidat
+// (mêmes places, classes .cnd-porte de candidat.css). Deux comptes, un seul bouton à la fois :
 //   1. Compte Microsoft → auth_login_microsoft / auth_login_with_saved_account
 //   2. Compte Discord   → discord_link_start + polling auth_me (useDiscordLink,
 //      même logique que Paramètres > Connexions)
 // Les deux faits, suite normale : whitelist pour un PLAYER, accueil sinon.
 // App.tsx renvoie ici tout user authentifié sans Discord lié.
-
-const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 type Phase = "microsoft" | "discord" | "attente" | "fini";
 
@@ -77,8 +71,6 @@ export function Login() {
   const error = phase === "microsoft" ? authError : discord.error;
   const busy = !pv && (isLoading || discord.linking);
 
-  const btnState: "idle" | "loading" | "error" = busy ? "loading" : authError ? "error" : "idle";
-
   // Les deux comptes faits → suite normale.
   const destination = user?.role === "PLAYER" ? "/whitelist" : "/home";
   useEffect(() => {
@@ -86,6 +78,15 @@ export function Login() {
     const t = window.setTimeout(() => navigate(destination, { replace: true }), 1400);
     return () => window.clearTimeout(t);
   }, [phase, pv, destination, navigate]);
+
+  // Le bouton change avec l'étape : s'il avait le focus, le suivant le reprend.
+  const action = useRef<HTMLDivElement>(null);
+  const etapeVue = useRef(phase);
+  useEffect(() => {
+    if (etapeVue.current === phase) return;
+    etapeVue.current = phase;
+    if (document.activeElement === document.body) action.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [phase]);
 
   async function runInteractiveLogin() {
     if (pv) return setPv("etape2");
@@ -172,208 +173,123 @@ export function Login() {
     }
   }
 
+  const etapes: { nom: string; mot: ReactNode; etat: "fait" | "ici" | "suite" }[] = [
+    {
+      nom: "Compte Microsoft",
+      mot: !user ? (
+        "Celui de ton Minecraft Java."
+      ) : phase === "fini" ? (
+        user.minecraftUsername
+      ) : (
+        <>
+          {user.minecraftUsername}
+          <Bouton variante="lien" onClick={handleSwitchAccount} title="Ce n’est pas toi ?">
+            Changer de compte
+          </Bouton>
+        </>
+      ),
+      etat: phase === "microsoft" ? "ici" : "fait",
+    },
+    {
+      nom: "Compte Discord",
+      mot: user?.discord ? `@${user.discord.username}` : "Nécessaire pour rejoindre le serveur.",
+      etat: phase === "fini" ? "fait" : phase === "microsoft" ? "suite" : "ici",
+    },
+  ];
+
   return (
-    <div className="rb-welcome">
-      <div className="rb-welcome-bg" style={{ backgroundImage: `url(${konohaBg})` }} aria-hidden />
-      <div className="rb-welcome-veil" aria-hidden />
+    <Scene className="cnd-porte acc-connexion">
+      <Plan photo="candidatCiel" />
+      <h1 className="af-grand af-monte cnd-porte-titre">Bienvenue</h1>
+      <Plan photo="candidatDevant" />
+      <Voile />
+      <div aria-hidden className="cnd-porte-ombre" />
+      <Mascotte pose="veilleur" lumiere="nuit" vedette />
+      <p className="af-lieu">Konoha, la Grande Porte</p>
 
-      <div className="rb-welcome-center">
-        <motion.section
-          className="rb-welcome-card no-drag"
-          initial={{ opacity: 0, y: 16, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
-        >
-          <div className="rb-welcome-mark">R</div>
-          <h1 className="rb-welcome-title">Bienvenue sur Reborn</h1>
-          <p className="rb-welcome-sub">
-            {phase === "fini" ? "Tout est prêt. Bonne aventure." : "Comptes Microsoft et Discord requis."}
-          </p>
-
-          <ol className="rb-welcome-steps">
-            <StepRow
-              n={1}
-              state={phase === "microsoft" ? "current" : "done"}
-              title="Compte Microsoft"
-              hint="Minecraft Java doit être sur ce compte"
-              done={
-                user && (
-                  <span className="rb-welcome-done">
-                    <MinecraftHead seed={user.minecraftUuid} size={16} />
-                    <span className="rb-welcome-done-name">{user.minecraftUsername}</span>
-                  </span>
-                )
-              }
-            />
-            <StepRow
-              n={2}
-              state={phase === "fini" ? "done" : phase === "microsoft" ? "todo" : "current"}
-              title="Compte Discord"
-              hint="Nécessaire pour rejoindre le serveur"
-              done={
-                user?.discord && (
-                  <span className="rb-welcome-done">
-                    <DiscordGlyph className="h-3.5 w-3.5 text-[#8b93f8]" />
-                    <span className="rb-welcome-done-name">@{user.discord.username}</span>
-                  </span>
-                )
-              }
-            />
-          </ol>
-
-          <div className="rb-welcome-action">
-            <AnimatePresence mode="wait" initial={false}>
-              {phase === "microsoft" && (
-                <Fade key="ms">
-                  <MicrosoftLoginButton state={btnState} onClick={runInteractiveLogin} />
-                </Fade>
-              )}
-              {phase === "discord" && (
-                <Fade key="dc">
-                  <button
-                    type="button"
-                    className="rb-welcome-cta"
-                    onClick={() => (pv ? setPv("attente") : discord.link())}
-                    disabled={busy}
-                  >
-                    {busy ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <DiscordGlyph className="h-[18px] w-[18px]" />
-                    )}
-                    <span>Lier mon compte Discord</span>
-                  </button>
-                </Fade>
-              )}
-              {phase === "attente" && (
-                <Fade key="wait">
-                  <div className="rb-welcome-wait">
-                    <div className="rb-welcome-wait-line">
-                      <Loader2 className="h-4 w-4 animate-spin text-[var(--color-accent-bright)]" />
-                      <span>En attente de Discord…</span>
-                    </div>
-                    <p className="rb-welcome-wait-hint">
-                      Autorise Reborn dans ton navigateur, on s'occupe du reste.
-                    </p>
-                    <div className="rb-welcome-wait-links">
-                      <button
-                        type="button"
-                        className="rb-welcome-link"
-                        onClick={() => !pv && discord.reopen()}
-                      >
-                        Rouvrir la page
-                      </button>
-                      <span aria-hidden>·</span>
-                      <button
-                        type="button"
-                        className="rb-welcome-link is-muted"
-                        onClick={() => (pv ? setPv("etape2") : discord.cancel())}
-                      >
-                        Annuler
-                      </button>
-                    </div>
-                  </div>
-                </Fade>
-              )}
-              {phase === "fini" && (
-                <Fade key="ok">
-                  <button
-                    type="button"
-                    className="rb-welcome-cta is-done"
-                    onClick={() => !pv && navigate(destination, { replace: true })}
-                  >
-                    <Check className="h-4 w-4" strokeWidth={3} />
-                    <span>Entrer dans Reborn</span>
-                  </button>
-                </Fade>
-              )}
-            </AnimatePresence>
-
-            {error && (
-              <motion.p
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="rb-welcome-error"
-                role="alert"
-              >
-                <AlertCircle className="mt-px h-3.5 w-3.5 flex-shrink-0" aria-hidden />
-                <span>{error}</span>
-              </motion.p>
-            )}
+      <div ref={action} className="cnd-porte-action af-pose">
+        {error && (
+          <div role="alert" className="acc-erreur">
+            <p className="af-defile">{error}</p>
           </div>
-        </motion.section>
-
-        {/* Sous la carte, discret : comptes enregistrés (étape 1) ou
-            changement de compte (étape 2). */}
-        <div className="rb-welcome-below no-drag">
-          {phase === "microsoft" && (
-            <SavedAccountsCarousel
-              accounts={accounts}
-              onPick={handlePickSaved}
-              onRemove={handleRemoveSaved}
-            />
-          )}
-          {(phase === "discord" || phase === "attente") && (
-            <button type="button" className="rb-welcome-link is-muted" onClick={handleSwitchAccount}>
-              Ce n'est pas toi ? Changer de compte Microsoft
-            </button>
-          )}
-
-          {import.meta.env.DEV && !pv && phase === "microsoft" && (
-            <button type="button" className="rb-welcome-dev" onClick={handleDevLogin} disabled={busy}>
-              [DEV] Connexion sans Microsoft
-            </button>
-          )}
-          {import.meta.env.DEV && !pv && (phase === "discord" || phase === "attente") && (
-            <button type="button" className="rb-welcome-dev" onClick={() => setDiscordGateSkipped(true)}>
-              [DEV] Passer l'étape Discord
-            </button>
-          )}
-        </div>
+        )}
+        {phase === "microsoft" && (
+          <>
+            <Bouton variante="principal" occupe={busy} onClick={runInteractiveLogin} aria-label="Se connecter avec Microsoft">
+              {busy ? "Connexion…" : "Se connecter"}
+            </Bouton>
+          </>
+        )}
+        {phase === "discord" && (
+          <>
+            <Bouton variante="principal" occupe={busy} onClick={() => (pv ? setPv("attente") : discord.link())}>
+              Lier Discord
+            </Bouton>
+            <p className="cnd-porte-mot">
+              <span>La page de Discord s’ouvre dans ton navigateur.</span>
+            </p>
+          </>
+        )}
+        {phase === "attente" && (
+          <>
+            <EtatPrincipal>En attente…</EtatPrincipal>
+            <p className="cnd-porte-mot acc-attente">
+              <span>Autorise Reborn dans ton navigateur.</span>
+              <Bouton variante="lien" onClick={() => !pv && discord.reopen()}>
+                Rouvrir la page
+              </Bouton>
+              <Bouton variante="lien" onClick={() => (pv ? setPv("etape2") : discord.cancel())}>
+                Annuler
+              </Bouton>
+            </p>
+          </>
+        )}
+        {phase === "fini" && (
+          <>
+            <Bouton variante="principal" onClick={() => !pv && navigate(destination, { replace: true })}>
+              Entrer
+            </Bouton>
+            <p className="cnd-porte-mot" role="status">
+              Tout est prêt. Bonne aventure !
+            </p>
+          </>
+        )}
       </div>
 
-      <p className="rb-welcome-foot">v{pkg.version} — Non affilié à Microsoft, Mojang ou Discord</p>
-    </div>
-  );
-}
+      <div className="acc-colonne">
+        <div className="af-marque">
+          <img src={EMBLEME.src} srcSet={`${EMBLEME.src} 1x, ${EMBLEME.net} 2.5x`} alt="" width={46} height={46} draggable={false} />
+          <span className="af-marque-nom">Reborn</span>
+        </div>
+        {phase === "microsoft" && (
+          <ComptesEnregistres comptes={accounts} occupe={busy} onChoisir={handlePickSaved} onOublier={handleRemoveSaved} />
+        )}
+        {import.meta.env.DEV && !pv && phase === "microsoft" && (
+          <Bouton variante="lien" className="acc-dev" onClick={handleDevLogin} disabled={busy}>
+            [DEV] Sans Microsoft
+          </Bouton>
+        )}
+        {import.meta.env.DEV && !pv && (phase === "discord" || phase === "attente") && (
+          <Bouton variante="lien" className="acc-dev" onClick={() => setDiscordGateSkipped(true)}>
+            [DEV] Sans Discord
+          </Bouton>
+        )}
+      </div>
 
-function StepRow({
-  n,
-  state,
-  title,
-  hint,
-  done,
-}: {
-  n: number;
-  state: "todo" | "current" | "done";
-  title: string;
-  hint: string;
-  done?: ReactNode;
-}) {
-  return (
-    <li className={`rb-welcome-step is-${state}`}>
-      <span className="rb-welcome-num">
-        {state === "done" ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : n}
-      </span>
-      <span className="rb-welcome-step-text">
-        <span className="rb-welcome-step-title">{title}</span>
-        {state === "done" && done ? done : <span className="rb-welcome-step-hint">{hint}</span>}
-      </span>
-    </li>
-  );
-}
-
-function Fade({ children }: { children: ReactNode }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-      className="flex w-full flex-col items-center"
-    >
-      {children}
-    </motion.div>
+      <ol className="cnd-porte-frise af-pose acc-etapes" aria-label="Les deux comptes à relier">
+        {etapes.map((e) => (
+          <li key={e.nom} data-etat={e.etat} aria-current={e.etat === "ici" ? "step" : undefined}>
+            <strong>{e.nom}</strong>
+            <span>{e.mot}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="af-petit acc-mention">
+        Launcher {pkg.version}
+        <br />
+        Non affilié à Microsoft, Mojang ou Discord.
+      </p>
+    </Scene>
   );
 }
 

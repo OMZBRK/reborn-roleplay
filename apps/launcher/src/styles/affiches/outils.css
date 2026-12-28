@@ -1,0 +1,978 @@
+/* Captures d'écran, Tickets, Mods et Shaders, Journal du jeu, Paramètres. Préfixe : .out-
+   Pièces communes et variables --af-* : socle.css. */
+
+/* ---------- Lignes d'erreur et de synchronisation ---------- */
+.out-alerte {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  background: var(--af-laque-nuit);
+  color: var(--af-creme);
+  font-size: 15px;
+  line-height: 22px;
+}
+.out-alerte--large {
+  font-size: 16px;
+  line-height: 24px;
+}
+.out-alerte > .lucide {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--af-erreur);
+}
+.out-alerte > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.out-croix {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--af-doux);
+  cursor: pointer;
+}
+.out-croix:not(:disabled):hover {
+  color: var(--af-creme);
+}
+.out-croix > .lucide {
+  width: 15px;
+  height: 15px;
+}
+.out-synchro {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--af-doux);
+  font-size: 14px;
+  line-height: 20px;
+}
+.out-synchro > .lucide {
+  flex: none;
+  align-self: center;
+  width: 15px;
+  height: 15px;
+}
+.out-synchro > b {
+  flex: none;
+  color: var(--af-creme);
+  font-weight: 620;
+}
+.out-synchro > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow-wrap: anywhere;
+}
+.out-synchro > .af-lien {
+  flex: none;
+  color: var(--af-creme);
+}
+.out-synchro--bloc {
+  flex-wrap: wrap;
+}
+.out-synchro--bloc > b {
+  flex: 1;
+}
+.out-synchro--bloc > span {
+  flex-basis: 100%;
+  -webkit-line-clamp: 3;
+}
+
+/* ---------- Fil de discussion (tickets, candidature) ---------- */
+.out-fil {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+.out-fil-intro {
+  color: var(--af-doux);
+  font-size: 15px;
+  line-height: 22px;
+}
+.out-fil-intro .af-lien {
+  color: var(--af-creme);
+}
+/* Le bloc défile seul : la réponse reste sous la main quand le fil est long. */
+.out-fil-liste {
+  flex: 0 1 auto;
+  min-height: 96px;
+  max-height: 440px;
+  overflow-y: auto;
+  border-top: 1px solid var(--af-trait);
+}
+.out-message {
+  padding: 14px 0 16px;
+}
+.out-message + .out-message {
+  border-top: 1px solid var(--af-trait);
+}
+.out-message-tete {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 22px;
+}
+.out-message-tete > b {
+  color: var(--af-creme);
+  font-weight: 700;
+}
+.out-message--staff > .out-message-tete > b {
+  color: var(--af-erreur);
+}
+.out-message-texte {
+  margin-top: 2px;
+  color: var(--af-texte);
+  font-size: 17px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.out-message--systeme {
+  color: var(--af-doux);
+  font-size: 15px;
+  line-height: 22px;
+}
+.out-message-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 6px;
+}
+.out-message-pieces > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 280px;
+  color: var(--af-creme);
+  font-size: 15px;
+}
+.out-message-pieces > a > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.out-message-pieces .lucide,
+.out-piece > .lucide {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.out-reponse {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.out-reponse > .af-champ {
+  margin: 0;
+}
+.out-reponse > .af-actions {
+  gap: 24px;
+}
+.out-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.out-piece {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 300px;
+  height: 34px;
+  padding: 0 5px 0 10px;
+  border: 1px solid var(--af-trait);
+  background: var(--af-nuit-haute);
+  font-size: 14px;
+}
+.out-piece > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.out-piece > small {
+  flex: none;
+}
+
+/* ---------- Tickets ---------- */
+/* Une conversation tient dans la fenêtre : seuls la liste et le fil défilent. */
+.out-tickets--fil {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-bottom: 32px;
+}
+.out-tickets--fil > .af-titre {
+  flex: none;
+}
+.out-tickets--fil > .af-lecture {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.out-tickets .af-lecture-liste {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  max-height: 100%;
+}
+/* Débord à gauche : le tiret rouge du ticket ouvert vit dans la marge. */
+.out-tickets-liste {
+  align-self: stretch;
+  min-height: 0;
+  margin-left: calc(-1 * var(--af-gauche));
+  padding: 0 10px 0 var(--af-gauche);
+  overflow-y: auto;
+}
+.out-tickets-sujet {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.out-tickets .af-lecture-liste > .af-second,
+.out-tickets .af-lecture-liste > .out-synchro {
+  flex: none;
+}
+.out-ticket {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 640px;
+  max-height: 100%;
+}
+/* L'introduction du fil suit la ligne de titre, sans l'écart des blocs. */
+.out-ticket > .out-fil {
+  flex: 0 1 auto;
+  margin-top: -14px;
+}
+.out-ticket .out-fil-liste {
+  max-height: none;
+}
+.out-ticket-tete {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  color: var(--af-doux);
+  font-size: 15px;
+  line-height: 22px;
+}
+.out-ticket-tete b {
+  color: var(--af-creme);
+  font-weight: 620;
+}
+.out-ticket-tete > .af-lien {
+  flex: none;
+  margin-top: 10px;
+  color: var(--af-creme);
+}
+.out-ticket-titre {
+  margin: 2px 0 6px;
+  color: var(--af-creme);
+  font: 800 34px/38px var(--af-titre);
+  overflow-wrap: anywhere;
+}
+.out-ferme {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--af-trait);
+  color: var(--af-doux);
+}
+.out-ferme > .lucide {
+  width: 16px;
+  height: 16px;
+}
+.out-nouveau {
+  max-width: 640px;
+}
+.out-nouveau > .out-ticket-titre {
+  margin-bottom: 18px;
+}
+.out-nouveau > .out-alerte {
+  margin-bottom: 20px;
+}
+.out-nouveau > .af-actions {
+  gap: 24px;
+}
+.out-depot {
+  margin-bottom: 22px;
+  padding: 13px 16px;
+  border: 1px dashed var(--af-bord);
+}
+.out-depot--dessus {
+  border-color: var(--af-creme);
+  background: var(--af-survol);
+}
+.out-depot > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.out-depot > p > .af-lien {
+  align-items: center;
+}
+.out-depot > .out-pieces {
+  margin-top: 12px;
+}
+
+/* ---------- Petites commandes ---------- */
+/* Un mot qui s'allume (favoris, J'aime) et un pictogramme seul. */
+.out-mot,
+.out-geste,
+.out-vues > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--af-doux);
+  cursor: pointer;
+}
+.out-mot {
+  height: 40px;
+  font-size: 15px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.out-geste,
+.out-vues > button {
+  width: 40px;
+  height: 40px;
+}
+.out-mot > .lucide,
+.out-geste > .lucide,
+.out-vues > button > .lucide {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+}
+.out-mot:hover,
+.out-geste:hover,
+.out-vues > button:hover,
+:is(.out-mot, .out-geste, .out-vues > button)[aria-pressed="true"] {
+  color: var(--af-creme);
+}
+.out-mot[aria-pressed="true"] > .lucide,
+.out-geste--etoile[aria-pressed="true"] > .lucide {
+  fill: currentColor;
+}
+.out-vues {
+  display: inline-flex;
+}
+.out-vues > button[aria-pressed="true"] {
+  box-shadow: inset 0 -3px 0 var(--af-laque-vive);
+}
+
+/* ---------- Captures d'écran ---------- */
+.out-boutons {
+  gap: 12px;
+}
+.out-barre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: -12px 0 16px;
+  color: var(--af-doux);
+}
+.out-barre > div {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.out-mur,
+.out-rangees {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.out-mur {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.out-vignette {
+  position: relative;
+}
+.out-vignette-image {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 206px;
+  background: var(--af-nuit-haute) center / cover no-repeat;
+  cursor: pointer;
+}
+.out-vignette-image:hover {
+  outline: 2px solid var(--af-creme);
+  outline-offset: 3px;
+}
+.out-vignette-image > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* La date et l'étoile n'apparaissent qu'au survol ou au clavier : la grille reste une grille d'images. */
+.out-vignette-image > span {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 26px 14px 10px;
+  background: linear-gradient(rgba(14, 8, 11, 0), rgba(14, 8, 11, 0.85));
+  color: var(--af-creme);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  opacity: 0;
+  transition: opacity var(--af-vif);
+}
+.out-vignette:is(:hover, :focus-within) .out-vignette-image > span {
+  opacity: 1;
+}
+.out-vignette > .out-geste {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 36px;
+  height: 36px;
+  background: rgba(20, 12, 16, 0.78);
+  color: var(--af-creme);
+  opacity: 0;
+  transition: opacity var(--af-vif);
+}
+.out-vignette:is(:hover, :focus-within) > .out-geste,
+.out-vignette > .out-geste[aria-pressed="true"] {
+  opacity: 1;
+}
+.out-rangee {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) 130px 90px auto;
+  align-items: center;
+  gap: 20px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--af-trait);
+  color: var(--af-doux);
+  font-variant-numeric: tabular-nums;
+}
+.out-rangee > .out-vignette-image {
+  height: 72px;
+}
+.out-rangee-nom {
+  color: var(--af-creme);
+  font-weight: 600;
+}
+.out-rangee-nom::first-letter {
+  text-transform: uppercase;
+}
+.out-rangee-nom > small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.out-rangee-gestes {
+  display: flex;
+}
+/* Aperçu dans une fenêtre (partage, suppression). */
+.out-apercu {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 18px;
+  object-fit: cover;
+}
+.out-legende {
+  margin-bottom: 0;
+}
+.out-legende + .af-etat {
+  margin-top: 12px;
+}
+.out-avis {
+  z-index: 96;
+}
+.out-avis--erreur {
+  background: #7a1626;
+  color: var(--af-creme);
+}
+
+/* Communauté */
+.out-communaute > .out-alerte {
+  margin-bottom: 18px;
+}
+.out-mur--partage {
+  row-gap: 26px;
+}
+.out-partage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+.out-auteur {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font-size: 15px;
+}
+.out-auteur-tete {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+  background: var(--af-laque-nuit);
+  font: 800 15px/1 var(--af-titre);
+}
+.out-auteur-tete > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.out-auteur > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 680;
+}
+.out-auteur > small {
+  flex: none;
+}
+.out-partage-mot {
+  color: var(--af-doux);
+  font-size: 15px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+.out-suite {
+  margin-top: 26px;
+}
+
+/* Visionneuse : l'image, puis ce qu'on peut en faire. Les 44 px du haut servent à déplacer la fenêtre. */
+.out-vue {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 44px;
+  background: rgba(14, 8, 11, 0.96);
+  color: var(--af-creme);
+  outline: none;
+  animation: af-apparait 0.16s ease-out both;
+}
+.out-vue-cadre {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  padding: 6px 84px 18px;
+}
+.out-vue-cadre > img {
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  user-select: none;
+}
+.out-vue-fleche,
+.out-vue-fermer {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--af-doux);
+  cursor: pointer;
+}
+.out-vue-fleche {
+  top: calc(50% - 48px);
+  left: 18px;
+  height: 96px;
+}
+.out-vue-fleche + .out-vue-fleche {
+  right: 18px;
+  left: auto;
+}
+.out-vue-fermer {
+  top: 4px;
+  right: 18px;
+}
+:is(.out-vue-fleche, .out-vue-fermer):hover {
+  background: var(--af-survol);
+  color: var(--af-creme);
+}
+.out-vue-fleche > .lucide {
+  width: 32px;
+  height: 32px;
+  stroke-width: 1.5;
+}
+.out-vue-pied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 14px 36px 22px;
+  border-top: 1px solid var(--af-trait);
+  background: var(--af-nuit);
+}
+.out-vue-pied > .out-alerte {
+  flex: 1;
+}
+.out-vue-pied > .af-actions {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 22px;
+}
+.out-vue-texte {
+  min-width: 0;
+  max-width: 330px;
+}
+.out-vue-texte--large {
+  max-width: 720px;
+}
+.out-vue-titre {
+  font: 750 25px/30px var(--af-titre);
+}
+.out-vue-titre::first-letter {
+  text-transform: uppercase;
+}
+.out-vue-texte > small {
+  display: block;
+  color: var(--af-doux);
+  font-size: 13px;
+  line-height: 18px;
+}
+.out-vue-bande {
+  display: flex;
+  gap: 6px;
+}
+.out-vue-bande > button {
+  width: 48px;
+  height: 30px;
+  background: var(--af-nuit-haute) center / cover no-repeat;
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity var(--af-vif);
+}
+.out-vue-bande > button:hover {
+  opacity: 0.85;
+}
+.out-vue-bande > button[aria-current="true"] {
+  opacity: 1;
+  box-shadow: 0 5px 0 -2px var(--af-laque-vive);
+}
+
+/* ---------- Mods et Shaders ---------- */
+.out-avertis {
+  display: grid;
+  gap: 10px;
+}
+.out-avertis:not(:empty) {
+  margin-bottom: 18px;
+}
+.out-groupe > header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 40px;
+  margin: 44px 0 6px;
+}
+.out-groupe h2 {
+  font: 800 34px/38px var(--af-titre);
+}
+.out-groupe > header > small {
+  margin-top: 9px;
+}
+.out-groupe > header > .af-second {
+  margin-left: auto;
+}
+.out-groupe .af-rang-mot > small {
+  display: block;
+}
+.af-rang-bout > .out-incompatible {
+  color: var(--af-erreur);
+}
+
+/* ---------- Paramètres ---------- */
+.out-param > .out-groupe .af-rang-nom {
+  max-width: 250px;
+}
+.out-param .af-rang-mot > small {
+  display: block;
+}
+.af-rang-bout > .out-saisie {
+  width: 220px;
+  height: 40px;
+  padding: 0 12px;
+  font-size: 16px;
+}
+.af-rang-bout > .out-valeur {
+  color: var(--af-creme);
+  font-size: 16px;
+}
+.out-code {
+  font: 400 14px/22px var(--af-fixe);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.out-conseil {
+  display: block;
+  color: var(--af-creme);
+  font-size: 14px;
+}
+.out-note {
+  padding: 14px 0;
+}
+.out-attente {
+  display: grid;
+  gap: 8px;
+}
+.out-attente > .af-actions {
+  gap: 24px;
+}
+.out-disque {
+  width: 240px;
+}
+.out-avancement {
+  margin-bottom: 8px;
+}
+.out-echec {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  bottom: 28px;
+  width: 640px;
+  transform: translateX(-50%);
+  box-shadow: var(--af-ombre);
+}
+.out-polices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding-top: 18px;
+}
+.out-polices > legend {
+  float: left;
+  grid-column: 1 / -1;
+  font: 750 25px/30px var(--af-titre);
+}
+.out-polices > label {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 22px 24px 20px;
+  border: 1px solid var(--af-bord);
+  background: var(--af-nuit);
+  cursor: pointer;
+}
+.out-polices > label:not(.out-police--choisie):hover {
+  border-color: var(--af-bord-fort);
+}
+.out-polices > label.out-police--choisie {
+  background: var(--af-nuit-haute);
+  border-color: var(--af-creme);
+}
+.out-police--choisie::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 34px;
+  width: 14px;
+  height: 3px;
+  background: var(--af-laque-vive);
+}
+.out-polices > label:focus-within:has(:focus-visible) {
+  outline: 2px solid var(--af-creme);
+  outline-offset: 3px;
+}
+.out-police-apercu {
+  margin-bottom: 14px;
+  font-size: 30px;
+  line-height: 36px;
+}
+.out-police-nom {
+  font-weight: 620;
+}
+
+/* ---------- Journal du jeu : la page, et la fenêtre par-dessus tout ---------- */
+.out-journal {
+  display: flex;
+  flex-direction: column;
+}
+.out-journal--page {
+  height: 100%;
+  padding-bottom: 20px;
+}
+.out-journal--page > .af-titre {
+  margin-bottom: 20px;
+}
+.out-journal-fond {
+  z-index: 90;
+  padding-top: 52px;
+}
+.out-journal--fenetre {
+  position: relative;
+  width: 1080px;
+  max-width: 100%;
+  height: 100%;
+  max-height: 700px;
+  padding: 28px 32px 20px;
+  border: 1px solid var(--af-trait);
+  background: var(--af-nuit-haute);
+  box-shadow: var(--af-ombre);
+}
+.out-journal--fenetre > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 44px 18px 0;
+}
+.out-journal--fenetre > header > h2 {
+  font: 800 34px/38px var(--af-titre);
+}
+.out-journal-actions {
+  flex: none;
+  margin-top: 16px;
+}
+.out-journal-actions > .af-petit {
+  margin-left: auto;
+}
+.out-journal-filtres {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--af-trait);
+}
+.out-journal-filtres > div {
+  display: flex;
+  gap: 24px;
+  margin-right: auto;
+}
+.out-case {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  color: var(--af-doux);
+  font-size: 15px;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.out-case > .lucide {
+  width: 16px;
+  height: 16px;
+  padding: 1px;
+  border: 1px solid var(--af-bord-fort);
+  color: transparent;
+  stroke-width: 3.5;
+}
+.out-case:hover,
+.out-case[aria-pressed="true"] {
+  color: var(--af-creme);
+}
+.out-case[aria-pressed="true"] > .lucide {
+  border-color: var(--af-creme);
+  background: var(--af-creme);
+  color: var(--af-nuit);
+}
+.out-case > small {
+  font-variant-numeric: tabular-nums;
+}
+.out-journal-mot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+}
+.out-journal-lignes {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+}
+/* Un nombre entier de lignes (plus la barre du bas) : aucune n'est coupée en haut. */
+.out-journal-lignes > .af-defile {
+  height: 100%;
+  height: calc(round(down, 100% - 6px, 30px) + 6px);
+  overflow: auto;
+}
+.out-journal-lignes > .af-defile::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.out-journal-lignes > .af-message {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+}
+.out-journal-lignes > .af-defile > div {
+  font: 400 15px/30px var(--af-fixe);
+}
+.out-ligne {
+  display: flex;
+  gap: 2ch;
+  height: 30px;
+  color: rgba(243, 230, 207, 0.86);
+  white-space: pre;
+  user-select: text;
+}
+.out-ligne > span:first-child {
+  flex: none;
+  width: 8ch;
+  color: var(--af-doux);
+}
+.out-ligne:hover {
+  background: var(--af-survol);
+}
+.out-ligne--error > span:last-child {
+  color: var(--af-erreur);
+}
+.out-ligne--warn > span:last-child {
+  color: #fff3dc;
+}
+:is(.out-ligne--error, .out-ligne--warn) > span:last-child {
+  position: relative;
+}
+:is(.out-ligne--error, .out-ligne--warn) > span:last-child::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 7px;
+  width: 3px;
+  height: 16px;
+  background: var(--af-creme);
+}
+.out-ligne--error > span:last-child::before {
+  background: var(--af-laque-vive);
+}
+.out-ligne--debug {
+  color: var(--af-doux);
+}
+.out-journal-coupe {
+  margin-top: 12px;
+}
+.out-journal-mot .af-lien {
+  margin-left: 10px;
+}

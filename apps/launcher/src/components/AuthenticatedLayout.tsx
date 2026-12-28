@@ -1,6 +1,7 @@
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, type UIEvent } from "react";
 import { Outlet, useLocation } from "react-router";
-import { Sidebar } from "./Sidebar";
+import { Menu } from "./coque/Menu";
+import { PAGES, pageDe } from "./coque/navigation";
 import { DiagnosticToast } from "./DiagnosticToast";
 import { OfflineBanner } from "./system/OfflineBanner";
 import { GameCrashModal } from "./system/GameCrashModal";
@@ -19,11 +20,12 @@ import { useWhitelistStore } from "../stores/whitelist-store";
 // au retour de focus si la fenêtre est restée en arrière-plan plus longtemps
 // (les timers WebView sont ralentis quand la fenêtre est masquée).
 const ACCESS_REFRESH_MS = 10 * 60_000;
-// Compteurs non-lus (cloche + sidebar).
+// Compteurs non-lus (cloche + menu).
 const BADGES_REFRESH_MS = 30_000;
 
-// AppShell : rail 232px + main 1fr. WindowControls + drag-region sont
-// rendus depuis App.tsx (top-level).
+// La coque : le menu de 200 px à gauche, la page à sa droite. Une page « scène »
+// (accueil) passe sous le menu. La zone de déplacement, la cloche et les boutons de
+// fenêtre sont rendus par App.tsx, au-dessus de tout.
 //
 // Modals système et banner offline montés ici car ils n'ont de sens que
 // pour un utilisateur connecté :
@@ -44,6 +46,8 @@ const BADGES_REFRESH_MS = 30_000;
 // rate la modale de MAJ).
 export function AuthenticatedLayout() {
   const { pathname } = useLocation();
+  const page = pageDe(pathname);
+  const coqueRef = useRef<HTMLDivElement>(null);
   const gameRunning = useGameRunning();
   const mainRef = useRef<HTMLDivElement>(null);
 
@@ -52,7 +56,7 @@ export function AuthenticatedLayout() {
   useEffect(() => initGameStore(), []);
 
   // <html data-game="running"> fige les animations CSS en boucle pendant la
-  // partie (cf globals.css « Jeu en cours »).
+  // partie (cf affiches/coque.css, « af-respire »).
   useEffect(() => {
     const root = document.documentElement;
     if (gameRunning) root.dataset.game = "running";
@@ -80,7 +84,7 @@ export function AuthenticatedLayout() {
       } catch (e) {
         // Sans conséquence immédiate : la prochaine requête refusée
         // renverra un « Session expirée : reconnecte-toi » explicite.
-        console.warn("[auth] rafraîchissement du jeton d'accès impossible :", e);
+        console.warn("[auth] rafraîchissement du jeton d’accès impossible :", e);
       }
     },
     ACCESS_REFRESH_MS,
@@ -117,8 +121,25 @@ export function AuthenticatedLayout() {
   // par le store : on garde la dernière valeur connue).
   usePolling(() => useBadgesStore.getState().refresh(), BADGES_REFRESH_MS);
 
+  // La page défile : son grand titre s'efface sous la barre de fenêtre, et son nom
+  // prend sa place dans la barre. Écrit directement dans la page, sans rendu React.
+  // Capture : certaines pages défilent dans un bloc à elles, qui doit toucher le haut.
+  const auDefilement = (e: UIEvent<HTMLElement>) => {
+    const bloc = e.target as HTMLElement;
+    const coque = coqueRef.current;
+    if (!coque || bloc.getBoundingClientRect().top > 44 || bloc.closest(".af-tiroir")) return;
+    const y = bloc.scrollTop;
+    const titre = bloc.querySelector<HTMLElement>("[data-titre-page]");
+    if (titre) titre.style.opacity = y > 0 ? String(Math.max(0, 1 - y / 70)) : "";
+    // Une bande photo reste visible plus longtemps qu'un simple titre.
+    coque.toggleAttribute("data-defile", y > (titre?.dataset.titrePage === "bande" ? 90 : 40));
+  };
+  useEffect(() => {
+    coqueRef.current?.removeAttribute("data-defile");
+  }, [pathname]);
+
   return (
-    <div className="reborn-app-shell flex h-full w-full overflow-hidden">
+    <div ref={coqueRef} className="reborn-app-shell" data-page={page ?? undefined}>
       <button
         type="button"
         className="reborn-skip-link"
@@ -126,31 +147,35 @@ export function AuthenticatedLayout() {
       >
         Aller au contenu
       </button>
-      <Sidebar />
-      <main className="relative flex flex-1 flex-col overflow-hidden bg-transparent">
+      <Menu />
+      <main className="af-contenu" onScrollCapture={auDefilement}>
         <OfflineBanner />
         {/* Suspense et garde d'erreur AU-DESSUS du conteneur keyé : pendant
             une navigation (transition React Router), la page courante reste
             affichée jusqu'à ce que le chunk de la suivante soit prêt, au lieu
             d'un écran vide. Une page qui plante n'emporte que la zone de
-            contenu, la sidebar reste utilisable. */}
+            contenu, le menu reste utilisable. */}
         <RouteErrorBoundary resetKey={pathname}>
           <Suspense fallback={<RouteFallback />}>
-            {/* key = pathname : chaque page repart en haut (le conteneur de
+            {/* key = la page : chaque page repart en haut (le conteneur de
                 scroll était partagé, on atterrissait à mi-page en changeant
-                d'onglet) + fondu d'entrée court. Opacité seule : pas de
+                d'onglet) + fondu d'entrée court. Passer d'un thème à l'autre
+                (/rules/hrp, /lore/konoha) garde la page en place. Opacité seule : pas de
                 transform qui piégerait les position:fixed des pages. */}
             <div
-              key={pathname}
+              key={page ?? pathname}
               ref={mainRef}
               id="reborn-main"
               tabIndex={-1}
-              className="reborn-route-view flex-1 overflow-y-auto"
+              className="reborn-route-view"
             >
               <Outlet />
             </div>
           </Suspense>
         </RouteErrorBoundary>
+        <div className="af-barre-page" aria-hidden>
+          {page && PAGES[page].nom}
+        </div>
       </main>
       <DiagnosticToast />
       <GameCrashModal />

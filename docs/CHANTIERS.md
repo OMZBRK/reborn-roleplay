@@ -24,7 +24,7 @@
   Panel : fichiers jusqu'à 8 Mo, écritures l'une après l'autre, journal en une seule chaîne. **Reste** : l'essai à plusieurs.
 - 🟢 **Discord communautaire en rouge (28/12)** — posé : icône, avatar du bot (commun avec le Discord staff), douze couleurs de rôles, six
   messages fixes ([`operations/DISCORD_JOUEURS.md`](./operations/DISCORD_JOUEURS.md)). **Reste** : l'image d'arrivée, avec le prochain
-  déploiement du bot, et la carte Discord du launcher, encore violette.
+  déploiement du bot.
 - 🟢 **Demandes du staff, lot 1 (27/12)** — **serveur build toujours en créatif** : plugin `RebornBuild` 1.0.0, posé à la main sur le
   build seulement ([`README`](../minecraft/plugin-build/README.md)). **Jetons dans le Poste de garde** : F7 › Outils › Jetons, dès
   Modérateur, chaque don au journal ([`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md),
@@ -63,6 +63,9 @@
 - 🟢 **Panel staff v3 (25/12)** — nouvelle navigation, huit grades de plus, console des serveurs, page « Équipe et grades », téléphone.
   Deux relectures de sécurité, essai avec une vraie base et un vrai serveur. **En ligne** depuis le 25/12
   ([`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis).
+- 🟢 **Launcher, style « Affiches » (28/12)** — 0.5.0 prête, **à publier** : toutes les pages refaites,
+  aucune fonction en moins ([`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md) « Le style Affiches »). Vue et parcourue
+  seulement avec des données de démonstration, dans un navigateur. **Reste** : l'essai du vrai launcher, Windows et Mac, puis la publication groupée.
 - ✅ **Launcher plus léger (27/12)** — 0.4.3 publiée, Windows et Mac. Accueil de 4,7 % à 0,7 % du processeur, de 6,9 % à 0,4 % une fois
   réduit ; la page dort quand la fenêtre est cachée ; Distant Horizons et les shaders sont signalés comme lourds
   ([`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md)). Reste : le retour d'un joueur sur puce intégrée AMD.

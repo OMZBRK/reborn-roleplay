@@ -9,7 +9,7 @@
 
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowRight, Check, ChevronDown, CircleCheck, Play, Send } from "lucide-react";
-import { DiscordGlyph } from "../../../../components/home/FooterMega";
+import { DiscordGlyph } from "../../accueil/FooterMega";
 import { Markdown } from "../../../../components/Markdown";
 import { useAllerEcran, useDossier } from "../contexte";
 import {

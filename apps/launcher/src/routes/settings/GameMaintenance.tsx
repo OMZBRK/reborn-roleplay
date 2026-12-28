@@ -1,57 +1,57 @@
 import { useState } from "react";
-import { Loader2, RefreshCw, ShieldCheck, Trash2, Wrench } from "lucide-react";
-import {
-  checkUpdate,
-  cleanObsolete,
-  reinstallAll,
-  type CleanResult,
-  type DownloadProgress,
-} from "../../lib/launcher";
-import { formatIpcError } from "../../lib/errors";
-import { cn } from "../../lib/cn";
+import { Bouton, Etat, Rang } from "../../components/affiches";
+import { InlineError } from "../../components/chat/ChatThread";
+import { Confirmation } from "../../components/system/Confirmation";
 import { useTauriEvent } from "../../hooks/use-tauri-event";
+import { formatIpcError } from "../../lib/errors";
+import { checkUpdate, cleanObsolete, reinstallAll, type CleanResult, type DownloadProgress } from "../../lib/launcher";
+import { compte, poids } from "../../lib/moment";
 import { useGameRunning } from "../../stores/game-store";
 import { useLaunchStore } from "../../stores/launch-store";
 import { repairGameFiles } from "./repair";
-import {
-  Card,
-  formatBytes,
-  InlineAction,
-  plural,
-  RetryAction,
-  StatusLine,
-  WIDE_BUTTON,
-} from "./ui";
 
-// Cartes d'entretien de l'onglet Jeu : intégrité (vérifier / réparer),
-// nettoyage, réinstallation. Toutes désactivées pendant un lancement ou une
-// partie : les jars sont verrouillés par la JVM et le backend refuserait de
-// toute façon (kind `game_running`) ; on le dit avant le clic.
+// Entretien des fichiers du jeu : vérifier, réparer, nettoyer, réinstaller.
+// Tout est éteint pendant un lancement ou une partie : les jars sont
+// verrouillés par la JVM et le backend refuserait de toute façon (kind
+// `game_running`) ; la page le dit avant le clic.
 
-/** Phrase expliquant pourquoi l'entretien est indisponible (avec quoi faire
- *  pour `action`), ou null. La verification de l'accueil (« checking »,
- *  quelques secondes au demarrage) n'est pas un lancement : on demande
- *  seulement de patienter. */
-function useMaintenanceLock(action: string): string | null {
+/** Pourquoi l'entretien est indisponible, ou null. La vérification de
+ *  l'accueil (« checking », quelques secondes au démarrage) n'est pas un
+ *  lancement : on demande seulement de patienter. */
+function useVerrou(): string | null {
   const running = useGameRunning();
   const phase = useLaunchStore((s) => s.phase);
-  if (running || phase === "running") return `Le jeu est ouvert : ferme-le pour ${action}.`;
+  if (running || phase === "running") return "Le jeu est ouvert\u00a0: ferme-le pour toucher à ses fichiers.";
   if (phase === "downloading" || phase === "launching") {
-    return `Le jeu est en cours de lancement : ferme-le une fois ouvert pour ${action}.`;
+    return "Le jeu se lance\u00a0: ferme-le une fois ouvert pour toucher à ses fichiers.";
   }
-  if (phase === "checking") {
-    return `Vérification des fichiers en cours : patiente quelques secondes pour ${action}.`;
-  }
+  if (phase === "checking") return "Vérification en cours\u00a0: encore quelques secondes.";
   return null;
 }
 
-function outdatedMessage(current: string, required: string): string {
-  return `Ce launcher (v${current}) est trop ancien pour le modpack actuel (v${required} minimum) : redémarre-le pour installer la mise à jour.`;
+export function Entretien() {
+  const verrou = useVerrou();
+  return (
+    <>
+      {verrou && <Etat className="out-note">{verrou}</Etat>}
+      <Integrite verrou={verrou !== null} />
+      <Nettoyage verrou={verrou !== null} />
+      <Reinstallation verrou={verrou !== null} />
+    </>
+  );
 }
 
-// ──────────────────────────────────────────────────────
-//  Intégrité : vérifier / réparer
-// ──────────────────────────────────────────────────────
+type PropsVerrou = { verrou: boolean };
+
+function TropAncien({ actuelle, requise }: { actuelle: string; requise: string }) {
+  return (
+    <Etat ton="erreur">
+      Ton launcher ({actuelle}) est trop ancien, il faut la version {requise}{"\u00a0"}: redémarre-le pour le mettre à jour.
+    </Etat>
+  );
+}
+
+// ── Vérifier, réparer ──────────────────────────────────────────────
 
 type VerifyState =
   | { kind: "idle" }
@@ -68,8 +68,7 @@ type RepairState =
   | { kind: "outdated"; current: string; required: string }
   | { kind: "error"; message: string };
 
-export function IntegrityCard() {
-  const lock = useMaintenanceLock("vérifier ou réparer les fichiers");
+function Integrite({ verrou }: PropsVerrou) {
   const [verify, setVerify] = useState<VerifyState>({ kind: "idle" });
   const [repair, setRepair] = useState<RepairState>({ kind: "idle" });
   const working = verify.kind === "checking" || repair.kind === "working";
@@ -83,17 +82,13 @@ export function IntegrityCard() {
   );
 
   async function runVerify() {
-    if (working || lock) return;
+    if (working || verrou) return;
     setVerify({ kind: "checking" });
     setRepair({ kind: "idle" });
     try {
       const preview = await checkUpdate();
       if (preview?.launcherOutdated) {
-        setVerify({
-          kind: "outdated",
-          current: preview.launcherVersion,
-          required: preview.minLauncherVersion,
-        });
+        setVerify({ kind: "outdated", current: preview.launcherVersion, required: preview.minLauncherVersion });
       } else if (!preview || preview.plan.length === 0) {
         setVerify({ kind: "ok" });
       } else {
@@ -105,7 +100,7 @@ export function IntegrityCard() {
   }
 
   async function runRepair() {
-    if (working || lock) return;
+    if (working || verrou) return;
     setRepair({ kind: "working", progress: null });
     setVerify({ kind: "idle" });
     try {
@@ -113,11 +108,7 @@ export function IntegrityCard() {
       if (status?.kind === "launcher_outdated") {
         setRepair({ kind: "outdated", current: status.current, required: status.required });
       } else {
-        setRepair({
-          kind: "done",
-          files: status?.kind === "updated" ? status.filesDownloaded : 0,
-          fullVerify,
-        });
+        setRepair({ kind: "done", files: status?.kind === "updated" ? status.filesDownloaded : 0, fullVerify });
       }
     } catch (err) {
       setRepair({ kind: "error", message: formatIpcError(err, "Réparation impossible") });
@@ -125,129 +116,84 @@ export function IntegrityCard() {
   }
 
   return (
-    <Card
-      title="Intégrité des fichiers"
-      description="Vérifie que tous les fichiers du jeu sont présents et intacts, et retélécharge ceux qui sont abîmés."
-      icon={<ShieldCheck className="h-4 w-4" />}
-    >
-      <div className="px-6 py-5">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => void runVerify()}
-            disabled={working || lock !== null}
-            className={WIDE_BUTTON}
-          >
-            {verify.kind === "checking" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <ShieldCheck className="h-4 w-4" />
-            )}
-            Vérifier les fichiers
-          </button>
-          <button
-            type="button"
-            onClick={() => void runRepair()}
-            disabled={working || lock !== null}
-            className={WIDE_BUTTON}
-          >
-            {repair.kind === "working" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Wrench className="h-4 w-4" />
-            )}
-            Réparer les fichiers du jeu
-          </button>
-        </div>
-
-        {lock && <StatusLine tone="info">{lock}</StatusLine>}
-
-        {verify.kind === "ok" && (
-          <StatusLine tone="success">Tous les fichiers du modpack sont présents et intacts.</StatusLine>
-        )}
-        {verify.kind === "needs" && (
-          <StatusLine
-            tone="warning"
-            action={
-              !lock && (
-                <InlineAction onClick={() => void runRepair()} icon={Wrench}>
-                  Réparer maintenant
-                </InlineAction>
-              )
-            }
-          >
-            {plural(verify.count, "fichier")} à réparer ({formatBytes(verify.bytes)}) : répare-les
-            maintenant ou relance le jeu, ils seront retéléchargés.
-          </StatusLine>
-        )}
-        {verify.kind === "outdated" && (
-          <StatusLine tone="warning">{outdatedMessage(verify.current, verify.required)}</StatusLine>
-        )}
-        {verify.kind === "error" && (
-          <StatusLine
-            tone="error"
-            action={!lock && <RetryAction onClick={() => void runVerify()} />}
-          >
-            {verify.message}
-          </StatusLine>
-        )}
-
-        {repair.kind === "working" && <RepairProgress progress={repair.progress} />}
-        {repair.kind === "done" && (
-          <StatusLine tone="success">
-            {repair.files > 0
-              ? `Réparation terminée : ${plural(repair.files, "fichier retéléchargé", "fichiers retéléchargés")}.`
-              : "Réparation terminée : les fichiers du modpack étaient déjà intacts."}
-            {repair.fullVerify &&
-              " Java, les bibliothèques et les ressources de Minecraft seront entièrement revérifiés au prochain « Jouer » (quelques secondes de plus)."}
-          </StatusLine>
-        )}
-        {repair.kind === "outdated" && (
-          <StatusLine tone="warning">{outdatedMessage(repair.current, repair.required)}</StatusLine>
-        )}
-        {repair.kind === "error" && (
-          <StatusLine
-            tone="error"
-            action={!lock && <RetryAction onClick={() => void runRepair()} />}
-          >
-            {repair.message}
-          </StatusLine>
-        )}
-      </div>
-    </Card>
+    <>
+      <Rang
+        nom="Vérifier les fichiers"
+        explication="Cherche les fichiers manquants ou abîmés."
+        suite={
+          verify.kind === "ok" ? (
+            <Etat ton="fait">Tous les fichiers sont là et intacts.</Etat>
+          ) : verify.kind === "needs" ? (
+            <Etat>
+              {compte(verify.count, "fichier")} à réparer ({poids(verify.bytes)}).{" "}
+              <Bouton variante="lien" disabled={verrou} onClick={() => void runRepair()}>
+                Réparer maintenant
+              </Bouton>
+            </Etat>
+          ) : verify.kind === "outdated" ? (
+            <TropAncien actuelle={verify.current} requise={verify.required} />
+          ) : (
+            verify.kind === "error" && (
+              <InlineError message={verify.message} onRetry={verrou ? undefined : () => void runVerify()} />
+            )
+          )
+        }
+      >
+        <Bouton occupe={verify.kind === "checking"} disabled={working || verrou} onClick={() => void runVerify()}>
+          Vérifier
+        </Bouton>
+      </Rang>
+      <Rang
+        nom="Réparer les fichiers du jeu"
+        explication="Retélécharge ce qui manque ou ce qui est abîmé."
+        suite={
+          repair.kind === "working" ? (
+            <Avancement progress={repair.progress} />
+          ) : repair.kind === "done" ? (
+            <Etat ton="fait">
+              {repair.files > 0
+                ? `${compte(repair.files, "fichier retéléchargé", "fichiers retéléchargés")}.`
+                : "Les mods étaient déjà intacts."}
+              {repair.fullVerify && " Java et Minecraft seront entièrement revérifiés au prochain lancement."}
+            </Etat>
+          ) : repair.kind === "outdated" ? (
+            <TropAncien actuelle={repair.current} requise={repair.required} />
+          ) : (
+            repair.kind === "error" && (
+              <InlineError message={repair.message} onRetry={verrou ? undefined : () => void runRepair()} />
+            )
+          )
+        }
+      >
+        <Bouton occupe={repair.kind === "working"} disabled={working || verrou} onClick={() => void runRepair()}>
+          Réparer
+        </Bouton>
+      </Rang>
+    </>
   );
 }
 
-function RepairProgress({ progress }: { progress: DownloadProgress | null }) {
-  const pct =
-    progress && progress.bytesTotal > 0
-      ? Math.min(100, (progress.bytesDownloaded / progress.bytesTotal) * 100)
-      : null;
+function Avancement({ progress }: { progress: DownloadProgress | null }) {
+  if (!progress || progress.total === 0) return <Etat ton="attente">Analyse des fichiers…</Etat>;
+  const part = progress.bytesTotal > 0 ? Math.min(1, progress.bytesDownloaded / progress.bytesTotal) : 0;
   return (
-    <div role="status" className="mt-3">
-      <p className="text-xs leading-snug text-foreground-subtle">
-        {progress && progress.total > 0
-          ? `Téléchargement : ${progress.completed} / ${plural(progress.total, "fichier")} · ${formatBytes(progress.bytesDownloaded)} sur ${formatBytes(progress.bytesTotal)}`
-          : "Analyse des fichiers du modpack…"}
+    <div role="status">
+      <p className="af-ligne-jauge out-avancement">
+        <span>
+          {progress.completed} sur {compte(progress.total, "fichier")}
+        </span>
+        <span>
+          {poids(progress.bytesDownloaded)} sur {poids(progress.bytesTotal)}
+        </span>
       </p>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-border">
-        <div
-          className={cn("h-full rounded-full transition-[width] duration-200", pct === null && "animate-pulse")}
-          style={{
-            width: `${pct ?? 100}%`,
-            opacity: pct === null ? 0.35 : 1,
-            background:
-              "linear-gradient(90deg, var(--color-accent) 0%, var(--color-accent-hover) 100%)",
-          }}
-        />
+      <div className="af-jauge">
+        <i style={{ transform: `scaleX(${part})` }} />
       </div>
     </div>
   );
 }
 
-// ──────────────────────────────────────────────────────
-//  Nettoyage
-// ──────────────────────────────────────────────────────
+// ── Nettoyer ───────────────────────────────────────────────────────
 
 type CleanState =
   | { kind: "idle" }
@@ -255,82 +201,59 @@ type CleanState =
   | { kind: "done"; result: CleanResult }
   | { kind: "error"; message: string };
 
-export function CleanCard() {
-  const lock = useMaintenanceLock("lancer le nettoyage");
+function Nettoyage({ verrou }: PropsVerrou) {
   const [cleaning, setCleaning] = useState<CleanState>({ kind: "idle" });
 
   async function runClean() {
-    if (cleaning.kind === "working" || lock) return;
+    if (cleaning.kind === "working" || verrou) return;
     setCleaning({ kind: "working" });
     try {
-      const result = await cleanObsolete();
-      setCleaning({ kind: "done", result: result ?? { removed: [], freedMb: 0 } });
+      setCleaning({ kind: "done", result: (await cleanObsolete()) ?? { removed: [], freedMb: 0 } });
     } catch (err) {
       setCleaning({ kind: "error", message: formatIpcError(err, "Nettoyage impossible") });
     }
   }
 
-  const removed = cleaning.kind === "done" ? cleaning.result.removed.length : 0;
-
   return (
-    <Card
-      title="Nettoyage"
-      description="Supprime les résidus obsolètes (caches MCEF, anciennes versions, rapports de crash). Se fait aussi automatiquement à chaque mise à jour."
-      icon={<RefreshCw className="h-4 w-4" />}
+    <Rang
+      nom="Nettoyer"
+      explication="Retire les anciennes versions, les caches et les rapports de crash."
+      suite={
+        cleaning.kind === "done" ? (
+          <Etat ton="fait">
+            {cleaning.result.removed.length === 0
+              ? "Rien à nettoyer, c’est déjà propre."
+              : `${compte(cleaning.result.removed.length, "élément retiré", "éléments retirés")}, ${poids(cleaning.result.freedMb * 1024 * 1024)} de libres en plus.`}
+          </Etat>
+        ) : (
+          cleaning.kind === "error" && (
+            <InlineError message={cleaning.message} onRetry={verrou ? undefined : () => void runClean()} />
+          )
+        )
+      }
     >
-      <div className="px-6 py-5">
-        <button
-          type="button"
-          onClick={() => void runClean()}
-          disabled={cleaning.kind === "working" || lock !== null}
-          className={WIDE_BUTTON}
-        >
-          {cleaning.kind === "working" ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
-          )}
-          Nettoyer les fichiers obsolètes
-        </button>
-        {lock && <StatusLine tone="info">{lock}</StatusLine>}
-        {cleaning.kind === "done" && (
-          <StatusLine tone="success">
-            {removed === 0
-              ? "Rien à nettoyer : c'est déjà propre."
-              : `${plural(removed, "élément supprimé", "éléments supprimés")} · ${cleaning.result.freedMb.toLocaleString("fr-FR", { maximumFractionDigits: 0 })} Mo libérés.`}
-          </StatusLine>
-        )}
-        {cleaning.kind === "error" && (
-          <StatusLine
-            tone="error"
-            action={!lock && <RetryAction onClick={() => void runClean()} />}
-          >
-            {cleaning.message}
-          </StatusLine>
-        )}
-      </div>
-    </Card>
+      <Bouton occupe={cleaning.kind === "working"} disabled={verrou} onClick={() => void runClean()}>
+        Nettoyer
+      </Bouton>
+    </Rang>
   );
 }
 
-// ──────────────────────────────────────────────────────
-//  Réinstallation
-// ──────────────────────────────────────────────────────
+// ── Réinstaller ────────────────────────────────────────────────────
 
-export function ReinstallCard() {
-  const lock = useMaintenanceLock("tout réinstaller");
+function Reinstallation({ verrou }: PropsVerrou) {
   const [confirm, setConfirm] = useState(false);
   const [state, setState] = useState<"idle" | "working" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
 
   async function runReinstall() {
-    if (state === "working" || lock) return;
+    setConfirm(false);
+    if (state === "working" || verrou) return;
     setState("working");
     setError(null);
     try {
       await reinstallAll();
       setState("done");
-      setConfirm(false);
     } catch (err) {
       setError(formatIpcError(err, "Réinstallation impossible"));
       setState("idle");
@@ -338,58 +261,29 @@ export function ReinstallCard() {
   }
 
   return (
-    <Card
-      title="Réinstallation"
-      description="Supprime les fichiers du jeu (mods, bibliothèques, versions, ressources) et relance un téléchargement complet au prochain lancement. Tes options, mondes et réglages Reborn sont conservés."
-      icon={<Trash2 className="h-4 w-4" />}
-      accent="danger"
-    >
-      <div className="px-6 py-5">
-        {state === "done" ? (
-          <StatusLine tone="success" className="mt-0">
-            Fichiers supprimés : tout sera retéléchargé au prochain lancement.
-          </StatusLine>
-        ) : confirm ? (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void runReinstall()}
-              disabled={state === "working" || lock !== null}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-md border border-danger/50 bg-danger/10 px-4 py-3 text-[13px] font-semibold text-danger transition hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {state === "working" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Trash2 className="h-4 w-4" />
-              )}
-              Confirmer la réinstallation
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setConfirm(false);
-                setError(null);
-              }}
-              disabled={state === "working"}
-              className="rounded-md border border-border-strong bg-surface px-4 py-3 text-[13px] font-medium text-foreground-subtle transition hover:text-foreground disabled:opacity-60"
-            >
-              Annuler
-            </button>
-          </div>
+    <Rang
+      nom="Réinstaller tout"
+      explication="Garde tes options, tes mondes et tes réglages Reborn."
+      suite={
+        error ? (
+          <InlineError message={error} onDismiss={() => setError(null)} />
         ) : (
-          <button
-            type="button"
-            onClick={() => setConfirm(true)}
-            disabled={lock !== null}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-danger/40 bg-transparent px-4 py-3 text-[13px] font-medium text-danger transition hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
-          >
-            <Trash2 className="h-4 w-4" />
-            Réinstaller tout
-          </button>
-        )}
-        {lock && state !== "done" && <StatusLine tone="info">{lock}</StatusLine>}
-        {error && <StatusLine tone="error">{error}</StatusLine>}
-      </div>
-    </Card>
+          state === "done" && <Etat ton="fait">Fichiers supprimés, tout sera retéléchargé au prochain lancement.</Etat>
+        )
+      }
+    >
+      <Bouton occupe={state === "working"} disabled={verrou || state === "done"} onClick={() => setConfirm(true)}>
+        Réinstaller tout
+      </Bouton>
+      <Confirmation
+        open={confirm}
+        title={"Réinstaller tout\u00a0?"}
+        bouton="Réinstaller"
+        onCancel={() => setConfirm(false)}
+        onConfirm={() => void runReinstall()}
+      >
+        Les mods, Minecraft et ses ressources seront supprimés, puis retéléchargés au prochain lancement.
+      </Confirmation>
+    </Rang>
   );
 }

@@ -16,7 +16,7 @@ export function useFondCapture(shot: ScreenshotRecord): {
     if (!element) return;
     // La marge ne compte que si la racine est la zone qui défile.
     const observateur = new IntersectionObserver((vus) => setProche(vus.at(-1)?.isIntersecting ?? false), {
-      root: element.closest(".reborn-shots-scroll"),
+      root: element.closest(".reborn-route-view"),
       rootMargin: "400px",
     });
     observateur.observe(element);

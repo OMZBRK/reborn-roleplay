@@ -20,8 +20,8 @@ export type RefusMicro = "refuse" | "absent" | "occupe" | "indisponible";
 // du launcher, et le bouton rouge ne fait que cacher la fenêtre, d'où Cmd+Q.
 export const MESSAGES_MICRO: Record<RefusMicro, string> = {
   refuse: selonOs(
-    "Le launcher n'a pas accès au micro. Autorise-le dans Windows › Confidentialité › Microphone, puis réessaie.",
-    "Le launcher n'a pas accès au micro. Autorise RebornLauncher dans Réglages Système › Confidentialité et sécurité › Micro, puis quitte le launcher (Cmd+Q) et rouvre-le.",
+    "Le launcher n’a pas accès au micro. Autorise-le dans Windows › Confidentialité › Microphone, puis réessaie.",
+    "Le launcher n’a pas accès au micro. Autorise RebornLauncher dans Réglages Système › Confidentialité et sécurité › Micro, puis quitte le launcher (Cmd+Q) et rouvre-le.",
   ),
   absent: "Aucun micro détecté. Branche un micro (ou un casque avec micro), puis réessaie.",
   occupe: selonOs(
@@ -342,7 +342,7 @@ function messageLecture(e: unknown): string {
   return selonOs(
     "Lecture impossible sur ce PC : vérifie la sortie audio de Windows.",
     formatInconnu
-      ? "Ce Mac ne sait pas lire cet enregistrement : mets macOS à jour pour l'écouter ici."
+      ? "Ce Mac ne sait pas lire cet enregistrement : mets macOS à jour pour l’écouter ici."
       : "Lecture impossible sur ce Mac : vérifie la sortie choisie dans Réglages Système › Son.",
   );
 }
