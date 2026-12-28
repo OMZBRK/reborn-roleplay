@@ -505,7 +505,8 @@ def boutique():
     for i, (dx, dz) in enumerate(((3.7, -.9), (3.5, -.75))):
         piece(m, "racine", "piece_b%d" % i, (x + dx, .31 + .6 * i, z + dz), (0, 1, 0), 1.7, .6, 50 * i)
     piece(m, "racine", "piece_c", (x + 1.0, 1.55, z - 2.55), (.18, .45, -1), 1.7, .6)
-    return animer(m, {"pan_g": (0, 0, -12)}, {"*": .8})
+    return animer(m, {"pan_g": (0, 0, -12)}, {"*": .8},               # il soupèse la bourse
+                  {"avant_bras_g": {"rotation": lambda t: (2.6 * onde(t, .3, 2), 0, 0)}, "main_g": {"rotation": lambda t: (2.4 * onde(t, .8, 2), 0, 0)}})
 
 
 def documentation():
@@ -521,7 +522,8 @@ def documentation():
     b = np.array([13.4, 0, -2.0])
     for i, (x, y) in enumerate(((-1, r), (1, r), (0, r * 2.73))):
         rouleau(m, "racine", "pile_%d" % i, b + w * x * r + (0, y, 0), u, 8.0, r, lien=True)
-    return animer(m, {"pan_g": (0, 0, -12)}, {"*": .8})
+    return animer(m, {"pan_g": (0, 0, -12)}, {"*": .8},               # le pouce insiste, la tête approuve
+                  {"main_d": {"rotation": lambda t: (3.6 * onde(t, .3, 2), 0, 0)}, "tete": {"rotation": lambda t: (1.4 * onde(t, .6, 2), 0, 0)}})
 
 
 def salut():
@@ -532,7 +534,9 @@ def salut():
         main_ouverte(m, "g", c, (-.30, 1, -.05), (-.25, 0, -1), eventail=14, pli=.25, pouce=((.4, 1.0, .1), (1.5, 2.6, .3), (2.7, 3.7, .4)))
     with regle(BRAS_G=bras_vers("g", c, (-.3, -1, 0), 6.8, 5.0), pouce_leve=mg, OUVERTURE={"d": (45, 9), "g": (40, 9)}):
         m = modele()
-    return animer(m, {"tete": (-1, -3, 5), "corps": (0, 0, -1.5), "pan_g": (0, 0, -25), "corde_d": (3, 0, -4), "corde_g": (4, 0, -5)}, {"*": .8})
+    return animer(m, {"tete": (-1, -3, 5), "corps": (0, 0, -1.5), "pan_g": (0, 0, -25), "corde_d": (3, 0, -4), "corde_g": (4, 0, -5)}, {"*": .8},
+                  {"main_g": {"rotation": lambda t: (0, 0, 10 * onde(t, .2, 2))}, "avant_bras_g": {"rotation": lambda t: (0, 0, 4 * onde(t, .0, 2))},
+                   "tete": {"rotation": lambda t: (0, 0, 1.2 * onde(t, .5))}})
 
 
 def oups():
@@ -552,11 +556,12 @@ def oups():
                OUVERTURE={"d": (34, -12), "g": (30, -12)}):
         m = modele()
     goutte(m, tour_tete(23.0, .7, [-63])[0], (0, 1, .05), 3.3)
-    return animer(m, {"tete": (-2, 4, -5), "pan_g": (0, 0, -12)}, {"*": .8})
+    return animer(m, {"tete": (-2, 4, -5), "pan_g": (0, 0, -12)}, {"*": .8},       # il se balance, gêné
+                  {"tete": {"rotation": lambda t: (0, 2.2 * onde(t, .4), 1.6 * onde(t, .9))}, "main_d": {"rotation": lambda t: (3 * onde(t, .3, 2), 0, 0)}})
 
 
 POSES = {f.__name__: f for f in (reglement, lore, boutique, documentation, salut, oups)}
-BOUCLES = ("reglement", "lore")
+BOUCLES = ("reglement", "lore", "salut", "boutique", "documentation", "oups")
 PROCESSUS = 4
 
 
@@ -620,7 +625,7 @@ def encode(a):
     return b.getvalue()
 
 
-def ecrire(nom, poids=1500):
+def ecrire(nom, poids=1500, teintes=(250, 300, 350, 450)):
     """L'image fixe (sans perte, ombre comprise). Pour les poses animées : image fixe sans ombre, ombre seule, et boucle sans ombre avec
     le plus de teintes qui tienne dans le poids voulu (Ko). L'interface superpose l'ombre, puis l'image fixe ou la boucle."""
     m = POSES[nom]().cuire()
@@ -636,7 +641,7 @@ def ecrire(nom, poids=1500):
     if boucle:
         sans_perte(o, chemin + "-ombre.webp")
         dit(nom + "-ombre.webp")
-        N = (250, 300, 350, 450)
+        N = teintes
         with ProcessPoolExecutor(PROCESSUS) as ex:
             L = list(ex.map(encode, [(I, m.anims["scene"]["duree"], n) for n in N]))
         k = max([i for i, b in enumerate(L) if len(b) <= poids * 1024] or [0])
