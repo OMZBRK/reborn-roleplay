@@ -71,7 +71,7 @@ import java.util.TreeMap;
  * presser key.keyboard.return       touche donnée à l'écran ouvert
  * souris 0.5 0.6 1                  clic dans l'écran ouvert (parts de l'écran, bouton : 1 gauche, 2 milieu, 3 droit, SDL)
  * ecran EcranArbre 1                écran du mod (style facultatif) ; « ecran » seul ferme
- * lumiere 1                         Reborn Light ({@code -PlumiereJar}) : 0 Normale, 1 Améliorée
+ * lumiere 1                         Reborn Light ({@code -PlumiereJar}) : 0 Normale, 1 Améliorée, 2 Complète, 3 Cinéma
  * reglages                          Paramètres → Commandes → Combat
  * taille 854 480                    fenêtre (l'échelle d'interface suit) ; « echelle 0 » : réglage du joueur, 0 = automatique
  * vue premiere                      caméra Reborn : epaule, premiere, libre (celle de Minecraft) ou devant (de face, sans style : le combat impose le dos)

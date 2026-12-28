@@ -1,5 +1,6 @@
 package fr.reborn.hud.audit;
 
+import fr.reborn.hud.lumiere.LumiereLien;
 import fr.reborn.hud.meteo.MeteoClient;
 
 import java.util.ArrayList;
@@ -23,13 +24,17 @@ final class PerfCalcul {
      * Une case : ce qui est allumé pendant la mesure.
      *
      * @param nom       tel qu'écrit (« lumiere:tempete »)
+     * @param niveau    lumière, de {@link LumiereLien#NORMALE} à {@link LumiereLien#CINEMA}
      * @param cochons   cochons immobiles posés devant la caméra
      * @param creatures créatures demandées à {@code fr.reborn.hud.creature.CreaturesDebug}
      * @param meteo     constante de {@link MeteoClient}
      */
-    record Cas(String nom, boolean lumiere, int cochons, int creatures, byte meteo, float intensite) {
+    record Cas(String nom, int niveau, int cochons, int creatures, byte meteo, float intensite) {
+        /** Reborn Light travaille pendant la mesure. */
+        boolean lumiere() { return niveau != LumiereLien.NORMALE; }
+
         /** Rien du tout : la case qui sert de repère. */
-        boolean repere() { return !lumiere && cochons == 0 && creatures == 0 && meteo == MeteoClient.CLAIR; }
+        boolean repere() { return !lumiere() && cochons == 0 && creatures == 0 && meteo == MeteoClient.CLAIR; }
 
         /** Nom de fichier : lettres, chiffres et tirets. */
         String fichier() { return nom.replaceAll("[^a-z0-9]+", "-"); }
@@ -39,7 +44,8 @@ final class PerfCalcul {
 
     /**
      * Lit {@code REBORN_PERF_CASES} : cases séparées par des virgules, chacune {@code choses[:météo]}, les choses jointes
-     * par « + » ({@code rien}, {@code lumiere}, {@code cochons30}, {@code creatures30}), la météo suivie de sa force en
+     * par « + » ({@code rien}, {@code lumiere} pour Améliorée, {@code complete}, {@code cinema}, {@code cochons30},
+     * {@code creatures30}), la météo suivie de sa force en
      * pour cent si besoin ({@code tempete}, {@code pluie40}). Une case « rien » ouvre et ferme toujours la liste : c'est
      * elle qui dit si la machine a tenu le même rythme du début à la fin.
      *
@@ -59,7 +65,7 @@ final class PerfCalcul {
 
     private static Cas cas(String nom) {
         String[] p = nom.split(":", 2);
-        boolean lumiere = false;
+        int niveau = LumiereLien.NORMALE;
         int cochons = 0, creatures = 0;
         for (String chose : p[0].split("\\+")) {
             Matcher m = MOT.matcher(chose.trim());
@@ -67,7 +73,9 @@ final class PerfCalcul {
             int n = m.group(2).isEmpty() ? 30 : Integer.parseInt(m.group(2));
             switch (m.group(1)) {
                 case "rien" -> { }
-                case "lumiere" -> lumiere = true;
+                case "lumiere" -> niveau = LumiereLien.AMELIOREE;
+                case "complete" -> niveau = LumiereLien.COMPLETE;
+                case "cinema" -> niveau = LumiereLien.CINEMA;
                 case "cochons" -> cochons = n;
                 case "creatures" -> creatures = n;
                 default -> throw new IllegalArgumentException("chose inconnue « " + chose + " » dans la case " + nom);
@@ -90,7 +98,7 @@ final class PerfCalcul {
             int pc = m.group(2).isEmpty() ? METEO_DEFAUT : Math.min(100, Integer.parseInt(m.group(2)));
             force = meteo == MeteoClient.CLAIR ? 0f : pc / 100f;
         }
-        return new Cas(nom, lumiere, cochons, creatures, meteo, force);
+        return new Cas(nom, niveau, cochons, creatures, meteo, force);
     }
 
     /** Fondu de sortie de la météo d'avant puis d'entrée de la nouvelle, 3 s chacun au plus ({@code MeteoClient}). */

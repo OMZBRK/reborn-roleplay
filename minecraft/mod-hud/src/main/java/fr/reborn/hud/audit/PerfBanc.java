@@ -34,7 +34,7 @@ import java.util.Locale;
  * {@code REBORN_PERF_POS} (« x y z lacet tangage »), {@code REBORN_PERF_RD} (distance de rendu, 12),
  * {@code REBORN_PERF_TAILLE} (1920x1080), {@code REBORN_PERF_DUREE} (secondes par mesure, 15), {@code REBORN_PERF_CHAUFFE}
  * (secondes jouées avant la première case, 240 : un portable ralentit de 25 % en chauffant, la première case paraîtrait trop
- * rapide).
+ * rapide), {@code REBORN_LUMIERE_FINESSE} (0 à 3, finesse de l'image des cases « complete » et « cinema »).
  *
  * <p>La fenêtre doit rester <b>au premier plan</b> et le PC inutilisé : derrière une autre, Windows la bride (vers 135
  * images par seconde), et tout paraît gratuit.
@@ -145,6 +145,8 @@ public final class PerfBanc {
             if (c.lumiere() && !LumiereLien.disponible()) {
                 r.absente = !LumiereLien.present() ? "Reborn Light n'est pas installé"
                     : "lumière améliorée indisponible : " + LumiereLien.raison();
+            } else if (c.niveau() > LumiereLien.niveauMax()) {
+                r.absente = "niveau refusé sur cette machine : " + LumiereLien.raison();
             } else if (c.creatures() > 0) {
                 r.absente = poserCreatures(c.creatures());
             }
@@ -160,7 +162,7 @@ public final class PerfBanc {
         });
         // changement de lumière, fondus de la météo, puis le reste de la chauffe : une brume met 16 s de plus à se remplir
         siPresente(r, () -> {
-            monde.lumiere(c.lumiere() ? LumiereLien.AMELIOREE : LumiereLien.NORMALE, PerfCalcul.FONDUS);
+            monde.lumiere(c.niveau(), PerfCalcul.FONDUS);
             BANC.etape(null, (mc, t) -> t >= chauffe - PerfCalcul.FONDUS);
         });
         for (int m = 0; m < MESURES; m++) {
@@ -168,7 +170,7 @@ public final class PerfBanc {
             BANC.etape("mesure " + (k + 1) + "/" + MESURES, (mc, t) -> {
                 if (!r.absente.isEmpty()) return true;
                 if (t == 0) {
-                    r.lumiereDessinee = LumiereLien.dessine();
+                    r.lumiereDessinee = BancMonde.lumiereLa(c.niveau());
                     PerfImages.demarrer(duree * 1_000_000_000L);
                 }
                 r.ticks++;
@@ -199,7 +201,7 @@ public final class PerfBanc {
         }
         BANC.pas(null, mc -> {
             if (r.nLumiere > 0) r.lumiereMs = r.sommeLumiere / 1e6 / r.nLumiere;
-            if (c.lumiere() && r.absente.isEmpty() && !(r.lumiereDessinee && LumiereLien.dessine())) {
+            if (c.lumiere() && r.absente.isEmpty() && !(r.lumiereDessinee && BancMonde.lumiereLa(c.niveau()))) {
                 String pourquoi = LumiereLien.raison();
                 r.absente = "la lumière améliorée ne dessinait pas" + (pourquoi.isEmpty() ? "" : " : " + pourquoi);
             }

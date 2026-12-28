@@ -32,6 +32,17 @@ class PerfCalculTest {
     }
 
     @Test
+    void chaqueLumiereASaCase() {
+        List<PerfCalcul.Cas> c = PerfCalcul.lire("rien,lumiere,complete:pluie,cinema+cochons12:blizzard100,rien");
+        assertEquals(List.of(0, 1, 2, 3, 0), c.stream().map(PerfCalcul.Cas::niveau).toList());
+        assertTrue(c.get(2).lumiere() && c.get(3).lumiere() && !c.get(4).lumiere());
+        assertEquals(MeteoClient.PLUIE, c.get(2).meteo());
+        assertEquals(12, c.get(3).cochons());
+        assertEquals("complete-pluie", c.get(2).fichier());
+        assertTrue(!PerfCalcul.lire("complete").get(1).repere());
+    }
+
+    @Test
     void uneCaseRienOuvreEtFermeToujours() {
         assertEquals(List.of("rien", "lumiere", "rien"), noms("lumiere"));
         assertEquals(List.of("rien", "rien"), noms("rien"));

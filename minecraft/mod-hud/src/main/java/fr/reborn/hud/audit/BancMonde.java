@@ -46,7 +46,7 @@ final class BancMonde {
     private InactivityFpsLimit inactivite;
     private CameraType vue;
     private RebornCamera.Mode camera;
-    private int lumiere;
+    private int lumiere, finesse;
     private boolean retenu;
 
     /** @param monde dossier du monde dans {@code saves/} ; {@code null} : {@code defaut}, créé au besoin */
@@ -287,16 +287,28 @@ final class BancMonde {
     }
 
     /**
-     * Choisit la lumière et attend qu'elle soit à l'écran, puis le terrain refait. Au premier réveil, le mod prépare ses
-     * programmes graphiques et sa table des blocs par petites parts : {@value #LUMIERE_MAX} ticks au plus, moins s'il dit
-     * qu'il ne peut pas.
+     * Le mod dessine ce niveau : pas un autre (il peut redescendre seul), et avec le ciel et la météo à partir de Complète.
+     */
+    static boolean lumiereLa(int niveau) {
+        return LumiereLien.dessine() && LumiereLien.niveau() == niveau
+            && (niveau < LumiereLien.COMPLETE || LumiereLien.prendMeteo());
+    }
+
+    /**
+     * Choisit la lumière (avec {@code REBORN_LUMIERE_FINESSE}, 0 à 3, à partir de Complète) et attend qu'elle soit à l'écran,
+     * puis le terrain refait. Au premier réveil, le mod prépare ses programmes graphiques et sa table des blocs par petites
+     * parts : {@value #LUMIERE_MAX} ticks au plus, moins s'il dit qu'il ne peut pas.
      */
     void lumiere(int niveau, int minimum) {
-        banc.pas(null, mc -> LumiereLien.niveau(niveau));
+        banc.pas(null, mc -> {
+            LumiereLien.niveau(niveau);
+            int f = env("REBORN_LUMIERE_FINESSE", -1);
+            if (niveau >= LumiereLien.COMPLETE && f >= 0) LumiereLien.reglage(LumiereLien.FINESSE, f);
+        });
         banc.etape(null, (mc, t) -> {
             if (t < 5) return false;
             if (niveau == LumiereLien.NORMALE) return !LumiereLien.dessine() || t >= LUMIERE_MAX;
-            return LumiereLien.dessine() || !LumiereLien.raison().isEmpty() || t >= LUMIERE_MAX;
+            return lumiereLa(niveau) || !LumiereLien.raison().isEmpty() || t >= LUMIERE_MAX;
         });
         terrain(minimum);
     }
@@ -314,6 +326,7 @@ final class BancMonde {
         vue = o.getCameraType();
         camera = RebornCamera.INSTANCE.mode();
         lumiere = LumiereLien.niveau();
+        finesse = LumiereLien.reglage(LumiereLien.FINESSE);
         retenu = true;
     }
 
@@ -331,7 +344,10 @@ final class BancMonde {
         o.pauseOnLostFocus = pauseHorsFenetre;
         o.setCameraType(vue);
         RebornCamera.INSTANCE.setMode(camera);
-        if (LumiereLien.present() && LumiereLien.niveau() != lumiere) LumiereLien.niveau(lumiere);
+        if (LumiereLien.present()) {
+            if (LumiereLien.niveau() != lumiere) LumiereLien.niveau(lumiere);
+            if (LumiereLien.reglage(LumiereLien.FINESSE) != finesse) LumiereLien.reglage(LumiereLien.FINESSE, finesse);
+        }
         o.save();
     }
 }
