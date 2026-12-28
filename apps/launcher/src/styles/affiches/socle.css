@@ -291,6 +291,10 @@
   min-height: 100%;
   padding: 54px var(--af-droite) 60px var(--af-gauche);
 }
+/* La place de la barre de défilement est gardée : le texte ne bouge pas quand elle arrive. */
+.reborn-route-view:has(> .af-travail) {
+  scrollbar-gutter: stable;
+}
 .af-travail > :not(.af-pied) {
   position: relative;
 }
@@ -539,13 +543,21 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-/* Mot trouvé par la recherche. */
+/* Mot trouvé par la recherche. Dans un grand titre, un trait : un fond mordrait la ligne du dessus. */
 .af-marque-mot,
 .af-texte mark {
   margin: 0 -3px;
   padding: 0 3px;
-  background: #7a1626;
+  background: linear-gradient(#7a1626, #7a1626) no-repeat center / 100% 1.3em;
   color: var(--af-creme);
+}
+.af-texte h2 mark {
+  margin: 0;
+  padding: 0;
+  background: none;
+  text-decoration: underline var(--af-laque-vive) 4px;
+  text-underline-offset: 5px;
+  text-decoration-skip-ink: none;
 }
 
 /* ---------- Rang : nom, explication, commande ---------- */

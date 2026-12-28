@@ -9,12 +9,13 @@ import tenueLune from "../assets/affiches/tenue_lune.webp";
 // Boutique : rien n'est en vente. Un étal montre l'esprit des tenues ; ni prix, ni bouton
 // tant que l'API n'a pas de catalogue. Le solde est celui du compte (GET /v1/me/badges).
 
-/** Les quatre tenues de l'étal ; x : leur milieu, y : leur haut, en px dans la page. */
+/** Les quatre tenues de l'étal ; x : leur milieu, y : leur haut, en px dans la page. Elles
+ *  n'ont pas de nom à l'écran : ce ne sont pas des articles. */
 const TENUES = [
-  { nom: "Kimono de fête", image: tenueFete, x: 240, y: 190 },
-  { nom: "Haori des lanternes", image: tenueLanternes, x: 422, y: 192 },
-  { nom: "Haori d’hiver", image: tenueHiver, x: 604, y: 200 },
-  { nom: "Yukata de lune", image: tenueLune, x: 784, y: 214 },
+  { image: tenueFete, x: 240, y: 206 },
+  { image: tenueLanternes, x: 422, y: 208 },
+  { image: tenueHiver, x: 604, y: 216 },
+  { image: tenueLune, x: 784, y: 230 },
 ];
 
 const NOMBRE = new Intl.NumberFormat("fr-FR");
@@ -30,15 +31,14 @@ export function Shop() {
       <Plan photo="sceneBoutiqueDevant" />
       <Voile />
       <Mascotte pose="boutique" lumiere="couchant" />
-      <ul className="lec-etal" aria-label="Les tenues à venir">
+      <div aria-hidden className="lec-etal">
         {TENUES.map((t, i) => (
-          <li key={t.nom} style={{ left: t.x, top: t.y, "--lec-rang": i } as CSSProperties}>
-            <i aria-hidden />
+          <div key={t.x} style={{ left: t.x, top: t.y, "--lec-rang": i } as CSSProperties}>
+            <i />
             <img src={t.image} alt="" decoding="async" draggable={false} />
-            <span>{t.nom}</span>
-          </li>
+          </div>
         ))}
-      </ul>
+      </div>
       <div className="lec-comptoir af-pose">
         <p className="lec-accroche">
           <b>Ouvre bientôt</b>
@@ -58,12 +58,6 @@ export function Shop() {
             </span>
           </p>
         </div>
-        <dl className="lec-rayons">
-          <div>
-            <dt>Aura</dt>
-            <dd>La couleur de ta méditation</dd>
-          </div>
-        </dl>
       </div>
     </div>
   );

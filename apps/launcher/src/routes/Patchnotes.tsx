@@ -4,7 +4,9 @@ import { ChevronDown, RotateCw } from "lucide-react";
 import { Bande, Bouton, Etat, Message } from "../components/affiches";
 import { Markdown } from "../components/Markdown";
 import { cn } from "../lib/cn";
+import decor from "../assets/affiches/vue_hokage.webp";
 import {
+  debutDeNote,
   fetchPatchnote,
   fetchPatchnotes,
   plusRecente,
@@ -16,16 +18,17 @@ import { remonter } from "../lib/remonter";
 import { useBadgesStore } from "../stores/badges-store";
 
 // Historique des mises à jour (GET /v1/patchnotes via patchnotes_list / patchnotes_detail).
-// La note la plus récente est en grand, avec son texte ; un clic sur une note du bas la met
-// à sa place, en entier (/patchnotes?note=<id>). Chaque erreur affiche la cause renvoyée par le
+// La note la plus récente est en grand : son texte sous le titre, à côté de l'image, puis en
+// entier d'un clic. Un clic sur une note du bas la met à sa place, en entier
+// (/patchnotes?note=<id>). Chaque erreur affiche la cause renvoyée par le
 // launcher (API injoignable, session expirée…) et un bouton Réessayer.
 
 /** Une grande note et trois rangées de trois. */
 const PAR_PAGE = 10;
-/** Un texte plus court tient sous le titre, à côté de l'image. */
-const TEXTE_COURT = 420;
-/** Hauteur montrée d'une longue note, avant « Lire en entier ». */
-const HAUTEUR_REPLIEE = 420;
+/** Un titre plus long s'écrit plus petit, pour laisser la place au texte. */
+const TITRE_LONG = 34;
+/** Hauteur montrée d'une longue note sans image, avant « Lire en entier ». */
+const HAUTEUR_REPLIEE = 330;
 
 const DATE_LONGUE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 const DATE_COURTE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" });
@@ -35,9 +38,6 @@ function dateDe(iso: string, longue = false): string {
   if (Number.isNaN(d.getTime())) return "";
   return (longue || d.getFullYear() !== new Date().getFullYear() ? DATE_LONGUE : DATE_COURTE).format(d);
 }
-
-/** Le début du texte, sans les tirets de liste que l'API y laisse. */
-const debutDe = (n: PatchNoteSummary) => n.excerpt.replace(/(^|\s)[-*]\s+/g, "$1");
 
 export function Patchnotes() {
   const [params, setParams] = useSearchParams();
@@ -77,7 +77,7 @@ export function Patchnotes() {
       });
     } catch (err) {
       if (demande === demandeListe.current) {
-        setErreurListe(formatIpcError(err, "Impossible de charger les patch notes"));
+        setErreurListe(formatIpcError(err));
       }
     } finally {
       if (demande === demandeListe.current) setChargeListe(false);
@@ -139,6 +139,7 @@ export function Patchnotes() {
           {erreurListe ? (
             <Message
               erreur
+              pose={null}
               titre="Les patch notes ne sont pas arrivés"
               actions={
                 <Bouton icone={RotateCw} occupe={chargeListe} onClick={() => void chargerListe(1)}>
@@ -154,7 +155,7 @@ export function Patchnotes() {
         </div>
       ) : !enGrand ? (
         <div className="lec-etat">
-          <Message titre="Aucun patch note pour l’instant">
+          <Message pose={null} titre="Aucun patch note pour l’instant">
             Les prochaines mises à jour du jeu et du launcher seront ici.
           </Message>
         </div>
@@ -181,7 +182,7 @@ export function Patchnotes() {
           {/* La page suivante ; une erreur ici n'efface pas ce qui est déjà lu. */}
           {(pages * PAR_PAGE < total || erreurListe) && (
             <div className="lec-suite">
-              {erreurListe && <Etat ton="erreur">{erreurListe}</Etat>}
+              {erreurListe && <Etat ton="erreur">La suite n’est pas arrivée. {erreurListe}</Etat>}
               <Bouton
                 icone={erreurListe ? RotateCw : ChevronDown}
                 occupe={chargeListe}
@@ -210,8 +211,11 @@ type PropsGrande = {
 
 function GrandeNote({ refTitre, note, contenu, entiere, erreur, onReessayer }: PropsGrande) {
   const [sansImage, setSansImage] = useState(false);
+  const [ouverte, setOuverte] = useState(entiere);
   const image = sansImage ? null : (note?.thumbnail ?? null);
-  const court = image !== null && (contenu ?? note?.excerpt ?? "").length <= TEXTE_COURT;
+  // Repliée, avec une image : le texte tient à sa gauche. Sinon il prend la grande colonne.
+  const cote = image !== null && !ouverte;
+  const titre = note?.title ?? "Patch note";
 
   const texte = erreur ? (
     <div className="lec-note-erreur">
@@ -222,43 +226,58 @@ function GrandeNote({ refTitre, note, contenu, entiere, erreur, onReessayer }: P
     </div>
   ) : contenu === undefined ? (
     <div aria-busy>
-      {note && <p className="lec-extrait">{debutDe(note)}</p>}
+      {note && <p className="lec-extrait">{debutDeNote(note)}</p>}
       {!note && <Etat ton="attente">Ouverture de la note…</Etat>}
     </div>
   ) : (
-    <Repliable entiere={entiere || court}>
+    <Repliable
+      ouverte={ouverte}
+      hauteur={cote ? null : HAUTEUR_REPLIEE}
+      onOuvrir={() => {
+        setOuverte(true);
+        // Le bouton disparaît : le clavier repart du titre.
+        refTitre.current?.focus({ preventScroll: true });
+      }}
+    >
       <Markdown lecture decalage={1} content={contenu} />
     </Repliable>
   );
 
   return (
-    <article className={cn("lec-note", court && "lec-note--courte")}>
+    <article className={cn("lec-note", cote && "lec-note--cote")}>
       <header className="lec-entre">
         {note && (
           <small className="af-petit">
             {[note.version, dateDe(note.publishedAt, true), note.pinned && "épinglée"].filter(Boolean).join(", ")}
           </small>
         )}
-        <h2 ref={refTitre} tabIndex={-1}>
-          {note?.title ?? "Patch note"}
+        <h2 ref={refTitre} tabIndex={-1} data-long={titre.length > TITRE_LONG || undefined}>
+          {titre}
         </h2>
-        {court && texte}
+        {cote && texte}
       </header>
       <div>
         {image && (
           <img className="lec-note-image" src={image} alt="" decoding="async" draggable={false} onError={() => setSansImage(true)} />
         )}
-        {!court && texte}
+        {!cote && texte}
       </div>
     </article>
   );
 }
 
-/** Une longue note s'arrête à mi-page, pour laisser voir les précédentes. */
-function Repliable({ entiere, children }: { entiere: boolean; children: ReactNode }) {
+type PropsRepliable = {
+  ouverte: boolean;
+  /** Hauteur montrée ; null : celle que la mise en page laisse, à côté de l'image. */
+  hauteur: number | null;
+  onOuvrir: () => void;
+  children: ReactNode;
+};
+
+/** Une longue note s'arrête avant la fin de l'écran, pour laisser voir les précédentes. */
+function Repliable({ ouverte, hauteur, onOuvrir, children }: PropsRepliable) {
   const boite = useRef<HTMLDivElement>(null);
   const [depasse, setDepasse] = useState(false);
-  const [ouverte, setOuverte] = useState(entiere);
   const repliee = depasse && !ouverte;
 
   useLayoutEffect(() => {
@@ -266,12 +285,12 @@ function Repliable({ entiere, children }: { entiere: boolean; children: ReactNod
     const dedans = el?.firstElementChild;
     if (!el || !dedans) return;
     // Une marge : on ne replie pas pour cacher deux lignes.
-    const mesurer = () => setDepasse(el.scrollHeight > HAUTEUR_REPLIEE + 80);
+    const mesurer = () => setDepasse(el.scrollHeight > (hauteur === null ? el.clientHeight + 2 : hauteur + 80));
     mesurer();
     const suivi = new ResizeObserver(mesurer);
     suivi.observe(dedans);
     return () => suivi.disconnect();
-  }, []);
+  }, [hauteur]);
 
   return (
     <>
@@ -279,12 +298,12 @@ function Repliable({ entiere, children }: { entiere: boolean; children: ReactNod
         ref={boite}
         className="lec-repliable"
         data-repliee={repliee || undefined}
-        style={repliee ? { maxHeight: HAUTEUR_REPLIEE } : undefined}
+        style={repliee && hauteur !== null ? { maxHeight: hauteur } : undefined}
       >
         {children}
       </div>
       {repliee && (
-        <Bouton icone={ChevronDown} className="lec-ouvrir" onClick={() => setOuverte(true)}>
+        <Bouton icone={ChevronDown} className="lec-ouvrir" onClick={onOuvrir}>
           Lire en entier
         </Bouton>
       )}
@@ -296,12 +315,12 @@ function Ancienne({ note, onOuvrir }: { note: PatchNoteSummary; onOuvrir: () => 
   const [sansImage, setSansImage] = useState(false);
   const image = sansImage ? null : note.thumbnail;
   return (
-    <button type="button" className={cn("lec-ancienne", image && "lec-ancienne--image")} onClick={onOuvrir}>
-      {image && <img src={image} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setSansImage(true)} />}
+    <button type="button" className="lec-ancienne" title={note.title} onClick={onOuvrir}>
+      {/* Sans image, un décor de Konoha : les trois notes gardent la même forme. */}
+      <img src={image ?? decor} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setSansImage(true)} />
       <span>
         <small className="af-petit">{[dateDe(note.publishedAt), note.pinned && "épinglée"].filter(Boolean).join(", ")}</small>
         <strong>{note.title}</strong>
-        {!image && <span className="lec-ancienne-extrait">{debutDe(note)}</span>}
       </span>
     </button>
   );

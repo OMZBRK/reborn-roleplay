@@ -2,6 +2,7 @@ import { useMemo, type MouseEvent } from "react";
 import { marked } from "marked";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { cn } from "../lib/cn";
+import { insecables } from "../lib/texte";
 
 /** Un lien d'un texte s'ouvre dans le navigateur, jamais à la place du launcher. */
 function ouvrirDehors(e: MouseEvent<HTMLElement>) {
@@ -53,6 +54,8 @@ export function Markdown({ content, decalage = 0, ...reste }: Props) {
         breaks: false,
         walkTokens: (t) => {
           if (decalage && t.type === "heading") t.depth = Math.min(6, t.depth + decalage);
+          // Le bout de texte lui-même ; le code, lui, reste tel quel.
+          if (t.type === "text" && !("tokens" in t && t.tokens)) t.text = insecables(t.text);
         },
       }),
     [content, decalage],

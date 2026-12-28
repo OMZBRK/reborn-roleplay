@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
-import { Bande, Lecture, ListeMots, Message, Onglets, PanneauOnglet, Recherche } from "../components/affiches";
+import { Bande, Lecture, ListeMots, Message, Onglets, PanneauOnglet, PiedDecor, Recherche } from "../components/affiches";
 import { TexteHtml } from "../components/Markdown";
 import { RULES_CATEGORIES, type Section } from "../lib/content-data";
 import { motCherche, surligner, surlignerTitre } from "../lib/surligner";
@@ -66,6 +66,7 @@ export function Rules() {
 
   return (
     <div className="lec-page">
+      <PiedDecor decor="tour" />
       <Bande titre="Règlement" photo="reglement" mascotte="reglement" />
       <Onglets
         base="regles"
@@ -129,7 +130,7 @@ export function Rules() {
             </div>
           </Lecture>
         ) : (
-          <Message className="lec-vide" pose="oups" titre="Aucune règle ne contient ce mot.">
+          <Message className="lec-vide" pose={null} titre="Aucune règle ne contient ce mot.">
             Essaie plus court, ou demande au staff.
           </Message>
         )}

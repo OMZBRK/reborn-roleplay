@@ -163,6 +163,9 @@
   flex-direction: column;
   height: 100%;
 }
+.lec-page > :not(.af-pied) {
+  position: relative;
+}
 .lec-page > .af-bande,
 .lec-page > .af-onglets {
   flex: none;
@@ -249,6 +252,28 @@
   overflow-wrap: break-word;
   outline: none;
 }
+.lec-note > header > h2[data-long] {
+  font-size: 38px;
+  line-height: 40px;
+}
+/* Repliée : titre et texte à gauche, l'image à droite, et les notes d'avant dessous. */
+.lec-note--cote {
+  grid-template-columns: 424px minmax(0, 1fr);
+  column-gap: 40px;
+  min-height: 0;
+}
+.lec-note--cote > header {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: 372px;
+}
+.lec-note--cote .lec-repliable {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
 .lec-note .af-texte {
   max-width: 624px;
   font-size: 17px;
@@ -271,12 +296,25 @@
   margin-bottom: 26px;
   object-fit: cover;
 }
-.lec-note--courte .lec-note-image {
+.lec-note--cote .lec-note-image {
+  width: 100%;
+  height: 372px;
   margin-bottom: 0;
 }
-.lec-note--courte .af-texte h3 {
+.lec-note--cote .af-texte {
+  font-size: 16px;
+  line-height: 24px;
+}
+.lec-note--cote .af-texte h3 {
+  margin: 14px 0 6px;
   font-size: 23px;
   line-height: 28px;
+}
+.lec-note--cote .af-texte li + li {
+  margin-top: 6px;
+}
+.lec-note--cote .af-texte ul > li::before {
+  top: 11px;
 }
 .lec-extrait {
   max-width: 624px;
@@ -297,6 +335,7 @@
   mask-image: linear-gradient(#000 calc(100% - 90px), transparent);
 }
 .lec-ouvrir {
+  flex: none;
   margin-top: 14px;
 }
 .lec-anciennes {
@@ -308,17 +347,14 @@
   border-top: 1px solid var(--af-trait);
 }
 .lec-ancienne {
-  display: block;
-  align-self: start;
-  color: var(--af-creme);
-  text-align: left;
-  cursor: pointer;
-}
-.lec-ancienne--image {
   display: grid;
   grid-template-columns: 128px minmax(0, 1fr);
   align-items: center;
+  align-self: start;
   column-gap: 16px;
+  color: var(--af-creme);
+  text-align: left;
+  cursor: pointer;
 }
 .lec-ancienne > img {
   width: 128px;
@@ -331,23 +367,17 @@
   display: block;
 }
 .lec-ancienne strong {
+  display: -webkit-box;
+  overflow: hidden;
   font: 750 22px/25px var(--af-titre);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .lec-ancienne:hover strong {
   text-decoration: underline;
   text-decoration-color: var(--af-laque-vive);
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
-}
-.lec-ancienne-extrait {
-  display: -webkit-box;
-  margin-top: 5px;
-  overflow: hidden;
-  color: var(--af-doux);
-  font-size: 14px;
-  line-height: 20px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 .lec-suite {
   display: flex;
@@ -421,6 +451,10 @@
   left: 33px;
   top: 68px;
 }
+/* Le toit de la réserve ne doit pas manger la queue du Q. */
+.lec-boutique > h1 {
+  top: 48px;
+}
 .lec-boutique > .af-voile {
   background: linear-gradient(
     to top,
@@ -436,7 +470,7 @@
   top: 392px;
   width: 200px;
 }
-.lec-etal > li {
+.lec-etal > div {
   position: absolute;
   display: flex;
   flex-direction: column;
@@ -461,18 +495,11 @@
   height: 28px;
   background: radial-gradient(closest-side, rgba(10, 4, 6, 0.75), rgba(10, 4, 6, 0));
 }
-.lec-etal span {
-  margin-top: 12px;
-  font-size: 15px;
-  font-weight: 560;
-  line-height: 20px;
-  white-space: nowrap;
-}
 .lec-comptoir {
   position: absolute;
   inset: auto var(--af-droite) 62px var(--af-gauche);
   display: grid;
-  grid-template-columns: 292px 382px minmax(0, 1fr);
+  grid-template-columns: 340px minmax(0, 1fr);
   align-items: start;
   height: 72px;
   color: var(--af-doux);
@@ -505,15 +532,6 @@
   display: block;
   color: var(--af-or);
   font-weight: 640;
-}
-.lec-rayons > div {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-}
-.lec-rayons dt {
-  color: var(--af-creme);
-  font: 750 25px/30px var(--af-titre);
 }
 
 /* ---------- Carte : Konoha vu du ciel ---------- */
