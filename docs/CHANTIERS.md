@@ -50,8 +50,9 @@
 - 🟡 **Lumière à quatre niveaux (28/12)** — le mod Reborn Light, livré à tous et **éteint** : « Normale » ou « Améliorée » dans
   Paramètres › Graphismes. **Prêt, à publier ensemble** (`reborn-light` 1.4.0-r3 et `reborn-hud` 0.5.8) : « Complète » et « Cinéma »,
   avec nuages en relief, pluie et neige détaillées, sol mouillé, eau vivante et éclairs ramifiés. Le serveur décide toujours de la
-  météo, et on voit aussi loin dans toutes les lumières. Sur une puce Intel en 1600 × 900, sans Distant Horizons : 81 images par
-  seconde en Complète, 73 sous la pluie, 54 en Cinéma. Rien sur Mac Intel ([`technique/LUMIERE.md`](./technique/LUMIERE.md)).
+  météo, et on voit aussi loin dans toutes les lumières. Sur une puce Intel en 1600 × 900, sans Distant Horizons : 57 à 81 images
+  par seconde en Complète selon le moment, 39 à 54 en Cinéma. Rien sur Mac Intel
+  ([`technique/LUMIERE.md`](./technique/LUMIERE.md)). **Reste** : carte Nvidia ou AMD, et deux joueurs sur le vrai serveur.
 - 🟢 **Créatures dans le panel (26/12)** — sanglier et loup blanc, posés et réglés depuis la page « Créatures » : placer, retirer,
   apparitions automatiques par habitat, zones interdites, plafonds. Livrées **en pause, aucun monde autorisé**. 30 créatures
   coûtent moins que 30 cochons sur une puce Intel. **Reste** : l'essai à deux joueurs et

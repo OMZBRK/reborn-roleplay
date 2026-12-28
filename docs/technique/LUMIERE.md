@@ -36,7 +36,8 @@ Paramètres › Graphismes › **Lumière** (page présente seulement si le mod 
 | Finesse de l'image | Automatique, Pleine, Qualité, Vitesse | Automatique | Complète, Cinéma |
 
 - La finesse automatique calcule l'image un peu plus petite puis l'agrandit, selon la carte et la taille de la fenêtre. C'est
-  le réglage à baisser quand Complète rame ; les textes et les menus gardent toujours leur pleine finesse.
+  le réglage à baisser quand Complète rame ; les textes et les menus gardent toujours leur pleine finesse. Pendant le Byakugan,
+  l'image repasse en pleine taille : ses contours lisent la profondeur du monde. Le KO et la concentration gardent la finesse choisie.
 - Changer de lumière refait le terrain autour du joueur : une courte saccade, une fois.
 - « Réinitialiser la section » remet Normale et les valeurs d'origine.
 - Un réglage que le mod ne connaît pas (il répond -1) n'est pas montré.
@@ -62,8 +63,11 @@ tous les joueurs voient à peu près le même ciel.
 
 **Le brouillard est une règle du jeu, pas un décor.** Nos tempêtes cachent les joueurs : on ne doit voir ni plus loin ni moins
 loin en Complète. Le mod reçoit donc le brouillard posé par le jeu et par `reborn-hud` (début, fin, forme, teinte) et l'applique
-tel quel au terrain, aux décors lointains, à l'eau, aux nuages et à la pluie. Cela vaut pour tout brouillard : cécité, obscurité,
-sous l'eau, lave, neige poudreuse, Byakugan, vide noir de la création de personnage. Le banc le mesure (§7.2).
+tel quel au terrain, aux décors lointains, à l'eau, aux nuages et à la pluie. En Normale, les rideaux de gouttes et notre filtre
+effacent aussi une silhouette avant ce brouillard ; en Complète, un voile de même force le remplace (`Ciel.voile`). Cela vaut pour tout brouillard : cécité, obscurité,
+sous l'eau, lave, neige poudreuse, Byakugan, vide noir de la création de personnage. Le banc le mesure (§7.2) : le 28/12, un
+pilier disparaît entre 9 % plus près et 1 % plus près qu'en Normale (pluie 43 blocs contre 39, blizzard 15 et 15, brume 11 et 11,
+sable 28 et 28, tempête 15 et 15).
 
 **Normale et Améliorée ne changent pas.** Rien des niveaux Complète et Cinéma n'y est compilé, réservé ni dessiné : les petits PC
 gardent exactement l'image et le coût d'avant.
@@ -91,11 +95,20 @@ verticale et ne se verraient pas. `reborn-hud` la relit pour que ses rayons du g
   forme n'est jamais la même.
 - **Une table « type et force → ciel » pour nos cinq météos**, en Complète et en Cinéma : couverture, noirceur, vent, pluie, neige,
   sable. Le vent de sable et la tempête, que le mod n'avait pas, y ont leurs grains.
-- **Flocons, grains et embruns réglés sur la teinte du brouillard.** Dans un blizzard blanc, un flocon blanc ne se voit pas : ils
-  sont toujours un peu plus clairs que le mur, le sable un peu plus clair ou plus sombre.
+- **Gouttes, flocons, grains et embruns réglés sur la teinte du brouillard.** Dans un blizzard blanc, un flocon blanc ne se voit
+  pas : ils sont toujours un peu plus clairs que le mur, le sable un peu plus clair ou plus sombre. Gouttes et flocons sont aussi
+  plus nombreux et plus gros que chez le développeur, dont la pluie se perdait dans la nôtre.
+- **Des nuages de pluie gris, pas un disque ni un trou noir.** Le brouillard reçu couvre l'horizon et s'efface peu à peu vers le
+  haut, où l'on voit le dessous des nuages.
+- **Le sol des tempêtes garde sa clarté** (`Ciel.clarte`, `exposure.fsh`) : nos murs sont de la brume claire, pas la nuit. Au banc
+  (`equite`), le sol reste entre −17 et +8 % de la Normale dans les sept météos ; en rue, jusqu'à −30 % dans la brume.
+- **Une personne à l'ombre reste lisible** : elle garde au moins les deux tiers de la clarté que le jeu lui donne à cet endroit.
+- **L'herbe, la terre et le sable boivent** : presque pas de flaques, aucun reflet du soleil. Le vent de sable sèche le sol en
+  vingt-cinq secondes, le reste du temps il en faut presque trois minutes.
 - **La pluie s'arrête doucement.** Les nuages pâlissent, puis s'ouvrent en une vingtaine de secondes.
 - **Textes du monde nets.** Hologrammes, pseudos et panneaux sont dessinés après la lumière, avec la couleur du jeu.
-- **Effets en pleine lumière jamais plus sombres qu'en Normale** : flammes, chakra, éclats du combat.
+- **Effets du combat avec les couleurs du jeu** : flammes, chakra, éclats et fumée sont posés par-dessus l'image finie, sans halo
+  ni courbe de film. Devant l'eau ou une vitre, ils passent encore par elles, donc un peu plus pâles.
 - **Vent dans les feuilles avec Sodium Extra.** Les deux mods changent le même programme du terrain ; ils passent maintenant l'un
   après l'autre, quel que soit l'ordre de chargement.
 
@@ -108,7 +121,7 @@ Le mod ne doit jamais fermer le jeu :
 | Une erreur, même une méthode disparue | Il s'endort jusqu'au prochain lancement. Si l'erreur revient alors, le choix repasse sur Normale |
 | La carte graphique refuse les programmes de base | Il s'endort, et le choix repasse sur Normale |
 | La carte refuse ceux de Complète et Cinéma | Seuls ces deux niveaux sont retirés, avec la raison ; Améliorée reste |
-| Le jeu s'arrête net dans les premières secondes | Le lancement suivant se fait en Normale |
+| Le jeu s'arrête net pendant une préparation (programmes, terrain avec le vent) ou dans les dix secondes d'image qui suivent | Le lancement suivant se fait en Normale |
 | Un de ses crochets dans le jeu ne trouve plus sa place (version du jeu qui a bougé) | Le jeu se lance normalement ; la lumière refuse de s'allumer et dit pourquoi (classe `Crochets`) |
 
 Endormi, il a tout rendu : textures, programmes et mesures de la carte graphique, réglages de Distant Horizons. Les visuels de
@@ -273,20 +286,26 @@ Ce que disent les colonnes :
 | Java Mo | Mémoire Java occupée après nettoyage |
 | écart ms | Temps en plus par image, face à la moyenne des deux cases « rien » |
 
-**Mesure du 28/12, jar 1.4.0-r3** (Intel Iris Xe, 1600 × 900, distance 12, finesse automatique, sans Distant Horizons, fenêtre
-devant du début à la fin) :
+**Mesures du 28/12, jar 1.4.0-r3** (Intel Iris Xe, 1600 × 900, distance 12, finesse automatique, sans Distant Horizons, fenêtre
+devant du début à la fin). La première date d'avant les derniers réglages de la pluie, la seconde est faite sur le jar final, le
+soir, après des heures de banc et batterie en charge :
 
-| Case | i/s | 1 % bas | ms/image | écart |
-|---|---|---|---|---|
-| Normale (moyenne des deux) | 354 | 140 | 2,83 | |
-| Améliorée | 171 | 118 | 5,85 | +3,0 |
-| Complète, temps clair | 81 | 46 | 12,30 | +9,5 |
-| Complète, pluie à 75 % | 73 | 49 | 13,66 | +10,8 |
-| Cinéma, temps clair | 54 | 38 | 18,69 | +15,9 |
+| Case | 18 h : i/s | 1 % bas | ms/image | 22 h 34 : i/s | 1 % bas | ms/image |
+|---|---|---|---|---|---|---|
+| Normale (moyenne des deux) | 354 | 140 | 2,83 | 284 | 110 | 3,52 |
+| Améliorée | 171 | 118 | 5,85 | 123 | 64 | 8,16 |
+| Complète, temps clair | 81 | 46 | 12,30 | 57 | 36 | 17,54 |
+| Complète, pluie à 75 % | 73 | 49 | 13,66 | 60 | 38 | 16,82 |
+| Cinéma, temps clair | 54 | 38 | 18,69 | 39 | 27 | 25,81 |
 
-Le banc marque cette série « refusée » : la case « rien » est passée de 335 à 374 i/s, soit 11,8 % pour 5 % permis. Cela fait
-0,32 ms, peu face aux écarts de Complète et de Cinéma ; pour Améliorée, l'écart est le même que le 26/12. C'est la carte graphique
-qui freine : plus la fenêtre est grande, plus c'est lent, et Distant Horizons vient en plus.
+**Lire les rapports, pas les chiffres bruts.** Le soir, toute la machine était plus lente, Améliorée comprise, dont aucun
+programme n'avait changé. Face à Améliorée, Complète coûte 2,1 fois plus par image dans les deux séries (2,1 à 2,3 sous la pluie)
+et Cinéma 3,2 fois. Sur cette puce, Complète tourne donc entre 57 et 81 images par seconde selon l'état du portable (cause non
+mesurée : chaleur ou charge de la batterie).
+
+Le banc marque les deux séries « refusées » : entre le début et la fin, la case « rien » a bougé de 11,8 % puis de 19,7 %, pour 5 %
+permis. À refaire au calme, batterie pleine. C'est la carte graphique qui freine : plus la fenêtre est grande,
+plus c'est lent, et Distant Horizons vient en plus.
 
 **Mesure du 26/12** (Intel Iris Xe, 1600 × 900, distance 12, sans Distant Horizons) : « Améliorée » coûte **+3,0 ms par image**,
 soit 185 i/s au lieu de 408 dans un monde vide. Sous la limite de 4 ms que l'on s'était fixée pour une puce intégrée. « Normale »
@@ -318,9 +337,19 @@ la moitié Normale : c'est la référence. Les rafales sont figées (`MeteoClien
 | `textes` (sur demande) | Hologramme, bulle /me, vitres, particules du combat, joueur de dos |
 | `voiles` (sur demande) | Les brouillards du jeu : cécité, obscurité, sous l'eau, lave, neige poudreuse |
 | `heures` (sur demande) | Lever, coucher, nuit claire, lumière invisible posée, nuit de pluie |
+| `equite` (sur demande) | Quatorze mannequins de 8 à 44 blocs dans chaque météo. Le journal donne, sur une seule image, le contraste de chacun et la clarté du sol face à la Normale ; « ÉCHEC » si le sol s'en écarte de plus de 30 % |
 | `fondu`, `dimensions` (sur demande) | La pluie qui commence puis s'arrête ; Nether et End, puis retour |
 | `options` (sur demande) | Nuages en relief, eau et végétation coupés l'un après l'autre, puis les trois finesses de l'image |
 | `bascule` (sur demande) | Douze changements de lumière à la suite, avec la mémoire au journal, puis sortie et retour dans le monde |
+| `atelier` (sur demande) | Le jeu reste ouvert et joue des ordres, voir plus bas |
+
+**Les piliers ne suffisent pas** : noirs et mesurés sur cinq images, ils ne disent rien d'une personne sous une pluie qui cache.
+Avant de publier, jouer aussi `equite` en Normale puis en Complète et comparer les contrastes, distance par distance.
+
+**L'atelier** (`audit/LumiereAtelier`) sert à régler une image sans relancer Minecraft. Déposer un fichier
+`run/lumiere-atelier.txt`, un ordre par ligne ; il devient `.fait` quand tout est joué. Ordres : `niveau 2`, `meteo 1 0.75` (les
+numéros de `MeteoClient`), `place dx dy dz lacet tangage`, `marche dx dz ticks`, `attendre 60`, `terrain`, `capture nom`, `eclair`,
+`ko`, `byakugan`, `debout`, `vue yeux|dos|face`, `reglage clé valeur`, `cmd …`, `fin`.
 
 **À chaque changement du mod, comparer** : Normale et Améliorée avec les captures de la version d'avant (rien ne doit bouger ; sous
 la météo en Améliorée, même clarté au sol à 3 % près), et Complète avec Normale. Pour que la comparaison vaille au pixel près :
@@ -334,7 +363,7 @@ la météo en Améliorée, même clarté au sol à 3 % près), et Complète avec
 sous Vulkan (`preferredGraphicsBackend` dans `run/options.txt`). Le 28/12, une passe du mod lisait là une texture jamais dessinée :
 écran presque noir sous OpenGL, bruit coloré sous Vulkan. Les scènes à jouer : `meteo,effets,fondu,options`.
 
-Le décor est celui du banc du Byakugan, plus une maison, un bassin, un abri et les piliers.
+Le décor est celui du banc du Byakugan, plus une maison, un bassin et un abri ; `reperes` pose ses piliers et les retire.
 
 Petites fenêtres : `REBORN_AUDIT=1 REBORN_AUDIT_ONLY=menu_config` capture aussi la page « Lumière », avec toutes ses lignes puis
 avec une seule.
