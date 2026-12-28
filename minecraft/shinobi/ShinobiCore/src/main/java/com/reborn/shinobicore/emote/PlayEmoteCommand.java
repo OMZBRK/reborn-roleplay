@@ -23,14 +23,14 @@ import java.util.Locale;
  * <ul>
  *   <li>{@code /playemote <nom>} — joue sur soi.</li>
  *   <li>{@code /playemote <nom> <joueur>} — joue sur un autre (perm
- *       {@code shinobicore.emote.others}, staff / MagicSpells console).</li>
+ *       {@code shinobicore.emote.others}, staff / console).</li>
  *   <li>{@code /playemote reload} — recharge {@code emotes.yml}
  *       (perm {@code shinobicore.emote.admin}).</li>
  *   <li>{@code /stopemote [joueur]} — arrête l'emote en cours.</li>
  * </ul>
  *
- * <p>Pensé pour être appelé aussi bien par un joueur, que par la console (MagicSpells
- * {@code commandspell} : {@code playemote %a% <nom>} avec {@code run-as CONSOLE}).
+ * <p>Pensé pour être appelé aussi bien par un joueur que par la console (une technique
+ * avec {@code commands: ["playemote <nom> %player%"]}).
  */
 public final class PlayEmoteCommand implements CommandExecutor, TabCompleter {
 

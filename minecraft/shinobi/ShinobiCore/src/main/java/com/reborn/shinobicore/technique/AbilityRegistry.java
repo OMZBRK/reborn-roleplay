@@ -40,7 +40,6 @@ import java.util.logging.Logger;
 @com.reborn.shinobicore.api.Internal
 public final class AbilityRegistry implements com.reborn.shinobicore.api.TechniqueRegistry {
 
-    private final JavaPlugin plugin;
     private final Logger log;
     private final Map<String, Ability> byId = new LinkedHashMap<>();
     /**
@@ -53,13 +52,10 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
 
     private final java.util.Map<String, java.util.List<String>> etiquettes = new java.util.concurrent.ConcurrentHashMap<>();
 
-    public AbilityRegistry(JavaPlugin plugin) { this(plugin, plugin.getLogger()); }
+    public AbilityRegistry(JavaPlugin plugin) { this(plugin.getLogger()); }
 
-    /** Sans serveur (tests) : {@code plugin} peut être null. */
-    AbilityRegistry(JavaPlugin plugin, Logger log) {
-        this.plugin = plugin;
-        this.log = log;
-    }
+    /** Sans serveur (tests). */
+    AbilityRegistry(Logger log) { this.log = log; }
 
     /** Replace the registry contents from {@code file}. Returns the
      *  number of abilities loaded. */
@@ -118,6 +114,7 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
     private int mergeFromCount(File file) {
         YamlConfiguration yml = YamlConfiguration.loadConfiguration(file);
         List<Map<?, ?>> raw = yml.getMapList("abilities");
+        List<String> anciens = new ArrayList<>();
         int seen = 0;
         if (raw.isEmpty()) {
             // Also accept the section-form (abilities: { id: {...} }).
@@ -125,17 +122,30 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
             if (sec != null) {
                 for (String key : sec.getKeys(false)) {
                     ConfigurationSection a = sec.getConfigurationSection(key);
-                    if (a != null) { parseOne(key, sectionToMap(a)); seen++; }
+                    if (a != null) { parseOne(key, sectionToMap(a), anciens); seen++; }
                 }
             }
+            signalerMagicSpells(file, anciens);
             return seen;
         }
         for (Map<?, ?> m : raw) {
             Object id = m.get("id");
-            parseOne(id == null ? null : id.toString(), m);
+            parseOne(id == null ? null : id.toString(), m, anciens);
             seen++;
         }
+        signalerMagicSpells(file, anciens);
         return seen;
+    }
+
+    /**
+     * MagicSpells est retiré du serveur (28/12) : sa clé {@code magicspell:} n'est plus lue. Un seul avertissement par
+     * fichier, avec les techniques à corriger ; elles restent chargées.
+     */
+    private void signalerMagicSpells(File file, List<String> ids) {
+        if (ids.isEmpty()) return;
+        log.warning(file.getName() + " : clé « magicspell: » ignorée sur " + ids.size() + " technique(s), MagicSpells n'est plus "
+                + "utilisé — mets « effect: » ou « commands: » à la place, sinon l'effet générique de la catégorie est joué : "
+                + String.join(", ", ids));
     }
 
     private static Map<?, ?> sectionToMap(ConfigurationSection s) {
@@ -147,7 +157,8 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
         return out;
     }
 
-    private void parseOne(String id, Map<?, ?> m) {
+    /** {@code anciens} reçoit l'identifiant si la fiche porte encore une clé de MagicSpells. */
+    private void parseOne(String id, Map<?, ?> m, List<String> anciens) {
         if (id == null || id.isBlank()) {
             log.warning("Entrée d'ability sans id — ignorée.");
             return;
@@ -239,7 +250,7 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
                 double cost = num(j, "chakra-cost", JutsuMeta.DEFAULT_CHAKRA_COST);
                 long cd = (long) num(j, "cooldown-millis", JutsuMeta.DEFAULT_COOLDOWN_MILLIS);
 
-                // ----- effect routing: internal effect / MagicSpells / raw commands.
+                // ----- effect routing: internal effect / raw commands.
                 List<String> commands = new ArrayList<>();
                 Object rawCmds = j.get("commands");
                 if (rawCmds instanceof List<?> list) {
@@ -248,25 +259,15 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
                         if (!c.isEmpty()) commands.add(c);
                     }
                 }
-                String magicspell = str(j, "magicspell", null);
-                if (magicspell != null && !magicspell.isBlank()) {
-                    commands.add(magicSpellTemplate()
-                            .replace("%spell%", magicspell.trim()));
-                }
                 boolean runAsPlayer = "PLAYER".equalsIgnoreCase(
                         str(j, "run-as", "CONSOLE"));
 
                 // Optional readability field — validated, never required.
-                String type = str(j, "type", null);
-                if (type != null) {
-                    String t = type.trim().toUpperCase(Locale.ROOT);
-                    if (t.equals("MAGICSPELL") && magicspell == null) {
-                        log.warning("Jutsu " + id + ": type MAGICSPELL sans clé "
-                                + "'magicspell:' — rien à lancer.");
-                    } else if (t.equals("COMMAND") && commands.isEmpty()) {
-                        log.warning("Jutsu " + id + ": type COMMAND sans 'commands:'.");
-                    }
+                String type = str(j, "type", "").trim().toUpperCase(Locale.ROOT);
+                if (type.equals("COMMAND") && commands.isEmpty()) {
+                    log.warning("Jutsu " + id + ": type COMMAND sans 'commands:'.");
                 }
+                if (type.equals("MAGICSPELL") || j.containsKey("magicspell")) anciens.add(id);
 
                 // Explicit effect wins; otherwise commands stand alone;
                 // with neither, fall back to the per-leaf generic.
@@ -306,13 +307,6 @@ public final class AbilityRegistry implements com.reborn.shinobicore.api.Techniq
     /** Étiquettes déclarées d'une technique ({@code etiquettes:} d'abilities.yml), liste vide sinon. */
     public java.util.List<String> etiquettes(String id) {
         return id == null ? java.util.List.of() : etiquettes.getOrDefault(id.toLowerCase(java.util.Locale.ROOT), java.util.List.of());
-    }
-
-    /** Console command generated by the {@code magicspell:} shorthand —
-     *  configurable so any MagicSpells alias setup fits. */
-    private String magicSpellTemplate() {
-        return plugin.getConfig().getString("jutsu.magicspells.command-template",
-                "cast forcecast %player% %spell%");
     }
 
     private static String leaf(String category) {

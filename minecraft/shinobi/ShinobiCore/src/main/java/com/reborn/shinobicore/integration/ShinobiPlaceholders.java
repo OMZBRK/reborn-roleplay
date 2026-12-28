@@ -95,7 +95,7 @@ public class ShinobiPlaceholders extends PlaceholderExpansion {
     }
 
     /** {@code stat_<stat>} = valeur allouée, {@code eff_<stat>} = après soft cap —
-     *  pour les sorts MagicSpells / MythicMobs en {@code scaling-mode: MANUAL}. */
+     *  pour les sorts MythicMobs en {@code scaling-mode: MANUAL}. */
     private static String statPlaceholder(com.reborn.shinobicore.character.ShinobiCharacter c, String key) {
         boolean eff = key.startsWith("eff_");
         if (!eff && !key.startsWith("stat_")) return null;

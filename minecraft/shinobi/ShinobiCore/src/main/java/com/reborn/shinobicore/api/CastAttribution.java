@@ -7,8 +7,8 @@ import org.bukkit.event.entity.EntityDamageEvent;
 
 /**
  * Attributes damage to the technique that caused it, whatever engine renders
- * the technique — MagicSpells ({@code cast forcecast}), MythicMobs skills,
- * ModelEngine models driven by MythicMobs, or an internal Java effect.
+ * the technique — MythicMobs skills, ModelEngine models driven by MythicMobs,
+ * or an internal Java effect.
  *
  * <p>Those engines deal their own damage, out of ShinobiCore's reach. So the
  * caster opens a short <em>attribution window</em> when the technique fires;
@@ -37,7 +37,7 @@ public interface CastAttribution {
     void beginTechnique(Player caster, String techniqueId, double multiplier,
                         ChakraAffinity nature, int rankTier, long windowMillis);
 
-    /** A weapon / fist M1 rendered by an external engine (e.g. the MagicSpells kenjutsu M1). */
+    /** A weapon / fist M1 rendered by an external engine. */
     void beginMelee(Player caster, double multiplier, long windowMillis);
 
     /** Closes the caster's window early (cancelled cast, KO, character switch). */
@@ -49,7 +49,7 @@ public interface CastAttribution {
     /**
      * True when this hit comes from a real swing of the damager (Paper's
      * {@code PrePlayerAttackEntityEvent}), false for a technique hit that only
-     * looks like one ({@code ENTITY_ATTACK} dealt by a MythicMobs / MagicSpells
+     * looks like one ({@code ENTITY_ATTACK} dealt by a MythicMobs
      * mechanic). ShinobiCombat's M1 engine must only handle genuine swings.
      */
     boolean isGenuineMelee(EntityDamageByEntityEvent event);

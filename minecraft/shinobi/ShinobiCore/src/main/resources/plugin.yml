@@ -513,7 +513,7 @@ permissions:
     description: Allows /playemote and /stopemote (play RP emotes).
     default: true
   shinobicore.emote.others:
-    description: Allows playing/stopping emotes on OTHER players (staff / MagicSpells).
+    description: Allows playing/stopping emotes on OTHER players (staff / console).
     default: op
   shinobicore.creator.admin:
     description: Allows /creator reload (reload + push character-creator assets). Staff (Modelisateur/Developpeur).

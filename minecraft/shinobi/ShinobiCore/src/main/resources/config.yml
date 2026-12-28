@@ -126,7 +126,7 @@ stats:
     advantage: 1.25
     disadvantage: 0.8
   attribution:                # fenêtre où les coups d'un lanceur sont rattachés
-    technique-window-millis: 4000   # à sa technique (MS / MM / ME) — surchargeable
+    technique-window-millis: 4000   # à sa technique (MM / ME) — surchargeable
     melee-window-millis: 700        # par technique : attribution-millis dans abilities.yml
 
 # KO / PainRP — lots KO-1 à KO-3 (docs/gameplay/KO_ET_MORT_RP.md).

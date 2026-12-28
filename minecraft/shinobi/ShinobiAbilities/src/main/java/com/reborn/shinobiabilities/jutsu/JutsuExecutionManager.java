@@ -302,7 +302,7 @@ public final class JutsuExecutionManager {
      * hooks (KO / quit / switch / slot change) cover the races.
      *
      * <p>Effect routing: the internal registry effect when the jutsu
-     * declares one, plus any external commands (MagicSpells bridge) —
+     * declares one, plus any external commands ({@code commands:}) —
      * either side may be absent, never both.
      */
     private void doFire(Player p, Ability a) {
@@ -337,9 +337,9 @@ public final class JutsuExecutionManager {
         }
         incantation.sansRecharge(p, 0L);
         cooldowns.set(p.getUniqueId(), a.id(), effectiveCooldown(c, a));
-        // Open the attribution window BEFORE the effect runs: MagicSpells,
-        // MythicMobs (and ModelEngine through it) and internal effects all
-        // deal their damage afterwards, and ShinobiCore scales it by stats.
+        // Open the attribution window BEFORE the effect runs: MythicMobs (and
+        // ModelEngine through it) and internal effects all deal their damage
+        // afterwards, and ShinobiCore scales it by stats.
         beginAttribution(p, c, a);
         if (a.jutsu().effectKey() != null) {
             effects.dispatch(plugin, p, a);
@@ -355,8 +355,8 @@ public final class JutsuExecutionManager {
     }
 
     /**
-     * Play a technique's effect (internal VFX + external MagicSpells/MythicMobs
-     * commands) with <b>no cost, cooldown, mastery gain or learn/gate check</b>.
+     * Play a technique's effect (internal VFX + external commands) with
+     * <b>no cost, cooldown, mastery gain or learn/gate check</b>.
      * The staff test loop: {@code /sa preview <id>} and the editor's
      * « Tester sur moi ». Nothing is spent, nothing is persisted.
      */
@@ -389,7 +389,7 @@ public final class JutsuExecutionManager {
                 a.profile().tier(), a.profile().windowMillis());
     }
 
-    /** Run the jutsu's external commands (MagicSpells & co). */
+    /** Run the jutsu's external commands ({@code commands:}). */
     private void dispatchCommands(Player p, ShinobiCharacter c, Ability a) {
         if (!a.jutsu().hasCommands()) return;
         var loc = p.getLocation();

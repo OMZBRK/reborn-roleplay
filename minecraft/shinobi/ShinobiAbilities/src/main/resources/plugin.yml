@@ -4,7 +4,7 @@ main: com.reborn.shinobiabilities.ShinobiAbilities
 api-version: '26.3'
 authors: [Reborn]
 description: Jutsu, mobility and techniques systems for the Reborn Naruto roleplay server.
-softdepend: [ShinobiCore, MagicSpells, ShinobiTail]
+softdepend: [ShinobiCore, ShinobiTail]
 commands:
   menu:
     description: Ouvre le Menu Shinobi (techniques, liaisons, mobilité…).

@@ -32,14 +32,14 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Stat scaling for damage ShinobiCore does not deal itself (see
- * {@link CastAttribution}): MagicSpells, MythicMobs (and the ModelEngine
+ * {@link CastAttribution}): MythicMobs (and the ModelEngine
  * models MythicMobs drives), internal Java effects — all end up as a
  * {@link EntityDamageByEntityEvent} whose damager is the caster, one of their
  * projectiles, or a MythicMobs summon they own.
  *
  * <h2>Melee vs technique</h2>
- * A MythicMobs {@code damage} mechanic or a MagicSpells {@code pain} cast by a
- * player looks exactly like a punch ({@code ENTITY_ATTACK}, damager = player).
+ * A MythicMobs {@code damage} mechanic cast by a player looks exactly like a
+ * punch ({@code ENTITY_ATTACK}, damager = player).
  * The only reliable tell is Paper's {@code PrePlayerAttackEntityEvent}, fired at
  * the start of a <em>real</em> swing: it leaves a one-shot token for
  * (attacker, victim, tick), consumed by the first matching damage event. That

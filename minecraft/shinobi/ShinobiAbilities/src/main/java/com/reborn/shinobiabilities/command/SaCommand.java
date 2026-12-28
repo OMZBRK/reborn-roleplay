@@ -48,7 +48,6 @@ import java.util.UUID;
  */
 public final class SaCommand implements CommandExecutor, TabCompleter {
 
-    private final org.bukkit.plugin.java.JavaPlugin plugin;
     private final CoreServices core;
     private final AbilityRegistry registry;
     private final JutsuBindingStore bindings;
@@ -59,14 +58,12 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
     private final com.reborn.shinobiabilities.jutsu.JutsuExecutionManager execution;
     private final com.reborn.shinobiabilities.parchemin.ScrollCatalog catalog;
 
-    public SaCommand(org.bukkit.plugin.java.JavaPlugin plugin,
-                     CoreServices core, AbilityRegistry registry,
+    public SaCommand(CoreServices core, AbilityRegistry registry,
                      JutsuBindingStore bindings, CooldownTracker cooldowns,
                      MobilityModule mobility, LearningMinigame minigame,
                      Runnable reloadHook,
                      com.reborn.shinobiabilities.jutsu.JutsuExecutionManager execution,
                      com.reborn.shinobiabilities.parchemin.ScrollCatalog catalog) {
-        this.plugin = plugin;
         this.core = core;
         this.registry = registry;
         this.bindings = bindings;
@@ -122,7 +119,6 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
             case "preview" -> handlePreview(sender, args);
             case "learn", "forget" -> handleLearnForget(sender, args);
             case "learnall" -> handleLearnAll(sender, args);
-            case "importspells" -> handleImportSpells(sender, args);
             case "bind" -> handleBind(sender, args);
             case "cooldowns" -> handleCooldowns(sender, args);
             case "abilities" -> handleAbilities(sender, args);
@@ -154,8 +150,6 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
             msg(sender, "  /sa bind <perso> <canal> <slot 1-5> <technique|none>", NamedTextColor.GRAY);
             msg(sender, "  /sa cooldowns clear <joueur>", NamedTextColor.GRAY);
             msg(sender, "  /sa abilities list [préfixe] · info <id>", NamedTextColor.GRAY);
-            msg(sender, "  /sa importspells [catégorie] [rang] — sorts MagicSpells → yml",
-                    NamedTextColor.GRAY);
             msg(sender, "  /sa parchemin <technique|random> [joueur]", NamedTextColor.GRAY);
             msg(sender, "  /sa toggles <perso> · /sa air [joueur] (double saut et saut mural)", NamedTextColor.GRAY);
             msg(sender, "  /sa unlock|lock <perso> <capacité|all> — débloque la mobilité",
@@ -290,108 +284,6 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
         msg(sender, a.name() + " liée au slot " + (slot + 1) + " ("
                 + type.displayName() + ") de " + ref.character().name() + ".",
                 NamedTextColor.GREEN);
-    }
-
-    /* --------------------------------------------------------- importspells */
-
-    /**
-     * {@code /sa importspells [catégorie] [rang]} — scans MagicSpells'
-     * loaded spells and APPENDS an abilities.yml stub for every spell
-     * without an entry yet (id convention: {@code ms_<internalname>}).
-     * Append-only: existing lines and comments are never touched. The
-     * registry reloads at the end so the imports are live immediately.
-     */
-    private void handleImportSpells(CommandSender sender, String[] args) {
-        if (!requirePerm(sender, "shinobiabilities.admin")) return;
-        if (!com.reborn.shinobiabilities.util.MagicSpellsHook.isAvailable()) {
-            msg(sender, "MagicSpells est introuvable (ou désactivé) sur ce serveur.",
-                    NamedTextColor.RED);
-            return;
-        }
-        var spells = com.reborn.shinobiabilities.util.MagicSpellsHook.listSpells();
-        if (spells.isEmpty()) {
-            msg(sender, "Aucun sort détecté — version de MagicSpells incompatible ?",
-                    NamedTextColor.RED);
-            return;
-        }
-
-        String category = args.length >= 2
-                ? args[1].toLowerCase(Locale.ROOT) : "autres/divers";
-        com.reborn.shinobicore.technique.JutsuRank rank = args.length >= 3
-                ? com.reborn.shinobicore.technique.JutsuRank.from(args[2])
-                : com.reborn.shinobicore.technique.JutsuRank.C;
-        if (com.reborn.shinobicore.technique.JutsuItemType.forCategory(category) == null) {
-            msg(sender, "Attention : la catégorie « " + category
-                    + " » n'est routée vers aucun JutsuItem — ces jutsu ne "
-                    + "seront pas liables. (autres/divers par défaut.)",
-                    NamedTextColor.YELLOW);
-        }
-
-        StringBuilder block = new StringBuilder();
-        int imported = 0;
-        int skipped = 0;
-        for (var spell : spells) {
-            String id = "ms_" + sanitizeId(spell.internalName());
-            if (registry.byId(id) != null) { skipped++; continue; }
-            block.append("\n  - id: ").append(id)
-                    .append("\n    name: \"").append(escapeYml(spell.displayName())).append('"')
-                    .append("\n    category: \"").append(category).append('"')
-                    .append("\n    rank: ").append(rank.name())
-                    .append("\n    execution: JUTSU")
-                    .append("\n    minigame: NONE")
-                    .append("\n    difficulty: MEDIUM")
-                    .append("\n    description: \"Importé de MagicSpells — à personnaliser.\"")
-                    .append("\n    jutsu:")
-                    .append("\n      method: LEFT_CLICK")
-                    .append("\n      chakra-cost: 50")
-                    .append("\n      cooldown-millis: 5000")
-                    .append("\n      type: MAGICSPELL")
-                    .append("\n      magicspell: \"").append(escapeYml(spell.internalName())).append('"')
-                    .append('\n');
-            imported++;
-        }
-
-        if (imported == 0) {
-            msg(sender, "Rien à importer — les " + skipped
-                    + " sort(s) MagicSpells ont déjà leur entrée (ids ms_…).",
-                    NamedTextColor.YELLOW);
-            return;
-        }
-
-        java.io.File file = new java.io.File(plugin.getDataFolder(), "abilities.yml");
-        String header = "\n  # ─── Importés depuis MagicSpells (/sa importspells) — "
-                + java.time.LocalDate.now() + " · catégorie " + category
-                + " · rang " + rank.name() + " ───\n";
-        try {
-            java.nio.file.Files.writeString(file.toPath(), header + block,
-                    java.nio.charset.StandardCharsets.UTF_8,
-                    java.nio.file.StandardOpenOption.CREATE,
-                    java.nio.file.StandardOpenOption.APPEND);
-        } catch (java.io.IOException ex) {
-            msg(sender, "Écriture impossible dans abilities.yml : " + ex.getMessage(),
-                    NamedTextColor.RED);
-            return;
-        }
-
-        reloadHook.run();
-        msg(sender, imported + " sort(s) importé(s) dans abilities.yml ("
-                + skipped + " déjà présents) — registre rechargé : "
-                + registry.all().size() + " techniques.", NamedTextColor.GREEN);
-        msg(sender, "Affine catégorie / rang / coûts / mudras directement dans "
-                + "le fichier, puis /sa reload.", NamedTextColor.GRAY);
-    }
-
-    private static String sanitizeId(String raw) {
-        StringBuilder out = new StringBuilder(raw.length());
-        for (char c : raw.toLowerCase(Locale.ROOT).toCharArray()) {
-            out.append((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ? c : '_');
-        }
-        return out.toString();
-    }
-
-    private static String escapeYml(String raw) {
-        return raw.replace("\\", "\\\\").replace("\"", "\\\"")
-                .replace("\n", " ").replace("\r", " ");
     }
 
     /* ----------------------------------------------------------- cooldowns */
@@ -637,7 +529,7 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
             if (sender.hasPermission("shinobiabilities.admin")) {
                 subs.addAll(List.of("reload", "preview", "abilities", "learn", "forget",
                         "learnall", "bind", "cooldowns", "parchemin",
-                        "importspells", "toggles", "air", "unlock", "lock"));
+                        "toggles", "air", "unlock", "lock"));
             }
             return filter(subs, args[0]);
         }
@@ -670,17 +562,6 @@ public final class SaCommand implements CommandExecutor, TabCompleter {
                     return filter(ids, args[1]);
                 }
                 if (args.length == 3) return filter(onlineNames(), args[2]);
-            }
-            case "importspells" -> {
-                if (args.length == 2) {
-                    java.util.TreeSet<String> cats = new java.util.TreeSet<>();
-                    cats.add("autres/divers");
-                    for (Ability a : registry.all().values()) cats.add(a.category());
-                    return filter(new ArrayList<>(cats), args[1]);
-                }
-                if (args.length == 3) {
-                    return filter(List.of("E", "D", "C", "B", "A", "HIDEN"), args[2]);
-                }
             }
             default -> { }
         }

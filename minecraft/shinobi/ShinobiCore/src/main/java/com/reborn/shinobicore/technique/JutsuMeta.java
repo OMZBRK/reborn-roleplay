@@ -10,8 +10,7 @@ import java.util.List;
  * are learn-only entries (passives, tools, RP techniques).
  *
  * <h2>Effect routing</h2>
- * A cast can drive an internal effect, external commands (the
- * MagicSpells bridge), or both:
+ * A cast can drive an internal effect, external commands, or both:
  * <ul>
  *   <li>{@code effectKey != null} → dispatched through
  *       {@code JutsuEffectRegistry};</li>
@@ -29,10 +28,9 @@ import java.util.List;
  * @param cooldownMillis per-player cooldown
  * @param effectKey      key into {@code JutsuEffectRegistry}; nullable
  *                       when the jutsu is command-driven only
- * @param commands       commands dispatched on cast (immutable; the
- *                       {@code magicspell:} shorthand lands here too)
+ * @param commands       commands dispatched on cast (immutable)
  * @param runAsPlayer    true → commands run as the caster, false →
- *                       console (default — forcecast needs console)
+ *                       console (default)
  */
 public record JutsuMeta(JutsuItemType itemType,
                         Material icon,
@@ -50,6 +48,6 @@ public record JutsuMeta(JutsuItemType itemType,
         commands = commands == null ? List.of() : List.copyOf(commands);
     }
 
-    /** True when this jutsu fires external commands (MagicSpells…). */
+    /** True when this jutsu fires external commands. */
     public boolean hasCommands() { return !commands.isEmpty(); }
 }

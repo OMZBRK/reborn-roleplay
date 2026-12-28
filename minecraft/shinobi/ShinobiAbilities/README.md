@@ -83,26 +83,17 @@ manipulent de vrais items (étagère) surchargent `onRawClick`.
 Créer un nouveau GUI = 1 classe, 0 listener, 0 gestion de slots de
 navigation. `AbilityText` centralise lore + détails chat des techniques.
 
-### Pont MagicSpells — jutsu 100 % YAML
+### Jutsu 100 % YAML
 Un jutsu se crée entièrement dans `abilities.yml` (modèle documenté en
-tête de fichier, rechargeable via `/sa reload`). Trois formes d'effet,
-cumulables : `effect:` (registre interne), `magicspell: <sort>` (exécute
-le modèle console `cast forcecast %player% %sort%`, configurable sous
-`jutsu.magicspells.command-template`), ou `commands:` brutes avec
+tête de fichier, rechargeable via `/sa reload`). Deux formes d'effet,
+cumulables : `effect:` (registre interne) ou `commands:` brutes avec
 `run-as: CONSOLE|PLAYER`. Placeholders : `%player% %uuid% %character%
-%world% %x% %y% %z%`. L'incantation s'adapte au type d'art : `mudras:`
-(signes typés) pour le ninjutsu, `steps:`/`mouvements:` (libellés
-libres) pour le reste — affichés dans la bossbar et repris par le
-minijeu MUDRA. Sans liste : décompte par rang (E/D 2, C/B 4, A/Hiden 6).
-`softdepend: MagicSpells` garantit l'ordre de chargement.
-
-**Tout MagicSpells dans le yml** : `/sa importspells [catégorie] [rang]`
-scanne les sorts chargés par MS et AJOUTE en fin d'abilities.yml une
-entrée `ms_<sort>` pour chaque sort encore absent (catégorie
-`autres/divers` + rang C par défaut), sans toucher aux lignes
-existantes, puis recharge le registre. Relancer la commande n'importe
-quand : seuls les nouveaux sorts sont ajoutés. Il ne reste qu'à affiner
-catégorie/rang/coûts/mudras dans le fichier.
+%world% %x% %y% %z% %power% %tier%`. L'incantation s'adapte au type
+d'art : `mudras:` (signes typés) pour le ninjutsu, `steps:`/`mouvements:`
+(libellés libres) pour le reste — affichés dans la bossbar et repris par
+le minijeu MUDRA. Sans liste : décompte par rang (E/D 2, C/B 4, A/Hiden 6).
+L'ancienne clé `magicspell:` n'est plus lue : un avertissement au
+chargement liste les techniques qui l'ont encore.
 
 ### Interface — GUI d'abord
 `/menu` (alias `/hub`) ouvre le **Menu Shinobi**, construit avec le

@@ -1,4 +1,4 @@
-# Reborn — Modèles d'effets/spells (affichés par MagicSpells via ItemDisplay).
+# Reborn — Modèles d'effets (items plats, affichables par un ItemDisplay).
 # Textures animées via <texture>.png.mcmeta dans le pack.
 
 impact_kenjtusu:

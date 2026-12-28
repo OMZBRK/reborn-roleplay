@@ -31,7 +31,7 @@ import java.util.function.Consumer;
  * sheet which letters are designer-set and which are inferred.
  *
  * <p>{@code scaling-mode: MANUAL} turns the automatic damage attribution off
- * for that technique: the spell (MagicSpells / MythicMobs) scales itself with
+ * for that technique: the spell (e.g. MythicMobs) scales itself with
  * the {@code %power%} placeholder instead. Never both — that would scale twice.
  *
  * @param tier          E=0, D=1, C=2, B=3, A=4, S/HIDEN=5

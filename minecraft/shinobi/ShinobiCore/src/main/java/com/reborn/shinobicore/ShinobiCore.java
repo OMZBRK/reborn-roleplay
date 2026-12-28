@@ -485,7 +485,7 @@ public final class ShinobiCore extends JavaPlugin {
         }
 
         // 7g. Stats (SPEC_STATS_SERVICE) — service, fiche client (reborn:stats),
-        //     attribution des dégâts MS / MM / ME aux techniques, /stats.
+        //     attribution des dégâts MM / ME aux techniques, /stats.
         // États de service (fiche shinobi v2) — journal append-only par personnage.
         this.serviceLogStore = new com.reborn.shinobicore.fiche.ServiceLogStore(this);
         this.serviceLogStore.start();

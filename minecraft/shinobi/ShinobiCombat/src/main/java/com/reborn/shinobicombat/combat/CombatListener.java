@@ -251,7 +251,7 @@ public final class CombatListener implements Listener, PluginMessageListener {
         if (!(e.getDamager() instanceof Player attacker)) return;
         if (!(e.getEntity() instanceof LivingEntity victim)) return;
 
-        // Un dégât de TECHNIQUE (mechanic MythicMobs / sort MagicSpells lancé par le
+        // Un dégât de TECHNIQUE (mechanic MythicMobs, effet interne lancé par le
         // joueur) ressemble à un coup de poing (ENTITY_ATTACK, damager = joueur). Seul
         // un vrai swing est un M1 : le reste appartient à la technique, que
         // ShinobiCore scale par les stats — sinon un katon lancé katana en main
@@ -471,8 +471,8 @@ public final class CombatListener implements Listener, PluginMessageListener {
     }
 
     /**
-     * Garde contre les coups que {@link #onMelee} ne traite PAS : kenjutsu MagicSpells,
-     * katon, ou toute mêlée avec un objet en main (onMelee « s'écarte » dans ces cas).
+     * Garde contre les coups que {@link #onMelee} ne traite PAS : technique (katon…),
+     * ou toute mêlée avec un objet en main (onMelee « s'écarte » dans ces cas).
      * Si la victime garde (touche C), la parade encaisse aussi ces coups : réduction +
      * drain d'endurance — « la parade consomme de l'endurance qu'on soit frappé au taï
      * OU au ken/jutsu ». On saute le cas déjà géré par onMelee (mêlée main-vide /
@@ -501,13 +501,13 @@ public final class CombatListener implements Listener, PluginMessageListener {
             }
         }
 
-        // Tout autre coup subi en garde (kenjutsu MS, katon, objet en main…) : la
+        // Tout autre coup subi en garde (katon, objet en main…) : la
         // parade encaisse → réduction + drain d'endurance (+ guard break si vidée).
         maybeBlock(victim, e.getDamage(), e);
     }
 
     /** {@code true} si le joueur garde/pare actuellement (touche C maintenue). Lu par
-     *  {@link KenjutsuEnduranceGate} pour empêcher de lancer un jutsu en parade. */
+     *  ShinobiCore ({@code StunService}), qui refuse alors les techniques. */
     public boolean isGuarding(java.util.UUID id) {
         return blocking.contains(id);
     }

@@ -22,7 +22,7 @@ class AbilityRegistryTest {
     void complement_survitAuRechargement_etSeRemplace() {
         Logger muet = Logger.getAnonymousLogger();
         muet.setLevel(Level.OFF);
-        AbilityRegistry r = new AbilityRegistry(null, muet);
+        AbilityRegistry r = new AbilityRegistry(muet);
         r.complement(List.of(fiche("katon_boule", JutsuRank.C), fiche("commune", JutsuRank.D)));
         r.load(null);   // /sa reload vide le registre avant de relire les fichiers
         assertEquals(List.of("katon_boule", "commune"), List.copyOf(r.all().keySet()));

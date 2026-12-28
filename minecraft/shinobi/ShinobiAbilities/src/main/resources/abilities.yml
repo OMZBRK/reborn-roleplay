@@ -24,14 +24,10 @@
 #     method: LEFT_CLICK           # RIGHT_CLICK, HOLD_SNEAK, CLICK_SEQUENCE
 #     chakra-cost: 25
 #     cooldown-millis: 6000
-#     # ── L'EFFET : UNE des trois formes (cumulables) ──
+#     # ── L'EFFET : UNE des deux formes (cumulables) ──
 #     effect: katon_gokakyu        # 1) effet interne (registre Java)
-#     # type: MAGICSPELL           # (lisibilité, optionnel)
-#     # magicspell: gokakyu        # 2) sort MagicSpells — exécute
-#     #                            #    "cast forcecast %player% gokakyu"
-#     #                            #    (modèle: config jutsu.magicspells)
-#     # commands:                  # 3) commandes brutes, contrôle total
-#     #   - "cast forcecast %player% gokakyu"
+#     # commands:                  # 2) commandes brutes, contrôle total
+#     #   - "execute at %player% run particle minecraft:flame ~ ~1 ~ 1 1 1 0.05 60"
 #     # run-as: CONSOLE            # ou PLAYER
 #     # Placeholders : %player% %uuid% %character% %world% %x% %y% %z%
 #     #                %power% (multiplicateur de stats) %tier% (E0 … S5)
@@ -48,7 +44,7 @@
 #   cost-factor: 1.5           # × coût de base du RANG (chakra-cost est ignoré
 #                              # tant que jutsu.stats-costs est à true)
 #   scaling-mode: AUTO         # AUTO : ShinobiCore multiplie les dégâts que le
-#                              # sort inflige (MagicSpells / MythicMobs / ModelEngine
+#                              # sort inflige (MythicMobs / ModelEngine
 #                              # / effet interne) pendant la fenêtre d'attribution.
 #                              # MANUAL : le sort se scale lui-même avec %power%
 #                              # (jamais les deux : double scaling).
@@ -65,26 +61,8 @@
 # Par défaut sont secrets : le rang HIDEN, kekkei/*, taijutsu/juken,
 # autres/kinjutsu, autres/juinjutsu (config.yml → parchemins.secrets).
 #
-# Exemple MagicSpells complet (décommente + adapte le nom du sort) :
-#  - id: ms_katon_demo
-#    name: "Katon — Démo MagicSpells"
-#    category: "ninjutsu/katon"
-#    rank: C
-#    execution: JUTSU
-#    minigame: MUDRA
-#    difficulty: MEDIUM
-#    mudras: [serpent, belier, tigre]
-#    description: "Le sort 'fireball' de MagicSpells, lancé par le personnage."
-#    jutsu:
-#      icon: FIRE_CHARGE
-#      method: LEFT_CLICK
-#      chakra-cost: 20
-#      cooldown-millis: 5000
-#      type: MAGICSPELL
-#      magicspell: fireball
-#
 # Exemple taijutsu avec mouvements (pas de mudras) :
-#  - id: ms_taijutsu_demo
+#  - id: taijutsu_demo
 #    name: "Goken — Enchaînement Démo"
 #    category: "taijutsu/goken"
 #    rank: D
@@ -92,13 +70,12 @@
 #    minigame: PUSHUP
 #    difficulty: MEDIUM
 #    steps: ["Garde", "Appui", "Pivot", "Frappe"]
-#    description: "Un enchaînement au corps-à-corps via MagicSpells."
+#    description: "Un enchaînement au corps-à-corps."
 #    jutsu:
 #      icon: IRON_INGOT
 #      method: CLICK_SEQUENCE
 #      chakra-cost: 12
 #      cooldown-millis: 4000
-#      magicspell: punch_combo
 # ═════════════════════════════════════════════════════════
 abilities:
   # ───────────────────────────── techniques façonnées (effets dédiés)

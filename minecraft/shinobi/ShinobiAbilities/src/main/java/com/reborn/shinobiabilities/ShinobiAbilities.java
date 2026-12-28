@@ -307,7 +307,7 @@ public final class ShinobiAbilities extends JavaPlugin {
         else getLogger().warning("Commande 'menu' absente du plugin.yml.");
         PluginCommand sa = getCommand("shinobiabilities");
         if (sa != null) {
-            SaCommand exec = new SaCommand(this, core, abilities, bindings,
+            SaCommand exec = new SaCommand(core, abilities, bindings,
                     cooldowns, mobility, minigame, this::reloadAll, execution, scrollCatalog);
             sa.setExecutor(exec);
             sa.setTabCompleter(exec);
