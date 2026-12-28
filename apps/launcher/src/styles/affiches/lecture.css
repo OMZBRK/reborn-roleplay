@@ -1,2 +1,580 @@
-/* Pages à lire : Règlement, Lore, Patch Notes, Documentation, Boutique. Préfixe : .lec-
-   Pièces communes et variables --af-* : socle.css. */
+/* Zone « lecture » : règlement, lore, patch notes, documentation, boutique, carte.
+   Préfixe .lec- ; les pièces communes (.af-) sont dans socle.css. */
+
+/* ---------- Texte mis en forme (HTML du launcher, Markdown de l'API) ---------- */
+/* Complète .af-texte pour tout ce qu'un long texte peut contenir. */
+.lec-texte {
+  overflow-wrap: break-word;
+}
+.lec-texte > :first-child {
+  margin-top: 0;
+}
+.lec-texte > :last-child {
+  margin-bottom: 0;
+}
+.lec-texte h1 {
+  margin: 0 0 16px;
+  color: var(--af-creme);
+  font: 800 44px/46px var(--af-titre);
+}
+.lec-texte :is(h5, h6) {
+  margin: 16px 0 2px;
+  color: var(--af-creme);
+  font: 680 16px/26px var(--af-corps);
+}
+/* Un bouton posé dans un texte n'est pas un lien du texte. */
+.lec-texte .af-second {
+  text-decoration: none;
+}
+.lec-texte .af-second:hover {
+  color: var(--af-nuit);
+}
+.lec-texte :is(em, i) {
+  font-style: italic;
+}
+/* Phrase mise en avant : plus grande et plus claire, sans cadre ni guillemets. */
+.lec-texte blockquote {
+  margin: 14px 0;
+  color: var(--af-creme);
+  font-size: 20px;
+  font-weight: 560;
+  line-height: 31px;
+}
+.lec-texte :is(li, td) blockquote {
+  font-size: inherit;
+  line-height: inherit;
+}
+.lec-texte li > :is(ul, ol) {
+  margin: 8px 0 0;
+}
+.lec-texte > :is(ul, ol) + :is(ul, ol),
+.lec-texte > :is(p, ul, ol) + :is(pre, table) {
+  margin-top: 16px;
+}
+.lec-texte li > p + p {
+  margin-top: 8px;
+}
+/* Case à cocher d'une liste Markdown : la case remplace le tiret. */
+.lec-texte li:has(> input[type="checkbox"])::before {
+  display: none;
+}
+.lec-texte input[type="checkbox"] {
+  position: absolute;
+  left: 0;
+  top: 0.45em;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--af-laque);
+}
+.lec-texte img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 18px 0;
+}
+.lec-texte hr {
+  height: 1px;
+  margin: 28px 0;
+  border: 0;
+  background: var(--af-trait);
+}
+.lec-texte :is(code, pre) {
+  font-family: var(--af-fixe);
+  font-size: 0.86em;
+}
+.lec-texte code {
+  padding: 1px 5px;
+  background: var(--af-nuit-haute);
+  color: var(--af-creme);
+}
+.lec-texte pre {
+  margin: 16px 0;
+  padding: 12px 16px;
+  overflow-x: auto;
+  background: var(--af-nuit-haute);
+  line-height: 1.6;
+}
+.lec-texte pre code {
+  padding: 0;
+  font-size: 1em;
+}
+/* Un tableau plus large que le texte défile chez lui. */
+.lec-texte table {
+  display: block;
+  max-width: 100%;
+  margin: 18px 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.89em;
+  line-height: 1.5;
+}
+.lec-texte :is(th, td) {
+  padding: 9px 22px 9px 0;
+  border-bottom: 1px solid var(--af-trait);
+  text-align: left;
+  vertical-align: top;
+}
+.lec-texte th {
+  color: var(--af-creme);
+  font-weight: 680;
+}
+/* Serré : dans un formulaire ou une relecture, à la taille du texte autour. */
+.lec-texte--serre {
+  max-width: none;
+  font-size: inherit;
+  line-height: 1.6;
+}
+.lec-texte--serre :is(h1, h2, h3) {
+  margin: 18px 0 6px;
+  font: 800 23px/28px var(--af-titre);
+}
+.lec-texte--serre > :is(h1, h2, h3):first-child {
+  margin-top: 0;
+}
+.lec-texte--serre > h2:not(:first-child) {
+  margin-top: 18px;
+}
+.lec-texte--serre :is(h4, h5, h6) {
+  font: 680 1em/1.6 var(--af-corps);
+}
+.lec-texte--serre blockquote {
+  margin: 10px 0;
+  font-size: 1.08em;
+  line-height: 1.6;
+}
+.lec-texte--serre ul > li::before {
+  top: 0.7em;
+}
+.lec-texte--serre ol > li::before {
+  font: 800 1.2em/1.33 var(--af-titre);
+}
+
+/* ---------- Un texte qu'on vient de choisir : un fondu court ---------- */
+@keyframes lec-entre {
+  from { transform: translateY(8px); opacity: 0; }
+}
+.lec-entre {
+  animation: lec-entre 0.24s var(--af-courbe) both;
+}
+
+/* ---------- Règlement : la bande et les onglets restent, les deux colonnes défilent ---------- */
+.lec-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.lec-page > .af-bande,
+.lec-page > .af-onglets {
+  flex: none;
+}
+.lec-panneau {
+  flex: 1;
+  min-height: 0;
+}
+.lec-regles {
+  grid-template-columns: 336px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+.lec-regles > * {
+  height: 100%;
+}
+/* La marge gauche est dans la colonne : le tiret rouge s'y pose sans être coupé. */
+.lec-regles > .af-lecture-liste {
+  padding: 26px 8px 16px var(--af-gauche);
+  overflow: hidden auto;
+}
+.lec-regle {
+  height: 100%;
+  padding: 26px var(--af-droite) 48px 4px;
+  margin-left: -4px;
+  overflow: hidden auto;
+}
+.lec-regle:focus-visible {
+  outline-offset: -2px;
+}
+.lec-regle .af-texte {
+  max-width: 628px;
+}
+.lec-compte {
+  padding: 9px 0 6px;
+  color: var(--af-doux);
+  font-size: 14px;
+  line-height: 20px;
+}
+.lec-vide {
+  margin: 34px 0 0 var(--af-gauche);
+}
+
+/* ---------- Lore ---------- */
+.lec-chapeau.af-texte {
+  color: var(--af-creme);
+  font-size: 20px;
+  line-height: 32px;
+}
+.lec-section {
+  margin-top: 34px;
+}
+.lec-section > h3 {
+  margin: 2px 0 10px;
+}
+
+/* ---------- Patch notes ---------- */
+.lec-notes {
+  padding-bottom: 40px;
+}
+.lec-etat {
+  margin: 44px var(--af-droite) 0 var(--af-gauche);
+}
+.lec-note {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  column-gap: 42px;
+  min-height: 384px;
+  margin: 0 var(--af-droite) 0 var(--af-gauche);
+  padding-top: 28px;
+}
+/* Le titre accompagne une longue note pendant qu'on la lit. */
+.lec-note > header {
+  position: sticky;
+  top: 60px;
+  align-self: start;
+}
+.lec-note > header > h2 {
+  margin: 6px 0 12px;
+  color: var(--af-creme);
+  font: 850 50px/50px var(--af-titre);
+  overflow-wrap: break-word;
+  outline: none;
+}
+.lec-note .af-texte {
+  max-width: 624px;
+  font-size: 17px;
+  line-height: 27px;
+}
+.lec-note .af-texte h3:first-child {
+  margin-top: 0;
+}
+.lec-note .af-texte ul > li::before {
+  top: 12px;
+}
+/* La première phrase présente la note. */
+.lec-note .af-texte > p:first-child {
+  color: var(--af-creme);
+}
+.lec-note-image {
+  display: block;
+  width: 624px;
+  height: 351px;
+  margin-bottom: 26px;
+  object-fit: cover;
+}
+.lec-note--courte .lec-note-image {
+  margin-bottom: 0;
+}
+.lec-note--courte .af-texte h3 {
+  font-size: 23px;
+  line-height: 28px;
+}
+.lec-extrait {
+  max-width: 624px;
+  color: var(--af-doux);
+  font-size: 17px;
+  line-height: 27px;
+}
+.lec-note-erreur {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+/* Longue note repliée : le texte se fond vers le bas. */
+.lec-repliable[data-repliee] {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 90px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 90px), transparent);
+}
+.lec-ouvrir {
+  margin-top: 14px;
+}
+.lec-anciennes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  margin: 26px var(--af-droite) 28px var(--af-gauche);
+  padding-top: 24px;
+  border-top: 1px solid var(--af-trait);
+}
+.lec-ancienne {
+  display: block;
+  align-self: start;
+  color: var(--af-creme);
+  text-align: left;
+  cursor: pointer;
+}
+.lec-ancienne--image {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 16px;
+}
+.lec-ancienne > img {
+  width: 128px;
+  height: 80px;
+  object-fit: cover;
+}
+.lec-ancienne > span,
+.lec-ancienne small,
+.lec-ancienne strong {
+  display: block;
+}
+.lec-ancienne strong {
+  font: 750 22px/25px var(--af-titre);
+}
+.lec-ancienne:hover strong {
+  text-decoration: underline;
+  text-decoration-color: var(--af-laque-vive);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.lec-ancienne-extrait {
+  display: -webkit-box;
+  margin-top: 5px;
+  overflow: hidden;
+  color: var(--af-doux);
+  font-size: 14px;
+  line-height: 20px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.lec-suite {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0 var(--af-droite) 0 var(--af-gauche);
+}
+
+/* ---------- Documentation ---------- */
+.lec-guide h2 {
+  margin-bottom: 14px;
+  font-size: 34px;
+  line-height: 38px;
+}
+.lec-guide h3 {
+  margin: 26px 0 6px;
+  font-size: 23px;
+  line-height: 28px;
+}
+.lec-guide .af-touche {
+  margin: 0 2px;
+}
+.lec-guide ol,
+.lec-guide ul {
+  margin-top: 16px;
+}
+.lec-guide .af-actions {
+  margin-top: 26px;
+}
+.lec-touches {
+  max-width: 430px;
+  margin-top: 18px;
+  font-size: 16px;
+}
+.lec-touches > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  border-bottom: 1px solid var(--af-trait);
+}
+.lec-touches dd {
+  color: var(--af-creme);
+}
+.lec-rangs {
+  display: flex;
+  gap: 34px;
+  margin: 10px 0 14px;
+}
+.lec-rangs dt {
+  color: var(--af-doux);
+  font-size: 14px;
+  line-height: 20px;
+}
+.lec-rangs dd {
+  color: var(--af-creme);
+  font: 800 29px/34px var(--af-titre);
+}
+
+/* ---------- Boutique : l'étal devant la réserve de grain, au couchant ---------- */
+.lec-boutique,
+.lec-carte {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+.lec-boutique > h1,
+.lec-carte > h1 {
+  position: absolute;
+  left: 33px;
+  top: 68px;
+}
+.lec-boutique > .af-voile {
+  background: linear-gradient(
+    to top,
+    var(--af-nuit) 0,
+    rgba(20, 12, 16, 0.96) 150px,
+    rgba(20, 12, 16, 0.72) 220px,
+    rgba(20, 12, 16, 0) 340px
+  );
+}
+.lec-boutique > .reborn-mascotte {
+  position: absolute;
+  left: 852px;
+  top: 392px;
+  width: 200px;
+}
+.lec-etal > li {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 180px;
+  margin-left: -90px;
+  animation: af-pose 0.45s calc(0.14s + var(--lec-rang) * 0.06s) var(--af-courbe) both;
+}
+.lec-etal img {
+  position: relative;
+  width: auto;
+  max-width: none;
+  height: 330px;
+  filter: brightness(0.94) sepia(0.12);
+}
+/* Ombre au sol : un simple dégradé, fixe. */
+.lec-etal i {
+  position: absolute;
+  left: 12px;
+  top: 312px;
+  width: 156px;
+  height: 28px;
+  background: radial-gradient(closest-side, rgba(10, 4, 6, 0.75), rgba(10, 4, 6, 0));
+}
+.lec-etal span {
+  margin-top: 12px;
+  font-size: 15px;
+  font-weight: 560;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.lec-comptoir {
+  position: absolute;
+  inset: auto var(--af-droite) 62px var(--af-gauche);
+  display: grid;
+  grid-template-columns: 292px 382px minmax(0, 1fr);
+  align-items: start;
+  height: 72px;
+  color: var(--af-doux);
+  font-size: 15px;
+  line-height: 20px;
+}
+.lec-accroche b {
+  display: block;
+  color: var(--af-creme);
+  font: 800 34px/38px var(--af-titre);
+}
+.lec-solde {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.lec-solde > img {
+  width: 42px;
+  height: 42px;
+  image-rendering: pixelated;
+}
+.lec-solde > strong {
+  color: var(--af-or);
+  font: 850 52px/1 var(--af-titre);
+}
+.lec-solde > p {
+  max-width: 190px;
+}
+.lec-solde b {
+  display: block;
+  color: var(--af-or);
+  font-weight: 640;
+}
+.lec-rayons > div {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.lec-rayons dt {
+  color: var(--af-creme);
+  font: 750 25px/30px var(--af-titre);
+}
+
+/* ---------- Carte : Konoha vu du ciel ---------- */
+.lec-carte > .af-voile {
+  background:
+    linear-gradient(to bottom, rgba(24, 11, 12, 0.72) 0, rgba(24, 11, 12, 0.4) 130px, rgba(24, 11, 12, 0) 300px),
+    radial-gradient(560px 330px at 150px 190px, rgba(24, 11, 12, 0.66) 0, rgba(24, 11, 12, 0) 100%),
+    linear-gradient(to top, rgba(24, 11, 12, 0.75) 0, rgba(24, 11, 12, 0) 150px);
+}
+/* L'étiquette flotte au-dessus du lieu, un trait la relie à lui. */
+.lec-lieu {
+  position: absolute;
+  height: 30px;
+  margin-top: -22px;
+  padding: 0 11px;
+  transform: translate(-50%, -100%);
+  background: rgba(20, 12, 16, 0.92);
+  color: var(--af-creme);
+  font: 750 19px/30px var(--af-titre);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--af-vif);
+}
+.lec-lieu::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 2px;
+  height: 22px;
+  margin-left: -1px;
+  background: var(--af-creme);
+}
+.lec-lieu:hover,
+.lec-lieu--ici {
+  background: var(--af-laque);
+}
+.lec-fiche-lieu {
+  position: absolute;
+  left: var(--af-gauche);
+  top: 190px;
+  width: 300px;
+  font-size: 16px;
+  line-height: 22px;
+}
+.lec-fiche-lieu > h2 {
+  font: 800 34px/38px var(--af-titre);
+}
+.lec-fiche-lieu > .af-lien {
+  margin-top: 12px;
+  font-weight: 560;
+}
+.lec-hors {
+  position: absolute;
+  left: 650px;
+  bottom: 26px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 20px;
+  transform: translateX(-50%);
+}
