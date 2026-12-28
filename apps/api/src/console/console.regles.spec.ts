@@ -97,7 +97,7 @@ describe('jugerCommande — listes d’autorisation', () => {
       [
         ...MODERATION,
         ...['spark', 'version', 'plugins', 'combat', 'nexo'],
-        ...['sa reload', 'sc reload', 'ms reload', 'creator reload'],
+        ...['sa reload', 'sc reload', 'mm reload', 'creator reload'],
       ],
     ],
     [

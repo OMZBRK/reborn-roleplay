@@ -1070,7 +1070,7 @@ enum ServerCommandStatus {
 /// résolu depuis une liste blanche côté API à l'enfilage.
 model ServerCommand {
   id            String              @id @default(uuid())
-  target        String // clé logique (nexo, magicspells, mythicmobs, modelengine)
+  target        String // clé logique (nexo, creator, mythicmobs, modelengine…)
   command       String // commande console résolue (whitelist), ex. "nexo reload"
   status        ServerCommandStatus @default(PENDING)
   output        String? // résultat renvoyé par le pont

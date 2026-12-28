@@ -6,7 +6,8 @@ import { loadAll } from 'js-yaml';
  * Nexo, un sort MagicSpells ou une compétence MythicMobs peut lancer une
  * commande au nom du serveur, sans passer par les règles de la console. Sous le
  * grade administrateur, un .yml de ces plugins ne peut donc pas en GAGNER une.
- * Celles qui étaient déjà dans la version en place ne bloquent rien.
+ * Celles qui étaient déjà dans la version en place ne bloquent rien. MagicSpells
+ * n'est plus sur le serveur : ses règles restent, au cas où il y reviendrait.
  *
  * Fonctions pures. Le contrôle lit le YAML (et non le texte) : une commande
  * écrite avec des échappements, une ancre ou une clé à points est vue pareil.
@@ -18,7 +19,7 @@ const PLUGINS_SURVEILLES = [
   'plugins/mythicmobs/',
 ];
 
-/** Au-delà, un administrateur s'en charge (le panel n'édite que 400 Ko). */
+/** Au-delà, un administrateur s'en charge (l'éditeur s'arrête bien avant, files.envoi.ts). */
 export const YAML_TAILLE_MAX = 1_000_000;
 /** Un vrai fichier de réglages reste sous 20 niveaux. */
 const PROFONDEUR_MAX = 100;
