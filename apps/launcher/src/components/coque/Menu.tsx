@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { ChevronsUpDown, LogOut, Settings } from "lucide-react";
+import { ChevronsUpDown, LogOut, ScrollText, Settings } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { logout } from "../../lib/auth";
 import { useAuthStore } from "../../stores/auth-store";
-import { useBadgesStore } from "../../stores/badges-store";
+import { useBadgesStore, useSolde } from "../../stores/badges-store";
 import { useUpdateStore } from "../../stores/update-store";
 import { useWhitelistStore } from "../../stores/whitelist-store";
 import { EMBLEME, LignePanneau, Panneau, RBCOIN } from "../affiches";
@@ -64,7 +64,7 @@ export function Menu() {
           navigate("/home");
           if (majPrete) ouvrirMaj();
         }}
-        title={majPrete ? "Mise à jour prête : clique pour l'installer" : "Accueil"}
+        title={majPrete ? "Mise à jour prête : clique pour l’installer" : "Accueil"}
         aria-label={majPrete ? "Accueil, mise à jour du launcher disponible" : "Accueil"}
       >
         <span className="af-marque-embleme">
@@ -124,7 +124,7 @@ export function Menu() {
 function Profil() {
   const { nom, initiale, grade } = useProfil();
   const candidat = useCandidat();
-  const pieces = useBadgesStore((s) => s.badges?.coins ?? 0);
+  const pieces = useSolde();
   const { volet, basculer, fermer } = useCoque();
   const bouton = useRef<HTMLButtonElement>(null);
   const setSession = useAuthStore((s) => s.setSession);
@@ -161,10 +161,10 @@ function Profil() {
         <ChevronsUpDown aria-hidden />
       </button>
       {/* Un candidat n'a pas encore de bourse : on ne la montre que si elle n'est pas vide. */}
-      {(!candidat || pieces > 0) && (
+      {(!candidat || !!pieces) && (
         <Link to="/shop" draggable={false} className="af-pieces">
           <img src={RBCOIN} alt="" width={18} height={18} draggable={false} />
-          <b>{pieces.toLocaleString("fr-FR")}</b> RBCoins
+          {pieces !== null && <b>{pieces.toLocaleString("fr-FR")}</b>} RBCoins
         </Link>
       )}
       <Panneau
@@ -175,6 +175,9 @@ function Profil() {
         declencheur={bouton}
         className="af-compte-menu"
       >
+        <LignePanneau icone={ScrollText} to="/journal">
+          Journal du jeu
+        </LignePanneau>
         <LignePanneau icone={Settings} to="/settings">
           Paramètres
         </LignePanneau>

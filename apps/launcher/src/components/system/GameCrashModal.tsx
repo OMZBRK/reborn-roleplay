@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Bouton, Etat, Modale } from "../affiches";
-import { formatIpcError } from "../../lib/errors";
+import { apostrophes, formatIpcError } from "../../lib/errors";
 import { estMac, selonOs } from "../../lib/plateforme";
 import { isTauri } from "../../lib/tauri";
 import { openLogsPanel } from "../game-log/logs-panel-store";
@@ -22,12 +22,12 @@ type Props = {
 const WINDOWS_EXIT_CODES: Record<number, string> = {
   0xc0000005:
     "accès mémoire refusé, le plus souvent à cause du pilote de la carte graphique (mets-le à jour)",
-  0xc0000017: "mémoire insuffisante (ferme d'autres programmes ou baisse la RAM allouée au jeu)",
+  0xc0000017: "mémoire insuffisante (ferme d’autres programmes ou baisse la RAM allouée au jeu)",
   0xc000001d: "instruction non prise en charge par le processeur (mod ou Java incompatible)",
   0xc00000fd: "dépassement de pile (stack overflow) dans le jeu ou un mod",
-  0xc0000142: "Java n'a pas pu démarrer (bibliothèque bloquée par l'antivirus ?)",
+  0xc0000142: "Java n’a pas pu démarrer (bibliothèque bloquée par l’antivirus ?)",
   0xc000013a: "Minecraft a été fermé de force (Ctrl+C ou fermeture de la session Windows)",
-  0xc0000409: "arrêt critique de Java, souvent lié au pilote graphique ou à l'antivirus",
+  0xc0000409: "arrêt critique de Java, souvent lié au pilote graphique ou à l’antivirus",
   0xcfffffff: "arrêt forcé, Minecraft ne répondait plus et a été fermé",
 };
 
@@ -49,13 +49,13 @@ const MAC_EXIT_CODES: Record<number, string> = {
  *  (4294967295) ou, tronqué à 8 bits, 255. */
 function describeExitCode(code: number | null): string {
   if (code === null) {
-    return "Code de sortie inconnu : le launcher n'a pas pu lire comment Minecraft s'est fermé.";
+    return "Code de sortie inconnu : le launcher n’a pas pu lire comment Minecraft s’est fermé.";
   }
   if (code === -1 || code === 255 || code === 0xffffffff) {
     return "Code de sortie -1 : plantage signalé par Minecraft.";
   }
-  if (code === 0) return "Minecraft s'est fermé normalement (code 0).";
-  if (code === 1) return "Minecraft s'est arrêté sur une erreur (code 1).";
+  if (code === 0) return "Minecraft s’est fermé normalement (code 0).";
+  if (code === 1) return "Minecraft s’est arrêté sur une erreur (code 1).";
   if (estMac) {
     const signal = MAC_EXIT_CODES[code];
     return signal ? `Code de sortie ${code} : ${signal}.` : `Code de sortie ${code}.`;
@@ -164,8 +164,8 @@ export function GameCrashModal({ report: reportProp, onClose, onRelaunch }: Prop
     >
       {/* pre-line : message et conseil arrivent sur deux lignes (CrashStub) ;
           break-words : un nom de classe Java sans espace ne déborde pas. */}
-      <p className="whitespace-pre-line break-words text-foreground">{report.summary}</p>
-      {report.details && <p className="af-petit mt-2 break-words">{report.details}</p>}
+      <p className="whitespace-pre-line break-words text-foreground">{apostrophes(report.summary)}</p>
+      {report.details && <p className="af-petit mt-2 break-words">{apostrophes(report.details)}</p>}
       <p className="af-petit mt-2">{describeExitCode(report.exitCode)}</p>
 
       {report.suspectedMod && (
@@ -185,10 +185,10 @@ export function GameCrashModal({ report: reportProp, onClose, onRelaunch }: Prop
         </pre>
       ) : (
         <p>
-          Le jeu n'a rien écrit avant de se fermer. Si ça se reproduit, vérifie que{" "}
+          Le jeu n’a rien écrit avant de se fermer. Si ça se reproduit, vérifie que{" "}
           {selonOs(
-            "l'antivirus ne bloque pas Java",
-            "macOS n'a pas bloqué Java (Réglages Système, Confidentialité et sécurité)",
+            "l’antivirus ne bloque pas Java",
+            "macOS n’a pas bloqué Java (Réglages Système, Confidentialité et sécurité)",
           )}
           , puis ouvre un ticket.
         </p>
@@ -201,7 +201,7 @@ export function GameCrashModal({ report: reportProp, onClose, onRelaunch }: Prop
               variante="lien"
               className="af-petit flex-none"
               onClick={() => void revealLog()}
-              title={`Afficher le fichier du journal dans ${selonOs("l'Explorateur", "le Finder")}, pour le joindre à un ticket`}
+              title={`Afficher le fichier du journal dans ${selonOs("l’Explorateur", "le Finder")}, pour le joindre à un ticket`}
             >
               Afficher le fichier
             </Bouton>

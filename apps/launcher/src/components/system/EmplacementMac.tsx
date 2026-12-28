@@ -41,7 +41,7 @@ export function EmplacementMac() {
       titre="Déplace Reborn dans le dossier Applications"
       actions={
         <Bouton variante="petit" onClick={fermer}>
-          J'ai compris
+          J’ai compris
         </Bouton>
       }
     >
@@ -53,8 +53,8 @@ export function EmplacementMac() {
       </div>
       <p>
         {raison === "dmg"
-          ? "Tu l'as ouvert depuis son fichier d'installation."
-          : "Pour l'instant, il est rangé ailleurs."}{" "}
+          ? "Tu l’as ouvert depuis son fichier d’installation."
+          : "Pour l’instant, il est rangé ailleurs."}{" "}
         Tu peux te connecter et jouer, mais il ne pourra pas se mettre à jour.
       </p>
       <ol className="af-gestes">

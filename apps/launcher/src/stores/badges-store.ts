@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { fetchBadges, markRead as apiMarkRead, type Badges } from "../lib/content";
 
 // Compteurs non-lus (tickets / patchnotes) + solde de monnaie, partagés
-// entre la sidebar (badges numériques), le header (cloche + RBCoins) et les pages
+// entre le menu (points, RBCoins), la cloche et les pages
 // qui marquent une section comme lue à l'ouverture. Alimenté par
 // /v1/me/badges (poll depuis AuthenticatedLayout). Toute erreur réseau est
 // silencieuse — on garde la dernière valeur connue.
@@ -36,3 +36,6 @@ export const useBadgesStore = create<BadgesState>((set) => ({
     }
   },
 }));
+
+/** Le solde de RBCoins ; `null` tant que l'API n'a rien répondu : il est inconnu, pas nul. */
+export const useSolde = (): number | null => useBadgesStore((s) => (s.badges === EMPTY ? null : (s.badges.coins ?? 0)));

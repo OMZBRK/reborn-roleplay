@@ -43,9 +43,7 @@ const Journal = page(() => import("./routes/Journal"), "Journal");
 const Socle = import.meta.env.DEV ? page(() => import("./dev/Socle"), "Socle") : null;
 const Mods = page(() => import("./routes/Mods"), "Mods");
 const Rules = page(() => import("./routes/Rules"), "Rules");
-const RuleDetail = page(() => import("./routes/RuleDetail"), "RuleDetail");
 const Lore = page(() => import("./routes/Lore"), "Lore");
-const LoreDetail = page(() => import("./routes/LoreDetail"), "LoreDetail");
 const Patchnotes = page(() => import("./routes/Patchnotes"), "Patchnotes");
 const Tickets = page(() => import("./routes/Tickets"), "Tickets");
 const Settings = page(() => import("./routes/Settings"), "Settings");
@@ -60,9 +58,7 @@ const IDLE_PAGES = [
   Journal,
   Mods,
   Rules,
-  RuleDetail,
   Lore,
-  LoreDetail,
   Patchnotes,
   Tickets,
   Settings,
@@ -72,7 +68,7 @@ const IDLE_PAGES = [
 function preloadWhenIdle(): () => void {
   const run = () => {
     for (const p of IDLE_PAGES) {
-      p.preload().catch((e: unknown) => console.warn("[ui] préchargement d'une page impossible :", e));
+      p.preload().catch((e: unknown) => console.warn("[ui] préchargement d’une page impossible :", e));
     }
   };
   if (typeof window.requestIdleCallback === "function") {
@@ -197,10 +193,8 @@ export function App() {
                     <Route path="/rp" element={<AncienRp />} />
                     <Route path="/feed" element={<Navigate to="/screenshots?tab=communaute" replace />} />
                     <Route path="/mods" element={<Mods />} />
-                    <Route path="/rules" element={<Rules />} />
-                    <Route path="/rules/:slug" element={<RuleDetail />} />
-                    <Route path="/lore" element={<Lore />} />
-                    <Route path="/lore/:slug" element={<LoreDetail />} />
+                    <Route path="/rules/:slug?" element={<Rules />} />
+                    <Route path="/lore/:slug?" element={<Lore />} />
                     <Route path="/patchnotes" element={<Patchnotes />} />
                     <Route path="/tickets" element={<Tickets />} />
                     <Route path="/docs" element={<Docs />} />

@@ -28,7 +28,7 @@ export const PAGES: Record<PageId, { nom: string; adresse: string }> = {
   documentation: { nom: "Documentation", adresse: "/docs" },
   tickets: { nom: "Tickets", adresse: "/tickets" },
   carte: { nom: "Carte", adresse: "/map" },
-  captures: { nom: "Captures d'écran", adresse: "/screenshots" },
+  captures: { nom: "Captures d’écran", adresse: "/screenshots" },
   mods: { nom: "Mods et Shaders", adresse: "/mods" },
   journal: { nom: "Journal du jeu", adresse: "/journal" },
   parametres: { nom: "Paramètres", adresse: "/settings" },
@@ -43,7 +43,7 @@ export const MENU: Record<"joueur" | "candidat", readonly PageId[]> = {
 /** Le tiroir « Plus » : ce qui est déjà dans le menu n'y est pas répété. */
 export const PLUS: readonly { titre: string; pages: readonly PageId[] }[] = [
   { titre: "Le village", pages: ["carte", "captures", "patchnotes", "personnages", "boutique"] },
-  { titre: "L'équipe", pages: ["whitelist", "tickets", "documentation"] },
+  { titre: "L’équipe", pages: ["whitelist", "tickets", "documentation"] },
   { titre: "Ton jeu", pages: ["mods", "journal", "parametres"] },
 ];
 

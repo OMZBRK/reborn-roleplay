@@ -29,7 +29,7 @@
   --af-ombre: 0 18px 40px rgba(0, 0, 0, 0.45);
 
   /* Polices */
-  --af-titre: "Big Shoulders", "Bebas Neue", "Impact", sans-serif;
+  --af-titre: var(--font-display);
   --af-corps: var(--font-sans);           /* suit l'option « police rétro » */
   --af-fixe: Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -239,6 +239,19 @@
   letter-spacing: 0.002em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+/* Où l'on est, en petit, à la hauteur des boutons de fenêtre. */
+.af-lieu {
+  position: absolute;
+  left: var(--af-gauche);
+  top: 0;
+  color: var(--af-texte);
+  font-size: 14px;
+  line-height: 44px;
+}
+.af-scene > .af-lieu {
+  left: 236px;
 }
 
 /* ---------- Bande : photo de 200 px, le titre passe derrière le premier plan ---------- */

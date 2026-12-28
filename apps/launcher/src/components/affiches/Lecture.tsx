@@ -14,7 +14,7 @@ type Props = {
 export function Lecture({ liste, children, longue = false, className }: Props) {
   return (
     <div className={cn("af-lecture", longue && "af-lecture--longue", className)}>
-      <div className="af-lecture-liste">{liste}</div>
+      <div className="af-lecture-liste af-defile">{liste}</div>
       <div className="min-w-0">{children}</div>
     </div>
   );

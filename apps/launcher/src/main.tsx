@@ -81,4 +81,4 @@ async function start(): Promise<void> {
   }
 }
 
-start().catch((e: unknown) => console.error("[boot] démarrage de l'interface impossible :", e));
+start().catch((e: unknown) => console.error("[boot] démarrage de l’interface impossible :", e));

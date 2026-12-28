@@ -5,7 +5,8 @@ import { useDeuxiemeJeu } from "../../hooks/use-deuxieme-jeu";
 import { DISCORD_INVITE_URL } from "../../lib/content";
 import { useWhitelistStore, type WhitelistStatus } from "../../stores/whitelist-store";
 import { Etat, Tiroir } from "../affiches";
-import { openDiscordInvite } from "../home/DiscordCard";
+import { openDiscordInvite, useDiscord } from "../home/discord";
+import pkg from "../../../package.json";
 import { useCoque } from "./coque-store";
 import { useSignaux } from "./Menu";
 import { PAGES, PLUS, type PageId } from "./navigation";
@@ -15,6 +16,9 @@ const WHITELIST: Partial<Record<WhitelistStatus, string>> = {
   pending: "en cours",
   rejected: "refusée",
 };
+
+/** L'adresse publique du serveur, celle que le launcher rejoint tout seul. */
+const ADRESSE_SERVEUR = "play.reborn-rp.com:27106";
 
 /** Le tiroir « Plus » : toutes les pages qui ne sont pas des mots du menu. */
 export function TiroirPlus({ declencheur, deja }: { declencheur: RefObject<HTMLElement | null>; deja: readonly PageId[] }) {
@@ -56,17 +60,24 @@ function Contenu({ deja }: { deja: readonly PageId[] }) {
                   </Link>
                 </li>
               ))}
-            {titre === "L'équipe" && <Discord />}
+            {titre === "L’équipe" && <Discord />}
             {titre === "Ton jeu" && <DeuxiemeJeu />}
           </ul>
         </section>
       ))}
+      <p className="af-petit">
+        Launcher {pkg.version}
+        <br />
+        Serveur {ADRESSE_SERVEUR}
+      </p>
     </>
   );
 }
 
 function Discord() {
   const [erreur, setErreur] = useState(false);
+  const discord = useDiscord();
+  const lien = discord?.inviteUrl || DISCORD_INVITE_URL;
   return (
     <li>
       <button
@@ -74,16 +85,17 @@ function Discord() {
         className="af-tiroir-mot"
         onClick={() => {
           setErreur(false);
-          openDiscordInvite().catch(() => setErreur(true));
+          openDiscordInvite(lien).catch(() => setErreur(true));
         }}
       >
         Discord
+        {discord && <small className="af-tiroir-pousse">{discord.online.toLocaleString("fr-FR")} en ligne</small>}
         <ExternalLink aria-hidden />
-        <span className="reborn-sr-only"> (s'ouvre dans ton navigateur)</span>
+        <span className="reborn-sr-only"> (s’ouvre dans ton navigateur)</span>
       </button>
       {erreur && (
         <Etat ton="erreur" className="af-tiroir-etat">
-          Navigateur introuvable : ouvre {DISCORD_INVITE_URL.replace(/^https?:\/\//, "")} à la main.
+          Navigateur introuvable : ouvre {lien.replace(/^https?:\/\//, "")} à la main.
         </Etat>
       )}
     </li>
@@ -107,7 +119,7 @@ function DeuxiemeJeu() {
       {deplie &&
         (comptes.length === 0 ? (
           <p className="af-petit af-tiroir-etat">
-            Aucun autre compte enregistré : ajoutes-en un depuis l'écran de connexion.
+            Aucun autre compte enregistré : ajoutes-en un depuis l’écran de connexion.
           </p>
         ) : (
           <ul className="af-tiroir-comptes">

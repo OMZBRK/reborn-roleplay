@@ -56,7 +56,7 @@ export function AuthenticatedLayout() {
   useEffect(() => initGameStore(), []);
 
   // <html data-game="running"> fige les animations CSS en boucle pendant la
-  // partie (cf globals.css « Jeu en cours »).
+  // partie (cf affiches/coque.css, « af-respire »).
   useEffect(() => {
     const root = document.documentElement;
     if (gameRunning) root.dataset.game = "running";
@@ -84,7 +84,7 @@ export function AuthenticatedLayout() {
       } catch (e) {
         // Sans conséquence immédiate : la prochaine requête refusée
         // renverra un « Session expirée : reconnecte-toi » explicite.
-        console.warn("[auth] rafraîchissement du jeton d'accès impossible :", e);
+        console.warn("[auth] rafraîchissement du jeton d’accès impossible :", e);
       }
     },
     ACCESS_REFRESH_MS,
@@ -157,12 +157,13 @@ export function AuthenticatedLayout() {
             contenu, le menu reste utilisable. */}
         <RouteErrorBoundary resetKey={pathname}>
           <Suspense fallback={<RouteFallback />}>
-            {/* key = pathname : chaque page repart en haut (le conteneur de
+            {/* key = la page : chaque page repart en haut (le conteneur de
                 scroll était partagé, on atterrissait à mi-page en changeant
-                d'onglet) + fondu d'entrée court. Opacité seule : pas de
+                d'onglet) + fondu d'entrée court. Passer d'un thème à l'autre
+                (/rules/hrp, /lore/konoha) garde la page en place. Opacité seule : pas de
                 transform qui piégerait les position:fixed des pages. */}
             <div
-              key={pathname}
+              key={page ?? pathname}
               ref={mainRef}
               id="reborn-main"
               tabIndex={-1}

@@ -60,6 +60,7 @@
 .af-marque-nom {
   font: 850 31px/1 var(--af-titre);
   letter-spacing: 0.005em;
+  text-transform: uppercase;
 }
 .af-marque[data-seule] .af-marque-nom {
   visibility: hidden;
@@ -73,11 +74,16 @@
   height: 11px;
   background: var(--af-laque-vive);
   outline: 2px solid var(--af-nuit);
-  animation: af-respire 2.4s steps(24) infinite;
+  animation: af-respire 2.4s steps(6) infinite;
 }
+/* La seule boucle CSS du launcher. La courbe est dans les points clés et chaque morceau avance
+   en six pas : 20 images par seconde au lieu de la cadence de l'écran, le processeur respire. */
 @keyframes af-respire {
-  0%, 100% { transform: scale(1); animation-timing-function: ease-in-out; }
-  50% { transform: scale(0.68); animation-timing-function: ease-in-out; }
+  0%, 100% { transform: scale(1); }
+  12.5%, 87.5% { transform: scale(0.953); }
+  25%, 75% { transform: scale(0.84); }
+  37.5%, 62.5% { transform: scale(0.727); }
+  50% { transform: scale(0.68); }
 }
 :root:is([data-game="running"], [data-repos]) .af-marque-maj {
   animation-play-state: paused;
@@ -219,6 +225,9 @@
   font-size: 14px;
   line-height: 20px;
   overflow-wrap: anywhere;
+}
+.af-tiroir-pousse {
+  margin-left: auto;
 }
 .af-tiroir ul.af-tiroir-comptes {
   margin: 0 0 6px;
@@ -414,7 +423,7 @@
   background: var(--af-laque-vive);
 }
 .af-avis-titre {
-  font: 800 23px/27px var(--af-titre);
+  font: 800 23px/28px var(--af-titre);
 }
 .af-avis-carte .af-actions {
   gap: 6px 18px;
@@ -443,10 +452,6 @@
 }
 
 /* ---------- Fenêtres du système ---------- */
-/* Contenu libre (system/Modal.tsx) : c'est la fenêtre entière qui défile. */
-.af-modale--nue {
-  overflow-y: auto;
-}
 .af-modale--plantage {
   width: 640px;
 }
@@ -472,7 +477,7 @@
 .af-versions b {
   display: block;
   color: var(--af-creme);
-  font: 800 30px/34px var(--af-titre);
+  font: 800 29px/34px var(--af-titre);
 }
 .af-maj-notes summary {
   cursor: pointer;
@@ -548,81 +553,4 @@
   margin-top: 18px;
   color: var(--af-creme);
   font: 750 21px/26px var(--af-titre);
-}
-
-/* ---------- Ouverture ---------- */
-.af-ouverture {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  background: var(--af-nuit);
-}
-
-/* ---------- Journal du jeu : en page (/journal) et en fenêtre (openLogsPanel) ---------- */
-.jrn {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  color: var(--af-creme);
-}
-.jrn--page {
-  height: 100%;
-  padding: 54px var(--af-droite) 28px var(--af-gauche);
-}
-.jrn-fond {
-  z-index: 90;
-}
-.jrn--fenetre {
-  width: 1080px;
-  max-width: 100%;
-  height: 700px;
-  max-height: 100%;
-  padding: 24px 28px;
-  background: var(--af-nuit-haute);
-  border: 1px solid var(--af-trait);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
-}
-.jrn-tete {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  margin-bottom: 18px;
-}
-.jrn-tete h1 {
-  margin-left: -1px;
-  font: 850 56px/56px var(--af-titre);
-}
-.jrn-tete h2 {
-  font: 800 34px/38px var(--af-titre);
-}
-.jrn-fermer {
-  position: static;
-  flex: none;
-}
-.jrn-filtres {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 12px;
-}
-.jrn-lignes {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  background: #0f090c;
-  border: 1px solid var(--af-trait);
-}
-.jrn-pied {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 12px;
-  font-size: 14px;
-  line-height: 20px;
 }

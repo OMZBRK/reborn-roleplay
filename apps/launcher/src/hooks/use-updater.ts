@@ -36,15 +36,15 @@ export type UseUpdater = {
 };
 
 const REFUS_MAC =
-  "macOS a refusé l'installation : ferme le jeu, vérifie que Reborn est dans le dossier Applications, puis réessaie.";
+  "macOS a refusé l’installation : ferme le jeu, vérifie que Reborn est dans le dossier Applications, puis réessaie.";
 
 /** Échecs propres au Mac (tauri-plugin-updater, install_inner macOS). Lus en
  *  premier : leurs textes citent des chemins, qui pourraient ressembler à une
  *  des erreurs communes. */
 const ERREURS_MAC: [RegExp, string][] = [
-  [/restore the previous app/i, "Reborn n'a pas pu être remis en place : réinstalle-le depuis le site Reborn. Tes réglages sont gardés."],
+  [/restore the previous app/i, "Reborn n’a pas pu être remis en place : réinstalle-le depuis le site Reborn. Tes réglages sont gardés."],
   [/read-only|same mount point|os error (30|18)(?!\d)/i, "Reborn ne peut pas se remplacer là où il est : glisse RebornLauncher dans le dossier Applications, quitte-le (Cmd+Q), puis ouvre-le depuis là."],
-  [/move the new app into place|authentication failed/i, "macOS n'a pas eu ton accord : réessaie, et saisis le mot de passe de ton Mac quand il le demande."],
+  [/move the new app into place|authentication failed/i, "macOS n’a pas eu ton accord : réessaie, et saisis le mot de passe de ton Mac quand il le demande."],
   [/operation not permitted|permission denied|os error (1|13)(?!\d)/i, REFUS_MAC],
 ];
 
@@ -60,13 +60,13 @@ function describeUpdaterError(err: unknown, context?: string): string {
   const raw = (err instanceof Error ? err.message : typeof err === "string" ? err : "").trim();
   const known: [RegExp, string][] = [
     ...(estMac ? ERREURS_MAC : []),
-    [/signature|minisign|public key/i, "La signature de la mise à jour est invalide : ne l'installe pas et préviens le staff."],
+    [/signature|minisign|public key/i, "La signature de la mise à jour est invalide : ne l’installe pas et préviens le staff."],
     [/platform .* not found|platforms/i, "Aucune mise à jour publiée pour ce système : préviens le staff."],
     [/status:?\s*404|not found/i, "Le fichier de mise à jour est introuvable sur le serveur Reborn : réessaie plus tard."],
     [/status:?\s*5\d\d/i, "Le serveur de mises à jour a un problème : réessaie plus tard."],
     [/timed? ?out|timeout/i, "Le serveur de mises à jour met trop de temps à répondre : vérifie ta connexion puis réessaie."],
     [/error sending request|connect|dns|network|tcp|tls|certificate/i, "Impossible de joindre le serveur de mises à jour : vérifie ta connexion puis réessaie."],
-    [/access is denied|accès refusé|permission|os error 5(?!\d)/i, estMac ? REFUS_MAC : "Windows a refusé l'installation (accès refusé) : ferme le jeu et vérifie que ton antivirus ne bloque pas le launcher, puis réessaie."],
+    [/access is denied|accès refusé|permission|os error 5(?!\d)/i, estMac ? REFUS_MAC : "Windows a refusé l’installation (accès refusé) : ferme le jeu et vérifie que ton antivirus ne bloque pas le launcher, puis réessaie."],
   ];
   const hit = known.find(([re]) => re.test(raw));
   if (!hit) return formatIpcError(err, context);

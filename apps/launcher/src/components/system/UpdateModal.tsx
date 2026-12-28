@@ -57,7 +57,7 @@ export function UpdateModal({
   const bannerText = isError
     ? formatIpcError(state.message)
     : isDownloading
-      ? "La mise à jour s'installera dès la fin du téléchargement."
+      ? "La mise à jour s’installera dès la fin du téléchargement."
       : isInstalling
         ? "Le launcher va redémarrer automatiquement. Ne ferme pas Reborn."
         : "Une nouvelle version du launcher est prête, il redémarre tout seul après.";

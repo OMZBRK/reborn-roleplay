@@ -65,11 +65,12 @@ const OMBRES = import.meta.glob<string>("../assets/mascotte/*-ombre.webp", {
 });
 
 /**
- * La boucle, décodée image par image sur une toile. Une balise <img> garde ses
- * 45 images décodées dans la mémoire de la carte graphique (275 Mo mesurés) et ne
- * se met pas en pause ; ici une seule image est gardée. La boucle tourne tant qu'on
- * peut la voir : elle s'arrête fenêtre cachée ou pendant une partie, et reprend là où
- * elle en était.
+ * La boucle, dessinée image par image sur une toile. Au premier tour, chaque image est
+ * décodée puis gardée à la taille affichée (18 Mo en tout pour 45 images de 315 px) ; aux
+ * tours suivants il ne reste qu'à la poser, et le fichier décodé est rendu à la mémoire.
+ * Une balise <img> garderait ses 45 images de 800 px (275 Mo mesurés) et ne se met pas en
+ * pause. La boucle tourne tant qu'on peut la voir : elle s'arrête fenêtre cachée ou
+ * pendant une partie, et reprend là où elle en était.
  */
 function Boucle({ src, pause, onPrete }: { src: string; pause: boolean; onPrete: () => void }) {
   const toile = useRef<HTMLCanvasElement>(null);
@@ -91,39 +92,72 @@ function Boucle({ src, pause, onPrete }: { src: string; pause: boolean; onPrete:
     const dessin = toile.current?.getContext("2d", { willReadFrequently: true });
     if (!dessin) return;
     const arret = new AbortController();
-    let decodeur: ImageDecoder | null = null;
+    let images: { image: ImageBitmap; duree: number }[] = [];
+
+    // La toile a la taille affichée : le trait reste net et le dessin coûte moins. Plafond de
+    // 600 px, soit 300 px sur un écran à 200 % (65 Mo gardés au plus).
+    const cote = (c: HTMLCanvasElement) =>
+      Math.min(600, Math.round(c.clientWidth * window.devicePixelRatio)) || 300;
 
     async function jouer(ctx: CanvasRenderingContext2D) {
-      const reponse = await fetch(src, { signal: arret.signal });
-      if (arret.signal.aborted || !reponse.body) return;
-      decodeur = new ImageDecoder({ data: reponse.body, type: "image/webp" });
-      await decodeur.completed;
-      const total = decodeur.tracks.selectedTrack?.frameCount ?? 0;
-      for (let i = 0; total > 1 && !arret.signal.aborted; i = (i + 1) % total) {
-        const debut = performance.now();
-        const { image } = await decodeur.decode({ frameIndex: i });
-        const duree = (image.duration ?? 66_000) / 1000;
-        // La toile a la taille affichée : le trait reste net et le dessin coûte moins.
-        const cote = Math.min(800, Math.round(ctx.canvas.clientWidth * window.devicePixelRatio)) || 800;
-        if (ctx.canvas.width !== cote) ctx.canvas.width = ctx.canvas.height = cote;
-        const { width, height } = ctx.canvas;
-        ctx.imageSmoothingQuality = "high";
-        ctx.clearRect(0, 0, width, height);
-        ctx.drawImage(image, 0, 0, width, height);
-        image.close();
-        prete.current();
-        await new Promise((r) => setTimeout(r, duree - (performance.now() - debut)));
-        if (enPause.current) await new Promise<void>((r) => (reprendre.current = r));
+      const { canvas } = ctx;
+      while (!arret.signal.aborted) {
+        const taille = cote(canvas);
+        const garde: typeof images = [];
+        images = garde;
+        const reponse = await fetch(src, { signal: arret.signal });
+        if (!reponse.body) return;
+        const decodeur = new ImageDecoder({ data: reponse.body, type: "image/webp" });
+        let total: number;
+        try {
+          await decodeur.completed;
+          total = decodeur.tracks.selectedTrack?.frameCount ?? 0;
+          for (let i = 0; i < total && !arret.signal.aborted; i++) {
+            const debut = performance.now();
+            const { image } = await decodeur.decode({ frameIndex: i });
+            const duree = (image.duration ?? 66_000) / 1000;
+            const reduite = await createImageBitmap(image, {
+              resizeWidth: taille,
+              resizeHeight: taille,
+              resizeQuality: "high",
+            });
+            image.close();
+            garde.push({ image: reduite, duree });
+            await poser(ctx, reduite, duree, debut);
+          }
+        } finally {
+          decodeur.close();
+        }
+        if (total < 2) return;
+        // Tours suivants : refaits seulement si la taille à l'écran change (autre écran, zoom).
+        while (!arret.signal.aborted && cote(canvas) === taille) {
+          for (const { image, duree } of garde) {
+            if (arret.signal.aborted) break;
+            await poser(ctx, image, duree, performance.now());
+          }
+        }
+        for (const { image } of garde) image.close();
       }
     }
 
+    /** Dessine une image, puis attend la fin de sa durée (et de la pause). */
+    async function poser(ctx: CanvasRenderingContext2D, image: ImageBitmap, duree: number, debut: number) {
+      const { canvas } = ctx;
+      if (canvas.width !== image.width) canvas.width = canvas.height = image.width;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0);
+      prete.current();
+      await new Promise((r) => setTimeout(r, duree - (performance.now() - debut)));
+      if (enPause.current && !arret.signal.aborted) await new Promise<void>((r) => (reprendre.current = r));
+    }
+
     jouer(dessin).catch((e: unknown) => {
-      if (!arret.signal.aborted) console.warn("[mascotte] boucle illisible, l'image fixe reste :", e);
+      if (!arret.signal.aborted) console.warn("[mascotte] boucle illisible, l’image fixe reste :", e);
     });
     return () => {
       arret.abort();
       reprendre.current?.();
-      decodeur?.close();
+      for (const { image } of images) image.close();
     };
   }, [src]);
 

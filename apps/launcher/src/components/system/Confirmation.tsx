@@ -8,6 +8,8 @@ type Props = {
   children: ReactNode;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Mot du bouton qui confirme (défaut : « Supprimer »). */
+  bouton?: string;
 };
 
 // Question posée avant une suppression. Remplace window.confirm, que le Mac
@@ -16,7 +18,7 @@ type Props = {
 // l'attente et l'erreur éventuelle restent affichées par la page.
 //
 // Le focus part sur « Annuler », le premier bouton : Entrée ne supprime pas par accident.
-export function Confirmation({ open, title, children, onCancel, onConfirm }: Props) {
+export function Confirmation({ open, title, children, onCancel, onConfirm, bouton = "Supprimer" }: Props) {
   const answered = useRef(false);
   useEffect(() => {
     if (open) answered.current = false;
@@ -40,7 +42,7 @@ export function Confirmation({ open, title, children, onCancel, onConfirm }: Pro
         <>
           <Bouton onClick={() => answer(onCancel)}>Annuler</Bouton>
           <Bouton variante="petit" onClick={() => answer(onConfirm)}>
-            Supprimer
+            {bouton}
           </Bouton>
         </>
       }

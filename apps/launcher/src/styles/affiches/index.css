@@ -1,8 +1,8 @@
 /* Style « Affiches » : un fichier par zone, dans cet ordre. Chargé après globals.css
-   (main.tsx), donc ses règles gagnent à égalité. Chaque zone a son propriétaire. */
+   (main.tsx), donc ses règles gagnent à égalité. */
 @import "./socle.css";    /* variables et pièces communes (components/affiches) */
 @import "./coque.css";    /* menu, tiroir « Plus », barre de fenêtre, système */
-@import "./accueil.css";  /* accueil du joueur */
-@import "./lecture.css";  /* règlement, lore, patch notes, documentation, boutique */
-@import "./candidat.css"; /* connexion, accueil du candidat, whitelist, tickets */
-@import "./outils.css";   /* personnages, carte, captures, mods, journal, paramètres */
+@import "./accueil.css";  /* accueil du joueur, bouton Jouer, connexion */
+@import "./lecture.css";  /* règlement, lore, patch notes, documentation, boutique, carte */
+@import "./candidat.css"; /* accueil du candidat, whitelist, douane, personnages */
+@import "./outils.css";   /* captures, tickets, mods, journal, paramètres */

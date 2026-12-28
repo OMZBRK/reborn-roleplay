@@ -93,7 +93,7 @@ export function OfflineBanner() {
           <Bouton ref={solutions} variante="lien" aria-expanded={popoverOpen} onClick={() => setPopoverOpen((v) => !v)}>
             Que faire ?
           </Bouton>
-          <button type="button" onClick={() => setDismissed(true)} aria-label="Masquer le bandeau" className="af-bandeau-fermer">
+          <button type="button" onClick={() => setDismissed(true)} aria-label="Masquer le bandeau">
             <X aria-hidden />
           </button>
           <Panneau etiquette="Causes possibles" ouvert={popoverOpen} onFermer={() => setPopoverOpen(false)} declencheur={solutions}>

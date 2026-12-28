@@ -30,8 +30,8 @@ export function describeRouteError(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error ?? "");
   if (CHUNK_ERROR_RE.test(raw)) {
     return selonOs(
-      "Une partie du launcher n'a pas pu être chargée (fichier manquant ou bloqué, souvent par l'antivirus). Recharge le launcher ; si ça persiste, réinstalle-le depuis le site Reborn.",
-      "Une partie du launcher n'a pas pu être chargée (fichier manquant ou illisible). Recharge le launcher ; si ça persiste, réinstalle-le depuis le site Reborn.",
+      "Une partie du launcher n’a pas pu être chargée (fichier manquant ou bloqué, souvent par l’antivirus). Recharge le launcher ; si ça persiste, réinstalle-le depuis le site Reborn.",
+      "Une partie du launcher n’a pas pu être chargée (fichier manquant ou illisible). Recharge le launcher ; si ça persiste, réinstalle-le depuis le site Reborn.",
     );
   }
   return "Cette page a planté. Réessaie, ou recharge le launcher.";
@@ -67,7 +67,7 @@ export class RouteErrorBoundary extends Component<BoundaryProps, BoundaryState> 
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div className="reborn-route-error af-route-erreur">
+      <div className="reborn-route-error">
         <Message
           erreur
           titre="Page indisponible"

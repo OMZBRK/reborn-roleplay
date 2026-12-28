@@ -14,6 +14,13 @@ export type PatchNoteSummary = {
   excerpt: string;
 };
 
+/** L'API met les notes épinglées d'abord : la dernière parue, épinglée ou non. */
+export const plusRecente = (notes: PatchNoteSummary[]) =>
+  notes.reduce<PatchNoteSummary | undefined>(
+    (a, b) => (a && Date.parse(a.publishedAt) >= Date.parse(b.publishedAt) ? a : b),
+    undefined,
+  );
+
 export type PatchNoteListResponse = {
   items: PatchNoteSummary[];
   total: number;

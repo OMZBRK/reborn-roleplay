@@ -69,7 +69,7 @@ export function Cloche() {
             {notes > 1 ? `${notes} patch notes à lire` : "Un patch note à lire"}
           </LignePanneau>
         )}
-        {total === 0 && <LignePanneau>Rien de neuf pour l'instant.</LignePanneau>}
+        {total === 0 && <LignePanneau>Rien de neuf pour l’instant.</LignePanneau>}
       </Panneau>
     </div>
   );

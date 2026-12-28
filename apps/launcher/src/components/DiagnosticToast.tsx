@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTauriEvent } from "../hooks/use-tauri-event";
+import { apostrophes } from "../lib/errors";
 import type { GameDiagnostic, ModsPurgedEvent } from "../lib/launcher";
 import { Bouton } from "./affiches";
 import { openLogsPanel } from "./game-log/logs-panel-store";
@@ -54,7 +55,7 @@ function purgedDiagnostic(e: ModsPurgedEvent): GameDiagnostic | null {
     code: PURGED,
     severity: "warning",
     message: `${n} mod${s} retiré${s} du dossier mods : absent${s} de la liste du serveur ou incompatible${s}${version}.`,
-    hint: "Seuls les mods fournis par Reborn sont acceptés. Les mods optionnels s'activent dans Mods et Shaders.",
+    hint: "Seuls les mods fournis par Reborn sont acceptés. Les mods optionnels s’activent dans Mods et Shaders.",
     // Le backend envoie des noms de fichiers ; on tolere d'anciens chemins.
     details: removed.map((p) => `· ${p.split(/[\\/]/).pop() ?? p}`).join("\n"),
   };
@@ -144,8 +145,8 @@ export function DiagnosticToast() {
               <p className="af-avis-titre" title={diag.code}>
                 {TITLES[diag.code] ?? "Diagnostic du jeu"}
               </p>
-              <p>{diag.message}</p>
-              {diag.hint && <p className="af-petit mt-1">{diag.hint}</p>}
+              <p>{apostrophes(diag.message)}</p>
+              {diag.hint && <p className="af-petit mt-1">{apostrophes(diag.hint)}</p>}
 
               <div className="af-actions">
                 {MODS_CODES.has(diag.code) && (
@@ -171,8 +172,8 @@ export function DiagnosticToast() {
                         ? "Masquer les fichiers"
                         : "Voir les fichiers"
                       : item.expanded
-                        ? "Masquer l'extrait"
-                        : "Voir l'extrait"}
+                        ? "Masquer l’extrait"
+                        : "Voir l’extrait"}
                   </Bouton>
                 )}
               </div>

@@ -18,7 +18,8 @@ type Props<T extends string> = {
   /** Ce que rangent les onglets, pour les lecteurs d'écran. */
   etiquette: string;
   onglets: readonly Onglet<T>[];
-  actif: T;
+  /** `null` : aucun onglet choisi (une recherche couvre toute la page). */
+  actif: T | null;
   onChange: (id: T) => void;
   /** À droite de la barre : une recherche, un bouton. */
   droite?: ReactNode;
@@ -50,7 +51,7 @@ export function Onglets<T extends string>({ base, etiquette, onglets, actif, onC
             id={`${base}-onglet-${o.id}`}
             aria-selected={o.id === actif}
             aria-controls={`${base}-panneau`}
-            tabIndex={o.id === actif ? 0 : -1}
+            tabIndex={o.id === actif || (actif === null && i === 0) ? 0 : -1}
             className="af-onglet"
             onClick={() => onChange(o.id)}
           >

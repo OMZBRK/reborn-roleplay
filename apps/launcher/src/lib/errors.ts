@@ -328,6 +328,23 @@ function withHint(text: string, hint: string): string {
   return `${text} — ${hint.charAt(0).toLocaleLowerCase("fr-FR")}${hint.slice(1)}`;
 }
 
+/** Les messages du Rust collent leur consigne avec un tiret long (« … (HTTP 502)
+ *  — réessaie plus tard. ») : à l'écran, c'est une phrase à part. Après un
+ *  chemin, deux points, pour que le point ne semble pas en faire partie. */
+function sansTiret(text: string): string {
+  return text.replace(/(\S+) — (\S)/gu, (_, avant: string, lettre: string) =>
+    isPathLike(avant)
+      ? `${avant}\u00a0: ${lettre}`
+      : `${avant}${/[.!?…]$/.test(avant) ? "" : "."} ${lettre.toLocaleUpperCase("fr-FR")}`,
+  );
+}
+
+/** L'apostrophe courbe, comme partout à l'écran (le Rust et l'API écrivent la droite).
+ *  Un chemin garde la sienne : on doit pouvoir le recopier. */
+export function apostrophes(text: string): string {
+  return text.replace(/\S+/g, (mot) => (isPathLike(mot) ? mot : mot.replace(/(\p{L})'(?=[\p{L}«])/gu, "$1’")));
+}
+
 /** Message brut + kind extraits de n'importe quelle valeur rejetee. */
 function extract(err: unknown): { kind: string | null; message: string } {
   const e = parseMaybeJson(err);
@@ -381,6 +398,8 @@ export function formatIpcError(err: unknown, context?: string): string {
     if (known?.hint && !ACTION_RE.test(text.toLocaleLowerCase("fr-FR"))) text = withHint(text, known.hint);
   }
 
+  // Espaces insécables, sinon « ou : se retrouvent seuls en bout de ligne.
+  text = sansTiret(text).replace(/« /g, "«\u00a0").replace(/ ([»:;?!])/g, "\u00a0$1");
   const ctx = context?.trim().replace(/[\s.:;,]+$/, "");
-  return ctx ? `${ctx}. ${text}` : text;
+  return apostrophes(ctx ? `${ctx}. ${text}` : text);
 }
