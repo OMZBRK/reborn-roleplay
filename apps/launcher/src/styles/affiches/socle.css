@@ -1,0 +1,986 @@
+/* ============================================================
+   Style « Affiches » : variables et pièces communes
+   (src/components/affiches). Valeurs reprises de la maquette B.
+
+   Tout est écrit pour une page de 1280 × 800 px CSS : la fenêtre a une taille
+   fixe et le Rust zoome le tout sur les petits écrans (lib.rs, fit_zoom), donc
+   aucune media query de largeur.
+   Le menu occupe les 200 px de gauche, la page les 1080 px suivants.
+   ============================================================ */
+
+:root {
+  /* Couleurs */
+  --af-nuit: #140c10;          /* fond */
+  --af-nuit-tiroir: #1b1015;   /* tiroir « Plus » */
+  --af-nuit-haute: #21151a;    /* champs, panneaux, fenêtres */
+  --af-laque: #a0182b;         /* bouton principal */
+  --af-laque-survol: #b31c32;
+  --af-laque-vive: #c4213a;    /* petits tirets d'état */
+  --af-laque-nuit: #3a0a12;    /* fond d'une initiale, d'une alerte */
+  --af-creme: #f3e6cf;         /* texte */
+  --af-texte: rgba(243, 230, 207, 0.88);  /* long texte */
+  --af-doux: rgba(243, 230, 207, 0.72);   /* texte second */
+  --af-trait: rgba(243, 230, 207, 0.15);  /* trait entre deux lignes */
+  --af-bord: rgba(243, 230, 207, 0.3);    /* bord d'un champ */
+  --af-bord-fort: rgba(243, 230, 207, 0.42);
+  --af-survol: rgba(243, 230, 207, 0.09);
+  --af-or: #d9a95e;            /* la monnaie et le filet du bouton, rien d'autre */
+  --af-erreur: #f0929b;        /* texte d'erreur, lisible sur la nuit */
+  --af-ombre: 0 18px 40px rgba(0, 0, 0, 0.45);
+
+  /* Polices */
+  --af-titre: "Big Shoulders", "Bebas Neue", "Impact", sans-serif;
+  --af-corps: var(--font-sans);           /* suit l'option « police rétro » */
+  --af-fixe: Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Mesures */
+  --af-menu: 200px;                       /* largeur du menu */
+  --af-barre: 44px;                       /* hauteur de la barre de fenêtre */
+  --af-gauche: 36px;                      /* marge gauche d'une page */
+  --af-droite: 48px;                      /* marge droite d'une page */
+
+  /* Mouvement */
+  --af-vif: 0.15s;
+  --af-courbe: cubic-bezier(0.16, 0.8, 0.24, 1);
+}
+
+/* ---------- Base ---------- */
+.reborn-app-shell {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--af-creme);
+  background: var(--af-nuit);
+}
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--af-creme);
+    outline-offset: 3px;
+  }
+}
+/* Pictogrammes des pièces du style : trait un peu plus fin que celui de lucide. */
+:where([class*="af-"]) > .lucide {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  stroke-width: 1.75;
+}
+/* Barre de défilement fine : la page, et tout bloc qui défile (.af-defile). */
+.reborn-route-view,
+.af-defile {
+  scrollbar-width: auto;
+}
+.reborn-route-view::-webkit-scrollbar,
+.af-defile::-webkit-scrollbar {
+  display: block;
+  width: 6px;
+  height: 6px;
+}
+.reborn-route-view::-webkit-scrollbar-thumb,
+.af-defile::-webkit-scrollbar-thumb {
+  background: rgba(217, 190, 150, 0.42);
+}
+.reborn-route-view::-webkit-scrollbar-thumb:hover,
+.af-defile::-webkit-scrollbar-thumb:hover {
+  background: rgba(217, 190, 150, 0.7);
+}
+.reborn-route-view::-webkit-scrollbar-track,
+.af-defile::-webkit-scrollbar-track {
+  background: none;
+}
+
+/* ---------- Entrées : une fois, à l'arrivée sur la page ---------- */
+@keyframes af-monte {
+  from { transform: translateY(40px); opacity: 0; }
+}
+@keyframes af-pose {
+  from { transform: translateY(18px); opacity: 0; }
+}
+@keyframes af-apparait {
+  from { opacity: 0; }
+}
+.af-monte { animation: af-monte 0.55s var(--af-courbe) both; }
+.af-pose { animation: af-pose 0.45s 0.14s var(--af-courbe) both; }
+
+/* ---------- Boutons ---------- */
+/* Principal : laque pleine, arête haute claire, tranche sombre, filet d'or. */
+.af-principal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-width: 330px;
+  height: 80px;
+  padding: 0 38px 4px;
+  background: var(--af-laque);
+  color: var(--af-creme);
+  font: 850 45px/1 var(--af-titre);
+  letter-spacing: 0.012em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 0 2px 0 #cf4a57, inset 0 -5px 0 #6b0e1c, 0 14px 30px rgba(10, 3, 5, 0.45);
+  transition: background var(--af-vif), transform var(--af-vif);
+}
+.af-principal::after {
+  content: "";
+  position: absolute;
+  inset: 8px 8px 12px;
+  border: 1px solid rgba(217, 169, 94, 0.62);
+  pointer-events: none;
+}
+.af-principal:is(button, a):not(:disabled, [aria-disabled="true"]):hover {
+  background: var(--af-laque-survol);
+  transform: translateY(-2px);
+}
+.af-principal:is(button, a):not(:disabled, [aria-disabled="true"]):active {
+  transform: translateY(1px);
+}
+/* Calme : un état affiché à la place du bouton (« En jeu »), ou un bouton éteint. */
+.af-principal--calme,
+.af-principal:disabled,
+.af-principal[aria-disabled="true"] {
+  background: #2c181d;
+  cursor: default;
+  box-shadow: inset 0 2px 0 #4b2e34, inset 0 -5px 0 #1a0d11, 0 14px 30px rgba(10, 3, 5, 0.45);
+}
+.af-principal--calme::after,
+.af-principal:disabled::after,
+.af-principal[aria-disabled="true"]::after {
+  border-color: rgba(243, 230, 207, 0.2);
+}
+.af-principal--petit {
+  min-width: 0;
+  height: 48px;
+  padding: 0 26px 3px;
+  gap: 10px;
+  font-size: 24px;
+  box-shadow: inset 0 1px 0 #cf4a57, inset 0 -3px 0 #6b0e1c;
+}
+.af-principal--petit::after {
+  display: none;
+}
+.af-principal--petit:is(.af-principal--calme, :disabled, [aria-disabled="true"]) {
+  box-shadow: inset 0 1px 0 #4b2e34, inset 0 -3px 0 #1a0d11;
+}
+.af-second {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--af-bord-fort);
+  color: var(--af-creme);
+  font: 600 15px/1 var(--af-corps);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--af-vif), color var(--af-vif);
+}
+.af-second:not(:disabled):hover,
+.af-second[aria-pressed="true"] {
+  background: var(--af-creme);
+  border-color: var(--af-creme);
+  color: var(--af-nuit);
+}
+.af-lien {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(243, 230, 207, 0.4);
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+.af-lien:not(:disabled):hover {
+  text-decoration-color: currentColor;
+}
+.af-second:disabled,
+.af-lien:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+/* Rangée de boutons. */
+.af-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+/* ---------- Scène : décor plein cadre, sous le menu (accueils) ---------- */
+/* Fixée à la fenêtre : ses enfants se placent en absolu dans 1280 × 800. */
+.af-scene {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--af-nuit);
+}
+.af-plan {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: auto;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+}
+.af-voile {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Titre d'affiche en capitales. */
+.af-grand {
+  font: 900 114px/1 var(--af-titre);
+  letter-spacing: 0.002em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ---------- Bande : photo de 200 px, le titre passe derrière le premier plan ---------- */
+.af-bande {
+  position: relative;
+  height: 200px;
+  overflow: hidden;
+}
+.af-bande > .af-plan {
+  width: 1080px;
+  height: 200px;
+}
+.af-bande::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 80px;
+  background: linear-gradient(rgba(20, 8, 12, 0.6), rgba(20, 8, 12, 0));
+  pointer-events: none;
+}
+.af-bande > h1 {
+  position: absolute;
+  left: 33px;
+  top: 68px;
+  animation: af-monte 0.55s var(--af-courbe) both;
+}
+.af-bande > .reborn-mascotte {
+  position: absolute;
+  left: 738px;
+  top: 14px;
+  width: 178px;
+}
+
+/* ---------- Page de travail : titre simple, décor sombre en pied ---------- */
+.af-travail {
+  position: relative;
+  min-height: 100%;
+  padding: 54px var(--af-droite) 60px var(--af-gauche);
+}
+.af-travail > :not(.af-pied) {
+  position: relative;
+}
+.af-titre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 56px;
+  margin: 0 0 30px;
+}
+.af-titre > h1 {
+  margin-left: -1px;
+  font: 850 56px/56px var(--af-titre);
+}
+.af-pied {
+  position: fixed;
+  left: var(--af-menu);
+  right: 0;
+  bottom: 0;
+  height: 420px;
+  background: no-repeat center bottom / 1080px auto;
+  opacity: 0.6;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(transparent 0, #000 190px);
+  mask-image: linear-gradient(transparent 0, #000 190px);
+}
+
+/* ---------- Onglets ---------- */
+.af-onglets {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 66px;
+  margin: 0 var(--af-droite) 0 var(--af-gauche);
+  border-bottom: 1px solid var(--af-trait);
+}
+.af-travail > .af-onglets {
+  margin: -14px 0 26px;
+}
+.af-onglets-liste {
+  display: flex;
+  gap: 28px;
+  height: 66px;
+}
+.af-onglet {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--af-doux);
+  font: 750 23px/66px var(--af-titre);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.af-onglet > .lucide {
+  width: 15px;
+  height: 15px;
+}
+.af-onglet:hover,
+.af-onglet[aria-selected="true"] {
+  color: var(--af-creme);
+}
+.af-onglet[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--af-laque-vive);
+}
+/* L'anneau entoure le mot, sans toucher le trait du bas ni l'onglet voisin. */
+.af-onglet:focus-visible {
+  outline: none;
+}
+.af-onglet:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: 12px -8px;
+  border: 2px solid var(--af-creme);
+}
+
+/* ---------- Compteur : un nombre ou un simple carré rouge ---------- */
+.af-compte {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  background: var(--af-laque);
+  color: var(--af-creme);
+  font: 700 12px/18px var(--af-corps);
+  font-variant-numeric: tabular-nums;
+}
+.af-point {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--af-laque-vive);
+}
+
+/* ---------- Liste de mots au tiret rouge ---------- */
+.af-mots {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  align-self: start;
+}
+.af-mots > button,
+.af-mots > a {
+  position: relative;
+  display: block;
+  padding: 9px 0;
+  color: var(--af-doux);
+  font: 500 16px/22px var(--af-corps);
+  text-align: left;
+  cursor: pointer;
+}
+.af-mots small {
+  display: block;
+}
+.af-mots > :hover {
+  color: var(--af-creme);
+}
+.af-mots > :is([aria-current]:not([aria-current="false"]), [aria-selected="true"]) {
+  color: var(--af-creme);
+  font-weight: 680;
+}
+.af-mots > :is([aria-current]:not([aria-current="false"]), [aria-selected="true"])::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--af-gauche));
+  top: 19px;
+  width: 22px;
+  height: 3px;
+  background: var(--af-laque-vive);
+}
+/* En grand : sommaire d'une longue page, onglets des Paramètres. */
+.af-mots--grande > button,
+.af-mots--grande > a {
+  padding: 6px 0;
+  font: 750 25px/30px var(--af-titre);
+}
+.af-mots--grande > :is([aria-current]:not([aria-current="false"]), [aria-selected="true"]) {
+  font-weight: 750;
+}
+
+/* ---------- Lecture : liste à gauche, texte à droite ---------- */
+.af-lecture {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  column-gap: 56px;
+  margin: 0 var(--af-droite) 0 var(--af-gauche);
+  padding-top: 26px;
+}
+.af-travail > .af-lecture {
+  margin: 0;
+  padding: 0;
+}
+.af-lecture--longue {
+  grid-template-columns: 200px minmax(0, 1fr);
+  padding-bottom: 70px;
+}
+.af-lecture-liste {
+  align-self: start;
+}
+.af-lecture-liste > .af-recherche {
+  margin-bottom: 22px;
+}
+.af-lecture--longue > .af-lecture-liste {
+  position: sticky;
+  top: 60px;
+}
+.af-lecture--longue .af-texte {
+  max-width: 680px;
+}
+.af-texte {
+  max-width: 600px;
+  color: var(--af-texte);
+  font-size: 18px;
+  line-height: 29px;
+}
+.af-texte h2 {
+  margin: 2px 0 16px;
+  color: var(--af-creme);
+  font: 800 44px/46px var(--af-titre);
+}
+.af-texte > h2:not(:first-child),
+.af-texte section + section > h2:first-child {
+  margin-top: 44px;
+}
+.af-texte h3 {
+  margin: 28px 0 8px;
+  color: var(--af-creme);
+  font: 800 29px/34px var(--af-titre);
+}
+.af-texte h4 {
+  margin: 16px 0 2px;
+  color: var(--af-creme);
+  font: 680 18px/29px var(--af-corps);
+}
+.af-texte :is(b, strong) {
+  color: var(--af-creme);
+  font-weight: 680;
+}
+.af-texte p + :is(p, ul, ol),
+.af-texte :is(ul, ol) + p {
+  margin-top: 14px;
+}
+.af-texte :is(ul, ol) {
+  list-style: none;
+  padding: 0;
+}
+.af-texte li {
+  position: relative;
+  margin-bottom: 8px;
+  padding-left: 24px;
+}
+.af-texte ul > li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 13px;
+  width: 11px;
+  height: 3px;
+  background: var(--af-laque-vive);
+}
+.af-texte ol {
+  counter-reset: af-n;
+}
+.af-texte ol > li {
+  counter-increment: af-n;
+  padding-left: 30px;
+}
+.af-texte ol > li::before {
+  content: counter(af-n);
+  position: absolute;
+  left: 0;
+  color: var(--af-creme);
+  font: 800 23px/29px var(--af-titre);
+}
+.af-texte a {
+  color: var(--af-creme);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* Mot trouvé par la recherche. */
+.af-marque-mot,
+.af-texte mark {
+  margin: 0 -3px;
+  padding: 0 3px;
+  background: #7a1626;
+  color: var(--af-creme);
+}
+
+/* ---------- Rang : nom, explication, commande ---------- */
+.af-rang {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr) auto;
+  column-gap: 18px;
+  align-items: center;
+  min-height: 66px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--af-trait);
+}
+.af-rang-nom {
+  color: var(--af-creme);
+  font: 750 25px/30px var(--af-titre);
+}
+.af-rang-mot {
+  color: var(--af-doux);
+  font-size: 16px;
+  line-height: 22px;
+}
+.af-rang-bout {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  color: var(--af-creme);
+}
+.af-rang-suite {
+  grid-column: 1 / -1;
+  padding: 4px 0 8px;
+}
+
+/* ---------- Commandes ---------- */
+.af-bascule {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  background: #4a363b;
+  cursor: pointer;
+  transition: background var(--af-vif);
+}
+.af-bascule::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 18px;
+  height: 18px;
+  background: var(--af-creme);
+  transition: transform var(--af-vif);
+}
+.af-bascule[aria-checked="true"] {
+  background: var(--af-laque-vive);
+}
+.af-bascule[aria-checked="true"]::after {
+  transform: translateX(20px);
+}
+.af-bascule:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.af-curseur {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.af-curseur output {
+  min-width: 52px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.af-curseur input {
+  appearance: none;
+  width: 190px;
+  height: 26px;
+  background: none;
+  cursor: pointer;
+}
+.af-curseur input::-webkit-slider-runnable-track {
+  height: 4px;
+  background:
+    linear-gradient(var(--af-laque-vive), var(--af-laque-vive)) 0 0 / var(--plein, 0%) 100% no-repeat
+    rgba(243, 230, 207, 0.24);
+}
+.af-curseur input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 22px;
+  margin-top: -9px;
+  background: var(--af-creme);
+}
+.af-choix {
+  height: 40px;
+  max-width: 100%;
+  padding: 0 34px 0 12px;
+  appearance: none;
+  border: 1px solid var(--af-bord);
+  background: var(--af-nuit-haute)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23f3e6cf' stroke-width='1.6'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
+  color: var(--af-creme);
+  color-scheme: dark;
+  font: 400 16px/1 var(--af-corps);
+  cursor: pointer;
+}
+.af-choix option {
+  background: var(--af-nuit-haute);
+  color: var(--af-creme);
+}
+.af-choix:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---------- Champs ---------- */
+.af-champ {
+  margin-bottom: 20px;
+}
+.af-champ-tete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+.af-champ-nom {
+  color: var(--af-creme);
+  font-size: 17px;
+  font-weight: 620;
+  line-height: 24px;
+}
+.af-champ-mot {
+  color: var(--af-doux);
+  font-size: 14px;
+  line-height: 20px;
+}
+.af-champ-mot--sous {
+  margin-top: 7px;
+}
+.af-champ-erreur {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 7px;
+  color: var(--af-erreur);
+  font-size: 14px;
+  line-height: 20px;
+}
+.af-champ-erreur > .lucide {
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+}
+.af-saisie {
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--af-bord);
+  background: var(--af-nuit-haute);
+  color: var(--af-creme);
+  font: 400 17px/27px var(--af-corps);
+  resize: none;
+}
+.af-saisie::placeholder,
+.af-recherche input::placeholder {
+  color: var(--af-doux);
+  opacity: 1;
+}
+.af-saisie:hover {
+  border-color: var(--af-bord-fort);
+}
+.af-saisie[aria-invalid="true"] {
+  border-color: var(--af-erreur);
+}
+.af-saisie:disabled {
+  opacity: 0.6;
+}
+.af-recherche {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 196px;
+  height: 40px;
+  border-bottom: 1px solid var(--af-bord-fort);
+  color: var(--af-creme);
+}
+.af-recherche:focus-within {
+  border-color: var(--af-creme);
+  box-shadow: 0 1px 0 var(--af-creme);
+}
+.af-recherche input {
+  width: 100%;
+  min-width: 0;
+  background: none;
+  font-size: 16px;
+  outline: none;
+}
+.af-recherche input::-webkit-search-cancel-button {
+  display: none;
+}
+.af-recherche button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--af-doux);
+  cursor: pointer;
+}
+.af-recherche button:hover {
+  color: var(--af-creme);
+}
+.af-touche {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid rgba(243, 230, 207, 0.45);
+  color: var(--af-creme);
+  font: 750 17px/1 var(--af-titre);
+}
+
+/* ---------- Message : page vide, erreur, attente ---------- */
+.af-message {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  max-width: 640px;
+  color: var(--af-doux);
+  font-size: 16px;
+  line-height: 24px;
+}
+.af-message > .reborn-mascotte {
+  width: 170px;
+  margin: -10px 0 0;
+}
+.af-message-titre {
+  color: var(--af-creme);
+  font: 800 27px/32px var(--af-titre);
+}
+.af-message .af-actions {
+  margin-top: 16px;
+}
+/* Ligne d'état sous une commande : réussite, attention, erreur. */
+.af-etat {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--af-doux);
+  font-size: 15px;
+  line-height: 22px;
+}
+.af-etat > .lucide {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+}
+.af-etat--erreur {
+  color: var(--af-erreur);
+}
+.af-etat--fait {
+  color: var(--af-creme);
+}
+
+/* ---------- Panneau flottant ---------- */
+.af-panneau {
+  position: absolute;
+  z-index: 60;
+  width: 264px;
+  padding: 7px;
+  border: 1px solid var(--af-trait);
+  background: var(--af-nuit-haute);
+  color: var(--af-creme);
+  box-shadow: var(--af-ombre);
+  animation: af-apparait 0.14s ease-out both;
+}
+.af-panneau-ligne {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 12px;
+  color: inherit;
+  font: 540 15px/20px var(--af-corps);
+  text-align: left;
+}
+.af-panneau-ligne:is(button, a) {
+  cursor: pointer;
+}
+.af-panneau-ligne:is(button, a):not(:disabled):hover {
+  background: var(--af-survol);
+}
+.af-panneau-ligne:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.af-panneau-ligne:focus-visible {
+  outline-offset: -3px;
+}
+.af-panneau-ligne small {
+  display: block;
+  color: var(--af-doux);
+}
+.reborn-app-shell small,
+.af-petit {
+  color: var(--af-doux);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+/* ---------- Tiroir : glisse à droite du menu ---------- */
+.af-tiroir {
+  position: absolute;
+  z-index: 36;
+  left: var(--af-menu);
+  top: 0;
+  bottom: 0;
+  width: 276px;
+  padding: 106px 28px 28px 32px;
+  overflow-y: auto;
+  background: var(--af-nuit-tiroir);
+  box-shadow: 24px 0 60px rgba(0, 0, 0, 0.45);
+  animation: af-tiroir 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes af-tiroir {
+  from { transform: translateX(-24px); opacity: 0; }
+}
+.af-tiroir-titre {
+  margin: 0 0 8px;
+  font: 750 21px/1 var(--af-titre);
+}
+.af-tiroir ul {
+  margin: 0 0 30px;
+  padding: 0;
+  list-style: none;
+}
+.af-tiroir-mot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  color: rgba(243, 230, 207, 0.8);
+  font: 400 16px/36px var(--af-corps);
+  text-align: left;
+  cursor: pointer;
+}
+.af-tiroir-mot > .lucide {
+  width: 15px;
+  height: 15px;
+  color: var(--af-doux);
+}
+.af-tiroir-mot:hover,
+.af-tiroir-mot[aria-current="page"] {
+  color: var(--af-creme);
+}
+.af-tiroir-mot:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--af-laque-vive);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+/* ---------- Fenêtre au-dessus de la page ---------- */
+.af-fond {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(14, 8, 11, 0.82);
+  animation: af-apparait 0.16s ease-out both;
+}
+.af-fond--devant {
+  z-index: 95;
+}
+.af-modale {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 460px;
+  max-width: 100%;
+  max-height: calc(100vh - 88px);
+  padding: 30px 32px 28px;
+  border: 1px solid var(--af-trait);
+  background: var(--af-nuit-haute);
+  color: var(--af-creme);
+  font-size: 16px;
+  line-height: 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  animation: af-pose 0.24s var(--af-courbe) both;
+}
+.af-modale--large {
+  width: 720px;
+}
+.af-modale-titre {
+  margin: 0 40px 12px 0;
+  font: 800 34px/38px var(--af-titre);
+}
+.af-modale-corps {
+  min-height: 0;
+  overflow-y: auto;
+  color: var(--af-doux);
+}
+.af-modale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 26px;
+}
+.af-fermer {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--af-doux);
+  cursor: pointer;
+}
+.af-fermer:hover {
+  background: var(--af-survol);
+  color: var(--af-creme);
+}
+
+/* Avis bref en bas de l'écran. */
+.af-avis {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  bottom: 28px;
+  max-width: 640px;
+  transform: translateX(-50%);
+  padding: 12px 20px;
+  background: var(--af-creme);
+  color: #1c1115;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  box-shadow: var(--af-ombre);
+}

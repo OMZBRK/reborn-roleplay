@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { suivreRepos } from "./lib/repos";
 import "./styles/globals.css";
+import "./styles/affiches/index.css";
 
 // Fenêtre derrière une autre, ou personne devant : plus rien ne se redessine.
 suivreRepos();

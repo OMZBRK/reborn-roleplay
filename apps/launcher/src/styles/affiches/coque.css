@@ -1,0 +1,628 @@
+/* ============================================================
+   La coque : menu, profil, tiroir « Plus », barre de fenêtre, avis et fenêtres
+   du système. Composants : components/coque, components/shell, components/system.
+
+   Ordre des couches : page (0), barre de la page (30), menu (35), tiroir (36, dans le
+   menu), zone de déplacement (40), commandes de fenêtre et cloche (50), avis (60-70),
+   fenêtres (80 et plus).
+   ============================================================ */
+
+.reborn-app-shell {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* ---------- Page : à droite du menu ---------- */
+.af-contenu {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.reborn-route-view {
+  position: absolute;
+  inset: 0 0 0 var(--af-menu);
+  overflow: hidden auto;
+  outline: none;
+}
+.af-contenu > :is(.reborn-route-fallback, .reborn-route-error) {
+  position: absolute;
+  inset: 0 0 0 var(--af-menu);
+}
+
+/* ---------- Menu ---------- */
+.af-menu {
+  position: absolute;
+  z-index: 35;
+  inset: 0 auto 0 0;
+  width: var(--af-menu);
+  padding: 28px 0 0 32px;
+  /* Une scène passe dessous : seuls les mots prennent la souris. */
+  pointer-events: none;
+}
+.af-menu > * {
+  pointer-events: auto;
+}
+.af-marque {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  height: 48px;
+  margin-bottom: 46px;
+  cursor: pointer;
+}
+.af-marque-embleme {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 46px;
+}
+.af-marque-nom {
+  font: 850 31px/1 var(--af-titre);
+  letter-spacing: 0.005em;
+}
+.af-marque[data-seule] .af-marque-nom {
+  visibility: hidden;
+}
+/* Mise à jour prête : un carré rouge qui respire sur l'emblème. */
+.af-marque-maj {
+  position: absolute;
+  right: -5px;
+  top: -3px;
+  width: 11px;
+  height: 11px;
+  background: var(--af-laque-vive);
+  outline: 2px solid var(--af-nuit);
+  animation: af-respire 2.4s steps(24) infinite;
+}
+@keyframes af-respire {
+  0%, 100% { transform: scale(1); animation-timing-function: ease-in-out; }
+  50% { transform: scale(0.68); animation-timing-function: ease-in-out; }
+}
+:root:is([data-game="running"], [data-repos]) .af-marque-maj {
+  animation-play-state: paused;
+}
+.af-menu-mots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.af-mot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 38px;
+  color: rgba(243, 230, 207, 0.8);
+  font: 500 16px/38px var(--af-corps);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.af-mot::before {
+  content: "";
+  position: absolute;
+  left: -32px;
+  top: 17.5px;
+  width: 22px;
+  height: 3px;
+  background: var(--af-laque-vive);
+  transform: scaleX(0);
+  transform-origin: 0 0;
+  transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.af-mot:hover,
+.af-mot[aria-expanded="true"] {
+  color: var(--af-creme);
+}
+.af-mot:hover::before {
+  transform: scaleX(0.45);
+}
+.af-mot[aria-current="page"] {
+  color: var(--af-creme);
+  font-weight: 700;
+}
+.af-mot[aria-current="page"]::before {
+  transform: none;
+}
+.af-mot-plus {
+  margin-top: 14px;
+}
+.af-menu-pied {
+  position: absolute;
+  left: 32px;
+  right: 0;
+  bottom: 28px;
+}
+.af-profil {
+  display: grid;
+  grid-template-columns: 40px auto 14px;
+  align-items: center;
+  justify-content: start;
+  gap: 9px;
+  text-align: left;
+  cursor: pointer;
+}
+.af-initiale {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: var(--af-laque-nuit);
+  font: 800 25px/1 var(--af-titre);
+}
+.af-profil > .lucide {
+  width: 14px;
+  height: 14px;
+  color: var(--af-doux);
+}
+.af-profil:hover > .lucide {
+  color: var(--af-creme);
+}
+.af-profil-nom {
+  min-width: 0;
+  white-space: nowrap;
+}
+.af-profil-nom b {
+  display: block;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 680;
+  line-height: 19px;
+}
+.af-profil-nom .af-profil-long {
+  font-size: 13px;
+}
+.af-profil-nom i {
+  display: block;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--af-doux);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 17px;
+}
+.af-pieces {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 14px;
+  color: var(--af-or);
+  font-size: 14px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.af-pieces b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.af-pieces img {
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+}
+.af-pieces:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.af-compte-menu {
+  left: -8px;
+  bottom: calc(100% + 12px);
+}
+
+/* Dans le tiroir : états et comptes du deuxième jeu. */
+.af-tiroir-etat {
+  padding: 2px 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.af-tiroir ul.af-tiroir-comptes {
+  margin: 0 0 6px;
+  padding-left: 16px;
+  border-left: 1px solid var(--af-trait);
+}
+.af-tiroir-mot > .af-retourne {
+  transform: rotate(180deg);
+}
+
+/* ---------- Barre de fenêtre ---------- */
+/* La zone qui déplace la fenêtre : toute la largeur de la page, et l'air au-dessus de
+   l'emblème. App.tsx la rend, transparente, au-dessus de tout sauf les commandes. */
+.af-glisse {
+  position: absolute;
+  z-index: 40;
+  inset: 0 0 auto 0;
+  display: flex;
+  pointer-events: none;
+}
+.af-glisse > * {
+  height: var(--af-barre);
+  pointer-events: auto;
+}
+.af-glisse > .af-glisse-menu {
+  width: var(--af-menu);
+  height: 26px;
+}
+.af-commandes {
+  position: absolute;
+  z-index: 50;
+  right: 0;
+  top: 0;
+  display: flex;
+}
+.af-commande {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: var(--af-barre);
+  color: rgba(243, 230, 207, 0.85);
+  cursor: pointer;
+  transition: background var(--af-vif);
+}
+.af-commande:hover,
+.af-commande[aria-expanded="true"] {
+  background: rgba(243, 230, 207, 0.14);
+  color: var(--af-creme);
+}
+.af-commande:focus-visible {
+  outline-offset: -4px;
+}
+.af-commande--fermer:hover {
+  background: var(--af-laque);
+}
+.af-commande--cloche {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 14px;
+}
+.af-commande--cloche b {
+  font-size: 13px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+}
+.af-cloche {
+  position: relative;
+}
+.af-nouveautes {
+  right: -76px;
+  top: 48px;
+}
+:root[data-os="mac"] .af-nouveautes {
+  right: 16px;
+}
+/* Le nom de la page, quand son titre est parti vers le haut. */
+.af-barre-page {
+  position: absolute;
+  z-index: 30;
+  left: var(--af-menu);
+  right: 0;
+  top: 0;
+  height: var(--af-barre);
+  padding-left: var(--af-gauche);
+  background: var(--af-nuit);
+  font: 750 21px/44px var(--af-titre);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--af-vif);
+}
+.reborn-app-shell[data-defile] .af-barre-page {
+  opacity: 1;
+}
+/* Photo claire sous les commandes : un coin sombre les garde lisibles. */
+.reborn-app-shell:is([data-page="boutique"], [data-page="patchnotes"]):not([data-defile]) .af-contenu::after {
+  content: "";
+  position: absolute;
+  z-index: 30;
+  right: 0;
+  top: 0;
+  width: 380px;
+  height: 110px;
+  background: radial-gradient(100% 100% at 100% 0, rgba(20, 8, 12, 0.92) 30%, rgba(20, 8, 12, 0) 100%);
+  pointer-events: none;
+}
+.reborn-app-shell[data-page="patchnotes"]:not([data-defile]) .af-contenu::after {
+  width: 200px;
+  height: 84px;
+}
+
+/* ---------- Mac : boutons du système en haut à gauche ---------- */
+/* Ils ne sont pas zoomés avec la page : 46 px restent libres jusqu'à un zoom de 0,8. Les
+   mots du menu gardent la même hauteur que sous Windows. */
+:root[data-os="mac"] .af-menu {
+  padding-top: 46px;
+}
+:root[data-os="mac"] .af-marque {
+  margin-bottom: 28px;
+}
+
+/* ---------- Bandeau hors ligne ---------- */
+.af-bandeau {
+  position: absolute;
+  z-index: 32;
+  left: var(--af-menu);
+  right: 0;
+  top: var(--af-barre);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 6px 16px 6px var(--af-gauche);
+  background: var(--af-laque-nuit);
+  border-bottom: 1px solid rgba(243, 230, 207, 0.2);
+  font-size: 15px;
+  line-height: 20px;
+}
+/* La page descend d'autant : son titre et ses onglets restent visibles et cliquables. */
+.af-contenu:has(> .af-bandeau) > .reborn-route-view {
+  top: 48px;
+}
+.af-bandeau--fait {
+  background: var(--af-nuit-haute);
+}
+.af-bandeau > p {
+  flex: 1;
+  min-width: 0;
+}
+.af-bandeau .af-panneau {
+  right: 16px;
+  top: calc(100% + 6px);
+  width: 340px;
+}
+
+/* ---------- Avis du jeu (DiagnosticToast) ---------- */
+.af-avis-jeu {
+  position: fixed;
+  z-index: 60;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  width: 400px;
+  pointer-events: none;
+}
+.af-avis-jeu > * {
+  pointer-events: auto;
+}
+.af-avis-carte {
+  position: relative;
+  width: 100%;
+  padding: 16px 44px 16px 20px;
+  border: 1px solid var(--af-trait);
+  background: var(--af-nuit-haute);
+  box-shadow: var(--af-ombre);
+  font-size: 15px;
+  line-height: 21px;
+}
+.af-avis-carte::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  bottom: -1px;
+  width: 4px;
+  background: var(--af-doux);
+}
+.af-avis-carte:is([data-gravite="error"], [data-gravite="fatal"])::before {
+  background: var(--af-laque-vive);
+}
+.af-avis-titre {
+  font: 800 23px/27px var(--af-titre);
+}
+.af-avis-carte .af-actions {
+  gap: 6px 18px;
+  margin-top: 10px;
+}
+.af-avis-carte .af-fermer {
+  right: 4px;
+  top: 4px;
+}
+.af-avis-carte .af-lien > .lucide {
+  width: 15px;
+  height: 15px;
+}
+/* Extrait de journal : avis du jeu, plantage. */
+.af-extrait {
+  max-height: 190px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  overflow: auto;
+  background: var(--af-nuit);
+  border: 1px solid var(--af-trait);
+  color: var(--af-texte);
+  font: 400 12px/18px var(--af-fixe);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* ---------- Fenêtres du système ---------- */
+/* Contenu libre (system/Modal.tsx) : c'est la fenêtre entière qui défile. */
+.af-modale--nue {
+  overflow-y: auto;
+}
+.af-modale--plantage {
+  width: 640px;
+}
+/* Deux lignes gardées, même quand le texte n'en prend qu'une. */
+.af-maj-texte {
+  min-height: 48px;
+  overflow-wrap: anywhere;
+}
+.af-versions {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  margin: 20px 0 4px;
+  border: solid var(--af-trait);
+  border-width: 1px 0;
+}
+.af-versions > div {
+  padding: 12px 0;
+}
+.af-versions > div:last-child {
+  text-align: right;
+}
+.af-versions b {
+  display: block;
+  color: var(--af-creme);
+  font: 800 30px/34px var(--af-titre);
+}
+.af-maj-notes summary {
+  cursor: pointer;
+}
+.af-maj-notes p {
+  max-height: 130px;
+  margin-top: 6px;
+  overflow: auto;
+  white-space: pre-line;
+}
+/* Hauteur fixe : la fenêtre ne bouge pas entre « prête », « télécharge » et « installe ». */
+.af-maj-action {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 48px;
+}
+.af-jauge {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  background: rgba(243, 230, 207, 0.16);
+}
+.af-jauge > i {
+  position: absolute;
+  inset: 0;
+  background: var(--af-laque-vive);
+  transform-origin: 0 0;
+  transition: transform 0.2s linear;
+}
+.af-ligne-jauge {
+  display: flex;
+  justify-content: space-between;
+  color: var(--af-doux);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.af-gestes {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.af-gestes li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+}
+.af-gestes b {
+  color: var(--af-creme);
+  font: 800 25px/24px var(--af-titre);
+}
+.af-gestes strong {
+  color: var(--af-creme);
+  font-weight: 680;
+}
+.af-geste-image {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 20px;
+  color: var(--af-creme);
+}
+.af-geste-image > .lucide-folder {
+  width: 60px;
+  height: 60px;
+  stroke-width: 1.2;
+}
+.af-intertitre {
+  margin-top: 18px;
+  color: var(--af-creme);
+  font: 750 21px/26px var(--af-titre);
+}
+
+/* ---------- Ouverture ---------- */
+.af-ouverture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  background: var(--af-nuit);
+}
+
+/* ---------- Journal du jeu : en page (/journal) et en fenêtre (openLogsPanel) ---------- */
+.jrn {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--af-creme);
+}
+.jrn--page {
+  height: 100%;
+  padding: 54px var(--af-droite) 28px var(--af-gauche);
+}
+.jrn-fond {
+  z-index: 90;
+}
+.jrn--fenetre {
+  width: 1080px;
+  max-width: 100%;
+  height: 700px;
+  max-height: 100%;
+  padding: 24px 28px;
+  background: var(--af-nuit-haute);
+  border: 1px solid var(--af-trait);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.jrn-tete {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.jrn-tete h1 {
+  margin-left: -1px;
+  font: 850 56px/56px var(--af-titre);
+}
+.jrn-tete h2 {
+  font: 800 34px/38px var(--af-titre);
+}
+.jrn-fermer {
+  position: static;
+  flex: none;
+}
+.jrn-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+.jrn-lignes {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: #0f090c;
+  border: 1px solid var(--af-trait);
+}
+.jrn-pied {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}

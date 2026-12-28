@@ -7,14 +7,14 @@ const FONT_OPTIONS: {
   value: FontChoice;
   label: string;
   hint: string;
-  // Aperçu : la stack rétro réutilise --font-sans-arcade (ArcadePix -> Inter)
+  // Aperçu : la stack rétro réutilise --font-sans-arcade (ArcadePix -> Archivo)
   // pour que l'aperçu montre réellement la police, accents compris.
   preview: string;
 }[] = [
   {
     value: "default",
     label: "Par défaut",
-    hint: "Police actuelle (Inter) — lisibilité maximale.",
+    hint: "Archivo, la police du launcher.",
     preview: "var(--font-sans)",
   },
   {
