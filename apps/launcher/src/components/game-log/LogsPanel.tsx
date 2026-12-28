@@ -7,7 +7,6 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDownToLine,
   Check,
@@ -42,10 +41,14 @@ import {
 } from "../../stores/logs-store";
 import { closeLogsPanel, useLogsPanelStore } from "./logs-panel-store";
 
-// Panneau « Journal du jeu » : stdout + stderr de Minecraft (tampon de
-// LOG_BUFFER_MAX lignes tenu par stores/logs-store.ts, recale sur le tampon
-// Rust). Ouvert via openLogsPanel() depuis le toast de diagnostic, l'ecran
-// de crash ou l'accueil. Monte une fois (CrashStub) : l'hote ne lit que
+// « Journal du jeu » : stdout + stderr de Minecraft (tampon de LOG_BUFFER_MAX
+// lignes tenu par stores/logs-store.ts, recale sur le tampon Rust). Le meme
+// journal sert deux fois :
+//   - <JournalPage> : la page /journal, ouverte depuis « Plus » ;
+//   - <LogsPanel> : une fenetre par-dessus tout, ouverte via openLogsPanel()
+//     depuis l'avis de diagnostic, l'ecran de crash ou l'accueil, pour lire le
+//     journal sans quitter ce qu'on faisait.
+// La fenetre est montee une fois (CrashStub) : l'hote ne lit que
 // `open`, la boite de dialogue (abonnee aux lignes) n'existe qu'ouverte —
 // rien ne se re-rend toutes les 250 ms quand le panneau est ferme.
 //
@@ -85,21 +88,22 @@ const STREAMS: { value: LogStreamFilter; label: string; title: string }[] = [
 
 const nf = new Intl.NumberFormat("fr-FR");
 
-/** Hote du panneau : a monter une seule fois. */
+/** Hote de la fenetre : a monter une seule fois. */
 export function LogsPanel() {
   const open = useLogsPanelStore((s) => s.open);
-  return (
-    <Portal>
-      <AnimatePresence>{open && <LogsDialog key="logs-dialog" />}</AnimatePresence>
-    </Portal>
-  );
+  return <Portal>{open && <Journal />}</Portal>;
+}
+
+/** Le journal en pleine page (/journal). */
+export function JournalPage() {
+  return <Journal enPage />;
 }
 
 type Notice =
   | { tone: "error"; text: string }
   | { tone: "exported"; path: string };
 
-function LogsDialog() {
+function Journal({ enPage = false }: { enPage?: boolean }) {
   const openNonce = useLogsPanelStore((s) => s.openNonce);
   const filtered = useFilteredLogs();
   const counts = useLogCounts();
@@ -139,8 +143,7 @@ function LogsDialog() {
 
   // Ouverture (ou re-ouverture) : on suit la fin et on se recale sur le
   // tampon Rust (lignes recues avant le montage du launcher, rechargement).
-  // Le saut explicite couvre la re-ouverture pendant l'animation de
-  // fermeture (meme instance reutilisee : follow peut deja valoir true).
+  // Le saut explicite couvre une re-ouverture (follow peut deja valoir true).
   useEffect(() => {
     setFollow(true);
     const el = scrollRef.current;
@@ -148,20 +151,25 @@ function LogsDialog() {
     void useLogsStore.getState().hydrate();
   }, [openNonce]);
 
-  // Focus : recherche a l'ouverture, element d'origine a la fermeture.
+  // Focus (fenetre) : recherche a l'ouverture, element d'origine a la fermeture.
   useEffect(() => {
+    if (enPage) return;
     const previous = document.activeElement as HTMLElement | null;
     searchRef.current?.focus({ preventScroll: true });
     return () => {
       if (previous && document.contains(previous)) previous.focus({ preventScroll: true });
     };
-  }, []);
+  }, [enPage]);
 
   // Clavier global (phase de capture : passe avant le Modal de crash qui
-  // ecoute Echap sur document, pour ne fermer que ce panneau).
+  // ecoute Echap sur document, pour ne fermer que cette fenetre). La page se
+  // tait quand la fenetre est ouverte au-dessus d'elle, et laisse Echap au reste
+  // du launcher, sauf pour vider sa recherche.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (enPage && useLogsPanelStore.getState().open) return;
       if (e.key === "Escape") {
+        if (enPage && !(document.activeElement === searchRef.current && useLogsStore.getState().query)) return;
         e.stopPropagation();
         e.preventDefault();
         if (document.activeElement === searchRef.current && useLogsStore.getState().query) {
@@ -177,7 +185,7 @@ function LogsDialog() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+  }, [enPage]);
 
   // Hauteur visible de la liste.
   useEffect(() => {
@@ -318,6 +326,7 @@ function LogsDialog() {
     }
   }
 
+  const Titre = enPage ? "h1" : "h2";
   const status = running
     ? windowReady
       ? "Partie en cours"
@@ -332,50 +341,15 @@ function LogsDialog() {
         ? `${nf.format(filtered.length)} ligne${filtered.length > 1 ? "s" : ""} affichée${filtered.length > 1 ? "s" : ""} sur ${nf.format(total)}`
         : `${nf.format(total)} ligne${total > 1 ? "s" : ""}`;
 
-  return (
-    <motion.div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.16 }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) closeLogsPanel();
-      }}
-    >
-      <BandeDeplacement />
-      <motion.div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="reborn-logs-title"
-        onKeyDown={onDialogKeyDown}
-        initial={{ scale: 0.97, opacity: 0, y: 8 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.98, opacity: 0 }}
-        transition={{ type: "spring", stiffness: 340, damping: 28 }}
-        className="flex flex-col overflow-hidden rounded-[14px] border bg-[var(--color-surface-elevated)]"
-        style={{
-          // Tient dans la fenetre (y compris zoomee sur petit ecran).
-          height: "min(700px, calc(100vh - 32px))",
-          width: "min(1080px, calc(100vw - 32px))",
-          borderColor: "var(--color-border-strong)",
-          boxShadow: "0 18px 48px -8px rgba(0,0,0,.7), 0 0 0 1px var(--color-accent-soft)",
-        }}
-      >
+  const contenu = (
+    <>
         {/* En-tete */}
-        <div className="flex items-center gap-3 border-b border-[var(--color-border)] px-5 py-3">
-          <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-[var(--color-accent-soft)] text-[var(--color-accent-bright)]">
-            <ScrollText className="h-4 w-4" />
-          </span>
+        <div className="jrn-tete">
           <div className="min-w-0 flex-1">
-            <h2
-              id="reborn-logs-title"
-              className="font-display text-[17px] leading-tight tracking-wide text-[var(--color-foreground)]"
-            >
+            <Titre id="reborn-logs-title" data-titre-page={enPage || undefined}>
               Journal du jeu
-            </h2>
-            <p className="truncate text-[11px] text-[var(--color-foreground-muted)]">
+            </Titre>
+            <p className="af-petit truncate">
               <span className="inline-flex items-center gap-1.5">
                 {running && (
                   <span
@@ -417,19 +391,21 @@ function LogsDialog() {
             )}
             {exporting ? "Export…" : "Exporter"}
           </button>
-          <button
-            type="button"
-            onClick={closeLogsPanel}
-            aria-label="Fermer le journal"
-            title="Fermer (Échap)"
-            className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-[var(--color-foreground-subtle)] transition-colors hover:bg-[var(--color-surface-overlay)] hover:text-[var(--color-foreground)] ${FOCUS_RING}`}
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {!enPage && (
+            <button
+              type="button"
+              onClick={closeLogsPanel}
+              aria-label="Fermer le journal"
+              title="Fermer (Échap)"
+              className="af-fermer jrn-fermer"
+            >
+              <X aria-hidden />
+            </button>
+          )}
         </div>
 
         {/* Filtres */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] px-5 py-2.5">
+        <div className="jrn-filtres">
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Niveaux affichés">
             {LEVELS.filter((l) => l.level !== "debug" || counts.debug > 0).map((l) => {
               const on = levels[l.level] !== false;
@@ -439,7 +415,7 @@ function LogsDialog() {
                   type="button"
                   aria-pressed={on}
                   onClick={() => toggleLevel(l.level)}
-                  className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] transition-colors ${FOCUS_RING} ${
+                  className={`inline-flex h-8 items-center gap-1.5 border px-3 text-[13px] transition-colors ${FOCUS_RING} ${
                     on
                       ? "border-[var(--color-border-strong)] bg-[var(--color-surface-overlay)] text-[var(--color-foreground)]"
                       : "border-[var(--color-border)] bg-transparent text-[var(--color-foreground-muted)] line-through decoration-1"
@@ -460,7 +436,7 @@ function LogsDialog() {
           </div>
 
           <div
-            className="flex h-7 items-center overflow-hidden rounded-full border border-[var(--color-border)]"
+            className="flex h-8 items-center overflow-hidden border border-[var(--color-border)]"
             role="group"
             aria-label="Flux affiché"
           >
@@ -471,7 +447,7 @@ function LogsDialog() {
                 aria-pressed={stream === s.value}
                 title={s.title}
                 onClick={() => setStream(s.value)}
-                className={`h-full px-2.5 font-mono text-[10.5px] transition-colors ${FOCUS_RING} ${
+                className={`h-full px-2.5 text-[13px] transition-colors ${FOCUS_RING} ${
                   stream === s.value
                     ? "bg-[var(--color-surface-overlay)] text-[var(--color-foreground)]"
                     : "text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground-subtle)]"
@@ -482,7 +458,7 @@ function LogsDialog() {
             ))}
           </div>
 
-          <label className="ml-auto flex h-7 min-w-[180px] flex-1 items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-[var(--color-foreground-muted)] focus-within:border-[var(--color-border-strong)] sm:max-w-[300px]">
+          <label className="ml-auto flex h-8 min-w-[180px] flex-1 items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-[var(--color-foreground-muted)] focus-within:border-[var(--color-border-strong)] sm:max-w-[300px]">
             <Search className="h-3.5 w-3.5 flex-shrink-0" />
             <input
               ref={searchRef}
@@ -492,7 +468,7 @@ function LogsDialog() {
               placeholder={`Rechercher (${TOUCHE}+F)…`}
               aria-label="Rechercher dans le journal"
               spellCheck={false}
-              className="min-w-0 flex-1 bg-transparent text-[12px] text-[var(--color-foreground)] outline-none placeholder:text-[var(--color-foreground-muted)]"
+              className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--color-foreground)] outline-none placeholder:text-[var(--color-foreground-muted)]"
             />
             {query && (
               <button
@@ -518,7 +494,7 @@ function LogsDialog() {
                 ? "Le journal défile tout seul vers les nouvelles lignes. Cliquer pour figer."
                 : "Reprendre le défilement automatique (aller à la fin)"
             }
-            className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[11px] transition-colors ${FOCUS_RING} ${
+            className={`inline-flex h-8 items-center gap-1.5 border px-3 text-[13px] transition-colors ${FOCUS_RING} ${
               follow
                 ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-foreground)]"
                 : "border-[var(--color-border)] text-[var(--color-foreground-subtle)] hover:text-[var(--color-foreground)]"
@@ -530,7 +506,7 @@ function LogsDialog() {
         </div>
 
         {/* Lignes */}
-        <div className="relative flex min-h-0 flex-1 flex-col bg-[var(--color-background)]">
+        <div className="jrn-lignes">
           <div
             ref={scrollRef}
             onScroll={onScroll}
@@ -538,7 +514,7 @@ function LogsDialog() {
             role="log"
             aria-live="off"
             aria-label="Lignes du journal du jeu"
-            className={`min-h-0 flex-1 overflow-auto font-mono text-[11.5px] ${FOCUS_RING} focus-visible:outline-offset-[-2px]`}
+            className={`af-defile min-h-0 flex-1 overflow-auto font-mono text-[12px] ${FOCUS_RING} focus-visible:outline-offset-[-2px]`}
             style={{ tabSize: 4, lineHeight: `${ROW_H}px` }}
           >
             <div
@@ -588,7 +564,7 @@ function LogsDialog() {
 
         {/* Pied : export, erreurs, lignes ecartees */}
         {(notice || dropped > 0) && (
-          <div className="flex flex-col gap-1.5 border-t border-[var(--color-border)] px-5 py-2.5 text-[11.5px]">
+          <div className="jrn-pied">
             {notice?.tone === "exported" && (
               <div className="flex flex-wrap items-center gap-2 text-[var(--color-foreground-subtle)]">
                 <Check className="h-3.5 w-3.5 flex-shrink-0 text-[var(--color-success)]" />
@@ -635,13 +611,40 @@ function LogsDialog() {
             )}
           </div>
         )}
-      </motion.div>
-    </motion.div>
+    </>
+  );
+
+  if (enPage) {
+    return (
+      <section className="jrn jrn--page" aria-labelledby="reborn-logs-title">
+        {contenu}
+      </section>
+    );
+  }
+  return (
+    <div
+      className="af-fond jrn-fond"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) closeLogsPanel();
+      }}
+    >
+      <BandeDeplacement />
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reborn-logs-title"
+        onKeyDown={onDialogKeyDown}
+        className="jrn jrn--fenetre"
+      >
+        {contenu}
+      </div>
+    </div>
   );
 }
 
 const TOOL_BTN =
-  "inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-md border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 text-[11.5px] text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface-overlay)] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-md border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 text-[14px] text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface-overlay)] disabled:cursor-not-allowed disabled:opacity-50";
 
 function LogRow({ line, query }: { line: LogEntry; query: string }) {
   const meta = LEVEL_META[line.level] ?? LEVEL_META.info;
@@ -692,7 +695,7 @@ function highlight(text: string, q: string): ReactNode {
     parts.push(
       <mark
         key={k++}
-        className="rounded-[2px] bg-[var(--color-gold-soft)] text-[var(--color-gold-bright)]"
+        className="af-marque-mot"
       >
         {text.slice(j, j + q.length)}
       </mark>,

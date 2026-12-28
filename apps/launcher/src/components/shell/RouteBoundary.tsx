@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { selonOs } from "../../lib/plateforme";
-import { Mascotte } from "../Mascotte";
+import { Bouton, Message } from "../affiches";
 
 // Coque des pages chargées à la demande (App.tsx + AuthenticatedLayout) :
 //   - RouteFallback : indicateur sobre pendant le chargement d'un chunk de
@@ -14,7 +14,7 @@ import { Mascotte } from "../Mascotte";
 export function RouteFallback() {
   return (
     <div className="reborn-route-fallback" role="status" aria-live="polite">
-      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+      <Loader2 className="animate-spin" size={18} aria-hidden />
       <span>Chargement de la page…</span>
     </div>
   );
@@ -67,32 +67,23 @@ export class RouteErrorBoundary extends Component<BoundaryProps, BoundaryState> 
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div className="reborn-route-error">
-        <Mascotte pose="oups" taille={190} />
-        <div className="reborn-route-error-card" role="alert">
-          <h1 className="reborn-route-error-title">Page indisponible</h1>
-          <p className="reborn-route-error-message">{describeRouteError(this.state.error)}</p>
-          <div className="reborn-route-error-actions">
-            <button
-              type="button"
-              className="reborn-shots-head-btn reborn-shots-head-btn--primary"
-              onClick={this.retry}
-            >
-              <RotateCcw className="h-3 w-3" aria-hidden />
-              Réessayer
-            </button>
-            {/* Retour à la racine plutôt que reload() de l'URL profonde : la
-                reprise de session refait tout le parcours de démarrage. */}
-            <button
-              type="button"
-              className="reborn-shots-head-btn"
-              onClick={() => window.location.replace("/")}
-            >
-              <RefreshCw className="h-3 w-3" aria-hidden />
-              Recharger le launcher
-            </button>
-          </div>
-        </div>
+      <div className="reborn-route-error af-route-erreur">
+        <Message
+          erreur
+          titre="Page indisponible"
+          actions={
+            <>
+              <Bouton variante="petit" onClick={this.retry}>
+                Réessayer
+              </Bouton>
+              {/* Retour à la racine plutôt que reload() de l'URL profonde : la
+                  reprise de session refait tout le parcours de démarrage. */}
+              <Bouton onClick={() => window.location.replace("/")}>Recharger le launcher</Bouton>
+            </>
+          }
+        >
+          {describeRouteError(this.state.error)}
+        </Message>
       </div>
     );
   }

@@ -1,28 +1,22 @@
-import type { ButtonHTMLAttributes } from "react";
 import { Minus, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { estMac } from "../../lib/plateforme";
 import { isTauri } from "../../lib/tauri";
 
-// Contrôles fenêtre top-right (style Reborn). Pas de "maximize" : la
-// fenêtre est resizable:false (cf tauri.conf.json), une bascule
-// plein-écran/restore n'a pas de sens.
+// Réduire et fermer, en haut à droite. Pas d'« agrandir » : la fenêtre a une taille
+// fixe (resizable:false, tauri.conf.json).
 //
-// Empilés au-dessus du drag-region via z-index + position absolute. Les
-// boutons portent .no-drag pour rester cliquables, le reste de la bande
-// haute (.drag-region rendue par App.tsx) intercepte le drag de la fenêtre.
+// 46 × 44 px par bouton : toute la hauteur de la barre. Le conteneur (.af-commandes,
+// App.tsx) porte .no-drag et vient APRÈS la zone de déplacement dans la page : WebView2
+// lit ces zones dans l'ordre, la dernière gagne.
 //
-// 32×28 par bouton (icônes 12px) : cible confortable à la souris et au
-// clavier, tout en restant dans la bande de 32px. Les pages gardent leur
-// contenu hors de cette zone (top 4 → 32px, 72px depuis la droite).
+// Fermer : win.close() passe par CloseRequested côté Rust (src-tauri/src/tray.rs),
+// comme Alt+F4. Préférence closeToTray active (défaut) : la fenêtre est cachée dans la
+// zone de notification ; sinon le launcher quitte.
 //
-// Fermer : win.close() passe par CloseRequested côté Rust (src-tauri/src/
-// tray.rs), comme Alt+F4. Préférence closeToTray active (défaut) : la
-// fenêtre est cachée dans la zone de notification ; sinon le launcher quitte.
-//
-// Sur Mac, rien : les boutons rouge, jaune et vert du système sont en haut à
-// gauche (src-tauri/tauri.macos.conf.json), et la place leur est gardée écran
-// par écran dans globals.css (:root[data-os="mac"]).
+// Sur Mac, rien : les boutons rouge, jaune et vert du système sont en haut à gauche
+// (src-tauri/tauri.macos.conf.json), et la place leur est gardée dans coque.css
+// (:root[data-os="mac"]).
 export function WindowControls() {
   async function run(action: "minimize" | "close") {
     if (!isTauri) return;
@@ -37,39 +31,19 @@ export function WindowControls() {
   if (estMac) return null;
 
   return (
-    <div className="no-drag absolute right-1.5 top-1 z-50 flex items-center gap-0.5">
-      <WindowButton onClick={() => void run("minimize")} aria-label="Réduire" title="Réduire">
-        <Minus className="h-3 w-3" strokeWidth={2.5} aria-hidden />
-      </WindowButton>
-      <WindowButton
+    <>
+      <button type="button" className="af-commande" onClick={() => void run("minimize")} aria-label="Réduire" title="Réduire">
+        <Minus aria-hidden />
+      </button>
+      <button
+        type="button"
+        className="af-commande af-commande--fermer"
         onClick={() => void run("close")}
         aria-label="Fermer le launcher"
         title="Fermer"
-        variant="danger"
       >
-        <X className="h-3 w-3" strokeWidth={2.5} aria-hidden />
-      </WindowButton>
-    </div>
-  );
-}
-
-type WindowButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "danger";
-};
-
-function WindowButton({ children, variant, ...rest }: WindowButtonProps) {
-  return (
-    <button
-      type="button"
-      className={[
-        "flex h-7 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-foreground-muted)] transition-colors focus-visible:outline-offset-[-2px]",
-        variant === "danger"
-          ? "hover:bg-[var(--color-danger)] hover:text-white focus-visible:bg-[var(--color-danger)] focus-visible:text-white"
-          : "hover:bg-white/8 hover:text-[var(--color-foreground)] focus-visible:bg-white/8 focus-visible:text-[var(--color-foreground)]",
-      ].join(" ")}
-      {...rest}
-    >
-      {children}
-    </button>
+        <X aria-hidden />
+      </button>
+    </>
   );
 }
