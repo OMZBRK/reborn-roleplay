@@ -54,7 +54,7 @@ export function Bouton({ variante = "second", icone: Icone, occupe = false, calm
   );
 }
 
-/** L'état affiché à la place du bouton principal (« En jeu », « Serveur fermé ») : lu par les lecteurs d'écran, pas cliquable. */
+/** L'état affiché à la place du bouton principal (« En jeu », « Écrit envoyé ») : lu par les lecteurs d'écran, pas cliquable. */
 export function EtatPrincipal({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div role="status" className={cn("af-principal af-principal--calme", className)}>
