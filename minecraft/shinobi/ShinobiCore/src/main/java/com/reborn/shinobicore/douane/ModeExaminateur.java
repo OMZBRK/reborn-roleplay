@@ -75,7 +75,9 @@ final class ModeExaminateur {
             p.sendMessage(Component.text("Mode examinateur refusé : " + refus, NamedTextColor.RED));
             return false;
         }
-        // Exclusifs : on sort du mode staff ou du mode animation.
+        // Exclusifs : on sort de la construction (sinon CREATIVE serait retenu comme mode d'avant et rendu plus tard, avec le
+        // sac RP), du mode staff ou du mode animation.
+        if (plugin.staffBuild() != null && plugin.staffBuild().isBuilding(id)) plugin.staffBuild().disable(p, true);
         var outils = plugin.outilsStaff();
         if (outils != null) {
             if (outils.mode().actif(id)) outils.mode().basculer(p);

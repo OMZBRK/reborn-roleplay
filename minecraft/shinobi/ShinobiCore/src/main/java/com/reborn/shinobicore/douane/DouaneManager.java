@@ -9,6 +9,7 @@ import com.reborn.shinobicore.character.listener.CharacterLifecycleListener;
 import com.reborn.shinobicore.journal.Journal;
 import com.reborn.shinobicore.staff.outils.ModeStaff;
 import com.reborn.shinobicore.staff.panel.StaffGrades;
+import com.reborn.shinobicore.util.ModeDeJeu;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -314,7 +315,7 @@ public final class DouaneManager {
             Location l = retours.remove(id);
             if (l != null && dansMonde(p)) p.teleport(l);
             // Candidat, ou ancien candidat entre la décision et la sortie : l'Aventure de la douane ne reste pas.
-            if (candidats.containsKey(id) || transitions.contains(id)) p.setGameMode(Bukkit.getDefaultGameMode());
+            if (candidats.containsKey(id) || transitions.contains(id)) p.setGameMode(ModeDeJeu.rendu(null));
             if (restreint(id)) {
                 retirerEcran(p);   // Cécité et Obscurité infinies : jamais laissées dans les données du joueur
                 aExpulser.add(p);
@@ -1196,7 +1197,7 @@ public final class DouaneManager {
         admisJeu.remove(id);
         // Parti entre la décision (ou le retrait) et la sortie, écran Bienvenue compris : l'Aventure de la douane ne
         // reste pas dans ses données (aucun code de personnage ne remet le mode de jeu).
-        if (transitions.remove(id)) p.setGameMode(Bukkit.getDefaultGameMode());
+        if (transitions.remove(id)) p.setGameMode(ModeDeJeu.rendu(null));
         if (ecrans.remove(id) != null) {
             // Écran d'attente : Cécité et Obscurité infinies ne restent pas dans les données du joueur.
             com.reborn.shinobicore.util.Effets.retirerInfini(p, PotionEffectType.BLINDNESS);
@@ -1210,7 +1211,7 @@ public final class DouaneManager {
         if (r != null && dansMonde(p)) p.teleport(r);
         Candidat c = candidats.remove(id);
         if (c != null) {
-            p.setGameMode(Bukkit.getDefaultGameMode());
+            p.setGameMode(ModeDeJeu.rendu(null));
             com.reborn.shinobicore.util.Effets.retirerInfini(p, PotionEffectType.BLINDNESS);
             com.reborn.shinobicore.util.Effets.retirerInfini(p, PotionEffectType.DARKNESS);
             Bureau b = bureauAvec(id);
@@ -1273,7 +1274,7 @@ public final class DouaneManager {
         departs.remove(id);
         transitions.add(id);
         rendreVoix(p);
-        p.setGameMode(Bukkit.getDefaultGameMode());   // l'Aventure de la douane ne reste pas sur le compte
+        p.setGameMode(ModeDeJeu.rendu(null));   // l'Aventure de la douane ne reste pas sur le compte
         presenceSortie(id, c, evenement, motif, examinateur);
         if (plugin.staffPanel() != null) plugin.staffPanel().finAlerteDouane(id);
         plugin.getLogger().info("[douane] " + c.pseudo + " retiré : " + raison + ".");
@@ -1745,7 +1746,7 @@ public final class DouaneManager {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             transitions.remove(id);
             if (!p.isOnline()) return;
-            p.setGameMode(Bukkit.getDefaultGameMode());
+            p.setGameMode(ModeDeJeu.rendu(null));
             p.kick(Component.text(ReglesDouane.TEXTE_RESULTAT_DIFFERE));
         }, Math.max(60L, conf.expulsionTicks));
     }
@@ -1778,7 +1779,7 @@ public final class DouaneManager {
             transitions.remove(id);
             if (!p.isOnline()) return;
             canal.fin(p);
-            p.setGameMode(Bukkit.getDefaultGameMode());
+            p.setGameMode(ModeDeJeu.rendu(null));
             CharacterDisplay.reset(p);
             CharacterLifecycleListener.ouvrirSelection(plugin, p);
         }, Math.max(20L, conf.bienvenueTicks));
@@ -1798,7 +1799,7 @@ public final class DouaneManager {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             transitions.remove(id);
             if (!p.isOnline()) return;
-            p.setGameMode(Bukkit.getDefaultGameMode());   // l'Aventure de la douane ne reste pas sur le compte
+            p.setGameMode(ModeDeJeu.rendu(null));   // l'Aventure de la douane ne reste pas sur le compte
             p.kick(Component.text(ReglesDouane.TEXTE_NEGATIF));
         }, Math.max(60L, conf.expulsionTicks));
     }

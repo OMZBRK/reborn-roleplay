@@ -160,7 +160,9 @@ public final class ModeStaff implements Listener {
         if (anim != null && anim.actif(p.getUniqueId())) anim.sortir(p, true);
         VanishManager v = plugin.vanish();
         boolean dejaVanish = v != null && v.isVanished(p.getUniqueId());
-        actifs.put(p.getUniqueId(), new Avant(p.getAllowFlight(), p.isFlying(), p.isInvulnerable(), p.isCollidable(), dejaVanish));
+        // Le vol du créatif ou du spectateur vient du mode de jeu : le retenir laissait voler en aventure après /staff build.
+        boolean vol = p.getAllowFlight() && !volDuMode(p);
+        actifs.put(p.getUniqueId(), new Avant(vol, p.isFlying(), p.isInvulnerable(), p.isCollidable(), dejaVanish));
         if (v != null) {
             v.setStaffMode(p.getUniqueId(), true);
             v.enable(p, VanishManager.Mode.HIDE_ALL, Set.of());
@@ -186,9 +188,9 @@ public final class ModeStaff implements Listener {
             if (a.vanish()) v.enable(p, VanishManager.Mode.HIDE_ALL, Set.of()); else v.disable(p);
             v.applyForViewer(p);
         }
-        p.setFlying(a.enVol() && a.vol());
-        p.setAllowFlight(a.vol() || p.getGameMode() == org.bukkit.GameMode.CREATIVE
-                || p.getGameMode() == org.bukkit.GameMode.SPECTATOR);
+        boolean peutVoler = a.vol() || volDuMode(p);
+        p.setFlying(a.enVol() && peutVoler && p.getAllowFlight());
+        p.setAllowFlight(peutVoler);
         p.setInvulnerable(a.invulnerable());
         p.setCollidable(a.collision());
         // arrêt du plugin (arreter depuis onDisable) : un plugin désactivé ne peut plus envoyer, et une exception ici
@@ -203,6 +205,10 @@ public final class ModeStaff implements Listener {
         p.sendActionBar(Component.text("Mode staff terminé.", NamedTextColor.GRAY));
         if (journal) Journal.entree(Categorie.STAFF, "MODE_STAFF").acteur(p).detail("sortie").lieu(p.getLocation()).ecrire();
         if (plugin.staffPanel() != null && p.isOnline()) plugin.staffPanel().envoyerMode(p);
+    }
+
+    private static boolean volDuMode(Player p) {
+        return p.getGameMode() == org.bukkit.GameMode.CREATIVE || p.getGameMode() == org.bukkit.GameMode.SPECTATOR;
     }
 
     /* ================================================================ nametags */
