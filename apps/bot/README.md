@@ -41,7 +41,7 @@ vides = desactive, le Discord staff n'est jamais concerne :
 DISCORD_JOUEURS_GUILD_ID            # serveur joueurs
 DISCORD_BIENVENUE_CHANNEL_ID        # ⛩・bienvenue : mention + banniere + « N membres » a chaque arrivee
 DISCORD_BIENVENUE_EMOJI             # optionnel : <:reborn:ID> dans le pied
-DISCORD_BIENVENUE_COULEUR           # optionnel : barre du cadre (défaut #6A2177, violet de l avatar du bot)
+DISCORD_BIENVENUE_COULEUR           # optionnel : barre du cadre (défaut #A0182B, laque Reborn)
 DISCORD_BIENVENUE_SEUIL_GROUPE      # defaut 8 arrivees/min, au-dela un message groupe par minute sans ping
 DISCORD_BIENVENUE_SEUIL_RAID        # defaut 25/min, au-dela accueil suspendu 10 min + alerte
 DISCORD_JOUEURS_LOG_CHANNEL_ID      # optionnel : journal staff (arrivees massives, piege)

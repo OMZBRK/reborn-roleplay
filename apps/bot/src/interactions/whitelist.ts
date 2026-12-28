@@ -181,7 +181,8 @@ function rpV2(p: WhitelistPayloadFull): boolean {
 }
 
 const COULEUR_HRP = 0x3b5bdb;
-const COULEUR_RP = 0x8b5cf6;
+// Crème et non rouge : le rouge, l'ambre et le vert disent déjà la décision (COULEUR_DECISION).
+const COULEUR_RP = 0xf3e6cf;
 
 // ── Décisions par partie ────────────────────────────────
 

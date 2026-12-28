@@ -83,7 +83,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
       return;
     }
     const embed = new EmbedBuilder()
-      .setColor(0x8b5cf6)
+      .setColor(0xa0182b)
       .setTitle("Rôle mis à jour")
       .addFields(
         { name: "Joueur", value: `\`${res.minecraftUsername}\``, inline: true },
