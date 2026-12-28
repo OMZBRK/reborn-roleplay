@@ -14,10 +14,20 @@ import { PrismaService } from '../prisma/prisma.service';
  * (toutes actors confondues), ce qui permet de detecter toute alteration
  * historique : casser un seul row casse toute la chaine apres.
  *
- * En cas de race condition (deux logs concurrents), la transaction Prisma
- * serialise via la contrainte UNIQUE sur hash : le second .create() peut
- * conflicter, on retry une fois en relisant le previousHash.
+ * Une entree s'ecrit a la fois, meme avec deux API (le temps d'une mise en
+ * ligne) : lire la precedente et ecrire la suivante se font dans une
+ * transaction, sous un verrou Postgres. L'ordre du journal est celui de
+ * createdAt, toujours plus grand que celui de l'entree precedente.
  */
+
+/**
+ * Attente maximale d'une connexion, puis du verrou : une rafale passe entiere
+ * (Prisma abandonne au bout de 2 et 5 s, et l'entree serait perdue).
+ */
+const ATTENTE = { maxWait: 10_000, timeout: 10_000 };
+
+/** Ecart au-dela duquel deux ecritures n'ont pas pu se croiser. */
+const CROISEMENT_MS = 5_000;
 
 export type AuditSource = 'panel' | 'discord' | 'launcher' | 'system';
 
@@ -38,6 +48,30 @@ export interface LogInput {
   source: AuditSource;
   ip?: string;
   userAgent?: string;
+}
+
+export interface EntreeReperee {
+  id: string;
+  action: string;
+  createdAt: Date;
+}
+
+/** Resultat de `verifyChain`. */
+export interface EtatJournal {
+  entrees: number;
+  /**
+   * Contenu different de son hash, ou lien vers une entree qui n'existe plus.
+   * Avant le 28/12/2026, un champ `undefined` ou une date dans `metadata`
+   * donnait aussi un hash que la base ne retrouve pas : une entree ancienne et
+   * isolee, dont la suivante reprend bien le hash, vient plutot de la.
+   */
+  alterees: EntreeReperee[];
+  /**
+   * Avant le verrou (28/12/2026), deux ecritures en meme temps suivaient la
+   * meme entree : la chaine y bifurque, rien n'a ete change. Une seule entree
+   * datee d'apres la mise en ligne du verrou est a traiter comme une alteration.
+   */
+  croisees: EntreeReperee[];
 }
 
 @Injectable()
@@ -70,32 +104,40 @@ export class AuditService {
     await this.logInner(input);
   }
 
-  private async logInner(input: LogInput, attempt = 0): Promise<void> {
-    const previous = await this.prisma.auditLog.findFirst({
-      orderBy: { createdAt: 'desc' },
-      select: { hash: true },
-    });
-    const previousHash = previous?.hash ?? null;
-    const createdAt = new Date();
-    const metadata = input.metadata ?? {};
-    const hash = this.computeHash({
-      previousHash,
-      actorId: input.actorId,
-      action: input.action,
-      targetUserId: input.targetUserId ?? null,
-      targetEntity: input.targetEntity ?? null,
-      metadata,
-      createdAtIso: createdAt.toISOString(),
-    });
-
-    try {
-      await this.prisma.auditLog.create({
+  private async logInner(input: LogInput): Promise<void> {
+    // Tel que la base le rendra (ni `undefined` ni objet Date), sinon le hash
+    // ne se retrouverait pas a la verification.
+    const metadata = JSON.parse(
+      JSON.stringify(input.metadata ?? {}),
+    ) as Prisma.JsonObject;
+    await this.prisma.$transaction(async (tx) => {
+      // Rendu a la fin de la transaction, quand l'entree est visible de tous.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('journal'))`;
+      const precedente = await tx.auditLog.findFirst({
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { hash: true, createdAt: true },
+      });
+      const previousHash = precedente?.hash ?? null;
+      // Meme milliseconde, ou horloge reculee : une de plus que la precedente.
+      const createdAt = new Date(
+        Math.max(Date.now(), (precedente?.createdAt.getTime() ?? 0) + 1),
+      );
+      const hash = this.computeHash({
+        previousHash,
+        actorId: input.actorId,
+        action: input.action,
+        targetUserId: input.targetUserId ?? null,
+        targetEntity: input.targetEntity ?? null,
+        metadata,
+        createdAtIso: createdAt.toISOString(),
+      });
+      await tx.auditLog.create({
         data: {
           actorId: input.actorId,
           action: input.action,
           targetUserId: input.targetUserId ?? null,
           targetEntity: input.targetEntity ?? null,
-          metadata: metadata as Prisma.InputJsonValue,
+          metadata,
           ipAddress: input.ip,
           userAgent: input.userAgent,
           source: input.source,
@@ -104,20 +146,7 @@ export class AuditService {
           hash,
         },
       });
-    } catch (err) {
-      // P2002 = unique constraint sur hash → race condition, retry une fois.
-      if (
-        attempt < 1 &&
-        typeof err === 'object' &&
-        err !== null &&
-        'code' in err &&
-        (err as { code: string }).code === 'P2002'
-      ) {
-        this.logger.warn('audit hash collision, retry');
-        return this.logInner(input, attempt + 1);
-      }
-      throw err;
-    }
+    }, ATTENTE);
   }
 
   private computeHash(parts: {
@@ -144,31 +173,60 @@ export class AuditService {
   }
 
   /**
-   * Re-verifie l'integrite de toute la chaine. Renvoie l'id de la
-   * premiere entree corrompue ou null si OK. Utilise par un endpoint
-   * admin de health check (sera ajoute plus tard).
+   * Re-verifie l'integrite de toute la chaine, dans l'ordre ou `log` l'ecrit.
+   * Ne corrige rien. Utilise par un endpoint admin de health check (sera
+   * ajoute plus tard).
    */
-  async verifyChain(): Promise<string | null> {
+  async verifyChain(): Promise<EtatJournal> {
     const rows = await this.prisma.auditLog.findMany({
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
-    let prev: string | null = null;
-    for (const row of rows) {
+    const rangs = new Map(rows.map((row, i) => [row.hash, i]));
+    const etat: EtatJournal = {
+      entrees: rows.length,
+      alterees: [],
+      croisees: [],
+    };
+    for (const [i, row] of rows.entries()) {
+      const { id, action, createdAt, previousHash } = row;
       const expected = this.computeHash({
-        previousHash: row.previousHash,
+        previousHash,
         actorId: row.actorId,
-        action: row.action,
+        action,
         targetUserId: row.targetUserId,
         targetEntity: row.targetEntity,
         metadata: (row.metadata as Record<string, unknown>) ?? {},
-        createdAtIso: row.createdAt.toISOString(),
+        createdAtIso: createdAt.toISOString(),
       });
-      if (row.hash !== expected) return row.id;
-      if (row.previousHash !== prev) return row.id;
-      prev = row.hash;
+      const suit = previousHash === (rows[i - 1]?.hash ?? null);
+      if (row.hash === expected && suit) continue;
+      const rangSuivie =
+        previousHash === null ? -1 : (rangs.get(previousHash) ?? null);
+      const croisee =
+        row.hash === expected &&
+        rangSuivie !== null &&
+        sontCroisees(rows, i, rangSuivie);
+      etat[croisee ? 'croisees' : 'alterees'].push({ id, action, createdAt });
     }
-    return null;
+    return etat;
   }
+}
+
+/**
+ * L'entree de rang `i` en suit une autre que sa voisine. Vrai si c'est qu'au
+ * moment de l'ecrire, la premiere qu'elle a manquee n'etait pas encore visible,
+ * ou que leur milliseconde commune ne dit pas laquelle est la derniere.
+ */
+function sontCroisees(
+  rows: ReadonlyArray<{ createdAt: Date }>,
+  i: number,
+  suivie: number,
+): boolean {
+  const heure = (rang: number) => rows[rang]?.createdAt.getTime() ?? -Infinity;
+  if (suivie > i) return heure(suivie) === heure(i);
+  let manquee = suivie + 1;
+  while (manquee < i && heure(manquee) === heure(suivie)) manquee++;
+  return heure(i) - heure(manquee) <= CROISEMENT_MS;
 }
 
 function stableStringify(value: unknown): string {
@@ -182,7 +240,9 @@ function stableStringify(value: unknown): string {
   const keys = Object.keys(obj).sort();
   return (
     '{' +
-    keys.map((k) => JSON.stringify(k) + ':' + stableStringify(obj[k])).join(',') +
+    keys
+      .map((k) => JSON.stringify(k) + ':' + stableStringify(obj[k]))
+      .join(',') +
     '}'
   );
 }
