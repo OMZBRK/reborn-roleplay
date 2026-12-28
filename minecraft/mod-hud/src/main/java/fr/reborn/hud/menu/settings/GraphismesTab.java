@@ -192,13 +192,26 @@ public final class GraphismesTab {
     public static final int LUMIERE = 3;
 
     /** État du mod à la dernière mise en page : les lignes en dépendent, et il peut changer seul (pack de shaders, panne). */
-    private record EtatLumiere(boolean disponible, String raison, int niveau, List<String> reglages) {
+    private record EtatLumiere(boolean disponible, String raison, int niveau, int max, List<String> reglages) {
         static EtatLumiere lire() {
-            return new EtatLumiere(LumiereLien.disponible(), LumiereLien.raison(), LumiereLien.niveau(),
-                Stream.of(LumiereLien.OMBRES, LumiereLien.LAMPES, LumiereLien.LUEUR, LumiereLien.NETTETE)
+            return new EtatLumiere(LumiereLien.disponible(), LumiereLien.raison(), LumiereLien.niveau(), LumiereLien.niveauMax(),
+                Stream.of(LumiereLien.OMBRES, LumiereLien.LAMPES, LumiereLien.LUEUR, LumiereLien.NETTETE, LumiereLien.NUAGES,
+                        LumiereLien.EAU, LumiereLien.VEGETATION, LumiereLien.FINESSE)
                     .filter(cle -> LumiereLien.reglage(cle) >= 0).toList());
         }
     }
+
+    /** Un niveau par rang ({@link LumiereLien#NORMALE} à {@link LumiereLien#CINEMA}) : ce qu'on y gagne, et pour quel PC. */
+    private static final String[] NIVEAUX_LIB = {"Normale", "Améliorée", "Complète", "Cinéma"};
+    private static final List<String> NIVEAUX_AIDE = List.of(
+        "Le jeu tel quel, fluide sur tous les PC.",
+        "De vraies ombres et de belles lampes, pour un PC récent.",
+        "Nuages en relief, vraie pluie, eau et sols mouillés : carte graphique conseillée.",
+        "Tout au maximum, pour un gros PC ou des captures.");
+    /** Dans l'ordre des valeurs du mod ({@link LumiereLien#FINESSE}). */
+    private static final String[] FINESSE_LIB = {"Automatique", "Pleine", "Qualité", "Vitesse"};
+
+    private static SegmentedControl choixLumiere;
 
     private static EtatLumiere etatLumiere;
     /** Page ouverte, le mod n'est relu que quatre fois par seconde : cette page est refaite à chaque image. */
@@ -206,9 +219,10 @@ public final class GraphismesTab {
     private static long lumiereLue;
 
     /**
-     * « Normale » (le mod dort, rien n'est calculé) ou « Améliorée ». Les autres réglages ne se montrent qu'en Améliorée,
-     * et seulement ceux que le mod connaît.
-     * Hors service, la ligne est grise et son aide dit pourquoi. Si Améliorée était choisie, elle reste cliquable : le joueur
+     * De « Normale » (le mod dort, rien n'est calculé) à « Cinéma ». La phrase sous la ligne dit ce que gagne le choix sous la
+     * souris, sinon celui en place. Les autres réglages ne se montrent qu'aux niveaux où ils servent, et seulement ceux que le
+     * mod connaît. Un niveau que la machine ne peut pas afficher est gris, et la phrase dit pourquoi.
+     * Hors service, la ligne est grise et son aide dit pourquoi. Si un niveau était choisi, elle reste cliquable : le joueur
      * peut revenir sur Normale, au lieu de garder un choix qui échoue à chaque lancement.
      */
     private static void lumiere(PageReglages p) {
@@ -228,27 +242,47 @@ public final class GraphismesTab {
                 "Normale", Colors.FOREGROUND_MUTED);
             return;
         }
-        // une raison (pack de shaders allumé, arrêt après une erreur) passe devant l'aide habituelle
-        p.choix("Lumière", e.raison().isEmpty() ? "Plus belle, mais plus lourde. Garde Normale sur un petit PC." : e.raison(),
-            new SegmentedControl.Option[] {
-                new SegmentedControl.Option("normale", "Normale"),
-                new SegmentedControl.Option("amelioree", "Améliorée"),
-            },
-            e.niveau() == LumiereLien.NORMALE ? "normale" : "amelioree",
-            v -> {
-                LumiereLien.niveau("amelioree".equals(v) ? LumiereLien.AMELIOREE : LumiereLien.NORMALE);
-                SectionedTab.demanderRafraichir();
-            });
+        SegmentedControl.Option[] niveaux = new SegmentedControl.Option[NIVEAUX_LIB.length];
+        for (int i = 0; i < niveaux.length; i++) {
+            niveaux[i] = new SegmentedControl.Option(String.valueOf(i), NIVEAUX_LIB[i], i > e.max());
+        }
+        p.row("Lumière", null, (cx, cy, cw) -> choixLumiere = p.segments(cx, cy, cw, niveaux, String.valueOf(e.niveau()), v -> {
+            LumiereLien.niveau(parseInt(v, LumiereLien.NORMALE));
+            SectionedTab.demanderRafraichir();
+        }));
+        String refus = e.raison().isEmpty() ? "Ta carte graphique ne peut pas afficher ce niveau." : e.raison();
+        p.note(aideLumiere(e, choixLumiere.survolee(), refus),
+            Stream.concat(NIVEAUX_AIDE.stream(), Stream.of(refus)).toList());
         p.note("Changer de lumière refait le terrain autour de toi : une courte saccade est normale.");
         if (e.niveau() == LumiereLien.NORMALE || !e.disponible()) return;
 
-        if (e.reglages().contains(LumiereLien.OMBRES)) {
-            p.bascule("Ombres du soleil", "Les arbres et les toits font de l'ombre au sol.",
-                LumiereLien.reglage(LumiereLien.OMBRES) > 0, v -> LumiereLien.reglage(LumiereLien.OMBRES, v ? 1 : 0));
-        }
+        basculeLumiere(p, "Ombres du soleil", "Les arbres et les toits font de l'ombre au sol.", LumiereLien.OMBRES);
         curseurLumiere(p, "Force des lampes", "Torches et lanternes. 100 % par défaut.", LumiereLien.LAMPES, 150);
         curseurLumiere(p, "Lueur", "Éclat de ce qui brille. 100 % par défaut.", LumiereLien.LUEUR, 150);
         curseurLumiere(p, "Netteté", "Contours plus marqués. 0 % par défaut : rien d'ajouté.", LumiereLien.NETTETE, 100);
+        if (e.niveau() < LumiereLien.COMPLETE) return;
+
+        basculeLumiere(p, "Nuages en relief", "De vrais volumes, avec leur ombre au sol.", LumiereLien.NUAGES);
+        basculeLumiere(p, "Eau", "Vagues et reflets.", LumiereLien.EAU);
+        basculeLumiere(p, "Végétation au vent", "Les feuilles et l'herbe bougent.", LumiereLien.VEGETATION);
+        if (e.reglages().contains(LumiereLien.FINESSE)) {
+            p.liste("Finesse de l'image", "Vitesse : monde moins fin, jeu plus fluide.", FINESSE_LIB,
+                Math.min(FINESSE_LIB.length - 1, Math.max(0, LumiereLien.reglage(LumiereLien.FINESSE))),
+                v -> LumiereLien.reglage(LumiereLien.FINESSE, v));
+        }
+    }
+
+    /** {@code survole} : rang du choix sous la souris, ou -1. Une raison (pack de shaders, arrêt après une erreur) passe devant. */
+    private static String aideLumiere(EtatLumiere e, int survole, String refus) {
+        if (survole > e.max()) return refus;
+        if (survole >= 0) return NIVEAUX_AIDE.get(survole);
+        if (!e.raison().isEmpty()) return e.raison();
+        return NIVEAUX_AIDE.get(Math.min(NIVEAUX_AIDE.size() - 1, Math.max(0, e.niveau())));
+    }
+
+    private static void basculeLumiere(PageReglages p, String nom, String aide, String cle) {
+        if (!etatLumiere.reglages().contains(cle)) return;
+        p.bascule(nom, aide, LumiereLien.reglage(cle) > 0, v -> LumiereLien.reglage(cle, v ? 1 : 0));
     }
 
     private static void curseurLumiere(PageReglages p, String nom, String aide, String cle, int max) {

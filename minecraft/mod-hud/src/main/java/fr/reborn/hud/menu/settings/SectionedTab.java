@@ -41,6 +41,7 @@ public abstract class SectionedTab implements SettingsTab {
     protected static final int WIDGET_H = 24;
     /** Hauteur d'une {@link #note}. */
     protected static final int NOTE_H = 18;
+    private static final int NOTE_INTERLIGNE = 10;
 
     private static final int AIDE = DaKit.argb(0xC2B59A, 0.85f);
     private static final int VOILE_SURVOL = DaKit.argb(0x2A161A, 0.55f);
@@ -85,6 +86,7 @@ public abstract class SectionedTab implements SettingsTab {
     /** Bord gauche du réglage de chaque ligne (passe LAYOUT), pour couper libellé et aide avant lui (passe RENDER). */
     private int[] reglageX = new int[16];
     private int ligne;
+    private int lignesNote = 1;
 
     private enum Pass { LAYOUT, RENDER }
 
@@ -301,6 +303,26 @@ public abstract class SectionedTab implements SettingsTab {
     }
 
     /**
+     * {@link #note} qui passe à la ligne (deux au plus) quand la fenêtre est petite, au lieu d'être coupée. Une par page.
+     *
+     * @param autres phrases qui peuvent prendre sa place (l'aide du choix survolé) : la hauteur est celle de la plus longue,
+     *               rien ne bouge sous la souris
+     */
+    protected void note(String texte, List<String> autres) {
+        if (pass == Pass.LAYOUT) {
+            lignesNote = paragrapheNote(texte).lignes().size();
+            for (String a : autres) lignesNote = Math.max(lignesNote, paragrapheNote(a).lignes().size());
+        } else {
+            paragrapheNote(texte).dessiner(ctx, tr, originX, cursorY + 4, AIDE);
+        }
+        cursorY += NOTE_H + (Math.max(1, lignesNote) - 1) * NOTE_INTERLIGNE;
+    }
+
+    private DaKit.Paragraphe paragrapheNote(String texte) {
+        return DaKit.paragraphe(tr, texte, width, DaKit.S7, NOTE_INTERLIGNE, 2);
+    }
+
+    /**
      * Passe de mise en page (les réglages sont créés) et non de dessin. Une page dont les lignes dépendent d'un état qui
      * peut changer tout seul relève cet état ici, et s'y tient pour dessiner : libellés et réglages restent en face.
      */
@@ -334,14 +356,18 @@ public abstract class SectionedTab implements SettingsTab {
     /** Segments (« Automatique | Petite », « Voix | Appuyer ») à la largeur de leurs libellés, calés à droite. */
     protected void choix(String label, String hint, SegmentedControl.Option[] options, String valeur,
                          Consumer<String> onChange) {
-        row(label, hint, (cx, cy, cw) -> {
-            int seg = 30;
-            for (SegmentedControl.Option o : options) {
-                seg = Math.max(seg, Math.round(tr.width(DaKit.inter(o.label())) * DaKit.S8) + 18);
-            }
-            int w = Math.min(Math.max(cw, width / 2), seg * options.length);
-            return new SegmentedControl(cx + cw - w, cy, w, WIDGET_H, options, valeur, onChange);
-        });
+        row(label, hint, (cx, cy, cw) -> segments(cx, cy, cw, options, valeur, onChange));
+    }
+
+    /** Le réglage seul de {@link #choix}, pour une page qui veut garder la main dessus. */
+    protected SegmentedControl segments(int cx, int cy, int cw, SegmentedControl.Option[] options, String valeur,
+                                        Consumer<String> onChange) {
+        int seg = 30;
+        for (SegmentedControl.Option o : options) {
+            seg = Math.max(seg, Math.round(tr.width(DaKit.inter(o.label())) * DaKit.S8) + 18);
+        }
+        int w = Math.min(Math.max(cw, width / 2), seg * options.length);
+        return new SegmentedControl(cx + cw - w, cy, w, WIDGET_H, options, valeur, onChange);
     }
 
     /** Liste à valeurs (bouton laqué + chevron) : un clic passe à la suivante. */
