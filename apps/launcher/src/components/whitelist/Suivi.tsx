@@ -555,7 +555,7 @@ export function SuiviCandidature({ me, douane, onCorriger, onRefaire, onDouane, 
             type="button"
             onClick={() => void retirer()}
             disabled={retrait.enCours}
-            className="flex h-9 flex-1 items-center justify-center gap-2 rounded-md bg-[var(--color-danger)] text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-70"
+            className="flex h-9 flex-1 items-center justify-center gap-2 rounded-md bg-accent text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-70"
           >
             {retrait.enCours && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
             Retirer

@@ -1,9 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { motion } from "framer-motion";
-import { Check, Copy, FolderOpen, Package, RefreshCw, ScrollText, X } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { Modal } from "./Modal";
+import { Bouton, Etat, Modale } from "../affiches";
 import { formatIpcError } from "../../lib/errors";
 import { estMac, selonOs } from "../../lib/plateforme";
 import { isTauri } from "../../lib/tauri";
@@ -18,11 +16,6 @@ type Props = {
   onClose?: () => void;
   onRelaunch?: () => void;
 };
-
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)]";
-
-const SECONDARY_BTN = `flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 text-xs text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface-elevated)] disabled:opacity-50 ${FOCUS_RING}`;
 
 // Codes de sortie Windows frequents (valeur non signee 32 bits) et leur
 // sens. La JVM les renvoie en negatif (-1073741819 = 0xC0000005).
@@ -152,155 +145,74 @@ export function GameCrashModal({ report: reportProp, onClose, onRelaunch }: Prop
   }
 
   return (
-    <Modal open onClose={handleClose} variant="danger">
-      <div className="mb-4 flex justify-center">
-        {/* Anim shake via framer-motion plutot que CSS keyframes : la motion.div
-            parent du Modal applique deja un transform pour le scale-in, donc
-            l'enchainer en CSS finit par composer bizarrement (le transform
-            CSS est ecrase a chaque frame par framer). La cle change quand le
-            report change pour re-trigger l'anim. */}
-        <motion.div
-          key={`${report.exitCode}-${report.summary}`}
-          initial={{ x: 0 }}
-          animate={{ x: [0, -5, 5, -4, 4, -2, 2, 0] }}
-          transition={{ duration: 0.6, ease: "easeInOut", delay: 0.15 }}
-          className="flex h-14 w-14 items-center justify-center rounded-full"
-          style={{
-            background: "var(--color-danger-soft)",
-            color: "var(--color-danger)",
-          }}
-        >
-          <X className="h-8 w-8" strokeWidth={2.5} />
-        </motion.div>
-      </div>
-
-      <h2 className="text-center font-display text-2xl tracking-wide">Le jeu a planté</h2>
+    <Modale
+      ouverte
+      onFermer={handleClose}
+      titre="Le jeu a planté"
+      className="af-modale--plantage"
+      actions={
+        <>
+          <Bouton variante="lien" onClick={() => void copyLog()} disabled={!logText && !logPath}>
+            {copied ? "Copié" : "Copier la fin du journal"}
+          </Bouton>
+          <Bouton onClick={openLogsPanel}>Ouvrir le journal</Bouton>
+          <Bouton variante="petit" onClick={handleRelaunch}>
+            Relancer
+          </Bouton>
+        </>
+      }
+    >
       {/* pre-line : message et conseil arrivent sur deux lignes (CrashStub) ;
           break-words : un nom de classe Java sans espace ne déborde pas. */}
-      <p className="mt-2 whitespace-pre-line break-words text-center text-sm leading-relaxed text-[var(--color-foreground-subtle)]">
-        {report.summary}
-      </p>
-      {report.details && (
-        <p className="mt-2 break-words text-center font-mono text-[11px] leading-snug text-[var(--color-foreground-muted)]">
-          {report.details}
-        </p>
-      )}
-      <p className="mt-1.5 text-center font-mono text-[11px] leading-snug text-[var(--color-danger)]">
-        {describeExitCode(report.exitCode)}
-      </p>
+      <p className="whitespace-pre-line break-words text-foreground">{report.summary}</p>
+      {report.details && <p className="af-petit mt-2 break-words">{report.details}</p>}
+      <p className="af-petit mt-2">{describeExitCode(report.exitCode)}</p>
 
       {report.suspectedMod && (
-        <div className="mt-5">
-          <div className="text-[10px] uppercase tracking-wider text-[var(--color-foreground-muted)]">
-            Cause suspectée
-          </div>
-          <div
-            className="mt-2 flex items-center gap-3 rounded-md border p-3"
-            style={{
-              background: "var(--color-surface-overlay)",
-              borderColor: "var(--color-border)",
-            }}
-          >
-            <span
-              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md"
-              style={{
-                background: "var(--color-warning-soft)",
-                color: "var(--color-warning)",
-              }}
-            >
-              <Package className="h-4 w-4" />
-            </span>
-            <div className="min-w-0 flex-1 text-sm">
-              <div className="truncate font-medium" title={report.suspectedMod.filename}>
-                {report.suspectedMod.filename}
-              </div>
-              <div className="line-clamp-2 text-xs text-[var(--color-foreground-subtle)]">
-                {report.suspectedMod.reason}
-              </div>
-            </div>
-          </div>
-        </div>
+        <>
+          <p className="af-intertitre">Mod suspect</p>
+          <p className="truncate text-foreground" title={report.suspectedMod.filename}>
+            {report.suspectedMod.filename}
+          </p>
+          <p className="af-petit line-clamp-2">{report.suspectedMod.reason}</p>
+        </>
       )}
 
-      <div className="mt-5">
-        <div className="text-[10px] uppercase tracking-wider text-[var(--color-foreground-muted)]">
-          Dernières lignes du journal
-        </div>
-        {/* overflow-wrap:anywhere : coupe d'abord aux espaces, et ne casse un
-            mot (chemin, nom de classe) que s'il ne tient pas sur la ligne. */}
-        {logText ? (
-          <pre
-            ref={preRef}
-            className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-md border p-3 font-mono text-[11px] leading-relaxed text-[var(--color-foreground-subtle)]"
-            style={{
-              background: "var(--color-surface-overlay)",
-              borderColor: "var(--color-border)",
-            }}
-            tabIndex={0}
-          >
-            {logText}
-          </pre>
-        ) : (
-          <p className="mt-2 rounded-md border border-dashed border-[var(--color-border-strong)] p-3 text-xs leading-relaxed text-[var(--color-foreground-muted)]">
-            Le jeu n'a rien écrit avant de se fermer. Si ça se reproduit, vérifie que{" "}
-            {selonOs(
-              "l'antivirus ne bloque pas Java",
-              "macOS n'a pas bloqué Java (Réglages Système › Confidentialité et sécurité)",
-            )}
-            , puis ouvre un ticket.
-          </p>
-        )}
-        {logPath && (
-          <div className="mt-1.5 flex items-start gap-2">
-            <p className="min-w-0 flex-1 break-all font-mono text-[10px] leading-snug text-[var(--color-foreground-muted)]">
-              {logPath}
-            </p>
-            {isTauri && (
-              <button
-                type="button"
-                onClick={() => void revealLog()}
-                title={`Afficher le fichier du journal dans ${selonOs("l'Explorateur", "le Finder")}, pour le joindre à un ticket`}
-                className={`inline-flex flex-shrink-0 items-center gap-1 rounded px-1 text-[10.5px] text-[var(--color-foreground-subtle)] underline-offset-2 hover:text-[var(--color-foreground)] hover:underline ${FOCUS_RING}`}
-              >
-                <FolderOpen className="h-3 w-3" />
-                Afficher le fichier
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {actionError && (
-        <p role="alert" className="mt-3 text-xs leading-relaxed text-[var(--color-danger)]">
-          {actionError}
+      <p className="af-intertitre">Dernières lignes du journal</p>
+      {logText ? (
+        <pre ref={preRef} className="af-extrait af-defile" tabIndex={0}>
+          {logText}
+        </pre>
+      ) : (
+        <p>
+          Le jeu n'a rien écrit avant de se fermer. Si ça se reproduit, vérifie que{" "}
+          {selonOs(
+            "l'antivirus ne bloque pas Java",
+            "macOS n'a pas bloqué Java (Réglages Système, Confidentialité et sécurité)",
+          )}
+          , puis ouvre un ticket.
         </p>
       )}
-
-      <div className="mt-5 flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={handleRelaunch}
-          className={`flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--color-accent)] font-medium text-white transition-colors hover:bg-[var(--color-accent-hover)] disabled:opacity-50 ${FOCUS_RING}`}
-        >
-          <RefreshCw className="h-4 w-4" />
-          Relancer le jeu
-        </button>
-        <div className="flex gap-2">
-          <button type="button" onClick={openLogsPanel} className={SECONDARY_BTN}>
-            <ScrollText className="h-3 w-3" />
-            Ouvrir le journal
-          </button>
-          <button
-            type="button"
-            onClick={() => void copyLog()}
-            disabled={!logText && !logPath}
-            className={SECONDARY_BTN}
-          >
-            {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-            {copied ? "Copié" : "Copier la fin du journal"}
-          </button>
+      {logPath && (
+        <div className="mt-2 flex items-start gap-3">
+          <p className="af-petit min-w-0 flex-1 break-all">{logPath}</p>
+          {isTauri && (
+            <Bouton
+              variante="lien"
+              className="af-petit flex-none"
+              onClick={() => void revealLog()}
+              title={`Afficher le fichier du journal dans ${selonOs("l'Explorateur", "le Finder")}, pour le joindre à un ticket`}
+            >
+              Afficher le fichier
+            </Bouton>
+          )}
         </div>
-      </div>
-    </Modal>
+      )}
+      {actionError && (
+        <Etat ton="erreur" className="mt-3">
+          {actionError}
+        </Etat>
+      )}
+    </Modale>
   );
 }

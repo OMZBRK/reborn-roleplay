@@ -1,17 +1,10 @@
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  AlertCircle,
-  AlertOctagon,
-  AlertTriangle,
-  ChevronDown,
-  Package,
-  ScrollText,
-  X,
-} from "lucide-react";
+import { X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTauriEvent } from "../hooks/use-tauri-event";
 import type { GameDiagnostic, ModsPurgedEvent } from "../lib/launcher";
+import { Bouton } from "./affiches";
 import { openLogsPanel } from "./game-log/logs-panel-store";
 
 // Toasts in-app du LogAnalyzer (game:diagnostic, emis pendant la partie) et
@@ -29,15 +22,12 @@ type Item = {
 };
 
 const PURGED = "MODS_PURGED";
-/** Codes reglés depuis l'onglet Mods (bouton « Purger les mods incompatibles »). */
+/** Codes reglés depuis la page Mods et Shaders (bouton « Purger les mods incompatibles »). */
 const MODS_CODES = new Set<string>([PURGED, "MOD_MC_VERSION_MISMATCH", "FABRIC_MOD_RESOLUTION_FAILED"]);
 /** Au-dela, les plus anciens sortent (la pile ne doit pas couvrir l'ecran). */
 const MAX_ITEMS = 4;
 
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current";
-
-// Titre lisible par code (le code reste affiche en petit pour le staff).
+// Titre lisible par code.
 const TITLES: Record<string, string> = {
   MOD_MC_VERSION_MISMATCH: "Mod incompatible",
   FABRIC_MOD_RESOLUTION_FAILED: "Mods incompatibles",
@@ -64,7 +54,7 @@ function purgedDiagnostic(e: ModsPurgedEvent): GameDiagnostic | null {
     code: PURGED,
     severity: "warning",
     message: `${n} mod${s} retiré${s} du dossier mods : absent${s} de la liste du serveur ou incompatible${s}${version}.`,
-    hint: "Seuls les mods fournis par Reborn sont acceptés. Les mods optionnels s'activent dans l'onglet Mods.",
+    hint: "Seuls les mods fournis par Reborn sont acceptés. Les mods optionnels s'activent dans Mods et Shaders.",
     // Le backend envoie des noms de fichiers ; on tolere d'anciens chemins.
     details: removed.map((p) => `· ${p.split(/[\\/]/).pop() ?? p}`).join("\n"),
   };
@@ -126,141 +116,75 @@ export function DiagnosticToast() {
   }
 
   return (
-    <div
-      className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[380px] max-w-[calc(100vw_-_32px)] flex-col gap-3"
-      role="region"
-      aria-label="Notifications du jeu"
-    >
+    <div className="af-avis-jeu" role="region" aria-label="Notifications du jeu">
       <AnimatePresence initial={false}>
         {items.length > 1 && (
-          <motion.button
-            key="dismiss-all"
-            type="button"
-            layout
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={dismissAll}
-            className={`pointer-events-auto self-end rounded-full border border-[var(--color-border-strong)] bg-[var(--color-surface-elevated)] px-3 py-1 text-[11px] text-[var(--color-foreground-subtle)] shadow-md transition-colors hover:text-[var(--color-foreground)] ${FOCUS_RING}`}
-          >
-            Tout fermer ({items.length})
-          </motion.button>
+          <motion.div key="tout-fermer" layout="position" exit={{ opacity: 0 }}>
+            <Bouton className="bg-surface-elevated" onClick={dismissAll}>
+              Tout fermer ({items.length})
+            </Bouton>
+          </motion.div>
         )}
         {items.map((item) => {
           const { diag } = item;
           const isPurge = diag.code === PURGED;
-          const showMods = MODS_CODES.has(diag.code);
-          const title = TITLES[diag.code];
           return (
             <motion.div
               key={item.id}
-              layout
-              initial={{ opacity: 0, x: 20, scale: 0.95 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 20, scale: 0.95 }}
-              transition={{ duration: 0.18 }}
+              layout="position"
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 24 }}
+              transition={{ duration: 0.2, ease: [0.16, 0.8, 0.24, 1] }}
               role={diag.severity === "warning" ? "status" : "alert"}
-              className={`pointer-events-auto rounded-card border p-4 shadow-lg backdrop-blur-sm ${
-                SEVERITY_STYLE[diag.severity] ?? SEVERITY_STYLE.warning
-              }`}
+              data-gravite={diag.severity}
+              className="af-avis-carte"
             >
-              <div className="flex items-start gap-3">
-                <SeverityIcon severity={diag.severity} purge={isPurge} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="min-w-0 text-[11px] uppercase tracking-widest">
-                      <span className="font-semibold">{title ?? "Diagnostic du jeu"}</span>
-                      <span className="ml-2 font-mono text-[9.5px] normal-case tracking-normal opacity-60">
-                        {diag.code}
-                      </span>
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => dismiss(item.id)}
-                      className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded opacity-60 hover:bg-white/10 hover:opacity-100 ${FOCUS_RING}`}
-                      aria-label="Fermer la notification"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                  <p className="mt-1 text-sm font-medium leading-snug text-[var(--color-foreground)]">
-                    {diag.message}
-                  </p>
-                  {diag.hint && (
-                    <p className="mt-2 text-xs leading-relaxed text-[var(--color-foreground-subtle)]">
-                      {diag.hint}
-                    </p>
-                  )}
+              {/* Le code reste dans l'infobulle : l'équipe en a besoin, pas le joueur. */}
+              <p className="af-avis-titre" title={diag.code}>
+                {TITLES[diag.code] ?? "Diagnostic du jeu"}
+              </p>
+              <p>{diag.message}</p>
+              {diag.hint && <p className="af-petit mt-1">{diag.hint}</p>}
 
-                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    {showMods && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigate("/mods");
-                          dismiss(item.id);
-                        }}
-                        className={`inline-flex items-center gap-1 rounded text-[11px] font-medium underline-offset-2 hover:underline ${FOCUS_RING}`}
-                      >
-                        <Package className="h-3 w-3" />
-                        Voir l'onglet Mods
-                      </button>
-                    )}
-                    {!isPurge && (
-                      <button
-                        type="button"
-                        onClick={openLogsPanel}
-                        className={`inline-flex items-center gap-1 rounded text-[11px] font-medium underline-offset-2 hover:underline ${FOCUS_RING}`}
-                      >
-                        <ScrollText className="h-3 w-3" />
-                        Ouvrir le journal
-                      </button>
-                    )}
-                    {diag.details && (
-                      <button
-                        type="button"
-                        onClick={() => toggleExpand(item.id)}
-                        aria-expanded={item.expanded}
-                        className={`inline-flex items-center gap-1 rounded text-[11px] opacity-70 hover:opacity-100 ${FOCUS_RING}`}
-                      >
-                        <ChevronDown
-                          className={`h-3 w-3 transition-transform ${item.expanded ? "rotate-180" : ""}`}
-                        />
-                        {isPurge
-                          ? item.expanded
-                            ? "Masquer les fichiers"
-                            : "Voir les fichiers"
-                          : item.expanded
-                            ? "Masquer l'extrait"
-                            : "Voir l'extrait du journal"}
-                      </button>
-                    )}
-                  </div>
-                  {item.expanded && diag.details && (
-                    <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded border border-white/10 bg-black/40 p-2 text-[10px] leading-relaxed text-[var(--color-foreground-subtle)]">
-                      {diag.details}
-                    </pre>
-                  )}
-                </div>
+              <div className="af-actions">
+                {MODS_CODES.has(diag.code) && (
+                  <Bouton
+                    variante="lien"
+                    onClick={() => {
+                      navigate("/mods");
+                      dismiss(item.id);
+                    }}
+                  >
+                    Voir les mods
+                  </Bouton>
+                )}
+                {!isPurge && (
+                  <Bouton variante="lien" onClick={openLogsPanel}>
+                    Ouvrir le journal
+                  </Bouton>
+                )}
+                {diag.details && (
+                  <Bouton variante="lien" aria-expanded={item.expanded} onClick={() => toggleExpand(item.id)}>
+                    {isPurge
+                      ? item.expanded
+                        ? "Masquer les fichiers"
+                        : "Voir les fichiers"
+                      : item.expanded
+                        ? "Masquer l'extrait"
+                        : "Voir l'extrait"}
+                  </Bouton>
+                )}
               </div>
+              {item.expanded && diag.details && <pre className="af-extrait af-defile">{diag.details}</pre>}
+
+              <button type="button" onClick={() => dismiss(item.id)} className="af-fermer" aria-label="Fermer la notification">
+                <X aria-hidden />
+              </button>
             </motion.div>
           );
         })}
       </AnimatePresence>
     </div>
   );
-}
-
-const SEVERITY_STYLE: Record<string, string> = {
-  warning: "border-warning/40 bg-warning/10 text-warning",
-  error: "border-danger/40 bg-danger/10 text-danger",
-  fatal: "border-danger/60 bg-danger/15 text-danger",
-};
-
-function SeverityIcon({ severity, purge }: { severity: GameDiagnostic["severity"]; purge: boolean }) {
-  const className = "h-5 w-5 flex-shrink-0";
-  if (purge) return <Package className={className} />;
-  if (severity === "fatal") return <AlertOctagon className={className} />;
-  if (severity === "error") return <AlertCircle className={className} />;
-  return <AlertTriangle className={className} />;
 }

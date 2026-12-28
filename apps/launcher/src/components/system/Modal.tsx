@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { cn } from "../../lib/cn";
+import { garderTab } from "../affiches/clavier";
 import { BandeDeplacement } from "./BandeDeplacement";
 import { Portal } from "./Portal";
 
@@ -24,18 +25,12 @@ type Props = {
   children: ReactNode;
 };
 
-// Wrapper modal generique pour les ecrans systeme (UpdateModal,
-// GameCrashModal). Backdrop fade + scale-in centre, bouton X conditionnel
-// au passage de onClose. Variant determine la couleur du halo au-dessus
-// du contenu (info: accent bleu, warning: orange, danger: rouge).
-//
-// Utilisation typique :
-//   <Modal open={state.kind !== "idle"} onClose={() => setIdle()} variant="info">
-//     <h2>Titre</h2>
-//     <p>Body</p>
-//     <button>Action</button>
-//   </Modal>
+// Cadre nu, sans titre ni boutons : pour les fenêtres qui composent tout leur contenu
+// (bouton Jouer, douane, suivi). Une nouvelle fenêtre prend plutôt <Modale>
+// (components/affiches), qui pose titre, texte et boutons au bon endroit.
 export function Modal({ open, onClose, variant = "info", size = "md", onTop = false, children }: Props) {
+  const boite = useRef<HTMLDivElement>(null);
+
   // ESC ferme uniquement si onClose est fourni (modale dismissable).
   useEffect(() => {
     if (!open || !onClose) return;
@@ -46,71 +41,45 @@ export function Modal({ open, onClose, variant = "info", size = "md", onTop = fa
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  const ringColor = ringForVariant(variant);
+  // Le focus entre dans la fenêtre (sauf si son contenu l'a déjà pris) et revient d'où il
+  // venait à la fermeture.
+  useEffect(() => {
+    if (!open) return;
+    const avant = document.activeElement as HTMLElement | null;
+    if (boite.current && !boite.current.contains(avant)) boite.current.focus({ preventScroll: true });
+    return () => {
+      if (avant && document.contains(avant)) avant.focus({ preventScroll: true });
+    };
+  }, [open]);
 
+  if (!open) return null;
   return (
     <Portal>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            key="modal-backdrop"
-            className={`fixed inset-0 ${onTop ? "z-[95]" : "z-[80]"} flex items-center justify-center bg-black/55 backdrop-blur-sm`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            onClick={(e) => {
-              // Click sur le backdrop ferme uniquement si dismissable et si le
-              // click ne vient pas du contenu (target === currentTarget).
-              if (onClose && e.target === e.currentTarget) onClose();
-            }}
-          >
-            <BandeDeplacement />
-            <motion.div
-              key="modal-card"
-              initial={{ scale: 0.94, opacity: 0, y: 8 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.96, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 320, damping: 26 }}
-              className={[
-                "relative max-w-[90vw] rounded-[14px] border bg-[var(--color-surface-elevated)] shadow-2xl",
-                size === "sm" ? "w-[340px] p-5" : "w-[420px] p-6",
-              ].join(" ")}
-              style={{
-                // Petits ecrans (fenetre zoomee) : la carte defile au lieu de
-                // deborder hors de la fenetre.
-                maxHeight: "calc(100vh - 32px)",
-                overflowY: "auto",
-                borderColor: "var(--color-border-strong)",
-                boxShadow: `0 12px 32px -4px rgba(0,0,0,.6), 0 0 0 1px ${ringColor}`,
-              }}
-            >
-              {onClose && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Fermer"
-                  className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full text-[var(--color-foreground-subtle)] transition-colors hover:bg-[var(--color-surface-overlay)] hover:text-[var(--color-foreground)]"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-              {children}
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div
+        className={cn("af-fond", onTop && "af-fond--devant")}
+        onMouseDown={(e) => {
+          // Clic sur le voile : ferme si la fenêtre peut l'être, et si le clic ne vient
+          // pas du contenu (target === currentTarget).
+          if (onClose && e.target === e.currentTarget) onClose();
+        }}
+      >
+        <BandeDeplacement />
+        <div
+          ref={boite}
+          tabIndex={-1}
+          data-variante={variant}
+          onKeyDown={garderTab}
+          className="af-modale af-modale--nue af-defile"
+          style={{ width: size === "sm" ? 400 : 480 }}
+        >
+          {onClose && (
+            <button type="button" onClick={onClose} aria-label="Fermer" className="af-fermer">
+              <X aria-hidden />
+            </button>
+          )}
+          {children}
+        </div>
+      </div>
     </Portal>
   );
-}
-
-function ringForVariant(variant: ModalVariant): string {
-  switch (variant) {
-    case "info":
-      return "var(--color-accent-soft)";
-    case "warning":
-      return "var(--color-warning-soft)";
-    case "danger":
-      return "var(--color-danger-soft)";
-  }
 }
