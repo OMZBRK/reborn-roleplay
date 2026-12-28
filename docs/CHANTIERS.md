@@ -301,7 +301,6 @@ lieux placés « à l'œil », à corriger en jeu (`/carte set`).
 | `minecraft/shinobi/ShinobiSense/…/ByakuganVision.java` | tourne sur le dev, non commité | Le commiter (session Byakugan) |
 | `scripts/publish-mod-manifest.ps1` (réécrit pour la 26.2) | non commité | `chore(scripts)` séparé ; mettre à jour sa référence à `PUBLISH_PREFLIGHT.md` ; **ajouter `--latest=false` à son `gh release create`** (il prend l'étiquette Latest du launcher) |
 | `ShinobiCore/plugin.yml` : description de `/staffchat` tronquée (un `#` lu comme commentaire) | corrigée le 12/10 dans le dépôt | Part avec le prochain déploiement de ShinobiCore |
-| `KoManager` (ShinobiCore) : `ko-state.yml` écrit sur le fil principal à chaque mise à terre, et personnage enregistré deux fois | trouvé le 26/12, ancien, petit à-coup possible en combat à plusieurs | Écrire hors du fil principal, une seule fois |
 | Pack Nexo et datapack `reborn_effets` du dev | seulement dans `Downloads` | Les versionner dans `minecraft/server-config/` |
 | `tools/map-render`, `tools/ui-art` | outils de génération utilisés en octobre | Vérifier qu'ils sont commités |
 | Mot de passe SFTP du dev | passé en clair dans plusieurs conversations | **Le changer** sur Minestrator, puis mettre à jour le keyring |

@@ -2,6 +2,7 @@ package com.reborn.shinobicore.ko.ata;
 
 import com.reborn.shinobicore.ShinobiCore;
 import com.reborn.shinobicore.character.ShinobiCharacter;
+import com.reborn.shinobicore.util.FichierDiffere;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -29,7 +30,6 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
-import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -96,6 +96,8 @@ public final class AtaManager implements Listener {
 
     private final ShinobiCore plugin;
     private final File file;
+    /** Écrit {@link #file} hors du fil principal. */
+    private final FichierDiffere ecriture;
     private final Map<UUID, State> states = new ConcurrentHashMap<>();      // characterId →
     private final Map<UUID, Fear> fears = new ConcurrentHashMap<>();        // characterId →
     private final Map<UUID, Long> lastActive = new ConcurrentHashMap<>();   // playerId →
@@ -118,6 +120,7 @@ public final class AtaManager implements Listener {
     public AtaManager(ShinobiCore plugin) {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "ata-state.yml");
+        this.ecriture = new FichierDiffere(plugin, "ata-state.yml");
     }
 
     /* ============================================================ cycle de vie */
@@ -136,7 +139,7 @@ public final class AtaManager implements Listener {
             if (p != null) p.hideBossBar(e.getValue());
         }
         bars.clear();
-        save();
+        ecriture.fermer(contenu());
     }
 
     public void reloadConfig() {
@@ -184,7 +187,12 @@ public final class AtaManager implements Listener {
         }
     }
 
+    /** Prépare le texte ici (fil principal) et le confie à l'écriture de fond. */
     public void save() {
+        ecriture.ecrire(contenu());
+    }
+
+    private String contenu() {
         YamlConfiguration cfg = new YamlConfiguration();
         for (State st : states.values()) {
             String k = "ata." + st.characterId;
@@ -200,13 +208,7 @@ public final class AtaManager implements Listener {
             cfg.set("peur." + e.getKey() + ".until", e.getValue().until());
             cfg.set("peur." + e.getKey() + ".attackers", strings(e.getValue().attackers()));
         }
-        try {
-            if (!plugin.getDataFolder().exists()) plugin.getDataFolder().mkdirs();
-            cfg.save(file);
-        } catch (IOException ex) {
-            plugin.getLogger().log(java.util.logging.Level.WARNING,
-                    "Échec de la sauvegarde de ata-state.yml", ex);
-        }
+        return cfg.saveToString();
     }
 
     private static List<UUID> uuids(List<String> raw) {
