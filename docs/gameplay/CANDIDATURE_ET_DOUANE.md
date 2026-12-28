@@ -1038,7 +1038,8 @@ BOUTIQUE vides (`:146-147`).
 un wrapper dans `src/lib/content.ts`.
 
 **Mêmes liens ailleurs**
-- Le lien Discord du pied de page (`FooterMega.tsx:98-116`). Les autres réseaux restent en attente.
+- Le lien Discord du launcher : depuis le style « Affiches », il est dans le tiroir « Plus » (`coque/TiroirPlus.tsx`), le
+  pied de page (`FooterMega.tsx`) n'existe plus. Les autres réseaux restent en attente.
 - La fin de l'onglet Envoi et la page de suivi de la candidature.
 
 ### 5.4 Dans le client

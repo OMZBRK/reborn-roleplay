@@ -74,7 +74,7 @@
 ### 1.3 RBCoins
 
 - **Base** : `apps/api/prisma/schema.prisma` `User.rbCoinBalance` (entier, par **compte**, défaut 0). Lu par
-  `apps/api/src/me/me.service.ts` (`coins`), affiché dans l'en-tête du launcher (`HomeHeader.tsx`, icône Coins).
+  `apps/api/src/me/me.service.ts` (`coins`), affiché en bas du menu du launcher (`coque/Menu.tsx`) et dans la Boutique.
 - **Aucune écriture** : rien ne crédite ni ne débite (ni Stripe, ni Bug Bounty, ni activations) ; aucun endpoint.
 - **En jeu** : l'Échap montre le bloc RÉCOMPENSES (« RBCoins par heure de jeu », cinq omamori d'activations,
   **statiques**, « état réel à brancher sur l'API ») ; **aucun solde de RBCoins** n'y est affiché. La carte ÉCHOPPE du
