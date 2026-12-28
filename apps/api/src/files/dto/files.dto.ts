@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -14,10 +14,6 @@ import {
 
 /** Longueur max d'un chemin relatif accepté (garde-fou anti-abus). */
 const PATH_MAX = 512;
-/** Contenu texte max éditable via le panel (~2 Mo — configs, jamais des gros binaires). */
-const CONTENT_MAX = 2_000_000;
-/** Payload base64 max pour un upload binaire (~10 Mo → ~7,5 Mo de fichier). */
-const B64_MAX = 10_000_000;
 
 export class ListDirDto {
   @IsOptional()
@@ -43,19 +39,16 @@ export class WriteFileDto {
   @MaxLength(PATH_MAX)
   path!: string;
 
+  /** Taille contrôlée par le service, en octets (files.envoi.ts). */
   @IsString()
-  @MaxLength(CONTENT_MAX)
   content!: string;
 }
 
+/** Dans l'adresse : le corps est le fichier lui-même. */
 export class UploadFileDto {
   @IsString()
   @MaxLength(PATH_MAX)
   path!: string;
-
-  @IsString()
-  @MaxLength(B64_MAX)
-  contentBase64!: string;
 }
 
 export class ReloadDto {
@@ -81,11 +74,12 @@ export class MoveDto {
 }
 
 /**
- * Corps de `POST /v1/files/nexo/animated-item` — générateur « item animé » en
- * un coup : à partir d'une spritesheet PNG, l'API écrit dans le pack Nexo le
- * modèle plat (réfs texture correctes), le `.png.mcmeta` d'animation et l'entrée
- * `items/<id>.yml`, puis file un `nexo reload`. Élimine les 2 pièges silencieux
- * (réf Blockbench + `.mcmeta` mal nommé/orienté).
+ * Adresse de `POST /v1/files/nexo/animated-item` — générateur « item animé » en
+ * un coup : le corps est la spritesheet PNG (verticale : frames carrées
+ * empilées) ; l'API écrit dans le pack Nexo le modèle plat (réfs texture
+ * correctes), le `.png.mcmeta` d'animation et l'entrée `items/<id>.yml`, puis
+ * file un `nexo reload`. Élimine les 2 pièges silencieux (réf Blockbench +
+ * `.mcmeta` mal nommé/orienté).
  */
 export class CreateAnimatedItemDto {
   /** Identifiant Nexo (minuscules/chiffres/underscore) → `nexo:<id>`. */
@@ -96,11 +90,6 @@ export class CreateAnimatedItemDto {
   @MaxLength(48)
   id!: string;
 
-  /** Spritesheet PNG (verticale : frames carrées empilées) en base64. */
-  @IsString()
-  @MaxLength(B64_MAX)
-  spriteBase64!: string;
-
   /** Nom affiché de l'item (défaut = id). */
   @IsOptional()
   @IsString()
@@ -109,6 +98,7 @@ export class CreateAnimatedItemDto {
 
   /** Nombre de frames. Auto-détecté depuis la PNG (hauteur/largeur) si absent. */
   @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(256)
@@ -116,6 +106,7 @@ export class CreateAnimatedItemDto {
 
   /** Ticks par frame (défaut 2). */
   @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(200)
@@ -123,6 +114,9 @@ export class CreateAnimatedItemDto {
 
   /** Force l'animation on/off ; sinon déduit des dimensions (H > L → animé). */
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
   @IsBoolean()
   animated?: boolean;
 }

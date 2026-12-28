@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, envoyerFichier } from './api';
 import type {
   DirListing,
   FileContent,
@@ -33,12 +33,9 @@ export function writeFile(
 
 export function uploadFile(
   path: string,
-  contentBase64: string,
+  fichier: Blob,
 ): Promise<{ path: string; size: number }> {
-  return api('/files/upload', {
-    method: 'POST',
-    body: { path, contentBase64 },
-  });
+  return envoyerFichier(`/files/upload?path=${encodeURIComponent(path)}`, fichier);
 }
 
 export function deleteFile(path: string): Promise<{ deleted: true }> {
@@ -75,21 +72,24 @@ export interface AnimatedItemResult {
   frametime: number;
   files: string[];
   reloadQueued: boolean;
-  snippet: string;
 }
 
 /**
  * Générateur « item animé Nexo » : une spritesheet PNG → modèle + animation +
  * entrée Nexo écrits d'un coup côté serveur, puis `nexo reload`. Renvoie
- * `nexo:<id>` prêt pour un effet MagicSpells `itemdisplay`.
+ * l'identifiant `nexo:<id>`.
  */
-export function createAnimatedItem(body: {
-  id: string;
-  spriteBase64: string;
-  name?: string;
-  frames?: number;
-  frametime?: number;
-  animated?: boolean;
-}): Promise<AnimatedItemResult> {
-  return api('/files/nexo/animated-item', { method: 'POST', body });
+export function createAnimatedItem(
+  planche: Blob,
+  reglages: {
+    id: string;
+    name?: string;
+    frames: number;
+    frametime: number;
+    animated: boolean;
+  },
+): Promise<AnimatedItemResult> {
+  const q = new URLSearchParams();
+  for (const [cle, v] of Object.entries(reglages)) if (v !== undefined) q.set(cle, String(v));
+  return envoyerFichier(`/files/nexo/animated-item?${q}`, planche);
 }

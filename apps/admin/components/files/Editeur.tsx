@@ -12,7 +12,7 @@ import { nombre } from '@/lib/format';
 import { useRaccourcis } from '@/lib/raccourcis';
 import type { FileContent } from '@/lib/types';
 import { DoubleAuthRequise, useSansEcriture } from './DoubleAuth';
-import { erreurFichier, lireBase64, nomDe, taille } from './outils';
+import { erreurFichier, nomDe, taille, useRefusEnvoi } from './outils';
 import s from './files.module.css';
 
 const TYPES: Record<string, string> = {
@@ -63,6 +63,7 @@ export function Editeur({
   const f = lecture.data;
   const nom = nomDe(chemin);
   const sansCode = useSansEcriture();
+  const refusEnvoi = useRefusEnvoi();
   /** Le grade écrit ici, et la session a son code à six chiffres. */
   const ecrit = !!f?.ecriture && sansCode === null;
   const modifiable = ecrit && f.kind === 'text' && f.editable;
@@ -80,7 +81,7 @@ export function Editeur({
       toast.error('Le fichier n’est pas enregistré', { description: erreurFichier(e) }),
   });
   const remplacer = useMutation({
-    mutationFn: async (nouveau: File) => uploadFile(chemin, await lireBase64(nouveau)),
+    mutationFn: (nouveau: File) => uploadFile(chemin, nouveau),
     onSuccess: () => {
       toast.success('Fichier remplacé');
       onChange();
@@ -179,7 +180,9 @@ export function Editeur({
         accept={`.${nom.split('.').pop()}`}
         onChange={(e) => {
           const nouveau = e.target.files?.[0];
-          if (nouveau) remplacer.mutate(nouveau);
+          const refus = nouveau && refusEnvoi([nouveau]);
+          if (refus) toast.error('Envoi impossible', { description: refus });
+          else if (nouveau) remplacer.mutate(nouveau);
           e.target.value = '';
         }}
       />

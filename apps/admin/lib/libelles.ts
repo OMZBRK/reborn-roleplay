@@ -306,7 +306,7 @@ const CIBLES: Record<string, string> = {
   realisation: 'Réalisation',
 };
 
-/** Plugins rechargés depuis Fichiers (mêmes mots que l'API, files.scopes.ts). */
+/** Plugins rechargés depuis Fichiers (mêmes mots que l'API, files.scopes.ts). MagicSpells : ancien journal. */
 const RECHARGES: Record<string, string> = {
   nexo: 'Nexo',
   creator: 'Création de personnage',

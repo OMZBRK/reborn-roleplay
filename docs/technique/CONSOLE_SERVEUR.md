@@ -123,7 +123,8 @@ suite** ; la lecture s'arrête avec son jeton, 15 minutes au plus. Pour l'exiger
 **Journal** : `console.commande` (envoi), `console.issue` (fin), `console.refus` (essai interdit), cible `console:<serveur>`,
 commande masquée. L'envoi est écrit **avant** que la commande entre en file ; si le serveur tombe pendant l'écriture, l'issue est
 `expiree`. Les écritures se suivent une à une, car chaque entrée du journal porte le hachage de la précédente ; celles du pont
-passent par la même file (`pont/pont.journal.ts`).
+passent par la même file (`pont/pont.journal.ts`). Pour tout le journal, un verrou de la base garde l'ordre, même entre deux
+écritures simultanées (`audit/audit.service.ts`).
 
 ## 4. Installer sur un serveur
 

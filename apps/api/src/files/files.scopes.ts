@@ -23,11 +23,6 @@ export const RELOAD_TARGETS: Record<
     root: 'plugins/ShinobiCore/creator-assets',
     label: 'Création de personnage',
   },
-  magicspells: {
-    command: 'ms reload',
-    root: 'plugins/MagicSpells',
-    label: 'MagicSpells',
-  },
   mythicmobs: {
     command: 'mm reload',
     root: 'plugins/MythicMobs',
@@ -119,7 +114,6 @@ export const SCOPES: Partial<Record<Role, readonly ScopeRoot[]>> = {
   [Role.DEVELOPPEUR]: [
     NEXO,
     CREATOR,
-    { path: 'plugins/MagicSpells', label: 'MagicSpells' },
     { path: 'plugins/MythicMobs', label: 'MythicMobs' },
     { path: 'plugins/ModelEngine', label: 'ModelEngine' },
     {

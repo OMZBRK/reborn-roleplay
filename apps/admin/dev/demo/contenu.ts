@@ -54,7 +54,6 @@ const RACINES: Partial<Record<Role, FileScope[]>> = {
   DEVELOPPEUR: [
     NEXO,
     CREATOR,
-    { path: 'plugins/MagicSpells', label: 'MagicSpells' },
     { path: 'plugins/MythicMobs', label: 'MythicMobs' },
     { path: 'plugins/ModelEngine', label: 'ModelEngine' },
     { path: 'plugins/ShinobiAbilities', label: 'Techniques — abilities.yml généré' },
@@ -114,8 +113,6 @@ const DISQUE = new Map<string, Fichier | null>(
       ['plugins/Nexo/pack/assets/reborn/textures/item/parchemin_suiton.png', 214, 26 * H],
       ['plugins/Nexo/pack/assets/reborn/textures/item/masque_anbu_ours.png', 1_204, 2 * J],
       ['plugins/Nexo/pack/assets/reborn/models/item/parchemin_katon.json', 168, 26 * H],
-      ['plugins/MagicSpells/spells-katon.yml', 14_820, 28 * H],
-      ['plugins/MagicSpells/spells-taijutsu.yml', 22_106, 4 * J],
       ['plugins/ModelEngine/blueprints/kirin.bbmodel', 1_482_113, 4 * J],
       ['plugins/MythicMobs/Mobs/ours.yml', 1_844, 6 * J],
       ['plugins/ShinobiAbilities/abilities.yml', 612_400, 28 * H],
@@ -181,7 +178,6 @@ function lire(chemin: string, ecriture: boolean): FileContent {
 const CIBLES = [
   { key: 'nexo', label: 'Nexo' },
   { key: 'creator', label: 'Création de personnage' },
-  { key: 'magicspells', label: 'MagicSpells' },
   { key: 'mythicmobs', label: 'MythicMobs' },
   { key: 'modelengine', label: 'ModelEngine' },
   { key: 'emotes', label: 'Emotes' },
@@ -191,7 +187,12 @@ const CIBLES = [
 function fichiers(methode: string, quoi: string, p: URLSearchParams, corps: Corps, role: Role, peut: Peut): unknown {
   const racines = RACINES[role] ?? [];
   if (quoi === 'scopes') {
-    const r: FileScopesResponse = { server: 'Reborn · Développement', canWrite: racines.some((x) => !x.lecture), roots: racines };
+    const r: FileScopesResponse = {
+      server: 'Reborn · Développement',
+      canWrite: racines.some((x) => !x.lecture),
+      roots: racines,
+      fichierMax: 8 * 1024 * 1024,
+    };
     return r;
   }
   if (quoi === 'reload-targets') return CIBLES.filter((t) => peut('fichiers.ecrire') && peut(`fichiers.${t.key}`));
@@ -208,22 +209,27 @@ function fichiers(methode: string, quoi: string, p: URLSearchParams, corps: Corp
   if (quoi === 'list') return scenario() === 'vide' ? { ...lister(chemin, racines), entries: [] } : lister(chemin, racines);
   if (quoi === 'read') return lire(chemin, ecrit);
   if (quoi === 'nexo') {
-    const id = String(corps?.id);
+    const id = p.get('id');
     DISQUE.set(`plugins/Nexo/items/${id}.yml`, { size: 96, le: avant(0) });
     return {
       itemId: `nexo:${id}`,
-      animated: !!corps?.animated,
-      frames: Number(corps?.frames ?? 1),
-      frametime: Number(corps?.frametime ?? 2),
+      animated: p.get('animated') === 'true',
+      frames: Number(p.get('frames') ?? 1),
+      frametime: Number(p.get('frametime') ?? 2),
       files: ['a', 'b', 'c', 'd'],
       reloadQueued: true,
-      snippet: `effects:\n  objet:\n    position: caster\n    effect: itemdisplay\n    item: nexo:${id}\n    duration: 20\n`,
     };
   }
   if (!ecrit) throw new RefusContenu(403, 'Ton grade lit ce dossier sans pouvoir y écrire.');
 
-  if (quoi === 'write' || quoi === 'upload') {
-    const contenu = String(corps?.content ?? corps?.contentBase64 ?? '');
+  if (quoi === 'upload') {
+    // Le contenu ne vient pas jusqu'ici : le fichier se montre comme les autres de la démo.
+    const size = Number(corps?.taille ?? 0);
+    DISQUE.set(chemin, { size, le: avant(0) });
+    return { path: chemin, size };
+  }
+  if (quoi === 'write') {
+    const contenu = String(corps?.content ?? '');
     DISQUE.set(chemin, { size: contenu.length, le: avant(0), contenu });
     return { path: chemin, size: contenu.length };
   }

@@ -173,27 +173,27 @@ export async function apiBlob(path: string): Promise<Blob> {
 export async function envoyerFichier<T>(
   path: string,
   fichier: Blob,
-  { onProgres, signal }: { onProgres: (octets: number) => void; signal: AbortSignal },
+  { onProgres, signal }: { onProgres?: (octets: number) => void; signal?: AbortSignal } = {},
 ): Promise<T> {
   if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_PANEL_DEMO === '1') {
     const { envoiDemo } = await import('@/dev/demo/transferts');
-    await envoiDemo(fichier, onProgres, signal);
-    return api<T>(path, { method: 'POST' });
+    if (onProgres && signal) await envoiDemo(fichier, onProgres, signal);
+    return api<T>(path, { method: 'POST', body: { taille: fichier.size } });
   }
   // Un jeton échu se prolonge ici, pas après 100 Mo envoyés pour rien.
   await api('/auth/me');
   const deposer = () =>
     new Promise<XMLHttpRequest>((oui, non) => {
-      signal.throwIfAborted();
+      signal?.throwIfAborted();
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `${API_BASE}${path}`);
       xhr.setRequestHeader('Authorization', `Bearer ${getAccessToken() ?? ''}`);
       xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-      xhr.upload.onprogress = (e) => onProgres(e.loaded);
+      xhr.upload.onprogress = (e) => onProgres?.(e.loaded);
       xhr.onload = () => oui(xhr);
       // Même erreur que `fetch` : le panel y lit « Connexion perdue ».
       xhr.onerror = () => non(new TypeError('Failed to fetch'));
-      signal.addEventListener('abort', () => (xhr.abort(), non(signal.reason)), { once: true });
+      signal?.addEventListener('abort', () => (xhr.abort(), non(signal.reason)), { once: true });
       xhr.send(fichier);
     });
   let xhr = await deposer();

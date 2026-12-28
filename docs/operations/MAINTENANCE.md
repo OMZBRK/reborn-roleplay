@@ -24,8 +24,7 @@ Lis-le en premier quand tu veux changer quelque chose en prod.
 | Serveur MC **prod** | `play.reborn-rp.com:27106` (`<IP_PROD>:27106`, Minestrator) |
 | Serveur MC **dev** | `<IP_DEV>:25606` (Purpur 26.3) |
 | Repo GitHub | `OMZBRK/reborn-roleplay` |
-| Mods release tag | `mods-v3.1.x` (dernier : `mods-v3.1.90`) |
-| Launcher release tag | `v0.3.x` (dernier : `v0.3.42`) |
+| Versions en ligne | [`ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md) §2 (tags GitHub : `mods-vX.Y.Z` pour le manifest, `vX.Y.Z` pour le launcher) |
 | Minecraft / Java | **26.3 / Java 25** |
 
 Tous les secrets vivent dans `/opt/reborn/.env.prod` (VPS) + `secrets/`
@@ -50,94 +49,18 @@ scp .\fichier.txt ubuntu@<IP_VPS>:/opt/reborn/
 
 ## 2. Ajouter, changer ou mettre à jour un mod du manifest
 
-**Cas concrets** :
-- Tu bumpes Sodium 0.9.1 → 0.9.2 (changement de version d'un mod existant)
-- Tu ajoutes un nouveau mod tiers (ex: Bobby pour les chunks pre-load)
-- Tu rebuilt `reborn-integrity` après modif du code
+Les étapes sont dans [`PUBLICATION.md`](./PUBLICATION.md) §1 (avant de publier) et §2 (les scripts). Lequel lancer :
 
-### Workflow tout-en-un via le script
+| Cas | Script |
+|---|---|
+| Un mod de `minecraft/` | `scripts/publish-mod-manifest.ps1` |
+| Plusieurs mods ensemble, ou `reborn-combat` | `scripts/publier-jars-manifest.ps1` |
+| Un mod tiers, nouveau ou à mettre à jour | `scripts/publier-jars-manifest.ps1`, avec le jar déjà téléchargé ; `-Ajouter <id>` s'il n'est pas encore dans le manifest |
 
-Depuis 2026-06-20, le pipeline est entièrement automatisé par
-`scripts/publish-mod-manifest.ps1`. Tu n'as plus à toucher manuellement à
-build-from-folder.ts, à curl pour DL un mod tiers, ou à éditer un dossier
-mods-release séparé.
+`publier-jars-manifest.ps1` garde les autres entrées du manifest telles quelles. Un mod ajouté par `-Ajouter` est
+**obligatoire** pour tout le monde. HTTP 201 à la fin : le nouveau manifest est en ligne.
 
-#### a) Modifier le script `publish-mod-manifest.ps1`
-
-Édite `$ExternalDeps` (vers le haut du fichier). Chaque entrée :
-- `Name` : nom du jar tel qu'il apparaîtra dans le manifest (et la
-  release GitHub). Important : le **prefix** sert au flag optional + à
-  la garde-fou de purge.
-- `Url` : URL absolue du jar (Modrinth CDN, Maven Fabric, etc.).
-
-Exemple : ajouter Bobby (chunk loader) en optionnel :
-
-```powershell
-@{
-    Name = "bobby-5.0.0+26.2.jar"
-    Url  = "https://cdn.modrinth.com/data/3qsfQtE9/versions/.../bobby-5.0.0+26.2.jar"
-}
-```
-
-Et étendre `$OptionalPrefixes` pour le marquer optionnel :
-
-```powershell
-$OptionalPrefixes = "iris-,modmenu-,plasmovoice-,emotecraft-,continuity-,NoChatReports-,zoomify-,replaymod-,entity_model_features-,bobby-"
-```
-
-Sans ajout dans `$OptionalPrefixes`, le mod est **required** (DL automatique
-pour tout le monde).
-
-#### b) Pour modifier un mod **Reborn** (mod-hud, mod-integrity, mod-ost)
-
-Édite le code, bumpe `mod_version` dans `gradle.properties`, puis rebuild :
-
-```pwsh
-$env:JAVA_HOME = "D:\dev-cache\jdk25\jdk-25.0.4+7"
-cd minecraft\mod-<nom>
-./gradlew build -x test --no-daemon
-```
-
-> **Java 25**, pas 21. Le jar produit doit cibler **26.3**. Les tests plantent sur un
-> chemin accentué (connu, sans impact) d'où le `-x test`.
-
-Le jar sort dans `build/libs/`. Le script `publish-mod-manifest.ps1` le
-prendra automatiquement quand tu lanceras la publication.
-
-> ⚠️ **Si tu bumpes la version d'un mod Reborn**, supprime l'ancien jar de
-> `build/libs/` (ou les anciens vont coexister et le script peut prendre
-> le mauvais via `Select-Object -First 1` alphabétique).
-
-#### c) Bumper et publier le manifest
-
-```pwsh
-# -SkipBuild si tu n'as pas modifié les mods Reborn (juste ajouté/changé
-# des deps externes). Sinon retire le flag pour rebuild auto les 3 mods.
-.\scripts\publish-mod-manifest.ps1 -Version 1.5.0 -SkipBuild
-```
-
-Le script enchaîne :
-1. Build des mods Reborn (sauf si `-SkipBuild`).
-2. Stage les jars Reborn dans `secrets/manifest-staging/`.
-3. Télécharge tous les `$ExternalDeps` depuis leur URL Maven/CDN.
-4. Génère le manifest unsigned avec flags REQ/OPT par prefix.
-5. Signe avec `secrets/manifest_ed25519_private.pem`.
-6. Affiche les commandes pour les 2 étapes manuelles restantes
-   (gh release create + manifest-uploader release).
-
-#### d) Upload sur GitHub Release + API
-
-Le script imprime exactement la commande `gh release create mods-vX.Y.Z`
-à exécuter (avec la liste des jars). Copie-colle, exécute. Puis :
-
-```pwsh
-.\packages\manifest-uploader\target\release\manifest-uploader.exe `
-  manifest --file .\secrets\manifest-signed.json
-```
-
-HTTP 201 + `isCurrent=true` → manifest actif sur l'API.
-
-#### e) Côté staffs
+### Côté joueurs
 
 Au prochain `launcher_check_update` (boot du launcher), le diff est
 calculé contre le nouveau manifest :
@@ -145,19 +68,21 @@ calculé contre le nouveau manifest :
 - Optionnels nouveaux → apparaissent décochés dans la page **Mods**
   → onglet "Mods optionnels disponibles".
 - Anciens REQUIRED retirés du manifest → purgés du dossier `mods/`.
-- Mods optionnels que l'utilisateur a coché et qui sont toujours dans
+- Mods optionnels que l'utilisateur a cochés et qui sont toujours dans
   le manifest → préservés.
 
-> ℹ️ La purge est **prefix-restreinte** (`reborn-`, `mcef-`, `fabric-api-`
-> + tout ce qui est dans le manifest). Les mods que l'utilisateur a
-> installé manuellement dans `mods/` hors-manifest sont préservés (cf
-> `purge_orphan_mods` dans `launcher/src-tauri/src/manifest/download.rs`).
+> La purge est **stricte** : tout jar de `mods/` qui n'est pas dans le manifest est supprimé, même posé à la main
+> (`purge_orphan_mods` dans `apps/launcher/src-tauri/src/manifest/download.rs`). Les configs, packs de ressources et
+> shaders ne sont pas touchés.
 
 ---
 
 ## 3. Promote / Demote un utilisateur (rôle staff)
 
-Rôles disponibles : `PLAYER` < `HELPER` < `MODERATOR` < `ADMIN` < `OWNER`.
+**Au quotidien** : page **Équipe** du panel, ou `/role` sur Discord. Les 17 grades et leurs droits sont dans
+`apps/api/src/auth/capacites.ts`.
+
+En secours, si le panel est inaccessible (ce changement n'apparaît pas dans le journal) :
 
 ```bash
 ssh ubuntu@<IP_VPS>
@@ -231,10 +156,10 @@ Le plugin `reborn-guardian.jar` valide les play-tokens HMAC.
 
 ```pwsh
 # Sur ta machine locale (JDK 25 requis)
-$env:JAVA_HOME = "D:\dev-cache\jdk25\jdk-25.0.4+7"
+$env:JAVA_HOME = "C:\Users\omarb\dev-cache\jdk-25.0.4.1+1"
 cd "C:\Users\omarb\Desktop\Reborn - Gestion\RBLAUNCHER\minecraft\plugin-guardian"
 .\gradlew build
-# → build\libs\reborn-guardian-0.1.0-dev.jar
+# → build\libs\reborn-guardian-<version>.jar
 ```
 
 ### Upload + restart
@@ -248,9 +173,9 @@ cd "C:\Users\omarb\Desktop\Reborn - Gestion\RBLAUNCHER\minecraft\plugin-guardian
 
 Au boot, tu dois voir :
 ```
-[RebornGuardian] Enabling RebornGuardian v0.1.0-dev
-[RebornGuardian] Secret play-token charge (source : config.yml#play-token-secret).
-[RebornGuardian] [guardian] canal reborn:auth enregistre, attestation active.
+[RebornGuardian] Enabling RebornGuardian v<version>
+[RebornGuardian] Secret play-token chargé (source : …).
+[RebornGuardian] [guardian] canal reborn:auth enregistré, attestation active.
 ```
 
 ---
@@ -268,7 +193,7 @@ Les clients sans le mod ignorent silencieusement les broadcasts.
 ```pwsh
 cd "C:\Users\omarb\Desktop\Reborn - Gestion\RBLAUNCHER\minecraft\plugin-ost"
 .\gradlew build
-# → build\libs\reborn-ost-plugin-0.1.0-dev.jar (~12 KB)
+# → build\libs\reborn-ost-plugin-<version>.jar
 ```
 
 ### Upload + restart
@@ -282,7 +207,7 @@ cd "C:\Users\omarb\Desktop\Reborn - Gestion\RBLAUNCHER\minecraft\plugin-ost"
 
 Au boot :
 ```
-[RebornOst] Enabling RebornOst v0.1.0-dev
+[RebornOst] Enabling RebornOst v<version>
 [RebornOst] Canal reborn:ost enregistre (outgoing).
 ```
 
@@ -304,12 +229,12 @@ côté client → warning log uniquement, pas de crash.
 
 ## 6ter. Update les plugins Shinobi (le gameplay)
 
-Les 6 plugins `minecraft/shinobi/` (Core, Abilities, Combat, Learning, Sense, Tail)
+Les 8 plugins `minecraft/shinobi/` (Core, Abilities, Combat, Learning, Radio, Sense, Tail, Creatures)
 portent le gameplay : personnages, chakra, techniques, KO, progression, mobilite,
 inventaire RP, emotes. Ils se compilent **ensemble**, en un seul passage Maven.
 
 ```pwsh
-$env:JAVA_HOME = "D:\dev-cache\jdk25\jdk-25.0.4+7"
+$env:JAVA_HOME = "C:\Users\omarb\dev-cache\jdk-25.0.4.1+1"
 cd "C:\Users\omarb\Desktop\Reborn - Gestion\RBLAUNCHER\minecraft\shinobi"
 mvn clean package
 # -> ShinobiCore/target/ShinobiCore-*.jar, ShinobiAbilities/target/..., etc.
@@ -320,9 +245,8 @@ builder un module isolement sans avoir installe Core au prealable.
 
 ### Upload + restart
 
-Comme Guardian et OST : panel **Minestrator** -> Fichiers -> `plugins/` -> supprimer
-l'ancien jar -> upload le nouveau -> **redemarrer le serveur**. Pas de hot-reload pour
-un plugin Paper.
+La recette (garder l'ancien jar en `.bak`, même nom, comparer les tailles, lire les logs) est dans
+[`PUBLICATION.md`](./PUBLICATION.md) §3. Un plugin Paper ne se recharge pas à chaud : **redemarrer le serveur**.
 
 > Ne deployer que les modules reellement modifies. Si `ShinobiCore` change et qu'un
 > autre module depend d'une signature modifiee, redeployer les deux ensemble.
@@ -330,9 +254,8 @@ un plugin Paper.
 ### Contenu sans redeploiement
 
 Beaucoup de choses n'exigent **pas** de rebuild : les items/modeles Nexo, les textures
-animees, les emotes `.emotecraft`, les assets du createur de perso et les sorts
-MagicSpells se deposent depuis le **panel staff** (onglet Fichiers, perimetre selon le
-grade) puis s'activent par `/nexo reload` ou `/playemote reload`. Cf.
+animees, les emotes `.emotecraft` et les assets du createur de perso se deposent depuis
+le **panel staff** (onglet Fichiers, perimetre selon le grade, 8 Mo par fichier) puis s'activent par `/nexo reload` ou `/playemote reload`. Cf.
 [`NEXO_STAFF_GUIDE.md`](../staff/NEXO_STAFF_GUIDE.md), [`EMOTES.md`](../gameplay/EMOTES.md) et
 [ADR 0005](../adr/0005-pipeline-assets-3d-nexo-panel.md).
 
@@ -340,41 +263,10 @@ grade) puis s'activent par `/nexo reload` ou `/playemote reload`. Cf.
 
 ## 7. Update le launcher (code Rust ou React)
 
-Après modif dans `apps/launcher/`, il faut rebuild et redistribuer.
+Suivre [`RELEASING.md`](./RELEASING.md), « La suite de commandes » : version à monter, publication Windows et Mac par les
+scripts, vérification. Les launchers installés se mettent à jour tout seuls.
 
-### Build
-
-```pwsh
-cd "C:\Users\omarb\Desktop\Reborn - Gestion\RBLAUNCHER"
-git pull  # si tu bossais sur une autre machine
-
-# Set TOUTES les vars compile-time (sinon valeurs incorrectes bakées dans le .exe)
-$env:REBORN_API_URL_BUILD = "https://api.reborn-rp.com/v1"
-$env:MANIFEST_PUBLIC_KEY_HEX_BUILD = (Get-Content .\secrets\manifest_ed25519_public.hex -Raw).Trim()
-$env:MS_CLIENT_ID_BUILD = "affd0327-8cb3-479c-80aa-a8be73b8ba4d"
-$env:REBORN_SERVER_HOST_BUILD = "play.reborn-rp.com"
-$env:REBORN_SERVER_PORT_BUILD = "27106"
-$env:DISCORD_CLIENT_ID_BUILD = "<client ID de l'application Discord>"
-$env:TAURI_SIGNING_PRIVATE_KEY = ".\secrets\tauri-updater.key"
-$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "<mot de passe de la clé — gestionnaire de mots de passe, jamais dans le dépôt>"
-
-pnpm launcher:build
-```
-
-Le `.exe` final se trouve dans :
-```
-apps\launcher\src-tauri\target\release\bundle\nsis\RebornLauncher_<version>_x64-setup.exe
-```
-
-### Distribuer
-
-#### Cas A — auto-update (préféré quand le launcher tourne déjà chez les staffs)
-
-Cf `docs/operations/RELEASING.md` pour le workflow complet : bump version,
-sign, upload, POST `/v1/admin/releases`. Les staffs récupèrent
-auto au prochain démarrage.
-
-#### Cas B — distribution manuelle (premier install, ou auto-update cassé)
+### Distribution manuelle (premier install, ou auto-update cassé)
 
 1. Upload le `.exe` sur Discord (MP staff, ou canal staff privé)
 2. Le staff désinstalle l'ancien (Panneau de config Windows → Apps)
@@ -596,7 +488,7 @@ C'est seulement pour `.ts`. Restart à la main : `restart api`.
 ### Launcher distribué sans `MS_CLIENT_ID` (erreur "Client ID Microsoft manquant")
 
 Tu as builé sans `MS_CLIENT_ID_BUILD` dans l'env. Refais le build avec
-toutes les vars `_BUILD` set (§7).
+`scripts/publish-launcher.ps1`, qui pose toutes les variables `_BUILD` (§7).
 
 ### Mod purgé à tort par le launcher au démarrage
 
@@ -623,9 +515,9 @@ baker dans le launcher (`REBORN_SERVER_PORT_BUILD`) ET dans l'API
 
 | Outil | Usage |
 |---|---|
-| `packages/manifest-signer/src/build-from-folder.ts` | Génère un manifest unsigned depuis un dossier de jars (calcule sha256 + size). Cf §2.c |
+| `packages/manifest-signer/src/build-from-folder.ts` | Génère un manifest unsigned depuis un dossier de jars (calcule sha256 + size) |
 | `packages/manifest-signer/src/cli.ts` | Sign / verify / gen-keys du manifest |
-| `packages/manifest-uploader` (Rust) | Lit le JWT du Credential Manager, refresh auto, POST le manifest signé. Cf §2.c |
+| `packages/manifest-uploader` (Rust) | Lit le JWT du Credential Manager, refresh auto, POST le manifest signé (appelé par les scripts du §2) |
 
 ---
 

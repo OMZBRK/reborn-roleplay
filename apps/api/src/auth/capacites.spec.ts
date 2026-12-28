@@ -60,7 +60,6 @@ const RESPONSABLE: Capacite[] = [
 const ZONES_DEV: Capacite[] = [
   'fichiers.nexo',
   'fichiers.creator',
-  'fichiers.magicspells',
   'fichiers.mythicmobs',
   'fichiers.modelengine',
   'fichiers.emotes',

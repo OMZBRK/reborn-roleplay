@@ -9,9 +9,10 @@ import { Field, Input } from '@/components/ui/Field';
 import { Callout } from '@/components/ui/States';
 import { createAnimatedItem, type AnimatedItemResult } from '@/lib/files';
 import { pluriel } from '@/lib/format';
-import { erreurFichier } from './outils';
+import { erreurFichier, useRefusEnvoi } from './outils';
 
 interface Planche {
+  fichier: File;
   src: string;
   l: number;
   h: number;
@@ -22,6 +23,7 @@ const borner = (v: string, max: number) => Math.min(max, Math.max(1, Math.trunc(
 /** Item animé Nexo : une planche PNG verticale donne le modèle, l'animation et l'objet. */
 export function ItemAnime({ onFermer, onCree }: { onFermer: () => void; onCree: () => void }) {
   const choix = useRef<HTMLInputElement>(null);
+  const refusEnvoi = useRefusEnvoi();
   const [v, setV] = useState(DEPART);
   const [planche, setPlanche] = useState<Planche | null>(null);
   const [fait, setFait] = useState<AnimatedItemResult | null>(null);
@@ -32,9 +34,8 @@ export function ItemAnime({ onFermer, onCree }: { onFermer: () => void; onCree: 
 
   const creer = useMutation({
     mutationFn: () =>
-      createAnimatedItem({
+      createAnimatedItem(planche!.fichier, {
         id,
-        spriteBase64: planche!.src.replace(/^[^,]*,/, ''),
         name: v.nom.trim() || undefined,
         frames: v.images,
         frametime: v.duree,
@@ -49,6 +50,11 @@ export function ItemAnime({ onFermer, onCree }: { onFermer: () => void; onCree: 
   const fermer = () => !creer.isPending && onFermer();
 
   function choisir(fichier: File) {
+    const refus = refusEnvoi([fichier]);
+    if (refus) {
+      toast.error('Planche trop lourde', { description: refus });
+      return;
+    }
     const lecteur = new FileReader();
     lecteur.onload = () => {
       const src = String(lecteur.result);
@@ -57,7 +63,7 @@ export function ItemAnime({ onFermer, onCree }: { onFermer: () => void; onCree: 
         const { naturalWidth: l, naturalHeight: h } = img;
         const n = h / l;
         const anime = n > 1 && Number.isInteger(n);
-        setPlanche({ src, l, h });
+        setPlanche({ fichier, src, l, h });
         const devine = fichier.name
           .replace(/\.[^.]+$/, '')
           .toLowerCase()
@@ -112,26 +118,6 @@ export function ItemAnime({ onFermer, onCree }: { onFermer: () => void; onCree: 
               ? 'Nexo se recharge. Reconnecte-toi en jeu pour voir l’item.'
               : 'Recharge Nexo, puis reconnecte-toi en jeu pour voir l’item.'}
           </Callout>
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-3">
-              <span className="label">Effet MagicSpells</span>
-              <Button
-                taille="sm"
-                icone="copy"
-                onClick={() =>
-                  void navigator.clipboard.writeText(fait.snippet).then(
-                    () => toast.success('Effet copié'),
-                    () => toast.error('Copie impossible'),
-                  )
-                }
-              >
-                Copier
-              </Button>
-            </div>
-            <pre className="mono overflow-x-auto rounded-md border border-border bg-background p-3 text-fg-2">
-              {fait.snippet}
-            </pre>
-          </div>
         </div>
       </Dialog>
     );

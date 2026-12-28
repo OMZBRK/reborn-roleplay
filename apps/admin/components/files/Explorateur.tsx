@@ -20,10 +20,10 @@ import {
   dossierDe,
   erreurFichier,
   joindre,
-  lireBase64,
   nomDe,
   nomValable,
   taille,
+  useRefusEnvoi,
   type Epingle,
 } from './outils';
 import s from './files.module.css';
@@ -70,6 +70,7 @@ export function Explorateur({
   // Sans double authentification, la page se lit et ne propose aucun geste.
   const sansCode = useSansEcriture();
   const ecriture = gradeEcrit && sansCode === null;
+  const refusEnvoi = useRefusEnvoi();
   const { confirmer, demander } = useConfirm();
   const envoi = useRef<HTMLInputElement>(null);
   const [recherche, setRecherche] = useState('');
@@ -163,6 +164,11 @@ export function Explorateur({
 
   async function envoyer(fichiers: File[]) {
     if (fichiers.length === 0) return;
+    const refus = refusEnvoi(fichiers);
+    if (refus) {
+      toast.error('Envoi impossible', { description: refus });
+      return;
+    }
     const deja = fichiers.filter((f) => entrees.some((e) => e.name === f.name)).map((f) => f.name);
     if (
       deja.length > 0 &&
@@ -178,7 +184,7 @@ export function Explorateur({
     geste.mutate({
       // L'un après l'autre : le serveur ouvre une connexion par envoi.
       faire: async () => {
-        for (const f of fichiers) await uploadFile(joindre(chemin, f.name), await lireBase64(f));
+        for (const f of fichiers) await uploadFile(joindre(chemin, f.name), f);
       },
       fait: fichiers.length === 1 ? 'Fichier envoyé' : `${fichiers.length} fichiers envoyés`,
       echec: 'Envoi impossible',

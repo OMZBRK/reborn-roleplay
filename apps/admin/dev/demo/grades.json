@@ -163,10 +163,6 @@
         "libelle": "Voir les fichiers : Création de personnage"
       },
       {
-        "code": "fichiers.magicspells",
-        "libelle": "Voir les fichiers : MagicSpells"
-      },
-      {
         "code": "fichiers.mythicmobs",
         "libelle": "Voir les fichiers : MythicMobs"
       },
@@ -358,10 +354,6 @@
       {
         "code": "fichiers.creator",
         "libelle": "Voir les fichiers : Création de personnage"
-      },
-      {
-        "code": "fichiers.magicspells",
-        "libelle": "Voir les fichiers : MagicSpells"
       },
       {
         "code": "fichiers.mythicmobs",
@@ -747,10 +739,6 @@
       {
         "code": "fichiers.creator",
         "libelle": "Voir les fichiers : Création de personnage"
-      },
-      {
-        "code": "fichiers.magicspells",
-        "libelle": "Voir les fichiers : MagicSpells"
       },
       {
         "code": "fichiers.mythicmobs",

@@ -1,8 +1,10 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '@/lib/api';
 import { messageErreur } from '@/components/ui/States';
+import { getScopes } from '@/lib/files';
 import type { FileScope } from '@/lib/types';
 
 /** Taille lisible, base 1024 : « 214 o », « 4 Ko », « 1,4 Mo ». */
@@ -49,25 +51,26 @@ export function nommer(r: FileScope, racines: FileScope[]): { nom: string; detai
   return { nom: detail[0]!.toUpperCase() + detail.slice(1), detail: nom };
 }
 
-/** Message d'erreur de l'API ; un envoi refusé pour sa taille le dit. */
+/** Message d'erreur de l'API. Un texte énorme, lui, est refusé en anglais par son lecteur JSON (1 Mo). */
 export function erreurFichier(e: unknown): string {
-  return e instanceof ApiError && e.status === 413
-    ? 'Fichier trop lourd pour le serveur.'
+  return e instanceof ApiError && e.message === 'request entity too large'
+    ? 'Ce texte est trop long pour l’éditeur. Envoie-le comme un fichier.'
     : messageErreur(e);
+}
+
+/** Dit ce qui est trop lourd pour partir, null si tout passe. L'API contrôle aussi. */
+export function useRefusEnvoi(): (fichiers: File[]) => string | null {
+  const max = useQuery({ queryKey: ['files', 'scopes'], queryFn: getScopes }).data?.fichierMax;
+  return (fichiers) => {
+    const lourds = fichiers.filter((f) => max !== undefined && f.size > max);
+    if (max === undefined || lourds.length === 0) return null;
+    const noms = lourds.map((f) => `« ${f.name} »`).join(', ');
+    return `${noms} ${lourds.length > 1 ? 'dépassent' : 'dépasse'} ${taille(max)}, le maximum par fichier.`;
+  };
 }
 
 export const nomValable = (v: string) =>
   /[\\/]/.test(v) ? 'Un nom ne contient ni « / » ni « \\ ».' : null;
-
-/** Lit un fichier choisi sur l'ordinateur, en base64 (sans l'en-tête `data:`). */
-export function lireBase64(fichier: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const lecteur = new FileReader();
-    lecteur.onload = () => resolve(String(lecteur.result).replace(/^[^,]*,/, ''));
-    lecteur.onerror = () => reject(lecteur.error);
-    lecteur.readAsDataURL(fichier);
-  });
-}
 
 // ── Accès rapide (épinglés, gardés dans le navigateur) ────────
 

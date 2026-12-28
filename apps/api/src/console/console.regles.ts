@@ -374,7 +374,6 @@ const AIDES: Record<string, [aide: string, argument?: string]> = {
   'boutique recharger': ['Recharger le catalogue des boutiques'],
   'execution recharger': ['Recharger les exécutions'],
   'creator reload': ['Recharger le créateur de personnage'],
-  'ms reload': ['Recharger MagicSpells'],
   'mm reload': ['Recharger MythicMobs'],
   'meg reload': ['Recharger ModelEngine'],
   'playemote reload': ['Recharger les emotes'],
