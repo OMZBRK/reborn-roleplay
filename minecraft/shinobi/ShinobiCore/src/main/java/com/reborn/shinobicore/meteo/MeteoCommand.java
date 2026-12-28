@@ -232,7 +232,7 @@ public final class MeteoCommand implements TabExecutor {
 
     /**
      * Visibilité (blocs) du blizzard et de la tempête de sable selon l'intensité — <b>même courbe que le mod</b>
-     * ({@code MeteoClient.visibilite}) : 100 % → 6 blocs, 90 % → ~8, 75 % → 12, 55 % → ~21, 25 % → ~48.
+     * ({@code MeteoCourbes.visibilite}) : 100 % → 6 blocs, 90 % → ~8, 75 % → 12, 55 % → ~21, 25 % → ~48.
      */
     public static float visibilite(float i) {
         return (float) (6.0 * Math.exp(K_VIS * (1.0 - Math.max(0f, Math.min(1f, i)))));
