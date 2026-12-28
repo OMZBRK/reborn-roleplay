@@ -1,5 +1,8 @@
 # Audit du système de techniques & spécification du Technique Creator
 
+> **Étude de septembre, gardée pour mémoire.** Depuis : le Technique Creator est retiré du panel (25/12) et MagicSpells du serveur, des
+> plugins et du panel (28/12). Les techniques se font dans Reborn Combat : [`AJOUTER_UNE_TECHNIQUE.md`](./AJOUTER_UNE_TECHNIQUE.md).
+
 > Audit réalisé le **2026-09-08** sur `chore/portabilite-multi-postes` (621197f).
 > Périmètre : `minecraft/shinobi/` (6 plugins), `minecraft/server-config/magicspells/`,
 > le pont fichiers `apps/api/src/files/` + `PanelBridge`, et le client 26.2 déobfusqué

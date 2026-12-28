@@ -58,12 +58,12 @@ décisions.
 |---|---|
 | Jeu | **Minecraft 26.3** · Java 25 · Fabric Loader 0.20.1 · Fabric API 0.169.0+26.3 (client déobfusqué, sans mappings) |
 | Client | Mod Fabric **`reborn-hud`** (toute l'interface : menus, HUD, chat, sacoche, fiche shinobi, Poste de garde…), `reborn-integrity` (attestation), `reborn-ost` (musiques) |
-| Serveur | **Purpur 26.3** + sept plugins **Shinobi** (Core, Abilities, Combat, Learning, Radio, Sense, Tail) + RebornGuardian, RebornOst ; Nexo (objets et meubles 3D), MagicSpells, MythicMobs, PlasmoVoice |
+| Serveur | **Purpur 26.3** + huit plugins **Shinobi** (Core, Abilities, Combat, Learning, Radio, Sense, Tail, Creatures) + RebornCombat, RebornGuardian, RebornOst ; Nexo (objets et meubles 3D), MythicMobs, PlasmoVoice (MagicSpells : retiré le 28/12) |
 | Launcher | **Tauri 2** + React 19 (connexion Microsoft, liaison Discord, manifest signé Ed25519, auto-update) |
 | Web | **API NestJS 11** (Prisma, Postgres, Redis), **panel staff** Next.js, **bot Discord** (discord.js v14) relié à l'API par HMAC |
 
 **Statut actuel** (au 2026-10-13, détail dans [`ETAT_DES_LIEUX.md`](./ETAT_DES_LIEUX.md)) : **Sprint 1 prolongé**
-(décision : le finir avant le Sprint 2), **beta jouable visée le 31 décembre 2026**. En ligne : launcher 0.3.45,
+(décision : le finir avant le Sprint 2), ~~beta jouable visée le 31 décembre 2026~~ (remplacé : bilan le 15 janvier 2027, puis Alpha 1, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis). En ligne : launcher 0.3.45,
 `reborn-hud` 0.4.174 (manifest 3.1.130), plugins Shinobi du 13/10 sur le serveur **dev** ; l'état exact de la prod
 n'est pas tracé. Toute l'interface est passée dans la DA Reborn ; KO / mort RP, yeux, bibliothèques v2 et duel sont
 codés et attendent leurs tests à deux comptes.
@@ -774,6 +774,9 @@ distance gratuit.
 > RedLine : *Combat System* (mode combat, logique d'arme). **Proposition, à valider point par point.**
 
 ## 8.1 Aujourd'hui chez Reborn
+
+> **Dépassé depuis le 24/12** : le combat est celui de Reborn Combat ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md)) et
+> MagicSpells est retiré (28/12). Le texte ci-dessous décrit l'état d'octobre.
 
 - Pas de « mode combat » sur une touche : un indicateur visuel s'allume en combat (`combat/CombatState`), la **barre
   de techniques** est séparée de la barre d'objets ; le HUD combat est discret (décision du 08/10).

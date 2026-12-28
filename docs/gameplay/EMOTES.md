@@ -2,15 +2,15 @@
 
 Système d'emotes serveur-autoritaire branché sur **EmoteCraft**. Une emote jouée
 par un joueur est **visible par tous les joueurs proches** (comme les coups de
-taïjutsu), déclenchable par commande, depuis le menu interactif, et depuis
-**MagicSpells**.
+taïjutsu), déclenchable par commande, depuis le menu interactif et par le code
+des plugins. (MagicSpells, cité plus bas, est retiré depuis le 28/12/2026.)
 
 ## Vue d'ensemble
 
 ```
-/playemote wave          MagicSpells commandspell          Menu interactif (R)
-        │                        │                                │
-        └──────────────┬─────────┴────────────────────────────────┘
+/playemote wave                                      Touche . ou menu d'interaction
+        │                                                         │
+        └──────────────┬──────────────────────────────────────────┘
                        ▼
         ShinobiCore · EmoteManager  (résout via emotes.yml)
                        │  diffuse {entityId, nom} sur reborn:emote
@@ -112,6 +112,9 @@ le dossier → `/playemote reload`. Voir aussi [`emote-geckolib-import`] (mémoi
 
 ## Modèle : animations M1 kenjutsu via emote
 
+> **Dépassé** : les coups de kenjutsu et leurs animations viennent de Reborn Combat depuis le 25/12
+> ([`COMBAT_ARMES.md`](./COMBAT_ARMES.md)), et MagicSpells n'existe plus. Ne pas suivre cette recette, gardée pour mémoire.
+
 Objectif : un coup M1 (clic gauche) avec une arme de kenjutsu joue une **animation de
 swing** visible par tous. Recette **sans nouveau code** (data-driven), une fois le swing
 créé comme emote et distribué (ci-dessus) :
@@ -156,5 +159,5 @@ le panel)** et de le voir jouable en jeu sans republier le mod.
    connu, il est ajouté au **scope Fichiers du panel** pour les devs (voir
    `apps/api/src/files/files.service.ts`, map `SCOPES`).
 
-Tant que ce n'est pas confirmé, la lecture (`/playemote`, menu, MagicSpells)
+Tant que ce n'est pas confirmé, la lecture (`/playemote`, menu)
 fonctionne déjà avec les emotes présentes côté client.

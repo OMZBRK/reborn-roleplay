@@ -8,7 +8,7 @@ de production (Blockbench, publication, hooks).
 > - Reprendre le projet (humain ou Claude) → [`docs/REPRISE_DE_SESSION.md`](./docs/REPRISE_DE_SESSION.md)
 > - Où en est chaque chantier → [`docs/CHANTIERS.md`](./docs/CHANTIERS.md)
 > - Ce qui tourne aujourd'hui → [`docs/ETAT_DES_LIEUX.md`](./docs/ETAT_DES_LIEUX.md)
-> - Ce qu'on livre d'ici décembre → [`docs/ROADMAP_BETA_2026.md`](./docs/ROADMAP_BETA_2026.md)
+> - Ce qu'on livre et quand (bilan le 15 janvier 2027, puis Alpha 1) → [`docs/ROADMAP_BETA_2026.md`](./docs/ROADMAP_BETA_2026.md)
 > - Publier le mod / un plugin → [`docs/operations/PUBLICATION.md`](./docs/operations/PUBLICATION.md)
 
 ## Arborescence
@@ -32,8 +32,8 @@ reborn-roleplay/
 │   ├── mod-ost/            Fabric client — décodage/lecture Ogg Vorbis
 │   ├── plugin-guardian/    Paper — vérification du play-token au JOIN
 │   ├── plugin-ost/         Paper — broadcast OST + zones + late-join
-│   ├── shinobi/            6 plugins Paper/Purpur (Maven) : Core, Abilities,
-│   │                       Combat, Learning, Sense, Tail
+│   ├── shinobi/            8 plugins Paper/Purpur (Maven) : Core, Abilities,
+│   │                       Combat, Learning, Radio, Sense, Tail, Creatures
 │   └── server-config/      templates Nexo (objets et pack de ressources)
 ├── tools/
 │   ├── blockbench-reborn-compositor/  plugin Blockbench — compositeur de skins
@@ -80,7 +80,7 @@ standalone dans l'IDE) :
 $env:JAVA_HOME = "C:\Users\omarb\dev-cache\jdk-25.0.4.1+1"
 cd minecraft\mod-hud       ; ./gradlew build      # mods Fabric
 cd minecraft\plugin-guardian ; ./gradlew build    # plugins Paper
-cd minecraft\shinobi       ; mvn clean package    # les 6 plugins Shinobi
+cd minecraft\shinobi       ; mvn clean package    # les 8 plugins Shinobi
 ```
 
 ## Conventions

@@ -1,7 +1,7 @@
 # Guide staff — Ajouter des modèles 3D & textures animées (Nexo) depuis le panel
 
 Ce guide explique comment un **Modélisateur** ou **Développeur** ajoute un item 3D
-custom (arme, cosmétique, effet de spell…) et **anime sa texture**, entièrement
+custom (arme, cosmétique, effet…) et **anime sa texture**, entièrement
 depuis **panel.reborn-rp.com → onglet Fichiers**, sans rebuild ni accès SFTP.
 
 ---
@@ -36,9 +36,8 @@ ci-dessous) :
 - `pack/assets/reborn/textures/item/<id>.png` + `<id>.png.mcmeta` (animation),
 - `items/<id>.yml` (`Pack.model: reborn:item/<id>`),
 
-puis **recharge Nexo automatiquement**. Il te rend `nexo:<id>` (l'extrait
-MagicSpells éventuellement affiché à côté ne sert plus). Reconnecte-toi en jeu
-pour récupérer le pack. Rien d'autre à toucher.
+puis **recharge Nexo automatiquement**. Il te rend `nexo:<id>`.
+Reconnecte-toi en jeu pour récupérer le pack. Rien d'autre à toucher.
 
 > Le reste de ce guide décrit la voie **manuelle** (modèles 3D Blockbench,
 > câblage fin) — utile quand tu dépasses le simple effet animé.
@@ -155,7 +154,7 @@ exactement `<tex>.png.mcmeta` (ex. `fight1.png.mcmeta`). Puis édite-le :
 ```
 
 **C'est tout.** Dès que la texture est animée par le `.mcmeta`, **n'importe quel
-affichage** du modèle (en main, ItemDisplay, armorstand, effet de spell…) joue
+affichage** du modèle (en main, ItemDisplay, armorstand…) joue
 l'animation automatiquement.
 
 Pour **changer la vitesse** plus tard : édite juste `frametime` dans le `.mcmeta`
