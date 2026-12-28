@@ -49,7 +49,7 @@
 | Plugins **Shinobi** — serveur **prod** | ⚠️ non tracé précisément ; au 10/10 son ShinobiCore n'envoyait pas âge / taille / sexe | — | Inventaire à faire avant la mise en prod |
 | `reborn-guardian` | **0.2.0-dev reconstruit pour la 26.3 (24/12)** ; **0.2.0-dev sur le serveur de dev depuis le 25/10** (secret dans `plugins/RebornGuardian/config.yml`, mode fermé par défaut, attestation vérifiée en jeu le 25/10 ; `server-id: dev` depuis le 26/10, jetons « serveur visé dev » vérifiés en jeu) ; **absent du dev avant cette date** (dev ouvert à tout compte Minecraft) ; prod : **à vérifier** | `minecraft/plugin-guardian` | Déploiement SFTP manuel |
 | `reborn-ost-plugin` | **0.1.3-dev, reconstruit pour la 26.3 (24/12)** | `minecraft/plugin-ost` | Déploiement SFTP manuel |
-| Plugins **tiers** — serveur **dev** | Nexo **1.31**, EssentialsX **2.22.1**, MagicSpells **4.0-Beta-20** (construit depuis la source officielle), EmoteCraft Paper **3.6.0-b.build.182**, ModelEngine **4.1.1**, MSModelEngine **1.1.2** ; inchangés : Plasmo Voice 2.1.17, Chunky 1.5.3, PlaceholderAPI 2.12.3 | — | Monde converti en 26.3 le 24/12 : il ne peut plus redescendre en 26.2. Sauvegarde d'avant faite par l'utilisateur le 24/12 |
+| Plugins **tiers** — serveur **dev** | Nexo **1.31**, EssentialsX **2.22.1**, EmoteCraft Paper **3.6.0-b.build.182**, ModelEngine **4.1.1** ; retirés le 28/12 : MagicSpells et MSModelEngine ; inchangés : Plasmo Voice 2.1.17, Chunky 1.5.3, PlaceholderAPI 2.12.3 | — | Monde converti en 26.3 le 24/12 : il ne peut plus redescendre en 26.2. Sauvegarde d'avant faite par l'utilisateur le 24/12 |
 
 > ⚠️ **Les tags `mods-v*` ne sont pas des marqueurs fiables** (certains pointent sur une version antérieure à
 > celle publiée). Pour connaître la version livrée : le **manifest live** (`manifest-uploader get-manifest` ou
@@ -117,7 +117,7 @@ reborn-roleplay/
 │   ├── plugin-ost/         Paper — diffusion OST + zones + late-join
 │   ├── shinobi/            7 plugins Paper (Maven) : Core, Abilities, Combat, Learning, Radio, Sense, Tail ;
 │   │                       + CombatPont (classes fusionnées dans RebornCombat, pas un plugin)
-│   └── server-config/      modèles server.properties, MagicSpells, Nexo
+│   └── server-config/      modèles Nexo
 ├── tools/          bbforge (modèles 3D par code), blockbench-handpaint, blockbench-reborn-compositor,
 │                   claude-hooks, combat-adapter, map-render, ui-art
 ├── scripts/        publish-launcher.ps1, publish-launcher-mac.ps1, regler-secrets-github.ps1,

@@ -75,8 +75,10 @@ emotes:
 
 ## MagicSpells (`commandspell`)
 
-Un `commandspell` qui lance `/playemote` : voir
-[`minecraft/server-config/magicspells/spells-emotes.yml`](../../minecraft/server-config/magicspells/spells-emotes.yml).
+> **Abandonné le 28/12/2026** : MagicSpells est retiré du serveur. Section gardée pour mémoire, son modèle de sorts
+> est dans l'historique git.
+
+Un `commandspell` qui lance `/playemote`.
 Le pont est le même `Bukkit.dispatchCommand` que ShinobiAbilities utilise déjà.
 
 ```yaml
