@@ -156,8 +156,8 @@ Le plugin `reborn-guardian.jar` valide les play-tokens HMAC.
 
 ```pwsh
 # Sur ta machine locale (JDK 25 requis)
-$env:JAVA_HOME = "C:\Users\omarb\dev-cache\jdk-25.0.4.1+1"
-cd "C:\Users\omarb\Desktop\Reborn - Gestion\RBLAUNCHER\minecraft\plugin-guardian"
+$env:JAVA_HOME = "$env:USERPROFILE\dev-cache\jdk-25.0.4.1+1"
+cd "$env:USERPROFILE\Desktop\Reborn - Gestion\RBLAUNCHER\minecraft\plugin-guardian"
 .\gradlew build
 # → build\libs\reborn-guardian-<version>.jar
 ```
@@ -191,7 +191,7 @@ Les clients sans le mod ignorent silencieusement les broadcasts.
 ### Si tu modifies le code
 
 ```pwsh
-cd "C:\Users\omarb\Desktop\Reborn - Gestion\RBLAUNCHER\minecraft\plugin-ost"
+cd "$env:USERPROFILE\Desktop\Reborn - Gestion\RBLAUNCHER\minecraft\plugin-ost"
 .\gradlew build
 # → build\libs\reborn-ost-plugin-<version>.jar
 ```
@@ -234,8 +234,8 @@ portent le gameplay : personnages, chakra, techniques, KO, progression, mobilite
 inventaire RP, emotes. Ils se compilent **ensemble**, en un seul passage Maven.
 
 ```pwsh
-$env:JAVA_HOME = "C:\Users\omarb\dev-cache\jdk-25.0.4.1+1"
-cd "C:\Users\omarb\Desktop\Reborn - Gestion\RBLAUNCHER\minecraft\shinobi"
+$env:JAVA_HOME = "$env:USERPROFILE\dev-cache\jdk-25.0.4.1+1"
+cd "$env:USERPROFILE\Desktop\Reborn - Gestion\RBLAUNCHER\minecraft\shinobi"
 mvn clean package
 # -> ShinobiCore/target/ShinobiCore-*.jar, ShinobiAbilities/target/..., etc.
 ```

@@ -73,7 +73,8 @@ Pas de vocal libre au départ (Ketto n'en a pas) : à ajouter si la communauté 
 Du plus haut au plus bas ; « séparé » = groupé dans la liste des membres, comme chez Ketto.
 
 > **Couleurs rouges appliquées le 28/12**, après l'accord de l'utilisateur : icône, avatar du bot, couleurs des rôles et
-> six messages fixes. L'image d'arrivée suit au prochain déploiement du bot. Ne changent que les couleurs : ni nom, ni ordre, ni permission. Les teintes
+> six messages fixes. L'image d'arrivée et les couleurs du bot sont dans le code
+> du bot (`4c03038c`) : elles s'appliquent dès qu'il est mis à jour. Ne changent que les couleurs : ni nom, ni ordre, ni permission. Les teintes
 > vives vont au staff, la crème et le sable aux joueurs ; toutes ont un contraste d'au moins 4,5 sur les deux fonds
 > sombres de Discord (`#313338` et `#1A1A1E`).
 

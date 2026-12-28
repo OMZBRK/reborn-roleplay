@@ -206,8 +206,7 @@ bannière). Logo « REBORN ROLEPLAY » (version « BETA » jusqu'à l'ouverture)
 
 - **Rien d'identifiant à l'écran** : pas d'IP, pas de `.env`, pas de console ni d'IDE avec des secrets, pas de
   coordonnées de debug, pas de commandes staff. Le serveur s'atteint par le launcher ; ne jamais publier l'adresse de
-  jeu. ⚠️ `operations/MAINTENANCE.md` §1 contient encore une IP en clair dans un dépôt public : à retirer
-  (signalé, pas corrigé ici).
+  jeu.
 - **Droits Naruto** : aucune politique officielle de fan-content trouvée (Shueisha / Pierrot / Viz) ; un serveur
   de fans tolère l'univers, mais **les images, renders, musiques et sons officiels sont le risque le plus net**
   (retraits, Content ID, signalements). Les bannières du Discord staff utilisent des renders officiels « usage
