@@ -314,6 +314,7 @@ pub fn run() {
             content::screenshots_delete,
             content::screenshots_share,
             content::screenshots_process_pending_shares,
+            content::vignettes::screenshots_thumbnail,
             content::shots_feed,
             content::shots_toggle_like,
             hardware::system_specs_get,

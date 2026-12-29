@@ -32,7 +32,7 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["$DATA/RebornRoleplay/screenshots/**"]
+        "scope": ["$DATA/RebornRoleplay/screenshots/**", "$APPCACHE/vignettes/**"]
       }
     }
   },
