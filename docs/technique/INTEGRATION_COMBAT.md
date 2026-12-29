@@ -5,7 +5,7 @@
 > Pour ajouter une technique : [`AJOUTER_UNE_TECHNIQUE.md`](./AJOUTER_UNE_TECHNIQUE.md).
 >
 > **Reçu le 29/12 : plugin 1.209.0, mod client 2.248.0**, assemblé avec le travail du second développeur (§1.1). Ce qui
-> change : §4.5. **Rien n'est en ligne**, rien n'a encore été essayé en jeu.
+> change : §4.5. **Rien n'est en ligne.** Joué le 29/12 sur un serveur local, un vrai client contre un joueur simulé (§9).
 > **En ligne sur le serveur dev depuis le 25/12** : `1.74.0-r3` et `2.90.0+r3` (§4.4). Ce qui tourne sur le serveur est dans
 > [`ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md).
 > Publiés **en un seul bloc** : ShinobiCore, RebornCombat, `reborn-combat` et `reborn-hud` 0.5.4.
@@ -162,6 +162,8 @@ par le développeur ». Si le code a changé sans que le défaut soit clairement
 | Client, sol et icônes des 64 Poings | caractères chinois dessinés au sol et sur deux icônes | huit ronds de huit points, icônes redessinées |
 | Client, `feu.png` | 2048 × 6144 (13,5 Mo), chargée au premier effet : l'image se fige (lu, pas mesuré en jeu) | moitié en largeur et en hauteur, chargée au démarrage |
 | Client, style 9 | second Byakugan : éclat plein écran, yeux et son | un seul, celui de Reborn (touche O) |
+| Client, `Techniques.lireArbre` → `ajouterABarre` | plusieurs techniques arrivent ensemble (connexion, changement de clan) : la barre est relue avant que `DEBLOQUEES` soit à jour, et n'en garde qu'une | mettre `DEBLOQUEES` à jour d'abord, ranger ensuite |
+| Plugin, `Arbre.sync` | l'arbre part avant le choix du personnage : c'est celui du compte, vide, et le suivant passe pour des déblocages | attendre le personnage |
 | Client, touche de recharge | envoyée dans un seul style | dans tous les styles. **Corrigé par le développeur en 2.45** |
 | Client, touches | 8 sur 11 déjà prises par `reborn-hud` | C garde, G esquive, V recharge, R coup lourd, L mode combat, F8 techniques, F9 arbre, les autres sans touche |
 | Client, phrases « touche L » (`MurasamaClient`, `EcranVue`) | la touche est écrite en dur | celle que le joueur a réglée (`Disponibles.touche`) |
@@ -335,6 +337,9 @@ flèche déviée. Une vitesse réglée sur un événement (`PlayerVelocityEvent`
 | Moteur | Tsunami, Panthère noire, sphère, dragon, cataracte | trop lourds pour une puce intégrée : environ 12 à 28 ms par image pour les deux premiers (calculé, pas mesuré en jeu) |
 | Moteur | `ArretMonde`, `brise_ecume.png` | copie de l'écran jamais libérée ; image de 1024 × 1024 pour un seul objet, 512 suffit |
 | Moteur | textes | sans accents ; treize descriptions de plus de 300 caractères, coupées dans la fiche à la fin d'une phrase |
+| Clans | `Hakke.ruee` (64 Poings) | si l'image du joueur se fige 0,1 à 0,2 s au départ de la ruée, il reste sur place, la technique rate et le chakra est payé. Le compteur de blocage ne sert qu'après un bloc parcouru |
+| Moteur | Météore | bond fixe d'environ 21 blocs, sans suivre le regard : une cible à 9 blocs n'est pas touchée |
+| Moteur | barres du mod | rangées par ordinateur, pas par personnage : un Hyūga retrouve dans sa barre une technique Uchiha |
 | Clans | tout | repartir du moteur 1.209 : Jūken au numéro 10, message 18 séparé du rapport de diagnostic |
 
 ---
@@ -636,8 +641,8 @@ l'outil.
 
 ## 9. Vérifié, et pas vérifié
 
-**Vérifié le 29/12, plugin 1.209.0 et mod 2.248.0, hors jeu seulement**, sur les jars sortis des quatre jars reçus
-- Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiAbilities), 95 (pont), 97 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
+**Vérifié hors jeu le 29/12, plugin 1.209.0 et mod 2.248.0**, sur les jars sortis des quatre jars reçus
+- Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiAbilities), 96 (pont), 99 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
 - Outil, greffe comprise : aucun `XX`. Jar complet et plugin sans alerte ; jar sans tiers, quatre `!!` (les sons de clan).
 - 54 277 références vérifiées dans le mod et 26 411 dans le plugin, aucune cassée. Jar sans tiers : aucun fichier en commun avec les
   1 542 empreintes des deux archives.
@@ -655,9 +660,20 @@ l'outil.
 - Identifiants comparés entre 1.74 et 1.209 : 28 ajoutés, 5 retirés, aucun autre changement. Les 28 ont leurs deux icônes.
 - `plugin.yml`, `config.yml` et `techniques.yml` relus par un vrai analyseur YAML, clés en double refusées : 51 rangs, tous dans le plugin fini.
 
-**Pas vérifié** : rien n'a été lancé en jeu. À essayer d'abord : l'endurance qui baisse en frappant et en courant, les deux auras, le
-Harpon et la Prison sur un joueur qui tombe, le Rempart, le Tsunami sur un petit PC, le sabre au fourreau, la roue à dix styles.
-Essais 37 à 52 de [`COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §7.
+**Joué le 29/12 sur un serveur local**, un vrai client contre un joueur simulé, contenu tiers ouvert comme sur le dev
+- Les 28 techniques, les deux auras, le Jūken (style 10) et l'Uchiha : chacune part et se paie ; celles qui frappent touchent. Aucune erreur du combat,
+  ni sur le serveur ni dans le jeu.
+- Une technique tenue ou subie se défait sur KO, menottes, déconnexion de la victime ou du lanceur : la vitesse et le saut reviennent.
+- Endurance à zéro : « Essoufflé », coups refusés, reprise vers 27 %.
+- Un joueur sans permission staff : Kaminari et le Shikotsumyaku d'un autre clan sont refusés, et la roue ne montre pas ce style.
+- Serveur : 1,2 à 2,2 ms par tick en moyenne pendant une technique, contre 1 ms au repos (serveur seul, deux joueurs).
+- Client : 100 à 180 images par seconde en moyenne pendant les plus lourdes, avec des creux à 22 (Sphère), 27 (Panthère) et 33 (Dragon).
+  Mesuré sur un PC chargé par d'autres travaux ; ce n'est pas la mesure d'un petit PC.
+- Un défaut trouvé et corrigé : la barre d'un clan ne gardait qu'une technique après une connexion (§4.1). **Le même code est dans le mod en
+  ligne depuis le 25/12.** Rejoué après la correction : les trois techniques Jūken restent, même après un arbre remis à zéro ou un changement de clan.
+
+**Pas vérifié** : deux vrais joueurs, donc la latence et ce que chacun voit de l'autre ; un petit PC ; le jar sans tiers en jeu ; le son ;
+une scène ou une narration pendant le Poing qui arrête le monde. Essais 37 à 53 de [`COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §7.
 
 **Vérifié le 25/12, plugin 1.74.0 et mod 2.90.0**
 

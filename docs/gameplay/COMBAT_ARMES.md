@@ -399,6 +399,7 @@ staff, sauf mention.
 50. Personnage Suiton et Raiton : aucune technique Kaminari dans sa fiche, ni en parchemin, ni au lancer.
 51. Chaque nouvelle technique une fois : une seule dépense de chakra, du bon montant ; réserve vide, rien ne part.
 52. Petit PC : Tsunami et Dragon lancés à 10 blocs. Noter les images par seconde.
+53. Hyūga : poser les trois techniques Jūken dans la barre, quitter, revenir : les trois y sont toujours.
 
 ---
 
