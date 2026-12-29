@@ -49,24 +49,6 @@ public final class EmplacementsRegles {
         return Rang.values()[Math.clamp(nature ? palier : points, 0, 4)];
     }
 
-    /* ================================================================ natures */
-
-    /** Les natures qui ont une voie d'apprentissage : parchemins, séances, professeur. */
-    private static final Set<String> NATURES = Set.of("katon", "suiton", "futon", "doton", "raiton");
-    /** Début du nom d'une technique dont la nature n'existe pas chez nous : le moteur la donne sans nature. */
-    private static final String KAMINARI = "kaminari";
-
-    /** La nature d'une technique, celle du moteur ou, pour le Kaminari, celle de son nom ; null pour un style ou un clan. */
-    public static String nature(String nature, String id) {
-        return nature != null ? nature : id != null && id.startsWith(KAMINARI + "_") ? KAMINARI : null;
-    }
-
-    /**
-     * Une nature sans voie d'apprentissage reste fermée : aucun parchemin, et seul le staff peut l'apprendre à quelqu'un,
-     * technique par technique ({@code /emplacements apprendre}).
-     */
-    public static boolean fermee(String nature) { return nature != null && !NATURES.contains(nature); }
-
     /* ================================================================ description */
 
     /** « Trois signes (Tigre, Coq, Rat), puis » : le morceau de phrase du moteur, et ce qui l'entoure. */

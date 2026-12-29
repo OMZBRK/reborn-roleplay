@@ -26,6 +26,10 @@ rangs:
   raiton_cage: B
   raiton_celeste: A
   raiton_jugement: S
+  # Kaminari, la foudre noire : du Raiton, même affinité, même apprentissage
+  kaminari_percee: A
+  kaminari_sphere: A
+  kaminari_panthere: S
   futon_trombe: B
   futon_shuriken: A
   futon_cyclone: S
@@ -41,10 +45,6 @@ rangs:
   doton_etau: B
   doton_seisme: A
   doton_meteore: S
-  # Kaminari : hors de nos cinq natures, fermé aux joueurs (aucun parchemin)
-  kaminari_percee: A
-  kaminari_sphere: A
-  kaminari_panthere: S
   # Styles : 0 point dans l'arbre, toutes seraient de rang D. Rangs de leur auteur.
   # Kenjutsu ; l'aura sert aussi au Kenjutsu lourd
   ken_lune: D
