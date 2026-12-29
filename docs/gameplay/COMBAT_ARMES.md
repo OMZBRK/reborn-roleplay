@@ -4,6 +4,8 @@
 > client sur un serveur local, contre des adversaires simulés ; **jamais à deux vrais joueurs** (essais : §7). La version d'avant
 > (1.32 / 2.45, en ligne le 24/12) n'avait ni Kenjutsu, ni Jūken, ni techniques Uchiha.
 >
+> **« Avec le combat 1.209 »** marque ce qui arrive avec la livraison du 29/12 : assemblée, **pas en ligne, pas essayée en jeu**.
+>
 > Remplace les coups à mains nues (M1) et la garde de ShinobiCombat, sauf accroché à un mur.
 > Côté technique : [`../technique/INTEGRATION_COMBAT.md`](../technique/INTEGRATION_COMBAT.md).
 
@@ -40,6 +42,7 @@ personnage, les techniques se paient avec son chakra, et perdre mène au KO de R
 | Shikotsumyaku (clan Kaguya) | Kenjutsu | les os sortent du corps : valse à six temps, frappes tout autour |
 | Kenjutsu | Kenjutsu | un sabre : six coupes, une grande taille, trois techniques |
 | Jūken (clan Hyūga) | Taïjutsu | paumes ouvertes, onde de chakra à distance, trois techniques |
+| Kenjutsu lourd (avec le combat 1.209) | Kenjutsu | la Brise-Écume, une épée énorme : cinq coups lents et larges, le dernier fend le sol |
 
 **Les coups du Shikotsumyaku** (ce sont des lames : la stat Kenjutsu compte, et un personnage blessé ne peut pas s'en servir)
 
@@ -81,7 +84,7 @@ personnage, les techniques se paient avec son chakra, et perdre mène au KO de R
 | **X** | course de chakra | pareil |
 | **Maj + Espace** | saut chakraïque : maintenir, viser, relâcher | pareil |
 | Espace en l'air | double saut du style | double saut de Reborn, s'il est appris |
-| **1 à 9** | lancer la technique de la barre | objet de la barre |
+| **1 à 9** | lancer la technique de la barre ; quelques-unes se tiennent (Boule de Feu Suprême, Prison aqueuse) | objet de la barre |
 | **F8** | placer les techniques sur la barre ; [emplacements](./EMPLACEMENTS_TECHNIQUES.md) allumés : ouvre la fiche | rien, une phrase le dit ; emplacements allumés : ouvre la fiche |
 | **F9** | arbre de compétences | pareil |
 
@@ -125,7 +128,9 @@ personnage, les techniques se paient avec son chakra, et perdre mène au KO de R
 - **La barre de techniques** prend la place de la barre d'objets : neuf petites icônes sans fond, grisées si le chakra
   manque, avec le temps restant quand elles rechargent.
 - **La garde** est un trait fin autour du viseur : doré pendant la parade, bleu ensuite, et il se vide à chaque coup.
-- **Des mots courts** sous le viseur : Parade, Paré, Bloqué, Garde percée, Garde brisée, Étourdi.
+- **L'endurance** (avec le combat 1.209) : le même trait. Garde baissée, il montre l'endurance en doré ; il passe au rouge et bat quand
+  tu es essoufflé. Une seule jauge : celle du sprint se cache tant qu'un style est pris.
+- **Des mots courts** sous le viseur : Parade, Paré, Bloqué, Garde percée, Garde brisée, Étourdi, Essoufflé.
 - **Une ligne au-dessus de la barre** : le style pris, la technique lancée, « Pas assez de chakra ».
 - **Une seule jauge de chakra**, celle du personnage en haut à gauche.
 - **Tout disparaît** quand on range le style.
@@ -145,6 +150,8 @@ personnage, les techniques se paient avec son chakra, et perdre mène au KO de R
 - **L'esquive** rend intouchable un court instant, puis attend **2 s**. Le temps restant se voit dans la rangée de recharges.
 - **Un coup paré, gardé ou esquivé ne met jamais KO**, même s'il était mortel.
 - Courir ne protège plus de rien.
+- **Frapper fatigue** (avec le combat 1.209) : clics et R coûtent de l'endurance, la même que le sprint. À zéro, ni coup ni R tant
+  qu'elle n'est pas remontée à 25 %. Techniques, garde et esquive n'en coûtent pas.
 - Se faire toucher pendant les signes annule la technique.
 - **Éclair noir** : R à l'instant exact où un coup touche. Très fort, une fois toutes les 15 s.
 
@@ -156,7 +163,7 @@ personnage, les techniques se paient avec son chakra, et perdre mène au KO de R
 > Seules les techniques connues et posées partent, sur les touches 1 à 8.
 
 Cinq natures, neuf techniques chacune, plus celles de certains styles et de certains clans. **Celles des natures et du clan Uchiha
-partent de tous les styles** ; le Taïjutsu et le Shikotsumyaku n'en ont pas d'autres.
+partent de tous les styles** ; le Shikotsumyaku n'en a pas d'autres, le Taïjutsu en reçoit sept avec le combat 1.209.
 
 | Rang | Coût en chakra | Exemples |
 |---|---|---|
@@ -171,6 +178,8 @@ partent de tous les styles** ; le Taïjutsu et le Shikotsumyaku n'en ont pas d'a
 - La stat Chakra augmente les dégâts. La roue des natures et les critiques s'appliquent.
 - Les techniques propres aux autres styles (Jambes, Tantō, Katana…) sont gratuites : seule leur recharge les limite.
 - Les anciennes techniques des Poings (Poing, Flux, Rafale, Divergence absolue, Roue, Phénix, Tornade…) n'existent plus.
+- **Cinq Suiton s'en vont avec le combat 1.209** : Mille aiguilles, Balles d'eau, Cloche des abysses, Muraille d'eau, Maelstrom. Leur touche
+  se libère, une phrase le dit, et un jeton revient à celui qui avait payé un changement.
 - **Le grade n'est pas vérifié** : « genin » ou « jōnin » fixe seulement le prix (§8).
 - **Mettre quelqu'un à terre avec un souffle, un cyclone ou une rafale ne l'achève pas** : la même technique s'arrête sur lui.
 - **Se reconnecter ne rend pas les techniques** : leurs temps de recharge continuent.
@@ -216,6 +225,47 @@ Lancées depuis tous les styles. **Le clan suffit** : la Boule de Feu Suprême n
 - Dans l'arbre, la Copie demande le Sharingan, et le Royaume demande la Copie. La Boule de Feu Suprême ne demande rien.
 - **La Copie ne prend jamais** une technique de clan, celle d'un style réservé, ni un Katon si tu n'as pas l'affinité.
 - Ranger son style, tomber KO ou changer de personnage ferme le Sharingan.
+
+### Avec le combat 1.209 : Taïjutsu, Kenjutsu, Kenjutsu lourd
+
+Ouvertes à qui prend le style, sans point d'arbre ni parchemin (§8). Ce sont des coups : la stat du style compte, pas la stat Chakra.
+
+| Style | Technique | Rang | Recharge | Effet |
+|---|---|---|---|---|
+| Taïjutsu | Ouragan de la feuille | D | 8 s | vrille en l'air, frappe et repousse tout à 4 blocs |
+| | L'Escalier du singe | D | 8 s | grimpe sur la cible en trois appuis, puis salto arrière |
+| | Poings de chakra | D | — | s'allume et s'éteint : coups et techniques 20 % plus forts, le chakra brûle |
+| | Vent ascendant | C | 14 s | ruée de 7 blocs, puis coup de pied qui envoie en l'air |
+| | Renversement de la montagne | C | 14 s | saisit, fait tournoyer, lance où tu regardes ; la garde n'empêche pas la saisie |
+| | Météore | B | 24 s | bond de 7 blocs, plongeon dirigé au regard, tout projeté à 6 blocs |
+| | Le Poing qui arrête le monde | A | 35 s | 1,5 s de charge, puis une onde de 30 blocs ; seule l'esquive en sauve |
+| Kenjutsu | Triple estoc | D | 8 s | trois coups de pointe sur 5 blocs, traversent |
+| | Lame de chakra | D | — | comme les Poings de chakra ; sert aussi au Kenjutsu lourd |
+| | Lune montante | C | 14 s | ruée de 6 blocs, puis coupe qui envoie en l'air |
+| | Les cinq entailles du ciel | A | 35 s | 1,5 s de charge, cinq entailles où tu regardes ; seule l'esquive en sauve |
+| Kenjutsu lourd | Fendeur de terre | D | 8 s | une entaille file au sol sur 12 blocs |
+| | Le Revers | D | 8 s | course de 5 blocs, puis grand balayage qui repousse |
+| | Le Tourbillon | C | 14 s | 9 blocs en tournant, emporte, puis envoie en l'air |
+| | Le Harpon | C | 14 s | lance l'épée à 14 blocs, s'y téléporte, arrache la cible vers le ciel |
+| | La Meule | B | 24 s | l'épée part en tournant jusqu'à 13 blocs et revient ; désarmé pendant ce temps |
+| | La lame qui fend les montagnes | A | 35 s | un seul coup de 36 blocs ; seule l'esquive en sauve |
+| | Le Rempart | A | 35 s | deux secondes à l'abri de face, puis tout tremble autour |
+
+### Avec le combat 1.209 : Suiton et Kaminari
+
+| Technique | Rang | Recharge | Effet |
+|---|---|---|---|
+| Senbon d'eau | D | 7,5 s | douze aiguilles, trois par trois, à 22 blocs |
+| Paume aqueuse | D | 7,5 s | éclat d'eau sur 6 blocs, ralentit 2 s |
+| Serpent aqueux | C | 15 s | un serpent dirigé au regard, qui mord et éclate |
+| Dôme aqueux | B | 23 s | cinq secondes à l'abri : rien n'entre, tes techniques sortent |
+| Prison aqueuse | B | 28 s | enferme une cible ; **touche tenue**, quatre secondes au plus |
+| Grande cataracte | A (avant : S) | 36 s | un rayon d'eau de 36 blocs, planté sur place 1,5 s |
+| Tsunami | A | 38 s | une vague que tu chevauches et diriges ; s'accroupir la brise |
+| Morsure du dragon aqueux | S | 50 s | un bassin sous la cible, puis un dragon qui retombe sur 22 blocs |
+
+**Kaminari, la foudre noire** : Percée de la foudre noire (A), La Sphère noire (A), La Panthère noire (S). **Fermée aux joueurs** : ce n'est
+pas une de nos cinq natures (§8). Aucun parchemin ne la donne ; le staff l'essaie avec `/emplacements libre`.
 
 **L'arbre de compétences** débloque les techniques propres aux styles. Il appartient au **personnage** : 3 points au
 départ, puis 1 point toutes les 100 de maîtrise. Mettre un joueur à terre en donne 25, un monstre 2, un duel aucune.
@@ -271,6 +321,7 @@ techniques du Kenjutsu et du Jūken qui se paient en chakra, sauf les Lions Jume
 | `styles-reserves` | `shikotsumyaku: ["Kaguya"]`, `juken: ["Hyūga"]` | un style, et ses techniques |
 | `techniques-reservees` | `clan_uchiha: ["Uchiha"]` | toutes les techniques dont l'identifiant commence ainsi |
 | `techniques-fermees` | `["clan_uchiha_royaume"]` | fermées à tous les joueurs ; `[]` pour les ouvrir |
+| `familles-fermees` (combat 1.209) | `["kaminari"]` | pareil, pour toutes les techniques d'une famille. **ShinobiCore la ferme aussi** de son côté |
 
 Une liste vide (`[]`) ouvre à tous. Le staff (`reborncombat.admin`) passe outre : **essayer ces règles avec un compte sans cette
 permission**. Si les lignes manquent dans le fichier du serveur, les valeurs de départ s'appliquent quand même.
@@ -329,6 +380,26 @@ staff, sauf mention.
 35. Première Boule de Feu Suprême après le démarrage : l'image ne se fige pas.
 36. Personnage qui avait posé une technique des Poings retirée (emplacements allumés) : sa touche est libre, une phrase le dit.
 
+**Avec le combat 1.209** (serveur local d'abord ; personnages **sans** permission staff, sauf mention).
+
+37. Roue des styles : Kenjutsu lourd ouvert à tous, Jūken seulement chez un Hyūga. Prendre chacun : la bonne arme, les bons coups.
+38. Jūken et Uchiha, après la greffe : refaire les essais 22 à 27 et 29 à 32. Rien ne doit avoir changé.
+39. Frapper jusqu'à l'essoufflement : l'anneau se vide, passe au rouge, le mot s'écrit, plus aucun coup ; il repart à 25 %.
+40. Sprinter puis frapper : la même réserve baisse. Un seul anneau à l'écran, jamais deux.
+41. Lever la garde pendant que l'endurance est basse : l'anneau montre la garde, puis revient à l'endurance.
+42. Poings de chakra, puis Lame de chakra : le chakra du personnage baisse tant qu'elles brûlent, s'arrête quand on les éteint, et elles
+    s'éteignent à zéro. Aucune aura visible en première personne, en émote ou invisible.
+43. Prison aqueuse : tenir, relâcher ; recommencer en ouvrant le tchat, puis en étant mis à terre. La cible est toujours libérée.
+44. Être pris dans la Prison, la Déferlante ou un Dôme, puis tomber KO, être porté ou s'accrocher à un mur : le corps ne bouge plus seul.
+45. Grande cataracte coupée par un KO ou un étourdi : après s'être relevé, on saute normalement.
+46. Tsunami, Dragon, Serpent sur quelqu'un qui tombe à terre : la technique ne s'acharne pas sur lui.
+47. Poing qui arrête le monde, à 20 blocs d'un joueur en pleine scène ou narration : son écran ne se fige pas et garde ses couleurs.
+48. Pas de l'ombre, Harpon et Percée (staff) : la cible reçoit bien les dégâts après le déplacement. Dans un duel, un tiers collé ne prend rien.
+49. Personnage qui avait posé une Suiton supprimée : touche libre, une phrase, un jeton rendu s'il avait payé un changement.
+50. Personnage Suiton et Raiton : aucune technique Kaminari dans sa fiche, ni en parchemin, ni au lancer.
+51. Chaque nouvelle technique une fois : une seule dépense de chakra, du bon montant ; réserve vide, rien ne part.
+52. Petit PC : Tsunami et Dragon lancés à 10 blocs. Noter les images par seconde.
+
 ---
 
 ## 8. Points à trancher
@@ -344,7 +415,11 @@ staff, sauf mention.
 | Copie de Jutsu | il faut l'affinité de la technique copiée | permettre de copier sans affinité ? |
 | Jūken | Hyūga seuls | l'ouvrir aussi aux Ōtsutsuki, qui ont notre Byakugan ? |
 | Garde cassée par une technique | n'étourdit pas | étourdir, comme avec un coup ? |
-| Endurance | les coups n'en coûtent pas ; KO plus rapide qu'avant à nombre de coups égal | freiner la cadence ? |
+| Endurance | en ligne : les coups n'en coûtent pas. Combat 1.209 : clics et R en coûtent, dans la même réserve que le sprint | les prix du développeur (5 à 9 par clic, 18 à 25 par R) conviennent-ils ? |
+| Kaminari (combat 1.209) | fermée aux joueurs : ce n'est pas une de nos cinq natures | la donner à une lignée (kekkei genkai) ou au Raiton ? |
+| Techniques de corps à corps (combat 1.209) | connues d'office par qui prend le style, même les rangs B et A | les faire apprendre, au moins les B et les A ? |
+| Prix des nouvelles techniques | **proposé** : corps à corps 700, 1 700, 4 000, 6 000 (D à A) ; Suiton 2 000, 5 000, 12 000, 13 500, 15 000 (D à S), Dôme 5 000 ; auras 2 % de la réserve d'un personnage neuf par seconde | ce barème convient-il ? Le corps à corps reste bien moins cher que les natures, comme chez le développeur |
+| Force et rang | la force suit le grade du développeur, qui met Pluie de météores, Astre ardent et leurs pareils un cran sous nos rangs | demander au développeur de reprendre nos rangs ? |
 | Coupe finale du katana | elle rendait toute la vie ; retiré | garder ainsi, ou rendre un peu de vie ? |
 | Grâce à terre | 1,5 s | assez long ? |
 | Porter quelqu'un | on peut encore frapper et lancer une technique | l'interdire tant qu'on porte ? |
