@@ -19,6 +19,8 @@ import fr.reborn.hud.menu.inventory.SlotItem;
 import fr.reborn.hud.menu.screens.ConfigShellScreen;
 import fr.reborn.hud.mur.MurClient;
 import fr.reborn.hud.runtime.VitalsMode;
+import fr.reborn.hud.skin.RebornSkins;
+import fr.reborn.hud.skin.SkinSpec;
 import fr.reborn.hud.staff.StaffClient;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
@@ -76,6 +78,7 @@ import java.util.TreeMap;
  * taille 854 480                    fenêtre (l'échelle d'interface suit) ; « echelle 0 » : réglage du joueur, 0 = automatique
  * vue premiere                      caméra Reborn : epaule, premiere, libre (celle de Minecraft) ou devant (de face, sans style : le combat impose le dos)
  * cosmetique DOS reborn:rouleau_vert  cosmétique porté pour soi seul, comme au tailleur (pack de ressources actif) ; « cosmetique » : rien
+ * apparence Essai Cheveux_Epi A9ADB4 tenueh46  coupe, couleur et tenue du mod posées sur ce joueur, pour cet écran seulement
  * os                                os, chaînes et chakra du Jūken suivis par le mod, et images où il en restait sans corps, depuis la dernière fois
  * paquets                           ce que le client a envoyé depuis la dernière fois (coups, canaux)
  * etat                              qui commande, caméra, champ de vision, garde, course de chakra, touche de recharge
@@ -217,6 +220,16 @@ public final class ArmesDebug {
                 if (a.length < 3) CosmeticFeatureRenderer.ESSAI.clear();
                 else CosmeticFeatureRenderer.ESSAI.put(CosmeticSlot.valueOf(a[1]), new SlotItem("minecraft:paper", a[2], 1, null, 0.1));
             }
+            case "apparence" -> {
+                String[] q = reste.split("\\s+");
+                mc.level.players().stream().filter(p -> p.getScoreboardName().equals(q[0])).forEach(p -> {
+                    SkinSpec spec = new SkinSpec();
+                    spec.hairId = q[1];
+                    spec.hairColor = 0xFF000000 | Integer.parseInt(q[2], 16);
+                    spec.outfitId = q[3];
+                    RebornSkins.applySpec(p.getUUID(), spec);
+                });
+            }
             case "os" -> {
                 dire(String.format(Locale.ROOT, "os maintenant=%d plus=%d imagesAvecOs=%d imagesFantomes=%d styles=%d",
                     osMaintenant, osPlus, imagesOs, imagesFantomes, ArmesLien.nombre()));
@@ -226,6 +239,7 @@ public final class ArmesDebug {
             case "etat" -> dire(etat(mc));
             case "touches" -> touches(mc);
             case "capture" -> { capture = a[1]; imagesAvant = (int) images; attente = 6; }
+            case "recharger" -> mc.reloadResourcePacks();
             case "quitter" -> mc.stop();
             default -> dire("ECHEC commande inconnue : " + s);
         }

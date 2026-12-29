@@ -188,7 +188,9 @@ public final class PlacementDebug {
     }
 
     private static void ouvrir(Minecraft mc, CosmeticSlot cs) {
-        mc.gui.setScreen(new RepositionScreen(CosmeticFeatureRenderer.cosmeticId(cs, PORTES.get(cs)), cs.label,
+        // sur un vrai serveur, rien n'est simulé : ce que la sacoche porte vraiment
+        SlotItem porte = PORTES.containsKey(cs) ? PORTES.get(cs) : InventoryData.get().equipped().get(cs);
+        mc.gui.setScreen(new RepositionScreen(CosmeticFeatureRenderer.cosmeticId(cs, porte), cs.label,
             CosmeticFeatureRenderer.anchorForSlot(cs)));
     }
 

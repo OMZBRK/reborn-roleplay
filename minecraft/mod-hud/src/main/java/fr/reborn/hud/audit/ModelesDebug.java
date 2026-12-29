@@ -11,6 +11,7 @@ import fr.reborn.hud.menu.inventory.InventoryData;
 import fr.reborn.hud.menu.inventory.SlotItem;
 import fr.reborn.hud.mixin.HudAccessor;
 import fr.reborn.hud.modele.ModelesClient;
+import fr.reborn.hud.skin.RebornSkins;
 import io.github.kosmx.emotes.main.mixinFunctions.IPlayerEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
@@ -47,7 +48,7 @@ import java.util.function.Consumer;
  *
  * <ul>
  *   <li>{@code REBORN_MODELES_DEBUG} : {@code 1} (tout) ou une liste parmi {@code poses, mouvement, animations, plis, moi, objets,
- *       foule, mesure} ;</li>
+ *       foule, mesure, planches, vitrine} (ces deux-là : {@link ModelesPlanches}) ;</li>
  *   <li>{@code REBORN_MODELES_ARMURES} : identifiants à montrer, séparés par des virgules ;</li>
  *   <li>{@code REBORN_MODELES_MINCE=1} : carrure fine ; {@code REBORN_MODELES_NOM} : préfixe des images.</li>
  * </ul>
@@ -61,15 +62,15 @@ public final class ModelesDebug {
     private static final String NOM = BancMonde.env("REBORN_MODELES_NOM", MINCE ? "mince_" : "");
     private static final double PAS = 1.75;
 
-    private static final BancEtapes BANC = new BancEtapes("modeles-banc");
+    static final BancEtapes BANC = new BancEtapes("modeles-banc");
     private static final BancMonde MONDE = new BancMonde(BANC, null, "Banc Modeles");
-    private static final List<Faux> JOUEURS = new ArrayList<>();
+    static final List<Faux> JOUEURS = new ArrayList<>();
     /** Pose imposée après les animations, par numéro d'entité ({@code ModeleBancMixin}). */
     private static Consumer<PlayerModel> imposee;
-    private static double x0, y0, z0;
+    static double x0, y0, z0;
     private static int prochain = -900_000;
     /** Le jeu ne dessine les bras à la première personne que si l'interface est affichée. */
-    private static boolean mains;
+    static boolean mains;
 
     private ModelesDebug() {}
 
@@ -98,6 +99,8 @@ public final class ModelesDebug {
         if (joue("moi")) moi();
         if (joue("foule")) foule();
         if (joue("mesure")) mesure();
+        if (joue("planches")) ModelesPlanches.tout();
+        if (joue("vitrine")) ModelesPlanches.vitrine();
         BANC.pas("fin", mc -> {
             vider(mc);
             MONDE.rendre(mc);
@@ -112,7 +115,7 @@ public final class ModelesDebug {
     /* ================================================================ joueurs factices */
 
     /** Un autre joueur, tenu par le banc : place, cap et allure à chaque tick ; le reste est au jeu et au mod. */
-    private static final class Faux extends RemotePlayer {
+    static final class Faux extends RemotePlayer {
         final PlayerSkin skin;
         double px, py, pz, vx, vz;
         float cap, tete, regard;
@@ -125,7 +128,8 @@ public final class ModelesDebug {
             setId(prochain--);
         }
 
-        @Override public PlayerSkin getSkin() { return skin; }
+        /** Une apparence du mod posée sur ce joueur passe devant le skin d'essai. */
+        @Override public PlayerSkin getSkin() { return RebornSkins.hasOverride(getUUID()) ? super.getSkin() : skin; }
         @Override public boolean isModelPartShown(PlayerModelPart p) { return true; }
         @Override public boolean isPassenger() { return assis; }
         @Override public boolean isCurrentlyGlowing() { return brille; }
@@ -168,7 +172,7 @@ public final class ModelesDebug {
         }
     }
 
-    private static void porter(UUID qui, String... slots) {
+    static void porter(UUID qui, String... slots) {
         StringBuilder s = new StringBuilder(qui + "\n{");
         for (int i = 0; i < slots.length; i += 2) {
             s.append(i == 0 ? "" : ",").append('"').append(slots[i]).append("\":{\"mat\":\"minecraft:paper\",\"model\":\"reborn:").append(slots[i + 1]).append("\"}");
@@ -176,13 +180,13 @@ public final class ModelesDebug {
         RemoteCosmetics.apply(s.append('}').toString());
     }
 
-    private static void vider(Minecraft mc) {
+    static void vider(Minecraft mc) {
         for (Faux f : JOUEURS) if (mc.level != null) mc.level.removeEntity(f.getId(), Entity.RemovalReason.DISCARDED);
         JOUEURS.clear();
         imposee = null;
     }
 
-    private static Faux ajouter(Minecraft mc, String nom, String armure, double x, double z, float cap) {
+    static Faux ajouter(Minecraft mc, String nom, String armure, double x, double z, float cap) {
         Faux f = new Faux(mc.level, nom, MINCE);
         f.place(x, y0, z, cap);
         mc.level.addEntity(f);
@@ -213,9 +217,9 @@ public final class ModelesDebug {
     }
 
     /** Caméra devant la rangée : décalage, hauteur, recul, inclinaison. */
-    private static void camera(double dx, double dy, double recul, float bas) { camera(dx, dy, recul, 180, bas); }
+    static void camera(double dx, double dy, double recul, float bas) { camera(dx, dy, recul, 180, bas); }
 
-    private static void camera(double dx, double dy, double dz, float cap, float bas) {
+    static void camera(double dx, double dy, double dz, float cap, float bas) {
         BANC.pas(null, mc -> {
             double yeux = mc.player.getEyeHeight();
             MONDE.placer(mc, x0 + dx, y0 + dy - yeux, z0 + dz, cap, bas);
@@ -226,7 +230,9 @@ public final class ModelesDebug {
         BANC.attendre(4);
     }
 
-    private static void photo(String nom) {
+    static void photoIci(Minecraft mc, String nom) { BANC.capture(mc, "modeles", NOM + nom); }
+
+    static void photo(String nom) {
         BANC.pas(null, mc -> BANC.capture(mc, "modeles", NOM + nom));
         BANC.attendre(2);
     }
@@ -394,7 +400,7 @@ public final class ModelesDebug {
 
     /* ================================================================ objets, première personne, foule, mesure */
 
-    private static ItemStack objet(String id) {
+    static ItemStack objet(String id) {
         ItemStack s = new ItemStack(Items.PAPER);
         s.set(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath("reborn", id));
         return s;
