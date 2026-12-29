@@ -11,7 +11,9 @@ export function PiedDecor({ decor }: { decor: NomPied }) {
 export function TitrePage({ children, droite }: { children: ReactNode; droite?: ReactNode }) {
   return (
     <header className="af-titre">
-      <h1 data-titre-page>{children}</h1>
+      <h1 data-titre-page tabIndex={-1}>
+        {children}
+      </h1>
       {droite}
     </header>
   );

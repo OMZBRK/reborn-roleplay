@@ -583,7 +583,7 @@
 .af-contenu:has(> .af-bandeau) > .reborn-route-view:has(.af-bande) {
   top: 92px;
 }
-/* Une scène est fixée à la fenêtre : seul son grand titre descend. */
+/* Une scène est fixée à la fenêtre : son grand titre descend, et le village de l'accueil avec lui (accueil.css). */
 .af-contenu:has(> .af-bandeau) :is(.acc-geant, .cnd-porte-titre) {
   margin-top: 44px;
 }

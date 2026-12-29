@@ -145,7 +145,7 @@ function Fil({ variante }: { variante: VarianteSuivi }) {
       <div className="mqc-thread">
         <ChatThread
           messages={messages}
-          sync={{ error: null, offline: false }}
+          sync={{ error: null, offline: false, absent: false }}
           onRetry={() => {}}
           onSend={async (content) => {
             setMessages((l) => [

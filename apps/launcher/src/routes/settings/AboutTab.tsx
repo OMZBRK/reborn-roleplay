@@ -21,7 +21,7 @@ export function AboutTab() {
         <Bouton to="/tickets">Ouvrir un ticket</Bouton>
       </Rang>
       <Rang nom="Documentation" explication="Les guides pour bien commencer.">
-        <Bouton to="/docs">Lire</Bouton>
+        <Bouton to="/docs?vue=guides">Lire</Bouton>
       </Rang>
       <section className="out-groupe" aria-labelledby="out-credits">
         <header>

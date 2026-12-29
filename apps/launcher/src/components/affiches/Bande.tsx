@@ -3,8 +3,6 @@ import { Plan } from "./Scene";
 import type { NomPhoto } from "./images";
 
 const PHOTO = {
-  reglement: ["bandeReglement", "bandeReglementDevant"],
-  lore: ["bandeLore", "bandeLoreDevant"],
   patch: ["bandePatch", "bandePatchDevant"],
 } as const satisfies Record<string, readonly [NomPhoto, NomPhoto]>;
 

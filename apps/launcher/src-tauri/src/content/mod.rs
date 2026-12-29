@@ -376,6 +376,12 @@ pub struct TicketSummary {
     pub created_at: String,
     pub updated_at: String,
     pub last_message_preview: Option<String>,
+    // Absents tant que l'API ne les envoie pas : la liste se passe alors du
+    // nom de l'auteur et du repere « a lire ».
+    pub last_message_at: Option<String>,
+    pub last_message_author: Option<String>,
+    pub last_message_from_staff: Option<bool>,
+    pub unread: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]

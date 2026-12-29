@@ -124,7 +124,7 @@ impl DiscordRpcState {
 
             let activity = Activity::new()
                 .state("En jeu")
-                .details("Reborn Roleplay — RP shinobi")
+                .details("RP shinobi sur Minecraft")
                 .timestamps(timestamps)
                 .assets(assets);
 

@@ -26,6 +26,12 @@ export function garderTab(e: KeyboardEvent<HTMLElement>): void {
   }
 }
 
+/** Ctrl+F (Cmd+F) demandé à la page. Une fenêtre ouverte garde la main : rien ne bouge derrière elle. */
+export function estCtrlF(e: globalThis.KeyboardEvent): boolean {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "f") return false;
+  return !e.defaultPrevented && !document.querySelector('[aria-modal="true"]');
+}
+
 /** Flèches, Début et Fin dans une liste de `n` éléments ; -1 si la touche ne concerne pas la liste. */
 export function indexSuivant(touche: string, i: number, n: number, sens: "horizontal" | "vertical" | "deux" = "horizontal"): number {
   if (n === 0) return -1;

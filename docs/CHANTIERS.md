@@ -65,7 +65,8 @@
   ([`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis).
 - 🟢 **Launcher, style « Affiches » (28/12)** — 0.5.0 prête, **à publier** : toutes les pages refaites,
   aucune fonction en moins ([`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md) « Le style Affiches »). Barre latérale du
-  launcher d'origine, avec toutes les pages, rétractable (demande du 29/12). Vue et parcourue
+  launcher d'origine, avec toutes les pages, rétractable (demande du 29/12). Mods, Règlement, Lore, Patch Notes, Documentation et
+  Boutique reprennent l'agencement d'origine, et la Boutique ne vend que des RBCoins (demandes du 29/12). Vue et parcourue
   seulement avec des données de démonstration, dans un navigateur. **Reste** : l'essai du vrai launcher, Windows et Mac, puis la publication groupée.
 - ✅ **Launcher plus léger (27/12)** — 0.4.3 publiée, Windows et Mac. Accueil de 4,7 % à 0,7 % du processeur, de 6,9 % à 0,4 % une fois
   réduit ; la page dort quand la fenêtre est cachée ; Distant Horizons et les shaders sont signalés comme lourds
@@ -299,7 +300,7 @@ lieux placés « à l'œil », à corriger en jeu (`/carte set`).
 | 5 | **Bonus passifs de grade** (PV, chakra, endurance, +1 à +3 aux stats) : garder ou retirer | Restés en place après la séparation XP / Mérite |
 | 6 | **Palettes de couleurs par clan** pour la création | Demandé le 10/10, à concevoir |
 | 7 | Points de stats / plafond (5/15, 6/20) | À discuter avec le staff |
-| 8 | Vente des **exécutions** et des **jetons de réinitialisation** (boutique launcher ou échoppe en ryo) | Aucune boutique ne les vend |
+| 8 | Vente des **exécutions** et des **jetons de réinitialisation** : dans la boutique en jeu, le launcher ne vend que des RBCoins (29/12) ; monnaie à choisir | Aucune boutique ne les vend |
 | 9 | Launcher : bouton « Copier le lien » et/ou signature de code | Problème Norton chez des joueurs |
 | 10 | Afficher ou non les chiffres sur les tuiles de la fiche shinobi | Infobulles déjà sans chiffres |
 | 11 | Faction : reprendre **réputation par village, diplomatie, quotas de grades** (6 Jōnin, Sannin) ? | Benchmark §5 lot A3 |

@@ -115,12 +115,14 @@ type PropsRecherche = {
   placeholder?: string;
   /** Affiche le raccourci Ctrl+F dans l'infobulle ; la page branche la touche avec `ref`. */
   raccourci?: boolean;
+  /** Le champ prend le focus en arrivant à l'écran. */
+  autoFocus?: boolean;
   className?: string;
   ref?: RefObject<HTMLInputElement | null>;
 };
 
 /** Champ de recherche au trait ; Échap ou la croix l'effacent. */
-export function Recherche({ valeur, onChange, etiquette, placeholder = "Chercher", raccourci = false, className, ref }: PropsRecherche) {
+export function Recherche({ valeur, onChange, etiquette, placeholder = "Chercher", raccourci = false, autoFocus, className, ref }: PropsRecherche) {
   const local = useRef<HTMLInputElement>(null);
   const champ = ref ?? local;
   const touche = (e: KeyboardEvent) => {
@@ -139,6 +141,7 @@ export function Recherche({ valeur, onChange, etiquette, placeholder = "Chercher
         placeholder={placeholder}
         aria-label={etiquette}
         spellCheck={false}
+        autoFocus={autoFocus}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={touche}
       />

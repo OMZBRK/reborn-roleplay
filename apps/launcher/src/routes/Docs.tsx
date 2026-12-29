@@ -1,15 +1,23 @@
-import type { ReactNode } from "react";
-import { useSearchParams } from "react-router";
-import { ScrollText, Ticket, Wrench } from "lucide-react";
-import { Bouton, Lecture, ListeMots, PageTravail, Texte } from "../components/affiches";
+import { useRef, type ReactNode } from "react";
+import { Navigate, useSearchParams } from "react-router";
+import { Footprints, Scroll, ScrollText, Swords, Ticket, Wrench, type LucideIcon } from "lucide-react";
+import { Bouton, Cartes, Fiche, Ouverture, Texte, Volets, useVues } from "../components/affiches";
 import { useCandidat } from "../components/coque/compte";
 
-// Quatre guides courts, livrés avec le launcher. Chaque touche et chaque chiffre vient des
+// Documentation, en trois vues : l'affiche (/docs), les guides (/docs?vue=guides) et un guide
+// (/docs?guide=<id>). Quatre guides courts, livrés avec le launcher. Chaque touche et chaque chiffre vient des
 // fiches du dépôt : docs/gameplay/COMBAT_ARMES.md §2-§5, APPRENTISSAGE.md §1-§4,
 // EMPLACEMENTS_TECHNIQUES.md §2-§3, CANDIDATURE_ET_DOUANE.md §1, et du mod
 // (keybind/HudKeybinds). Une règle qui change là-bas se change ici.
 
-type Guide = { id: string; titre: string; Contenu: () => ReactNode };
+type Guide = {
+  id: string;
+  titre: string;
+  /** La petite ligne de la carte. */
+  resume: string;
+  Dessin: LucideIcon;
+  Contenu: () => ReactNode;
+};
 
 /** Une touche du clavier ou un bouton de la souris. */
 const Touche = ({ children }: { children: ReactNode }) => <kbd className="af-touche">{children}</kbd>;
@@ -41,7 +49,7 @@ function PremiersPas() {
       </ol>
       <div className="af-actions">
         {candidat && <Bouton to="/whitelist">Ouvrir ma candidature</Bouton>}
-        <Bouton to="/rules" variante={candidat ? "lien" : "second"}>
+        <Bouton to="/rules?vue=themes" variante={candidat ? "lien" : "second"}>
           Lire le règlement
         </Bouton>
       </div>
@@ -94,7 +102,7 @@ function Apprendre() {
           Technique apprise&nbsp;: pose-la sur une touche dans ta fiche, touche <Touche>K</Touche>, onglet Techniques.
         </li>
       </ol>
-      <h3>Séances à réussir</h3>
+      <h2 className="af-sous-titre">Séances à réussir</h2>
       <dl className="lec-rangs">
         {(
           [
@@ -112,7 +120,7 @@ function Apprendre() {
         ))}
       </dl>
       <p>Au rang S, le staff valide la technique à la fin.</p>
-      <h3>Techniques de ton style</h3>
+      <h2 className="af-sous-titre">Techniques de ton style</h2>
       <p>
         Elles s’ouvrent dans l’arbre de compétences, touche <Touche>F9</Touche>.
       </p>
@@ -146,34 +154,56 @@ function Reparer() {
 }
 
 const GUIDES: readonly Guide[] = [
-  { id: "debuter", titre: "Premiers pas", Contenu: PremiersPas },
-  { id: "combat", titre: "Se battre", Contenu: SeBattre },
-  { id: "apprendre", titre: "Apprendre une technique", Contenu: Apprendre },
-  { id: "reparer", titre: "Réparer le jeu", Contenu: Reparer },
+  { id: "debuter", titre: "Premiers pas", resume: "De la candidature au personnage", Dessin: Footprints, Contenu: PremiersPas },
+  { id: "combat", titre: "Se battre", resume: "Les touches et les bons réflexes", Dessin: Swords, Contenu: SeBattre },
+  { id: "apprendre", titre: "Apprendre une technique", resume: "Parchemins, épreuves et rangs", Dessin: Scroll, Contenu: Apprendre },
+  { id: "reparer", titre: "Réparer le jeu", resume: "Si le jeu ne démarre plus", Dessin: Wrench, Contenu: Reparer },
 ];
 
+const CARTES = GUIDES.map(({ id, titre, resume, Dessin }) => ({
+  id,
+  nom: titre,
+  detail: resume,
+  adresse: `/docs?guide=${id}`,
+  dessin: <Dessin />,
+}));
+
 export function Docs() {
-  const [params, setParams] = useSearchParams();
-  const guide = GUIDES.find((g) => g.id === params.get("guide")) ?? GUIDES[0];
+  const [params] = useSearchParams();
+  const demande = params.get("guide");
+  const guide = GUIDES.find((g) => g.id === demande);
+  const { vue, versCartes, versOuverture, retour } = useVues({ base: "/docs", cartes: "guides", fiche: !!guide });
+  const dernier = useRef<string | null>(null);
+  if (guide) dernier.current = guide.id;
+
+  if (demande && !guide) return <Navigate to="/docs?vue=guides" replace />;
+
   return (
-    <PageTravail titre="Documentation" pied="arene">
-      <Lecture
-        liste={
-          <ListeMots
-            etiquette="Guides"
-            mots={GUIDES.map((g) => ({ id: g.id, label: g.titre }))}
-            actif={guide.id}
-            onChoisir={(id) => setParams({ guide: id }, { replace: true })}
-          />
-        }
-      >
-        <article key={guide.id} className="lec-entre lec-guide">
-          <Texte className="lec-texte">
-            <h2>{guide.titre}</h2>
+    <Volets vue={vue} cle={guide?.id ?? vue} pied="arene">
+      {guide ? (
+        <Fiche repere={`Documentation, guide ${GUIDES.indexOf(guide) + 1}`} titre={guide.titre} onRetour={retour}>
+          <Texte className="af-fiche-corps lec-texte lec-guide">
             <guide.Contenu />
           </Texte>
-        </article>
-      </Lecture>
-    </PageTravail>
+        </Fiche>
+      ) : vue === "cartes" ? (
+        <Cartes
+          titre="Tous les guides"
+          cartes={CARTES}
+          colonnes={2}
+          monter={{ etiquette: "Revenir à l’affiche de la documentation", aller: versOuverture }}
+          revenu={dernier.current}
+        />
+      ) : (
+        <Ouverture
+          titre="Documentation"
+          phrase="Tout ninja commence par apprendre"
+          pose="documentation"
+          photo="ouvertureDocumentation"
+          className="af-ouverture--documentation"
+          suite={{ etiquette: "Voir tous les guides", aller: versCartes }}
+        />
+      )}
+    </Volets>
   );
 }

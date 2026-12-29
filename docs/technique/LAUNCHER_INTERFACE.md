@@ -15,13 +15,14 @@ Archivo. Pas de verre dépoli, pas d'écriture chinoise ou japonaise.
 |---|---|
 | Pièces communes : boutons, onglets, champs, fenêtres, décors | `src/components/affiches/`, tout passe par `index.ts` |
 | Barre latérale, cloche, compte | `src/components/coque/` ; les rubriques et l'ordre des pages sont dans `navigation.ts` |
-| Styles : une feuille par zone | `src/styles/affiches/` : `socle` (couleurs, pièces), `coque`, `accueil`, `candidat`, `lecture`, `outils` |
+| Styles : une feuille par zone | `src/styles/affiches/` : `socle` (couleurs, pièces), `livres`, `coque`, `accueil`, `candidat`, `lecture`, `outils` |
 | Images, deux tailles chacune | `src/assets/affiches/`, adresses dans `src/components/affiches/images.ts` |
 | Mascotte animée | `src/components/Mascotte.tsx` ; dessinée par `tools/mascotte/` |
 | Photos de la map de Konoha | `tools/decor-launcher/` (`LISEZMOI.md`) : à refaire quand la map change |
 
-- **Trois sortes de page** : `Scene` (photo plein écran : accueil, connexion, Personnages), `Bande` (photo en haut : Règlement,
-  Lore, Patch Notes), `PageTravail` (titre simple et décor sombre en bas : tout le reste).
+- **Quatre cadres de page** : `Scene` (photo plein écran sous la barre : accueil, connexion), `Ouverture` (affiche dans la page : titre
+  géant, phrase, grande mascotte), `Bande` (photo en haut : Patch Notes), `PageTravail` (titre simple, décor sombre en bas).
+  Boutique, Carte et Personnages posent elles-mêmes leur photo, avec `Plan`.
 - **Barre latérale** (29/12) : celle du launcher d'origine, avec toutes les pages rangées en trois rubriques. Le bouton
   « Réduire le menu » (ou Ctrl+B) ne laisse que les icônes, le nom apparaît au survol ; le choix est gardé sur le PC. Journal,
   Paramètres, « Deuxième jeu » (équipe) et déconnexion sont dans le menu du compte, en bas.
@@ -32,6 +33,28 @@ Archivo. Pas de verre dépoli, pas d'écriture chinoise ou japonaise.
 - **Voir une page sans le vrai launcher** : `pnpm --filter @reborn/launcher dev`, puis `http://localhost:1420/home?demo=accueil` (`&os=mac`
   pour le Mac). La liste des scénarios est en haut de `src/dev/demo.ts`.
 - **Réglages retirés** parce qu'aucun code ne les lisait : l'onglet Notifications, « Connexion automatique » et « Langue ».
+
+### L'agencement des pages de contenu
+
+Demande du 29/12 : la structure du launcher d'origine (0.4.3), habillée par le style « Affiches ». Ne pas en inventer une autre.
+
+| Page | Format |
+|---|---|
+| Règlement, Lore, Documentation | Trois vues, chacune à son adresse : l'**affiche** (`/rules`), les **cartes** numérotées (`/rules?vue=themes`, `/lore?vue=dossiers`, `/docs?vue=guides`), la **fiche** (`/rules/<thème>`, `/lore/<dossier>`, `/docs?guide=<id>`) avec son bouton Retour |
+| ↳ passer de l'une à l'autre | Flèche, molette ou clavier entre l'affiche et les cartes ; clic sur une carte. Le bouton « précédent » marche |
+| ↳ dans la fiche | Règlement : règles numérotées qui s'ouvrent une à une, et recherche dans tous les thèmes (Ctrl+F). Lore et Documentation : un texte continu |
+| Patch Notes | Bande photo, puis une grille de cartes de même taille ; un clic ouvre la note dans une fenêtre (`/patchnotes?note=<id>`) |
+| Mods et Shaders | Catégories à gauche, une carte par mod à droite, état du dossier et bouton de nettoyage en bas |
+| Boutique | Une seule affiche : solde de RBCoins à gauche, grande mascotte et sa bourse à droite. Que des RBCoins : le reste s'achète en jeu ([`BOUTIQUES.md`](../gameplay/BOUTIQUES.md) §6) |
+| Tickets | Deux grandes cartes à l'entrée (`/tickets`) : ouvrir un ticket (`?vue=nouveau`) ou voir les siens (`?vue=liste`, `?ticket=<id>`). Liste à gauche (« En cours », « Terminés »), conversation à droite. **Chaque information a sa case, son nom écrit au-dessus** : sujet seul en grand, puis Statut, Pris en charge par, Catégorie, Ouvert le (`components/chat/Cases.tsx`, repris par le suivi de candidature). Laque pleine pour « Nouveau ticket » et « Envoyer » seulement |
+
+- Les trois vues sont dans `components/affiches/` (`Volets`, `Ouverture`, `Cartes`, `Fiche`, `Accordeon`) et `livres.css` ; la Boutique
+  dans `routes/Shop.tsx` et `lecture.css`.
+- **Une même famille** : une carte qui s'ouvre a un fond nuit, un bord fin, passe en laque au survol, à 22 px de sa voisine (les cartes
+  de mods, plus serrées, n'ont que le bord qui s'éclaire) ; un décor sombre en bas ; des sous-titres au tiret rouge (`af-sous-titre`).
+- **Un seul pas par vue** (`useVues`) : la vue qui s'efface reste cliquable un instant ; sans cette garde, un double clic sur la
+  flèche ou sur Retour sort de la page. Un double clic n'ouvre une carte qu'une fois (`Cartes`). Pendant une recherche, la molette ne ramène pas à l'affiche.
+- **Boutique** : ni lot, ni prix, ni bouton tant que l'API n'en a pas. Solde pas encore reçu : la page le dit, elle n'écrit pas 0.
 
 ## Mesures
 
@@ -80,8 +103,8 @@ après l'ouverture de la page, part de tout le processeur :
   le launcher devant lui, tout vit.
 - **La mascotte ne se fige pas** (demande de l'utilisateur, 27/12) : sa boucle ne s'arrête que fenêtre cachée ou pendant une
   partie. Si Windows demande moins d'animations, c'est l'image fixe, comme avant.
-- **La mascotte ne se décode qu'une fois** : chaque image est gardée à la taille affichée (18 Mo pour 45 images de 315 px),
-  le décodeur est fermé, et la boucle ne fait plus que poser des images prêtes.
+- **La mascotte ne se décode qu'une fois** : chaque image est gardée à la taille affichée (18 Mo pour 45 images de 315 px,
+  65 Mo au plus pour les grandes, plafonnées à 600 px), le décodeur est fermé, et la boucle ne fait plus que poser des images prêtes.
 - **Une animation dessinée à la main** (`requestAnimationFrame`) se plafonne à 60 images par seconde, 12 quand la fenêtre
   n'est pas devant (`document.hasFocus()`).
 - **Ce qui doit continuer fenêtre cachée** (niveau du micro, attente d'une réponse) passe par une minuterie, pas par

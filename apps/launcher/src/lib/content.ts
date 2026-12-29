@@ -236,6 +236,12 @@ export type TicketSummary = {
   createdAt: string;
   updatedAt: string;
   lastMessagePreview: string | null;
+  // Le dernier message : sa date, son auteur, et s'il attend d'être lu (réponse du staff plus
+  // récente que la dernière lecture des tickets). Absents avec une API plus ancienne.
+  lastMessageAt?: string | null;
+  lastMessageAuthor?: string | null;
+  lastMessageFromStaff?: boolean | null;
+  unread?: boolean | null;
 };
 
 export type TicketMessage = {

@@ -86,13 +86,13 @@
 
 ### 1.4 Les RBCoins
 
-- **API** : `User.rbCoinBalance` (entier, par compte), lu par `me.service.ts` (`coins`) et affiché dans l'en-tête du
-  launcher. Modèles `ShopProduct` (prix en centimes) et `Purchase` (statuts PENDING → DELIVERED) **présents mais
-  inutilisés** ; le dossier `apps/api/src/shop/` est **vide** ; **aucune écriture** du solde.
+- **API** : `User.rbCoinBalance` (entier, par compte), lu par `me.service.ts` (`coins`) et affiché par le
+  launcher dans sa barre latérale et sa page Boutique. Modèles `ShopProduct` (prix en centimes) et `Purchase`
+  (statuts PENDING → DELIVERED) **présents mais inutilisés** ; le dossier `apps/api/src/shop/` est **vide** ; **aucune écriture** du solde.
 - **Pont serveur → API** : `apps/api/src/game/` (`GameHmacGuard`, `/v1/game/candidature/:mcUuid`, HMAC
   `REBORN_WEBHOOK_SECRET`) — le bon chemin pour les achats en jeu.
-- **Launcher** : page `/shop` = `PlaceholderPage « Boutique »` ; le jeu reçoit le play-token par fichier
-  (`launcher/game.rs`), **pas** le solde.
+- **Launcher** : page `/shop` (`routes/Shop.tsx`) = le solde et « Ouvre bientôt » ; elle ne vendra que des RBCoins,
+  le reste s'achète en jeu (29/12). Le jeu reçoit le play-token par fichier (`launcher/game.rs`), **pas** le solde.
 - **Mod** : `monnaie/RbCoins` lit `-Dreborn.rbcoins` ou `-Dreborn.rbcoinsPath` ; tant que le launcher ne l'envoie pas,
   l'Échap affiche « — RBCoins » (MONNAIE §15.7).
 - **VIP** : permission `reborn.premium` **dormante** (4 emplacements de personnage au lieu de 2).
@@ -226,6 +226,9 @@ tailleur pour changer de tenue — question n° 4.
 
 > **15/10 : en attente.** « Ne mets RIEN dedans ; je te passerai des screens de ce à quoi je veux que ça ressemble. »
 > La carte BOUTIQUE de l'Échap ouvre un écran vide (§13.1) ; ce qui suit reste une proposition.
+>
+> **29/12 : le launcher ne vend que des RBCoins, tout le reste s'achète en jeu, dans cette boutique** ; sa page Boutique montre
+> le solde, l'achat n'y est pas encore ouvert, et l'abonnement du §7 ne peut donc plus s'y vendre tel que proposé.
 
 ### 6.1 Ouvrir
 
@@ -281,8 +284,11 @@ API : débit atomique (solde ≥ prix), Purchase (provider « rbcoins », DELIVE
 
 ## 7. L'abonnement (VIP) — maquette 06, proposition à trancher
 
-Un **seul niveau** pour la beta, nommé **« Soutien »** (ou VIP), mensuel, payé **en euros depuis le launcher** (Stripe,
-v1.1). **Cosmétique et confort seulement** :
+> **29/12 : il ne se vendra pas dans le launcher**, qui ne vend que des RBCoins. S'il est gardé, il se prend dans la
+> boutique en jeu, et la façon de le payer est à redécider : les euros ne passent que par le launcher.
+
+Un **seul niveau** pour la beta, nommé **« Soutien »** (ou VIP), mensuel, ~~payé en euros depuis le launcher (Stripe,
+v1.1)~~. **Cosmétique et confort seulement** :
 
 | Compris (proposition) | Jamais |
 |---|---|
@@ -293,7 +299,7 @@ v1.1). **Cosmétique et confort seulement** :
 | Accès anticipé aux **cosmétiques du mois** | Priorité dans la file d'attente — question n° 9 |
 
 L'écran montre ce qui est compris, ce qui ne le sera jamais (en petit, pour la transparence), et la date de
-renouvellement ; « S'abonner » renvoie au launcher.
+renouvellement ; ~~« S'abonner » renvoie au launcher~~.
 
 ---
 

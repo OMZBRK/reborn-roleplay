@@ -6,9 +6,19 @@ const JOUR_AN = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long"
 
 const minuit = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
-function heure(d: Date): string {
+/** L'heure seule : « 13 h 12 ». */
+export function heure(iso: string | Date): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
   const m = d.getMinutes();
   return `${d.getHours()}\u00a0h${m === 0 ? "" : `\u00a0${String(m).padStart(2, "0")}`}`;
+}
+
+/** La date en toutes lettres : « 12 octobre », « 12 octobre 2025 ». */
+export function date(iso: string | Date, maintenant = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return (d.getFullYear() === maintenant.getFullYear() ? JOUR : JOUR_AN).format(d).replace(/^1 /, "1er ");
 }
 
 /** Le jour seul : « aujourd'hui », « hier », « 12 octobre », « 12 octobre 2025 ». */
@@ -18,7 +28,7 @@ export function jour(iso: string | Date, maintenant = new Date()): string {
   const ecart = Math.round((minuit(maintenant) - minuit(d)) / 86_400_000);
   if (ecart === 0) return "aujourd’hui";
   if (ecart === 1) return "hier";
-  return (d.getFullYear() === maintenant.getFullYear() ? JOUR : JOUR_AN).format(d);
+  return date(d, maintenant);
 }
 
 /** Le jour et l'heure ; « à l'instant » pendant la première minute. */
