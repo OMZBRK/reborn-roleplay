@@ -4,9 +4,11 @@ import com.reborn.shinobicore.api.CombatService;
 import com.reborn.shinobicore.api.CombatService.Action;
 import com.reborn.shinobicore.api.CombatService.Coup;
 import com.reborn.shinobicore.api.CombatService.Issue;
+import com.reborn.shinobicore.api.EnduranceService;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Server;
+import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -14,6 +16,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.ServicesManager;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.Vector;
 import sun.reflect.ReflectionFactory;
 
 import java.lang.reflect.Field;
@@ -50,6 +53,12 @@ final class MoteurDePapier {
     int finsEtourdi, stadesLus;
     /** Ce que rend le prochain coup ; {@link Issue#KO} met la cible à terre. */
     Issue issue = Issue.TOUCHE;
+    /** Réserve de chakra de tous ; ce qu'on en a pris. */
+    double chakra = 16000;
+    final List<Double> payes = new ArrayList<>();
+    /** Endurance de Reborn, sur 120 points ; négative : pas de ShinobiCombat. */
+    double endurance = -1;
+    static final World MONDE = faux(World.class, a -> null);
 
     MoteurDePapier() {
         Weapon.STYLES.clear();
@@ -63,7 +72,8 @@ final class MoteurDePapier {
         Proto.envois.clear();
         Proto.diffuses.clear();
         CombatService service = service();
-        ServicesManager services = faux(ServicesManager.class, a -> a.nom.equals("load") ? service : null);
+        ServicesManager services = faux(ServicesManager.class, a -> !a.nom.equals("load") ? null
+                : a.args[0] == CombatService.class ? service : a.args[0] == EnduranceService.class && endurance >= 0 ? souffle() : null);
         ecrire(Bukkit.class, null, "server", faux(Server.class, a -> switch (a.nom) {
             case "getServicesManager" -> services;
             case "getOnlinePlayers" -> enLigne;
@@ -76,6 +86,12 @@ final class MoteurDePapier {
         RebornCombat.unique.arbre = new Arbre();
         RebornCombat.unique.config = new YamlConfiguration();
         RebornCombat.unique.energieCout = new HashMap<>();
+        RebornCombat.unique.endurance = true;
+        RebornCombat.unique.auraConso = 2;
+        RebornCombat.unique.enduranceM1 = new float[] {5, 6, 9};
+        RebornCombat.unique.enduranceR = new float[] {18, 20, 25};
+        Arts.creves.clear();
+        Arts.fins.clear();
         ecrire(JavaPlugin.class, RebornCombat.unique, "logger", Logger.getAnonymousLogger());
         RebornCombat.unique.getLogger().setUseParentHandlers(false);
         MoteurReborn.avant(combat);   // oublie les KO de l'essai d'avant
@@ -98,9 +114,25 @@ final class MoteurDePapier {
             case "getUniqueId" -> id;
             case "getName" -> nom;
             case "getEntityId" -> nom.hashCode();
+            case "isOnline" -> true;
+            case "getWorld" -> MONDE;
+            case "getLocation" -> new Location(MONDE, 100, 64, -200);
             case "hasPermission" -> permissions.contains(a.args[0]);
             // sans cette cause, EssentialsX rend le joueur intouchable et inoffensif
             case "teleport" -> a.args.length == 2 && a.args[1] == org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.UNKNOWN;
+            default -> null;
+        });
+    }
+
+    private EnduranceService souffle() {
+        return faux(EnduranceService.class, a -> switch (a.nom) {
+            case "current" -> endurance;
+            case "max" -> 120.0;
+            case "tryConsume" -> {
+                boolean assez = endurance >= (double) a.args[1];
+                if (assez) endurance -= (double) a.args[1];
+                yield assez;
+            }
             default -> null;
         });
     }
@@ -122,7 +154,15 @@ final class MoteurDePapier {
             case "refusNature" -> a.args[1] == null ? null : refusNature.get(a.args[0]);
             case "cout" -> a.args[1];
             case "chakraMax" -> 16000.0;
-            case "payer" -> true;
+            case "chakra" -> chakra;
+            case "payer" -> {
+                boolean assez = chakra > (double) a.args[1];
+                if (assez) {
+                    chakra -= (double) a.args[1];
+                    payes.add((double) a.args[1]);
+                }
+                yield assez;
+            }
             case "etourdir" -> etourdis.add((Long) a.args[1]);
             case "finEtourdi" -> ++finsEtourdi;
             case "porter" -> {
@@ -181,6 +221,8 @@ final class Combat {
     /** Ce que le moteur répond au coup : faux pour une technique gardée. */
     boolean accepte = true;
     boolean jutsuEnCours;
+    final Set<LivingEntity> inebranlables = new HashSet<>(), cloues = new HashSet<>();
+    int aurasMontrees;
     /** Celui dont le tick échoue. */
     LivingEntity enPanne;
     int ticks;
@@ -196,6 +238,13 @@ final class Combat {
         ticks++;
     }
     void unfreeze(LivingEntity e) { degeles.add(e); }
+    boolean inebranlable(LivingEntity e) { return inebranlables.contains(e); }
+    void cloue(LivingEntity e, boolean oui) {
+        if (oui) cloues.add(e);
+        else cloues.remove(e);
+    }
+    void eteintAura(LivingEntity e, PState s) { s.aura = false; }
+    void montreAura(LivingEntity e) { aurasMontrees++; }
     boolean degatsMoteur(LivingEntity p, LivingEntity t, float montant) { return accepte; }
     static boolean visableMoteur(LivingEntity p, LivingEntity e) { return p != e; }
 }
@@ -208,8 +257,14 @@ final class PState {
     String bufferedInput, pendingY;
     boolean yHeld, guarding, guardHeld, blade, charging;
     long dodgeUntil, chargePause;
-    float energie;
-    LivingEntity lotusCible, proie;
+    float energie, endurance = 100;
+    boolean aura, aBout, tient, ancre;
+    long enduranceDes;
+    int saisie;
+    Object prison;
+    Location harpon;
+    Vector kamiElan;
+    LivingEntity lotusCible, proie, portee;
     final List<LivingEntity> emportes = new ArrayList<>();
     final Map<String, Long> techReady = new HashMap<>();
     boolean busy() { return move != null; }
@@ -231,6 +286,9 @@ final class RebornCombat extends JavaPlugin {
     Combat combat;
     Arbre arbre;
     int arbreXpKillJoueur;
+    boolean endurance;
+    float auraConso;
+    float[] enduranceM1, enduranceR;
     Map<String, Integer> energieCout;
     static RebornCombat get() { return unique; }
     @Override public FileConfiguration getConfig() { return config; }
@@ -243,9 +301,11 @@ final class Arbre {
 }
 
 final class Weapon {
-    static final String[] NOMS = {"Hors combat", "Katana", "Griffes", "Taijutsu", "Jambes", "Tanto", "Chaines", "Shikotsumyaku", "Kenjutsu", "Juken"};
+    static final String[] NOMS = {"Hors combat", "Katana", "Griffes", "Taijutsu", "Jambes", "Tanto", "Chaines", "Shikotsumyaku", "Kenjutsu", "Kenjutsu lourd", "Juken"};
     static final Map<Player, Integer> STYLES = new HashMap<>();
     static int style(Player p) { return STYLES.getOrDefault(p, 0); }
+    static boolean holdingKen(LivingEntity e) { return e instanceof Player p && (style(p) == 8 || style(p) == 9); }
+    static boolean holdingLourd(LivingEntity e) { return e instanceof Player p && style(p) == 9; }
     static int styleParNom(String nom) { return Arrays.stream(NOMS).map(String::toLowerCase).toList().indexOf(nom); }
 }
 
@@ -266,6 +326,16 @@ final class Proto {
     static byte[] stop(int entite) { return "stop".getBytes(); }
     static byte[] couleur(int entite, int couleur) { return "couleur".getBytes(); }
     private static String texte(byte[] m) { return m[0] == 43 ? Arrays.toString(m) : new String(m); }
+}
+
+final class Arts {
+    static final List<LivingEntity> creves = new ArrayList<>();
+    static final List<String> fins = new ArrayList<>();
+    boolean creve(LivingEntity lanceur, LivingEntity sur, Location o, int num) {
+        creves.add(sur);
+        return false;
+    }
+    static void fin(String nom, Location l, float force, int num) { fins.add(nom); }
 }
 
 final class Hakke {

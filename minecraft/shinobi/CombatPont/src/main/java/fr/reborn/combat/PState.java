@@ -1,7 +1,9 @@
 package fr.reborn.combat;
 
 import fr.reborn.combat.pont.Suivi;
+import org.bukkit.Location;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.util.Vector;
 
 import java.util.List;
 import java.util.Map;
@@ -17,8 +19,14 @@ final class PState {
     boolean yHeld, guarding, guardHeld, blade, charging;
     long dodgeUntil, chargePause;
     int chargeTicks;
-    float energie;
-    LivingEntity lotusCible, proie;
+    float energie, endurance;
+    boolean aura, aBout, tient, ancre;
+    long enduranceDes;
+    int saisie;
+    Object prison;
+    Location harpon;
+    Vector kamiElan;
+    LivingEntity lotusCible, proie, portee;
     final List<LivingEntity> emportes = List.of();
     final Map<String, Long> techReady = Map.of();
     boolean busy() { return false; }

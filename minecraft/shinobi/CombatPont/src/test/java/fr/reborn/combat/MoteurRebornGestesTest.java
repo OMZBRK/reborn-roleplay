@@ -3,6 +3,7 @@ package fr.reborn.combat;
 import com.reborn.shinobicore.api.CombatService.Action;
 import com.reborn.shinobicore.api.CombatService.Issue;
 import fr.reborn.combat.pont.Regles;
+import org.bukkit.Location;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Le pont face à un moteur et à un ShinobiCore de papier ({@link MoteurDePapier}) : joueur, PNJ, KO, duel, personnage. */
 class MoteurRebornGestesTest {
 
-    private static final int POINGS = 3, KENJUTSU = 8, JUKEN = 9;
+    private static final int POINGS = 3, KENJUTSU = 8, LOURD = 9, JUKEN = 10;
     private static final String STOP = "stop", OEIL = "[43, 21, 0, 0]", COPIE = "[43, 20, 0, 0, 0, 0]", OEIL_ID = "clan_uchiha_sharingan";
 
     private MoteurDePapier m;
@@ -85,13 +86,17 @@ class MoteurRebornGestesTest {
 
     @Test
     void lesTechniquesPayantesFrappentPlusFort_lesCoupsGratuitsNon_etLeReglageSeRelit() {
-        List<String> payantes = List.of("ken_lune", "ken_ombre", "ken_ruee", "juken_kaiten", "juken_64", "juken_64_rafale");
-        List<String> autres = List.of("ken_x1", "ken_crit", "juken_x1", "juken_crit", "juken_lion_y", "juken_lion_x1b", "poing_x1", "katon_boule", "clan_uchiha_boule");
+        List<String> payantes = List.of("ken_lune", "ken_ombre", "ken_ruee", "ken_hmeule", "ken_hrevers", "tai_monde", "juken_kaiten", "juken_64", "juken_64_rafale");
+        List<String> autres = List.of("ken_x1", "ken_crit", "ken_h1", "ken_hcrit", "ken_hriposte", "ken_ascension3", "juken_x1", "juken_crit", "juken_lion_y", "juken_lion_x1b", "poing_x1", "katon_boule", "clan_uchiha_boule");
         for (List<String> l : List.of(payantes, autres)) for (String id : l) Move.ALL.put(id, new Move(id));
         try {
             for (double facteur : new double[] {2, 2, 3, 1}) {
-                MoteurReborn.renforcer(facteur);
-                for (String id : payantes) assertEquals(1.1f * facteur, Move.ALL.get(id).mult, 1e-5, id);
+                RebornCombat.unique.config.set("degats-techniques-style", facteur);
+                MoteurReborn.defauts(RebornCombat.unique);
+                assertEquals(1.1f, Move.ALL.get("juken_64").mult, "la force d'origine revient");
+                Move.ALL.get("ken_lune").mult = 1.6f;   // le moteur recalcule celles qu'il range par rang
+                MoteurReborn.forces(RebornCombat.unique);
+                for (String id : payantes) assertEquals((id.equals("ken_lune") ? 1.6f : 1.1f) * facteur, Move.ALL.get(id).mult, 1e-5, id);
                 for (String id : autres) assertEquals(1.1f, Move.ALL.get(id).mult, id);
             }
         } finally {
@@ -208,7 +213,39 @@ class MoteurRebornGestesTest {
         m.ko.add(b);
         assertFalse(MoteurReborn.geler(b));
         assertFalse(MoteurReborn.deplacer(b, null));
-        assertTrue(MoteurReborn.replacer(b, null), "le lanceur : sa place vient de sa propre technique");
+        assertFalse(MoteurReborn.replacer(b, null), "la Percée noire ou le Harpon d'un lanceur tombé ne l'emmène plus");
+        assertTrue(MoteurReborn.replacer(pnj, null));
+    }
+
+    @Test
+    void quiNeCombatPlusNEstNiEnglueNiEnfermeNiSuivi() {
+        Arts arts = new Arts();
+        assertFalse(MoteurReborn.horsCombat(b));
+        assertTrue(MoteurReborn.ralentir(b, true));
+        assertTrue(MoteurReborn.prendre(arts, a, b, 1));
+        m.issue = Issue.KO;
+        MoteurReborn.sort(m.combat, a, b, 1f, "suiton_prison");
+        assertFalse(MoteurReborn.horsCombat(b), "tombé à l'instant : il part avec le coup");
+        assertFalse(MoteurReborn.prendre(arts, a, b, 1), "mais la bulle ne l'enferme pas");
+        assertEquals(List.of(b), Arts.creves, "elle éclate");
+        MoteurReborn.avant(m.combat);
+        assertTrue(MoteurReborn.horsCombat(b));
+        assertFalse(MoteurReborn.ralentir(b, true));
+        assertTrue(MoteurReborn.ralentir(b, false), "relâcher, toujours");
+        assertFalse(MoteurReborn.horsCombat(pnj));
+        assertTrue(MoteurReborn.ralentir(pnj, true) && MoteurReborn.prendre(arts, a, pnj, 1));
+    }
+
+    @Test
+    void unCaptifEmmeneLoinOuATerreEstRelacheChezLui() {
+        Location ici = b.getLocation(), loin = ici.clone().add(80, 0, 0);
+        MoteurReborn.relacher(b, ici, 1f, 1);
+        assertTrue(Arts.fins.isEmpty() && Proto.diffuses.isEmpty(), "le moteur l'a déjà dit autour de la bulle");
+        MoteurReborn.relacher(b, loin, 1f, 1);
+        assertEquals(List.of("suiton_prison"), Arts.fins);
+        m.ko.add(b);
+        MoteurReborn.relacher(b, ici, 1f, 1);
+        assertEquals(List.of(STOP), Proto.diffuses, "sa pose de captif s'arrête");
     }
 
     /* ------------------------------------------------------------------ étourdi et genjutsu */
@@ -222,6 +259,9 @@ class MoteurRebornGestesTest {
         m.combat.jutsuEnCours = false;
         Hakke.DOMES.add(b);
         assertFalse(MoteurReborn.etourdir(m.combat, b, 20));
+        Hakke.DOMES.clear();
+        m.combat.inebranlables.add(b);
+        assertFalse(MoteurReborn.etourdir(m.combat, b, 20), "pendant les Cinq entailles, rien ne l'interrompt");
         assertEquals(1, m.etourdis.size());
     }
 
@@ -283,9 +323,79 @@ class MoteurRebornGestesTest {
     }
 
     @Test
+    void lAuraSePaieChaqueSeconde_etSEteintAvecLaReserve() {
+        PState s = m.combat.state(a);
+        s.aura = true;
+        for (int t = 0; t < 41; t++, m.combat.maintenant++) MoteurReborn.avant(m.combat);
+        assertEquals(List.of(320.0, 320.0, 320.0), m.payes, "2 % de la réserve d'un personnage neuf par seconde");
+        assertEquals(1, m.combat.aurasMontrees, "renvoyée avant de s'éteindre à l'écran");
+        assertTrue(s.aura);
+        assertTrue(demander(a, "tai_aura"));
+        m.refus.put(Action.TECHNIQUE, "Pas maintenant.");
+        assertTrue(demander(a, "tai_aura"), "l'éteindre ne demande aucun droit");
+        m.refus.clear();
+        m.chakra = 300;
+        for (int t = 0; t < 20; t++, m.combat.maintenant++) MoteurReborn.avant(m.combat);
+        assertFalse(s.aura);
+    }
+
+    @Test
+    void uneAuraImpayeeNeBrulePas() {
+        PState s = m.combat.state(a);
+        RebornCombat.unique.energieCout.put("ken_aura", 700);
+        m.chakra = 100;
+        assertEquals(50f, MoteurReborn.payer(50f, 700f, a, s, "ken_aura"));
+        s.aura = true;   // ce que le moteur fait juste après
+        MoteurReborn.avant(m.combat);
+        assertFalse(s.aura);
+        assertTrue(m.payes.isEmpty());
+    }
+
+    /* ------------------------------------------------------------------ endurance */
+
+    @Test
+    void uneSeuleEndurance_celleDeReborn() {
+        m.endurance = 60;
+        PState s = m.combat.state(a);
+        MoteurReborn.avant(m.combat);
+        assertEquals(50f, s.endurance, "60 points sur 120");
+        assertEquals(Long.MAX_VALUE, s.enduranceDes, "le moteur ne la fait plus remonter");
+        assertFalse(MoteurReborn.essouffler(a, s));
+        assertEquals(60, m.endurance, "ni coup simple ni coup lourd : rien à payer");
+        s.saisie = 1;
+        assertFalse(MoteurReborn.essouffler(a, s));
+        assertEquals(55, m.endurance);
+        s.saisie = 2;
+        Weapon.STYLES.put(a, LOURD);
+        MoteurReborn.essouffler(a, s);
+        assertEquals(30, m.endurance);
+        assertEquals(25f, s.endurance);
+        assertFalse(s.aBout);
+        m.endurance = 10;
+        MoteurReborn.essouffler(a, s);
+        assertEquals(0, m.endurance, "le dernier coup part quand même");
+        assertTrue(s.aBout);
+    }
+
+    @Test
+    void sansEnduranceRebornOuPourUnPnj_laJaugeDuMoteurSert() {
+        PState s = m.combat.state(a);
+        s.saisie = 1;
+        MoteurReborn.avant(m.combat);
+        assertTrue(MoteurReborn.essouffler(a, s));
+        assertEquals(0, s.enduranceDes);
+        m.endurance = 60;
+        assertTrue(MoteurReborn.essouffler(pnj, s));
+        RebornCombat.unique.endurance = false;
+        assertFalse(MoteurReborn.essouffler(a, s));
+        assertEquals(60, m.endurance, "endurance.active : false");
+    }
+
+    @Test
     void uneCopieTropChereLeDit() {
         PState s = m.combat.state(a);
         RebornCombat.unique.energieCout.put("suiton_canon", 12000);
+        m.chakra = 5000;
         demander(a, "suiton_canon");
         assertEquals("", MoteurReborn.refusChakra("Pas assez.", a, s, "suiton_canon"), "le mod l'a déjà dit");
         demander(a, "clan_uchiha_copie");
@@ -331,6 +441,22 @@ class MoteurRebornGestesTest {
         assertNull(TechniquesReservees.refus(b, "katon_boule"));
         Player staff = m.staff("Staff");
         for (String id : List.of("clan_uchiha_boule", "clan_uchiha_royaume", "os_pluie", OEIL_ID)) assertNull(TechniquesReservees.refus(staff, id), id);
+    }
+
+    /** Un serveur déjà installé a sa propre liste techniques-fermees : une famille se ferme par une clé à elle. */
+    @Test
+    void uneFamilleFermeeNEstQuAuStaff_etNeSeCopiePas() {
+        assertNull(TechniquesReservees.refus(a, "kaminari_sphere"));
+        RebornCombat.unique.config.set("familles-fermees", List.of("kaminari"));
+        reserver();
+        assertEquals("Technique fermée sur ce serveur.", TechniquesReservees.refus(a, "kaminari_sphere"));
+        assertNull(TechniquesReservees.refus(a, "raiton_dards"));
+        assertNull(TechniquesReservees.refus(m.staff("Staff"), "kaminari_sphere"));
+        assertNull(MoteurReborn.copiable("kaminari_sphere", b));
+        assertFalse(demander(a, "kaminari_sphere"));
+        RebornCombat.unique.config.set("familles-fermees", List.of());
+        reserver();
+        assertTrue(demander(a, "kaminari_sphere"));
     }
 
     @Test
@@ -432,8 +558,12 @@ class MoteurRebornGestesTest {
 
     private PState toutEnCours() {
         PState s = geste(a, "corbeau_air_p");
-        s.proie = s.lotusCible = b;
+        s.proie = s.lotusCible = s.portee = b;
         s.emportes.add(b);
+        s.prison = new Object();
+        s.harpon = a.getLocation();
+        s.ancre = s.tient = true;
+        m.combat.cloue(a, true);
         ouvrirOeil(a);
         m.yeux.put(a, 1);
         Tomoe.CACHES.add(a);
@@ -450,6 +580,8 @@ class MoteurRebornGestesTest {
         assertNull(s.move);
         assertNull(s.proie);
         assertNull(s.lotusCible);
+        assertNull(s.portee);
+        assertNull(s.harpon);
         assertTrue(s.emportes.isEmpty());
         assertFalse(Tomoe.CACHES.contains(a), "visible de nouveau");
         assertFalse(Uchiha.ouvert(a));
@@ -464,6 +596,8 @@ class MoteurRebornGestesTest {
         MoteurReborn.avant(m.combat);
         assertEquals(0, Weapon.style(a));
         toutEstOublie(s);
+        assertNull(s.prison, "sa bulle relâche son captif");
+        assertFalse(s.ancre || s.tient || m.combat.cloues.contains(a), "il peut de nouveau bouger et sauter");
     }
 
     @Test
@@ -570,6 +704,26 @@ class MoteurRebornGestesTest {
         RebornCombat.unique.config.set("contenu-tiers", true);
         MoteurReborn.defauts(RebornCombat.unique);
         assertEquals(Set.of(1, JUKEN), Techniques.PAR_STYLE.keySet(), "le moteur lit les coûts juste après");
+    }
+
+    private byte[] visee(double x, double y, double z) {
+        return java.nio.ByteBuffer.allocate(37).put((byte) Regles.VISEE).putDouble(x).putDouble(y).putDouble(z).putFloat(1).putFloat(0).putFloat(0).array();
+    }
+
+    @Test
+    void onNeViseQuAutourDeSoi() {
+        assertTrue(MoteurReborn.entree(m.combat, a, visee(130, 64, -200)));
+        assertFalse(MoteurReborn.entree(m.combat, a, visee(1000, 64, -200)), "un effet posé à l'autre bout du village");
+        assertFalse(MoteurReborn.entree(m.combat, a, visee(Double.NaN, 64, -200)));
+        assertFalse(recevoir(a, Regles.VISEE, 1), "message coupé");
+        assertTrue(recevoir(a, Regles.TENUE, 1));
+    }
+
+    @Test
+    void lesDegatsDeQuiEstPartiNePassentPlus() {
+        Player parti = MoteurDePapier.faux(Player.class, x -> x.nom().equals("getUniqueId") ? UUID.randomUUID() : null);
+        assertFalse(MoteurReborn.sort(m.combat, parti, b, 5f, "suiton_dragon"));
+        assertTrue(m.coups.isEmpty());
     }
 
     /* ------------------------------------------------------------------ geste refusé, geste arrêté */

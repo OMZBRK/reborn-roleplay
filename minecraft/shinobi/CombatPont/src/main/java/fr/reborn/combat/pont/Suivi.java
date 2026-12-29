@@ -30,6 +30,9 @@ public final class Suivi {
     public byte[] couts;
     /** Dernière liste des styles fermés envoyée au mod : elle change avec le clan, le personnage et la configuration. */
     public byte[] fermes;
+    /** Tick du moteur où l'aura de chakra s'est allumée ; 0 = éteinte. Et si sa première dépense a été refusée. */
+    public long aura;
+    public boolean auraRefusee;
     /** Fin, en ticks du moteur, de l'étourdi annoncé à ShinobiCore ; 0 = le moteur l'a levé. */
     public long finEtourdi;
     /** Ceux que sa dernière technique a mis à terre : elle brûle encore, mais ne les achève pas. La suivante, si. */

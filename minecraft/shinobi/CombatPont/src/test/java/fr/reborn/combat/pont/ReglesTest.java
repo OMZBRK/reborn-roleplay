@@ -14,6 +14,7 @@ class ReglesTest {
     void natureLueDansLIdentifiant() {
         assertEquals("katon", Regles.nature("katon_boule"));
         assertEquals("raiton", Regles.nature("raiton_chaine"));
+        assertEquals("raiton", Regles.nature("kaminari_panthere"), "la foudre noire demande l'affinité Raiton");
         assertNull(Regles.nature("div_flux"));
         assertNull(Regles.nature("tanto_x1"));
         assertNull(Regles.nature("katonnerre"));
@@ -73,8 +74,9 @@ class ReglesTest {
         assertEquals(Action.COUP_ARME, Regles.coup(6));
         assertEquals(Action.COUP_ARME, Regles.coup(7), "les os servent de lames");
         assertEquals(Action.COUP_ARME, Regles.coup(8));
-        assertEquals(Action.COUP_MAINS, Regles.coup(9), "le Juken frappe de la paume");
-        assertEquals(Action.COUP_ARME, Regles.coup(10), "un style inconnu suit la règle la plus stricte");
+        assertEquals(Action.COUP_ARME, Regles.coup(9), "l'épée lourde");
+        assertEquals(Action.COUP_MAINS, Regles.coup(10), "le Juken frappe de la paume");
+        assertEquals(Action.COUP_ARME, Regles.coup(11), "un style inconnu suit la règle la plus stricte");
         assertFalse(Regles.arme(0));
     }
 
@@ -115,6 +117,20 @@ class ReglesTest {
         assertFalse(Regles.idValide("Katon"));
         assertFalse(Regles.idValide("a\nb"));
         assertFalse(Regles.idValide("a".repeat(49)));
+    }
+
+    @Test
+    void lesCoupsGratuitsDuSabreNeSontPasPayants() {
+        for (String id : List.of("ken_lune", "ken_hfaille", "ken_hrempart", "tai_singe", "juken_64_rafale")) assertTrue(Regles.payante(id), id);
+        for (String id : List.of("ken_h1", "ken_hcrit", "ken_hbalaye", "ken_x6b", "ken_aura", "poing_x1", "juken_lions")) assertFalse(Regles.payante(id), id);
+        assertFalse(Regles.payante(null));
+        assertTrue(Regles.aura("tai_aura"));
+        assertFalse(Regles.aura("ken_lune") || Regles.aura(null));
+        assertEquals("kaminari", Regles.famille("kaminari_percee"));
+        assertEquals("", Regles.famille("saut"));
+        assertEquals("", Regles.famille(null));
+        assertEquals(320, Regles.points(2));
+        assertEquals(0, Regles.points(-1));
     }
 
     @Test
