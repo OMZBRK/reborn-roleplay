@@ -83,7 +83,7 @@ Une classe par étape (`Etape`), dans l'ordre de `Adapter.main` :
 | `DescripteursPlugin` | `plugin.yml`, `config.yml` | `reglages.txt` |
 | `SansTiers` (option) | retire archives, téléchargement et styles fermés ; réécrit les animations du mod sans squelette | `styles.txt`, `Style.java`, `ClipsDeSecours.java` |
 | `ControleTiers` (option) | verrou : empreintes, mots interdits, archives, classes et animations absentes | |
-| `Verifications`, `Liens` | anciens noms, ressources, références | |
+| `Verifications`, `Liens` | anciens noms, ressources, variables des shaders, références | |
 
 Ajouter une étape : une classe qui implémente `Etape`, une ligne dans `Adapter.main` avant les vérifications.
 

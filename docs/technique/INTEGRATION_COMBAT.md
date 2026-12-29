@@ -637,14 +637,17 @@ l'outil.
 ## 9. Vérifié, et pas vérifié
 
 **Vérifié le 29/12, plugin 1.209.0 et mod 2.248.0, hors jeu seulement**, sur les jars sortis des quatre jars reçus
-- Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiAbilities), 95 (pont), 95 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
+- Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiAbilities), 95 (pont), 97 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
 - Outil, greffe comprise : aucun `XX`. Jar complet et plugin sans alerte ; jar sans tiers, quatre `!!` (les sons de clan).
-- 54 275 références vérifiées dans le mod et 26 411 dans le plugin, aucune cassée. Jar sans tiers : aucun fichier en commun avec les
+- 54 277 références vérifiées dans le mod et 26 411 dans le plugin, aucune cassée. Jar sans tiers : aucun fichier en commun avec les
   1 542 empreintes des deux archives.
 - Toutes les classes chargées avec contrôle strict (`-Xverify:all`), aucune refusée : 112 (plugin), 330 (mod), 313 (mod sans tiers).
 - **Clans comparés méthode par méthode aux jars publiés le 25/12** : seuls les numéros changent (style, famille, modes du shader), plus
   l'épée lourde et Kaminari à reconnaître ; les 87 appels au pont sont tous là. Ce contrôle a trouvé une faute, corrigée :
   l'outil mettait des accents dans cinq identifiants, dont le rythme sous le Sharingan ne suivait plus.
+- **Shaders compilés avec le compilateur de Minecraft, sans fenêtre** : 202 pipelines sur 202, jeu et mod. Ce contrôle a trouvé la même
+  faute dans deux shaders nouveaux (`Ecran` et `Arret` accentués) : le jeu se serait arrêté au chargement. Corrigée, et `Verifications`
+  refuse désormais un jar dont le code ne nomme pas une variable de shader à l'identique.
 - Messages : mêmes numéros des deux côtés, 1 à 21, 40 à 43 et 60 (6, 7 et 8 : envoyés par le mod, ignorés par le moteur lui-même). Le
   message 18 passe par les clans avant le rapport de diagnostic.
 - Les 30 accroches de `reborn-hud` sur le mod trouvent leur cible, et tous les noms qu'il y lit existent.
