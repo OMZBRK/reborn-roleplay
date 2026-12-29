@@ -76,6 +76,10 @@ notify = "7"
 # Extraction des libraries natives (Mojang livre les .dll/.so/.dylib en jar).
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
+# Catalogues de Mojang et de Fabric en gzip (launcher/mojang.rs). Déjà là pour
+# zip : la fonction « gzip » de reqwest demanderait une caisse de plus.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
 # Discord Rich Presence (IPC vers le client Discord local).
 discord-rich-presence = "0.2"
 

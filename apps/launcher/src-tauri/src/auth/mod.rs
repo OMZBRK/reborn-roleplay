@@ -214,18 +214,20 @@ impl AuthState {
         };
         let client_id = ms_client_id()?;
         let ms_tokens = microsoft::refresh_tokens(&self.http, &client_id, &ms_refresh).await?;
-        let xbl_token = xbox::authenticate_xbl(&self.http, &ms_tokens.access_token).await?;
-        let xsts = xbox::authorize_xsts(&self.http, &xbl_token).await?;
-        let mc_auth = minecraft::login_with_xbox(&self.http, &xsts.user_hash, &xsts.token).await?;
 
         // Microsoft fait tourner le refresh token : persiste le nouveau
-        // (slot du compte + slot global de la session courante).
+        // (slot du compte + slot global de la session courante). Tout de
+        // suite : un service Xbox trop lent ensuite ne doit pas le perdre.
         if let Some(new_refresh) = ms_tokens.refresh_token.as_deref() {
             warn_on_store_error(self.store.set(SecretKey::MicrosoftRefresh, new_refresh));
             if !owner.is_empty() {
                 warn_on_store_error(self.store.set_ms_refresh_token_for(&owner, new_refresh));
             }
         }
+
+        let xbl_token = xbox::authenticate_xbl(&self.http, &ms_tokens.access_token).await?;
+        let xsts = xbox::authorize_xsts(&self.http, &xbl_token).await?;
+        let mc_auth = minecraft::login_with_xbox(&self.http, &xsts.user_hash, &xsts.token).await?;
 
         self.cache_mc_token(&mc_auth, &owner).await;
         Ok(Some(mc_auth.access_token))

@@ -55,11 +55,13 @@ pub struct LibrarySetup {
 
 /// Étape principale : pour la version donnée, s'assure que le client jar +
 /// toutes les libraries applicables à l'OS courant + natives sont locales,
-/// retourne les chemins nécessaires au build_command.
+/// retourne les chemins nécessaires au build_command. `on_progress` : octets
+/// acquis sur le total (cf `mojang::download_all`).
 pub async fn ensure_libraries(
     http: &reqwest::Client,
     game_dir: &Path,
     version: &VersionJson,
+    on_progress: impl Fn(u64, u64),
 ) -> Result<LibrarySetup, LibrariesError> {
     let version_dir = game_dir.join("versions").join(&version.id);
     let client_jar = version_dir.join(format!("{}.jar", version.id));
@@ -137,7 +139,7 @@ pub async fn ensure_libraries(
         &format!("libraries-{}", version.id),
         files,
         MAX_CONCURRENT_DOWNLOADS,
-        |_, _| {},
+        on_progress,
     )
     .await?;
 

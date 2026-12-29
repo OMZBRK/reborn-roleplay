@@ -6,6 +6,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::error::{detail_suffix, AuthError, AuthResult};
+use super::microsoft::echange;
 use crate::api::{decode_json, extract_api_message};
 
 const MC_LOGIN_URL: &str = "https://api.minecraftservices.com/authentication/login_with_xbox";
@@ -47,8 +48,7 @@ pub async fn login_with_xbox(
         "identityToken": format!("XBL3.0 x={};{}", user_hash, xsts_token),
     });
 
-    let resp = http
-        .post(MC_LOGIN_URL)
+    let resp = echange(http, MC_LOGIN_URL)
         .header("Accept", "application/json")
         .json(&body)
         .send()
