@@ -186,10 +186,10 @@ final class EmplacementsCanal implements PluginMessageListener, Listener {
         o.addProperty("id", t.id());
         o.addProperty("nom", EmplacementsService.nom(t));
         o.addProperty("r", service.rang(t).name());
-        if (t.nature() != null) o.addProperty("nature", t.nature());
+        String nature = EmplacementsService.nature(t);
+        if (nature != null) o.addProperty("nature", nature);
         if (t.style() != null) o.addProperty("style", t.style());
-        String d = EmplacementsRegles.sansSignes(t.description());
-        o.addProperty("desc", d.length() <= DESCRIPTION_MAX ? d : d.substring(0, DESCRIPTION_MAX - 1) + "…");
+        o.addProperty("desc", EmplacementsRegles.courte(EmplacementsRegles.sansSignes(t.description()), DESCRIPTION_MAX));
         return o;
     }
 
