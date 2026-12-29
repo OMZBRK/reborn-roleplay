@@ -313,6 +313,9 @@ public final class InventaireDebug {
         eq.put(CosmeticSlot.BANDEAU, meta("minecraft:iron_ingot", 1, "Bandeau de Konoha", 0.1, "PEU_COMMUN", false));
         eq.put(CosmeticSlot.MASQUE, meta("minecraft:skeleton_skull", 1, "Masque ANBU", 0.4, "RARE", false));
         eq.put(CosmeticSlot.ARME, meta("minecraft:iron_sword", 1, "Ninjato", 2.0, "RARE", true));
+        SlotItem armure = meta("minecraft:iron_chestplate", 1, "Armure de Madara", 5.0, "EPIQUE", false);
+        armure.armure = true;
+        eq.put(CosmeticSlot.ARMURE, armure);
         SlotItem bagItem = meta("minecraft:leather", 1, "Sacoche", 0.6, "COMMUN", false);
         InventoryData.Snapshot s = new InventoryData.Snapshot(tier, 9, cases, max, cur, bagItem, bag, eq);
         return s.avec(max, cur, null, cur / max > 1.15 ? 2 : cur / max > 1 ? 1 : 0);

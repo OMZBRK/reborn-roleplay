@@ -95,7 +95,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
         if (slot == null) return CosmeticTransform.Anchor.HEAD;
         return switch (slot) {
             case CHAPEAU, BANDEAU, MASQUE, BOUCLE -> CosmeticTransform.Anchor.HEAD;
-            case HAUT, TENUE, MANTEAU, DOS -> CosmeticTransform.Anchor.TORSO;
+            case HAUT, TENUE, MANTEAU, DOS, ARMURE -> CosmeticTransform.Anchor.TORSO;
             case CEINTURE, BAS, ARME -> CosmeticTransform.Anchor.PELVIS;
         };
     }
