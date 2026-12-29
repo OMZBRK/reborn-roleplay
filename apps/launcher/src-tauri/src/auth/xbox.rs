@@ -6,6 +6,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::error::{detail_suffix, AuthError, AuthResult};
+use super::microsoft::echange;
 use crate::api::{decode_json, extract_api_message};
 
 const XBL_AUTH_URL: &str = "https://user.auth.xboxlive.com/user/authenticate";
@@ -62,8 +63,7 @@ pub async fn authenticate_xbl(http: &reqwest::Client, ms_access_token: &str) -> 
         "TokenType": "JWT"
     });
 
-    let resp = http
-        .post(XBL_AUTH_URL)
+    let resp = echange(http, XBL_AUTH_URL)
         .header("Accept", "application/json")
         .json(&body)
         .send()
@@ -101,8 +101,7 @@ pub async fn authorize_xsts(http: &reqwest::Client, xbl_token: &str) -> AuthResu
         "TokenType": "JWT"
     });
 
-    let resp = http
-        .post(XSTS_AUTH_URL)
+    let resp = echange(http, XSTS_AUTH_URL)
         .header("Accept", "application/json")
         .json(&body)
         .send()
