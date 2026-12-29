@@ -121,6 +121,12 @@ abstract class Greffe implements Etape, Opcodes {
         });
     }
 
+    /** Une classe du moteur dans son état du moment, à lire seulement. */
+    ClassNode lue(String nom) {
+        ClassNode c = ouvertes.get(P + nom);
+        return c != null ? c : jar.classe(P + nom);
+    }
+
     /** Une classe de l'ancien moteur, pour en reprendre un membre. */
     ClassNode ancienne(String nom) {
         ClassNode c = new ClassNode();
@@ -157,10 +163,13 @@ abstract class Greffe implements Etape, Opcodes {
     }
 
     /** En tête de méthode : {@code test} empile un booléen ; vrai, on joue {@code sortie} (qui doit finir par un retour). */
-    static void tete(ClassNode c, MethodNode m, InsnList test, InsnList sortie) {
+    static void tete(ClassNode c, MethodNode m, InsnList test, InsnList sortie) { tete(c, m, IFEQ, test, sortie); }
+
+    /** En tête de méthode, avec le saut {@code siNon} qui évite {@code sortie} (IF_ICMPNE : {@code test} empile deux entiers). */
+    static void tete(ClassNode c, MethodNode m, int siNon, InsnList test, InsnList sortie) {
         AbstractInsnNode premiere = m.instructions.getFirst();
-        InsnList l = saut(c, m, premiere, IFEQ, test, sortie);
-        m.instructions.insertBefore(premiere, l);
+        if (premiere == null) return;   // méthode absente, déjà signalée
+        m.instructions.insertBefore(premiere, saut(c, m, premiere, siNon, test, sortie));
     }
 
     /** Juste avant {@code ou} : même chose. */
