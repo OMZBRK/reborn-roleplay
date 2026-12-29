@@ -7,7 +7,8 @@
 #
 # Avant : le code est sur origin/main en version X.Y.Z, et la fabrication est verte :
 #   gh workflow run launcher-mac.yml --repo OMZBRK/reborn-roleplay --ref main
-# Rouge parce que GitHub n'avait pas de Mac a preter : gh run rerun <id> --repo ... --failed (3 jours au plus).
+# Rouge parce que GitHub n'avait pas de Mac a preter : si seule l'ouverture sur M1 manque, la fabrication est reprise quand
+# meme, et -M1Essaye est exige pour publier. Sinon : gh run rerun <id> --repo ... --failed (3 jours au plus).
 # Pre-requis : gh connecte, secrets/ et .env, manifest-uploader compile, session staff Microsoft dans le
 # launcher.
 #
@@ -16,13 +17,16 @@
 #   .\scripts\publish-launcher-mac.ps1 -Version 0.4.2 -Notes "..."
 #
 # -Apercu : ni signature, ni envoi, ni declaration.
+# -M1Essaye : le .dmg "M1 et plus recent" de CETTE fabrication s'est ouvert sur un vrai Mac M1 (demande seulement si GitHub
+#   n'a pas pu l'ouvrir).
 # Relancable : ce qui est deja en ligne et identique est saute ; un fichier different arrete tout. S'il y a eu
 # plusieurs fabrications, celle dont les fichiers sont deja en ligne est reprise.
 
 param(
     [Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [string]$Notes = "",
-    [switch]$Apercu
+    [switch]$Apercu,
+    [switch]$M1Essaye
 )
 
 $ErrorActionPreference = "Stop"
@@ -87,6 +91,23 @@ function Get-Empreinte([string]$ref) {
     $apps = Get-GitHub "repos/$Repo/contents/apps?ref=$ref"
     return ($apps | Where-Object { $_.name -eq "launcher" }).sha
 }
+# "verte" ; "m1" = tout est construit, teste et rassemble, seule l'ouverture sur M1 n'a jamais eu de machine ; $null = non.
+function Get-EtatFabrication($r) {
+    if ($r.status -ne "completed") { return $null }
+    if ($r.conclusion -eq "success") { return "verte" }
+    $jobs = @((Get-GitHub "repos/$Repo/actions/runs/$($r.id)/jobs?filter=latest&per_page=50").jobs)
+    $ratees = @($jobs | Where-Object { $_.conclusion -ne "success" })
+    # Jamais commencee : annulee, sans aucune etape. Une ouverture ratee pour de vrai a des etapes et reste bloquante.
+    $autres = @($ratees | Where-Object {
+        -not ($_.name -like "ouvrir (macos-*" -and $_.name -notlike "*intel*" -and $_.conclusion -eq "cancelled" -and -not @($_.steps | Where-Object { $_ }).Count)
+    })
+    $faites = @($jobs | Where-Object { $_.conclusion -eq "success" } | ForEach-Object { $_.name })
+    $exigees = "tests", "construire (mac-m1-et-plus)", "construire (mac-intel)", "rassembler", "ouvrir (macos-15-intel)"
+    if (-not $ratees.Count -or $autres.Count -or @($exigees | Where-Object { $faites -notcontains $_ }).Count) { return $null }
+    # Une des deux ouvertures M1 (macos-15, macos-26) suffit.
+    if (@($faites | Where-Object { $_ -like "ouvrir (macos-*" -and $_ -notlike "*intel*" }).Count) { return "verte" }
+    return "m1"
+}
 # Ce que l'API propose vraiment a un Mac (route publique, sans jeton). $null = rien.
 function Get-Proposee([string]$arch, [string]$depuis) {
     $r = Invoke-WebRequest -UseBasicParsing -Uri "$ApiUrl/launcher/update?current=$depuis&target=darwin&arch=$arch"
@@ -134,7 +155,9 @@ $fabrications = @($runs.workflow_runs | Where-Object {
     $_ -and $_.event -eq "workflow_dispatch" -and $_.head_branch -eq "main" -and
     ($_.head_sha -eq $main -or (Get-Empreinte $_.head_sha) -eq $empreinte)
 })
-$vertes = @($fabrications | Where-Object { $_.conclusion -eq "success" })
+$etats = @{}
+foreach ($f in $fabrications) { $etats["$($f.id)"] = Get-EtatFabrication $f }
+$vertes = @($fabrications | Where-Object { $etats["$($_.id)"] })
 if (-not $vertes.Count) {
     $r = $fabrications | Select-Object -First 1
     if (-not $r) { throw "Aucune fabrication de publication pour ce code. Lance-la, attends le vert, puis recommence :`n  $relance" }
@@ -199,6 +222,11 @@ if (-not $run) {
     throw "Les fichiers Mac deja en ligne ne viennent d'aucune fabrication de ce code. Ne pas les ecraser (la signature declaree ne correspondrait plus) : monte la version."
 }
 
+$sansM1 = $etats["$($run.id)"] -eq "m1"
+if ($sansM1 -and -not $Apercu -and -not $M1Essaye) {
+    throw "GitHub n'avait pas de Mac M1 pour ouvrir cette version. Essaie d'abord le fichier M1 sur un vrai Mac ($Dossier), puis relance la meme commande avec -M1Essaye."
+}
+
 $hex = [IO.File]::ReadAllText($CleManifest).Trim()
 foreach ($m in $Macs) {
     foreach ($nom in @($m.Dmg, $m.Tgz)) {
@@ -233,6 +261,7 @@ foreach ($m in $Macs) {
 }
 if ($Apercu) {
     Write-Host "-Apercu : rien n'est signe, envoye ni declare. Fichiers a essayer : $Dossier" -ForegroundColor Yellow
+    if ($sansM1) { Write-Host "GitHub n'a pas pu ouvrir la version M1 : essai obligatoire sur un vrai Mac M1, puis -M1Essaye pour publier." -ForegroundColor Yellow }
     return
 }
 
