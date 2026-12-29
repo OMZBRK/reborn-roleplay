@@ -5,7 +5,10 @@
 //! Les fichiers du manifest Reborn (mods…) sont **toujours** re-hachés en
 //! SHA-256 au calcul du plan : c'est la surface anti-triche du modpack, on
 //! ne s'y contente pas d'un témoin taille/date comme pour les fichiers Mojang.
-//! Le hachage est en revanche parallélisé et fait hors du runtime async.
+//! Le hachage est en revanche fait hors du runtime async, deux à la fois.
+//!
+//! Seule exception, les musiques du mod OST (cf [`est_musique`]) : elles ne
+//! passent pas par le plan et arrivent en arrière-plan (launcher/musiques.rs).
 
 use futures::stream::{self, StreamExt};
 use serde::Serialize;
@@ -25,8 +28,10 @@ use crate::plateforme;
 
 /// Concurrence maximale (cf §8.1 étape [4]).
 const MAX_CONCURRENT_DOWNLOADS: usize = 4;
-/// Fichiers hachés en parallèle au calcul du plan (CPU + disque).
-const MAX_CONCURRENT_HASHES: usize = 4;
+/// Fichiers hachés en parallèle au calcul du plan. Deux : à quatre, la tête
+/// d'un disque dur passe son temps à changer de fichier, et un PC à deux
+/// cœurs n'a plus rien pour afficher la page.
+const MAX_CONCURRENT_HASHES: usize = 2;
 /// Taille des blocs lus pendant le hachage.
 const HASH_CHUNK: usize = 256 * 1024;
 /// Tampon d'écriture des téléchargements.
@@ -99,7 +104,40 @@ fn io_at(path: &Path) -> impl FnOnce(std::io::Error) -> DownloadError + '_ {
     }
 }
 
-/// Calcule le diff entre le manifest et les fichiers locaux.
+/// Vrai pour une piste du mod OST (`reborn/ost/<catégorie>/<nom>.ogg`) : plus
+/// de 90 % du poids du pack, sans effet sur le jeu quand elle manque. Le
+/// `.ogg` est exigé : tout autre fichier glissé dans ce dossier, un `.jar` par
+/// exemple, reste contrôlé comme un mod.
+pub fn est_musique(path: &str) -> bool {
+    let path = path.replace('\\', "/").to_ascii_lowercase();
+    path.starts_with("reborn/ost/") && path.ends_with(".ogg") && !path.split('/').any(|p| p == "..")
+}
+
+/// Les pistes que ce joueur doit avoir, confiées à `launcher::musiques`.
+pub fn musiques_actives(
+    manifest: &SignedManifest,
+    prefs: &crate::storage::mod_prefs::ModPrefs,
+) -> Vec<ManifestFile> {
+    manifest
+        .files
+        .iter()
+        .filter(|f| est_musique(&f.path) && is_file_active(f, prefs))
+        .cloned()
+        .collect()
+}
+
+/// Les fichiers sans lesquels on ne lance pas le jeu : tout, sauf les musiques.
+pub fn fichiers_exiges<'a>(
+    manifest: &'a SignedManifest,
+    prefs: &'a crate::storage::mod_prefs::ModPrefs,
+) -> impl Iterator<Item = &'a ManifestFile> {
+    manifest
+        .files
+        .iter()
+        .filter(|f| !est_musique(&f.path) && is_file_active(f, prefs))
+}
+
+/// Calcule le diff entre le manifest et les fichiers locaux, musiques à part.
 /// Retourne uniquement les entrées à (re-)télécharger, dans l'ordre du manifest.
 ///
 /// Respecte le flag `required` + les préférences user :
@@ -114,12 +152,7 @@ pub async fn compute_plan(
 ) -> Result<Vec<PlanItem>, DownloadError> {
     // Données possédées (pas de références dans le stream) : le futur de la
     // commande Tauri doit rester `Send` sans contraintes de durée de vie.
-    let active: Vec<ManifestFile> = manifest
-        .files
-        .iter()
-        .filter(|f| is_file_active(f, prefs))
-        .cloned()
-        .collect();
+    let active: Vec<ManifestFile> = fichiers_exiges(manifest, prefs).cloned().collect();
     let checks: Vec<Result<Option<PlanItem>, DownloadError>> = stream::iter(active)
         .map(|file| {
             let local = game_dir.join(&file.path);
@@ -169,7 +202,7 @@ async fn check_one(
 
 /// SHA-256 d'un fichier, lu par blocs sur le pool bloquant (un seul
 /// aller-retour, pas un par bloc ; jamais 200 Mo en RAM). `None` si absent.
-async fn sha256_file(path: &Path) -> Result<Option<String>, DownloadError> {
+pub(crate) async fn sha256_file(path: &Path) -> Result<Option<String>, DownloadError> {
     let owned = path.to_path_buf();
     tokio::task::spawn_blocking(move || -> std::io::Result<Option<String>> {
         let mut file = match std::fs::File::open(&owned) {
@@ -224,7 +257,7 @@ pub async fn download_plan<R: Runtime>(
             let http = http.clone();
             let game_dir = game_dir.to_path_buf();
             let received = received.clone();
-            tokio::spawn(async move { download_one(&http, &item, &game_dir, &received).await })
+            tokio::spawn(async move { download_one(&http, &item.file, &game_dir, &received).await })
         })
         .buffer_unordered(MAX_CONCURRENT_DOWNLOADS);
 
@@ -286,23 +319,23 @@ fn emit_progress<R: Runtime>(app: &AppHandle<R>, p: DownloadProgress) {
 /// remonte bien CE mismatch, avec attendu/obtenu).
 ///
 /// Retourne le chemin relatif du fichier terminé.
-async fn download_one(
+pub(crate) async fn download_one(
     http: &reqwest::Client,
-    item: &PlanItem,
+    file: &ManifestFile,
     game_dir: &Path,
     received: &AtomicU64,
 ) -> Result<String, DownloadError> {
     let mut attempt = 1u32;
     loop {
         let mut counted = 0u64;
-        match try_download_once(http, item, game_dir, received, &mut counted).await {
-            Ok(()) => return Ok(item.file.path.clone()),
+        match try_download_once(http, file, game_dir, received, &mut counted).await {
+            Ok(()) => return Ok(file.path.clone()),
             Err(e) => {
                 // Les octets de la tentative ratée ne comptent plus.
                 received.fetch_sub(counted, Ordering::Relaxed);
                 if attempt < DOWNLOAD_ATTEMPTS && is_retryable(&e) {
                     tracing::warn!(
-                        path = %item.file.path,
+                        path = %file.path,
                         "téléchargement : tentative {attempt}/{DOWNLOAD_ATTEMPTS} échouée ({e}), nouvel essai"
                     );
                     tokio::time::sleep(Duration::from_millis(500 * 2u64.pow(attempt - 1))).await;
@@ -324,17 +357,17 @@ async fn download_one(
 
 async fn try_download_once(
     http: &reqwest::Client,
-    item: &PlanItem,
+    wanted: &ManifestFile,
     game_dir: &Path,
     received: &AtomicU64,
     counted: &mut u64,
 ) -> Result<(), DownloadError> {
-    let dest: PathBuf = game_dir.join(&item.file.path);
+    let dest: PathBuf = game_dir.join(&wanted.path);
     if let Some(parent) = dest.parent() {
         fs::create_dir_all(parent).await.map_err(io_at(parent))?;
     }
     let http_err = |source: reqwest::Error| DownloadError::Http {
-        file: item.file.path.clone(),
+        file: wanted.path.clone(),
         attempts: 1,
         source,
     };
@@ -346,7 +379,7 @@ async fn try_download_once(
         dest.extension().and_then(|s| s.to_str()).unwrap_or("dl")
     ));
     let mut response = http
-        .get(&item.file.url)
+        .get(&wanted.url)
         .send()
         .await
         .and_then(|r| r.error_for_status())
@@ -367,10 +400,10 @@ async fn try_download_once(
         drop(writer);
 
         let actual = hex::encode(hasher.finalize());
-        if !actual.eq_ignore_ascii_case(&item.file.sha256) {
+        if !actual.eq_ignore_ascii_case(&wanted.sha256) {
             return Err(DownloadError::HashMismatch {
-                path: item.file.path.clone(),
-                expected: item.file.sha256.clone(),
+                path: wanted.path.clone(),
+                expected: wanted.sha256.clone(),
                 actual,
             });
         }
@@ -459,6 +492,91 @@ pub async fn purge_orphan_mods(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::storage::mod_prefs::ModPrefs;
+
+    fn fichier(path: &str, contenu: &[u8]) -> ManifestFile {
+        ManifestFile {
+            path: path.into(),
+            sha256: hex::encode(Sha256::digest(contenu)),
+            size: contenu.len() as u64,
+            required: true,
+            url: String::new(),
+        }
+    }
+
+    fn manifeste(files: Vec<ManifestFile>) -> SignedManifest {
+        SignedManifest {
+            version: "1.0.0".into(),
+            minecraft_version: "26.3".into(),
+            issued_at: String::new(),
+            expires_at: String::new(),
+            min_launcher_version: "0.0.1".into(),
+            files,
+            signature: String::new(),
+        }
+    }
+
+    #[test]
+    fn seules_les_pistes_ogg_du_mod_ost_sont_des_musiques() {
+        for oui in [
+            "reborn/ost/combat/duel.ogg",
+            "reborn/ost/duel.ogg",
+            "Reborn\\OST\\Combat\\Duel.OGG",
+        ] {
+            assert!(est_musique(oui), "{oui}");
+        }
+        for non in [
+            "reborn/ost/combat/triche.jar",
+            "reborn/ost/README.txt",
+            "reborn/ost/duel.ogg.jar",
+            "reborn/ost/../../mods/triche.ogg",
+            "mods/duel.ogg",
+            "config/reborn/ost/duel.ogg",
+        ] {
+            assert!(!est_musique(non), "{non}");
+        }
+    }
+
+    /// Un mod n'a jamais droit au témoin taille et date des musiques.
+    #[tokio::test]
+    async fn un_jar_modifie_a_taille_et_date_egales_est_vu() {
+        let dir = std::env::temp_dir().join(format!("reborn-plan-{}", uuid::Uuid::new_v4()));
+        let jar = dir.join("mods/a.jar");
+        std::fs::create_dir_all(dir.join("mods")).unwrap();
+        std::fs::write(&jar, b"mod sain").unwrap();
+        let manifest = manifeste(vec![
+            fichier("mods/a.jar", b"mod sain"),
+            fichier("config/x.json", b"{}"),
+            fichier("reborn/ost/combat/duel.ogg", b"piste"),
+        ]);
+        let prefs = ModPrefs::default();
+        let manquants = || async {
+            compute_plan(&manifest, &dir, &prefs)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|p| p.file.path)
+                .collect::<Vec<_>>()
+        };
+        // La piste absente ne retient pas le joueur, la configuration si.
+        assert_eq!(manquants().await, ["config/x.json"]);
+        assert_eq!(musiques_actives(&manifest, &prefs).len(), 1);
+
+        std::fs::create_dir_all(dir.join("config")).unwrap();
+        std::fs::write(dir.join("config/x.json"), b"{}").unwrap();
+        assert!(manquants().await.is_empty());
+
+        let date = std::fs::metadata(&jar).unwrap().modified().unwrap();
+        std::fs::write(&jar, b"mod truk").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&jar)
+            .unwrap()
+            .set_modified(date)
+            .unwrap();
+        assert_eq!(manquants().await, ["mods/a.jar"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn hash_mismatch_message_names_file_and_hashes() {
