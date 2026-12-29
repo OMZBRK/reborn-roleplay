@@ -83,10 +83,17 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 # Discord Rich Presence (IPC vers le client Discord local).
 discord-rich-presence = "0.2"
 
-# Detection des specs systeme (RAM/CPU/OS) pour la page Settings → Jeu.
-# Disable les features qui ne nous interessent pas (process listing, disks,
-# networks, components) pour reduire le binaire — on ne lit que RAM + CPU.
+# RAM totale (Settings → Jeu, memoire de la JVM), version du systeme (journal) et
+# espace disque. Les autres features (processus, reseau, capteurs) alourdiraient
+# le binaire pour rien.
 sysinfo = { version = "0.32", default-features = false, features = ["system", "disk"] }
+
+# Windows : niveau de memoire de la page endormie (src/veille.rs), que Tauri n'expose
+# pas, et heure de demarrage du programme (src/journal.rs). Memes versions que Tauri,
+# a monter avec lui.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Threading"] }
 
 # Mac : vider le trousseau des anciennes versions (src/storage/secrets.rs) et
 # reconnaître un disque en lecture seule (src/plateforme.rs).

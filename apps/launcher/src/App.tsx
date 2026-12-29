@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, type ComponentType } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, type ComponentType } from "react";
 import { Navigate, Route, Routes, useLocation, useSearchParams } from "react-router";
 import { MotionConfig } from "framer-motion";
 import { AuthenticatedLayout } from "./components/AuthenticatedLayout";
@@ -11,7 +11,7 @@ import { EmplacementMac } from "./components/system/EmplacementMac";
 import { UpdateController } from "./components/system/UpdateController";
 import { useAuthStore } from "./stores/auth-store";
 import { useSettingsStore } from "./stores/settings-store";
-import { resumeSession } from "./lib/auth";
+import { estUnePanne, resumeSession } from "./lib/auth";
 import { formatIpcError, isIpcErrorKind } from "./lib/errors";
 import { estMac } from "./lib/plateforme";
 
@@ -117,6 +117,14 @@ export function App() {
     else delete root.dataset.font;
   }, [font]);
 
+  // Panne à la reprise : sa cause, à l'écran d'ouverture. `essai` relance la reprise.
+  const [panne, setPanne] = useState<string | null>(null);
+  const [essai, setEssai] = useState(0);
+  const reessayer = useCallback(() => {
+    setPanne(null);
+    setEssai((n) => n + 1);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     // Une des deux pages s'affiche dès la fin de la reprise : on charge
@@ -129,27 +137,33 @@ export function App() {
         // Premier boot : fichier saved-accounts.json absent → on démarre
         // avec savedAccounts = []. Pas d'erreur à remonter.
       });
+      let cause: string | null = null;
       try {
         const session = await resumeSession();
         if (!cancelled) setSession(session);
       } catch (e) {
-        // Reprise impossible (session expirée, API injoignable…) : on tombe
-        // sur /login, avec la vraie cause affichée à l'étape Microsoft
-        // (sinon le joueur referait tout l'OAuth pour retomber dessus).
-        // Silence seulement quand il n'y a simplement rien à reprendre.
         console.warn("[auth] reprise de session impossible :", e);
-        if (!cancelled && !isIpcErrorKind(e, "no_stored_credentials", "stored_credentials_expired")) {
+        if (estUnePanne(e)) {
+          // Serveur ou réseau en panne : le compte est toujours bon. L'écran de
+          // connexion ferait croire à une déconnexion : on reste à l'ouverture.
+          cause = formatIpcError(e);
+        } else if (!cancelled && !isIpcErrorKind(e, "no_stored_credentials", "stored_credentials_expired")) {
+          // Session refusée : on tombe sur /login, avec la vraie cause affichée
+          // à l'étape Microsoft (sinon le joueur referait tout l'OAuth pour
+          // retomber dessus). Silence seulement quand il n'y a simplement rien
+          // à reprendre.
           useAuthStore.getState().setError(formatIpcError(e, "Reprise de ta session impossible"));
         }
-      } finally {
-        await loadAccounts;
-        if (!cancelled) setResuming(false);
       }
+      await loadAccounts;
+      if (cancelled) return;
+      if (cause) setPanne(cause);
+      else setResuming(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, [setSession, setResuming, loadSavedAccounts]);
+  }, [essai, setSession, setResuming, loadSavedAccounts]);
 
   // Écran d'accueil (Player ID, cf docs/pilotage/DECISIONS.md) : comptes
   // Microsoft ET Discord requis. Tant que Discord n'est pas lié, le user
@@ -180,7 +194,7 @@ export function App() {
       <div className="relative h-screen overflow-hidden bg-background">
         <div className="relative flex h-full min-h-0 flex-col">
           {isResuming ? (
-            <ResumeSplash />
+            <ResumeSplash panne={panne} onReessayer={reessayer} onAutreCompte={() => setResuming(false)} />
           ) : (
             <RouteErrorBoundary resetKey={location.pathname}>
               <Suspense fallback={<RouteFallback />}>

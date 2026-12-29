@@ -1,3 +1,4 @@
+import { isIpcError } from "./errors";
 import { invoke } from "./tauri";
 import type { LauncherUser } from "../stores/auth-store";
 
@@ -33,7 +34,13 @@ export type AuthErrorPayload = {
     | "stored_credentials_expired";
   message: string;
   code?: string | null;
+  /** Réseau ou serveur en panne : le compte reste bon, il suffit de réessayer. */
+  panne?: boolean;
 };
+
+export function estUnePanne(err: unknown): boolean {
+  return isIpcError(err) && (err as AuthErrorPayload).panne === true;
+}
 
 export async function loginWithMicrosoft(): Promise<AuthSession> {
   return invoke<AuthSession>("auth_login_microsoft");

@@ -50,6 +50,32 @@
         background: #c4213a;
         animation: reborn-ouverture 1.3s ease-in-out infinite;
       }
+      /* Mots de ResumeSplash.tsx (attente longue, panne) : sous le tiret, hors du calage. */
+      .reborn-ouverture-mot {
+        position: absolute;
+        top: calc(50% + 116px);
+        left: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        width: 520px;
+        max-width: calc(100% - 48px);
+        transform: translateX(-50%);
+        font-size: 16px;
+        line-height: 24px;
+        text-align: center;
+      }
+      .reborn-ouverture-mot p {
+        margin: 0;
+      }
+      .reborn-ouverture-mot p + p {
+        margin-top: -10px;
+        color: rgba(243, 230, 207, 0.72);
+      }
+      .reborn-ouverture[data-panne] i {
+        visibility: hidden;
+      }
       @keyframes reborn-ouverture {
         from { transform: translateX(-100%); }
         to { transform: translateX(250%); }

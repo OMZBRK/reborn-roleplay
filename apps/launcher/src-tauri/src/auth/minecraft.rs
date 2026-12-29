@@ -109,36 +109,9 @@ fn services_error(step: &str, status: u16, body: &str) -> AuthError {
     AuthError::MinecraftServices { status, message }
 }
 
-/// Convertit un UUID brut (32 hex chars) en forme avec tirets 8-4-4-4-12.
-pub fn dashed_uuid(id: &str) -> String {
-    if id.len() != 32 || !id.chars().all(|c| c.is_ascii_hexdigit()) {
-        return id.to_string();
-    }
-    format!(
-        "{}-{}-{}-{}-{}",
-        &id[0..8],
-        &id[8..12],
-        &id[12..16],
-        &id[16..20],
-        &id[20..32]
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn dashed_uuid_inserts_hyphens() {
-        let raw = "069a79f444e94726a5befca90e38aaf5";
-        let dashed = dashed_uuid(raw);
-        assert_eq!(dashed, "069a79f4-44e9-4726-a5be-fca90e38aaf5");
-    }
-
-    #[test]
-    fn dashed_uuid_passthrough_when_invalid() {
-        assert_eq!(dashed_uuid("not-a-uuid"), "not-a-uuid");
-    }
 
     #[test]
     fn erreur_minecraft_services_avec_message_mojang() {
