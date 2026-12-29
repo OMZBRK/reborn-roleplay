@@ -62,6 +62,7 @@ import type {
   ModEntry,
   PreparedGame,
   OptionalMod,
+  MusiquesProgress,
   UpdatePreview,
   UpdateStatus,
 } from "../lib/launcher";
@@ -120,6 +121,7 @@ const SCENARIOS = {
   "hors-ligne": "API injoignable (bandeau hors-ligne)",
   "erreur-jouer": "« Jouer » refusé : session Minecraft expirée",
   "mise-a-jour": "accueil : mise à jour des mods à télécharger (52 Mo, une dizaine de secondes)",
+  musiques: "accueil : les musiques arrivent en arrière-plan (une vingtaine de secondes), « Jouer » disponible",
   "serveur-ferme": "accueil : le serveur ne répond pas",
   connexion: "écran de connexion : comptes enregistrés, puis Discord à relier",
   "ouverture-panne": "écran d'ouverture : serveur muet (phrase à 4 s, cause à 7 s), « Réessayer » aboutit",
@@ -381,6 +383,29 @@ async function telecharger(): Promise<UpdateStatus> {
   }
   modsAJour = true;
   return { kind: "updated", version, filesDownloaded: plan.length };
+}
+
+/** Scénario « musiques » : ce que launcher/musiques.rs annonce, une fois par seconde. */
+let musiques: MusiquesProgress | null = null;
+
+function recevoirMusiques(): void {
+  const [total, octetsTotal] = [357, 814_000_000];
+  let octets = 236_000_000;
+  const relever = () => {
+    musiques =
+      octets < octetsTotal
+        ? { recues: Math.floor((octets / octetsTotal) * total), total, octetsRecus: octets, octetsTotal }
+        : null;
+  };
+  relever();
+  const id = window.setInterval(() => {
+    // Une partie qui se prépare ou qui tourne garde tout le débit.
+    if (game.running || game.launching) return;
+    octets += 24_000_000 + Math.random() * 6_000_000;
+    relever();
+    emitEvent("musiques:progress", musiques);
+    if (!musiques) window.clearInterval(id);
+  }, 1000);
 }
 
 let badges: Badges = { unreadTickets: 1, unreadPatchnotes: 1, coins: 1250 };
@@ -1797,6 +1822,33 @@ function crashGame(): void {
   }, 600);
 }
 
+/** Étapes 1 à 5 (prepare_install, game.rs) : ce que chacune télécharge à la première installation,
+ *  en octets, et son temps ici. */
+const INSTALLATION: Array<[label: string, octets: number | null, ms: number]> = [
+  ["Runtime Java", 106_000_000, 500],
+  ["Métadonnées Minecraft", null, 300],
+  ["Bibliothèques & natives", 129_000_000, 750],
+  ["Téléchargement des ressources", 488_000_000, 1500],
+  ["Fabric Loader", 2_000_000, 250],
+];
+
+/** Un relevé toutes les 250 ms ; une étape qui télécharge s'annonce d'abord à 0, sans total. */
+async function installer(totalSteps: 5 | 6): Promise<void> {
+  for (const [i, [label, octets, ms]] of INSTALLATION.entries()) {
+    const dire = (current: number | null, total: number | null) =>
+      emitEvent("launch:progress", { step: i + 1, totalSteps, label, current, total });
+    dire(octets === null ? null : 0, null);
+    if (octets === null) {
+      await wait(ms);
+      continue;
+    }
+    for (let t = 250; t <= ms; t += 250) {
+      await wait(250);
+      dire(Math.round((octets * t) / ms), octets);
+    }
+  }
+}
+
 async function launchGame(scenario: Scenario, acces: () => AccesJeu): Promise<LaunchedGame> {
   if (scenario === "erreur-jouer") {
     await wait(600);
@@ -1813,22 +1865,12 @@ async function launchGame(scenario: Scenario, acces: () => AccesJeu): Promise<La
   }
   game.launching = true;
   try {
-    const step = (n: number, label: string, current: number | null = null, total: number | null = null) =>
-      emitEvent("launch:progress", { step: n, totalSteps: 6, label, current, total });
-    step(1, "Runtime Java");
-    await wait(350);
-    step(2, "Métadonnées Minecraft");
-    await wait(350);
-    step(3, "Bibliothèques & natives");
-    await wait(400);
-    const assets = 4723;
-    for (const done of [0, 1180, 2361, 3542, assets]) {
-      step(4, "Téléchargement des ressources", done, done === 0 ? null : assets);
-      await wait(250);
-    }
-    step(5, "Fabric Loader");
-    await wait(350);
-    step(6, "Démarrage du jeu");
+    // Le jeton Minecraft se fait attendre : game.rs l'annonce au bout de 300 ms.
+    await wait(300);
+    emitEvent("launch:progress", { step: 1, totalSteps: 6, label: "Connexion à Minecraft", current: 0, total: null });
+    await wait(500);
+    await installer(6);
+    emitEvent("launch:progress", { step: 6, totalSteps: 6, label: "Démarrage du jeu", current: null, total: null });
     await wait(400);
     return startGame("live");
   } finally {
@@ -1843,21 +1885,7 @@ async function prepareGame(): Promise<PreparedGame> {
   }
   game.launching = true;
   try {
-    const step = (n: number, label: string, current: number | null = null, total: number | null = null) =>
-      emitEvent("launch:progress", { step: n, totalSteps: 5, label, current, total });
-    step(1, "Runtime Java");
-    await wait(350);
-    step(2, "Métadonnées Minecraft");
-    await wait(350);
-    step(3, "Bibliothèques & natives");
-    await wait(400);
-    const assets = 4723;
-    for (const done of [0, 1180, 2361, 3542, assets]) {
-      step(4, "Téléchargement des ressources", done, done === 0 ? null : assets);
-      await wait(300);
-    }
-    step(5, "Fabric Loader");
-    await wait(350);
+    await installer(5);
     return { minecraftVersion: MC_VERSION, fabricVersion: "0.20.1" };
   } finally {
     game.launching = false;
@@ -2493,6 +2521,7 @@ interface Commands {
   me_mark_read: Badges;
   launcher_game_status: GameStatus;
   launcher_game_info: GameInfo;
+  launcher_minecraft_version: string;
   launcher_emplacement: { ok: boolean; raison: string | null };
   launcher_check_update: UpdatePreview;
   launcher_apply_update: UpdateStatus;
@@ -2774,11 +2803,12 @@ function createHandlers(scenario: Scenario): Handlers {
     // ── Jeu ──
     launcher_game_status: () => ({ running: game.running, pid: game.pid }),
     launcher_game_info: () => GAME_INFO,
+    launcher_minecraft_version: () => MC_VERSION,
     launcher_emplacement: () => EMPLACEMENT,
-    launcher_check_update: async () => {
+    launcher_check_update: async (a) => {
       await wait(200);
       if (scenario === "hors-ligne") throw INJOIGNABLE();
-      return modsAJour ? UPDATE_PREVIEW : MISE_A_JOUR;
+      return { ...(modsAJour ? UPDATE_PREVIEW : MISE_A_JOUR), verifieMaintenant: a.rapide !== true, musiques };
     },
     launcher_apply_update: async () => {
       if (!modsAJour) return telecharger();
@@ -3171,6 +3201,7 @@ function install(scenario: Scenario): void {
   }
 
   if (scenario === "mise-a-jour") modsAJour = false;
+  if (scenario === "musiques") recevoirMusiques();
   if (scenario === "connexion") user = { ...user, discord: null };
 
   const handlers = createHandlers(scenario);
