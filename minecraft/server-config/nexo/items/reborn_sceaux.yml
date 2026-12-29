@@ -1,0 +1,76 @@
+# Reborn — Sceaux
+#
+# Écrit par minecraft/mod-hud/tools/modeles/convertir.py d'après catalogue.py : ne pas retoucher à la main.
+# Recette (ajouter un modèle, une couleur) : docs/design/MODELES_PORTES.md.
+# item_model reborn:<id> = pack/assets/reborn/items/<id>.json. Garder ces identifiants : ils sont dans les sacs.
+
+sceau_explosif:
+  itemname: "<#6FBF8E>Sceau explosif"
+  material: PAPER
+  lore:
+    - "<gray>Feuillet d'encre et de poudre. Objet de décor : il n'explose pas."
+    - "<dark_gray>Sceau · Peu commun"
+  Components:
+    item_model: reborn:sceau_explosif
+    max_stack_size: 16
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.05
+
+sceau_quatre_fleches:
+  itemname: "<#5E95E0>Sceau aux quatre flèches"
+  material: PAPER
+  lore:
+    - "<gray>Bande de scellement tracée au pinceau."
+    - "<dark_gray>Sceau · Rare"
+  Components:
+    item_model: reborn:sceau_quatre_fleches
+    max_stack_size: 16
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.05
+
+cercle_jashin:
+  itemname: "<#A97BE0>Cercle de Jashin"
+  material: PAPER
+  lore:
+    - "<gray>Le tracé du rituel, à poser au sol."
+    - "<dark_gray>Sceau · Épique"
+  Components:
+    item_model: reborn:cercle_jashin
+    max_stack_size: 16
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.05
+  Mechanics:
+    furniture:
+      properties:
+        translation: 0,-0.48,0
+      limited_placing:
+        roof: false
+        floor: true
+        wall: false
+      restricted_rotation: NONE
+      block_sounds:
+        place_sound: block.wood.place
+        break_sound: block.wood.break
+      hitbox:
+        interactions:
+          - 0,0,0 2.78,0.1
+
+marque_hyuga:
+  itemname: "<#5E95E0>Marque des Hyûga"
+  material: PAPER
+  lore:
+    - "<gray>Le sceau de la branche secondaire, sur le front."
+    - "<dark_gray>Sceau · Rare"
+  Components:
+    item_model: reborn:marque_hyuga
+    max_stack_size: 16
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.05
