@@ -89,6 +89,65 @@ class TissageTest {
     }
 
     @Test
+    void lAuraSePaieEnSAllumant_pasEnSEteignant() throws Exception {
+        assertEquals(List.of("payer ken_aura 1400", "false", "[refus ken_aura]"), jouer("""
+                pl.energieCout.put("ken_aura", 700);
+                Techniques.Tech t = new Techniques.Tech("ken_aura", "Lame de chakra");
+                c.basculeAura(joueur, s, t);
+                c.basculeAura(joueur, s, t);
+                recu.add("" + c.aura);
+                s.energie = 10f;
+                Uchiha.DITS.clear();
+                c.basculeAura(joueur, s, t);
+                recu.add(Uchiha.DITS.toString());
+                """));
+    }
+
+    @Test
+    void lePontDecideDeLEnduranceEtDesRalentissements() throws Exception {
+        for (boolean oui : new boolean[] {true, false}) {
+            assertEquals(List.of("essouffler", "ralentir true", "ralentir false", oui ? "1 [englue true, trempe false]" : "0 []"), jouer("""
+                    MoteurReborn.oui = %s;
+                    Uchiha.DITS.clear();
+                    c.part(joueur, s);
+                    Combat.englue(pnj, true);
+                    Combat.trempe(pnj, false);
+                    recu.add(c.payes + " " + Uchiha.DITS);
+                    """.formatted(oui)));
+        }
+    }
+
+    /** Dans la bulle, puis relâché : le pont voit la bonne personne, la bonne force et le bon numéro d'effet. */
+    @Test
+    void laPrisonPasseParLePont() throws Exception {
+        assertEquals(List.of("prendre 0 false 7", "dure", "relacher false 0.5 7", "1 1"), jouer("""
+                Arts arts = new Arts();
+                arts.prison(joueur, pnj, ici);
+                recu.add(arts.pris + " " + arts.relaches);
+                """));
+        assertEquals(List.of("prendre 0 true 7", "dure", "1 0"), jouer("""
+                Arts arts = new Arts();
+                arts.prison(pnj, joueur, ici);
+                recu.add(arts.pris + " " + arts.relaches);
+                """), "à terre : la bulle ne le tient plus");
+        assertEquals(List.of("prendre 0 true 7", "dure", "relacher true 0.5 7", "0 1"), jouer("""
+                MoteurReborn.oui = false;
+                Arts arts = new Arts();
+                arts.prison(pnj, joueur, ici);
+                recu.add(arts.pris + " " + arts.relaches);
+                """), "refusé par le pont");
+    }
+
+    @Test
+    void uneTechniqueQuiDureLacheQuiNeCombatPlus() throws Exception {
+        assertEquals(List.of("dure", "false", "dure", "true", "true"), jouer("""
+                recu.add("" + c.tient(joueur));
+                recu.add("" + Lourd.dure(pnj));
+                recu.add("" + MoteurReborn.visable(pnj, joueur));
+                """), "viser reste au moteur : on peut achever quelqu'un à terre");
+    }
+
+    @Test
     void lePnjGardeSaJaugeEtSesCouts() throws Exception {
         assertEquals(List.of("true 70.0", "false 70.0", "true", "vivre false", "71.0", "vivre true", "70.0"), jouer("""
                 pl.energieCout.putAll(java.util.Map.of("katon_boule", 4800, "katon_mur", 16000));
@@ -129,7 +188,7 @@ class TissageTest {
 
     @Test
     void unFauxDuPontArreteLeMoteur() throws Exception {
-        assertEquals(List.of("geler", "enfermer", "deplacer", "autorise clan_uchiha_sharingan", "autorise katon_boule", "envoyer katon_boule",
+        assertEquals(List.of("geler", "enfermer", "deplacer", "autorise clan_uchiha_sharingan", "autorise katon_boule", "arbrePret", "envoyer katon_boule",
                 "0 false false false 20000.0"), jouer("""
                 MoteurReborn.oui = false;
                 Arbre arbre = new Arbre();
@@ -138,6 +197,7 @@ class TissageTest {
                 Hakke.fixe(pnj, ici);
                 Uchiha.bascule(c, joueur, s);
                 arbre.action(joueur, "katon_boule");
+                arbre.sync(joueur);
                 Uchiha.envoie(c, joueur, s, new Uchiha.Copie("katon_boule", "Boule"));
                 recu.add(c.geles + " " + Uchiha.tenu + " " + Uchiha.ouvert + " " + arbre.ouverte + " " + s.energie);
                 """));
@@ -167,12 +227,13 @@ class TissageTest {
 
     @Test
     void lesReglagesPassentParLePontEtDepassentCent() throws Exception {
-        assertEquals(List.of("defauts 2 0", "charger 2", "{div_poing=4000, katon_boule=15, juken_kaiten=5000, juken_64=45, clan_uchiha_copie=5000}"), jouer("""
-                pl.config.putAll(java.util.Map.of("energie.cout.div_poing", 4000, "energie.cout.juken_kaiten", 5000, "energie.cout.clan_uchiha_copie", 5000));
+        assertEquals(List.of("defauts 2 0", "forces 2 0", "charger 2", "{tai_monde=6000, ken_ciel=28, ken_hmontagne=28, ken_hrempart=28, "
+                + "kaminari_panthere=80, suiton_dragon=80, div_poing=4000, katon_boule=15, juken_kaiten=5000, juken_64=45, clan_uchiha_copie=5000}"), jouer("""
+                pl.config.putAll(java.util.Map.of("energie.cout.tai_monde", 6000, "energie.cout.div_poing", 4000, "energie.cout.juken_kaiten", 5000, "energie.cout.clan_uchiha_copie", 5000));
                 pl.energieCout.clear();
                 pl.loadSettings();
                 recu.add(pl.energieCout.toString());
-                """), "defauts juste après la relecture, avant toute lecture");
+                """), "defauts juste après la relecture, les forces juste après le calcul par rang, avant toute lecture des coûts");
     }
 
     @Test
@@ -187,6 +248,18 @@ class TissageTest {
                     recu.add("" + ev.annule);
                 }
                 """));
+    }
+
+    /** Le recul se règle sur l'événement : au pont, qui attend une entité, l'appel passait la vérification puis plantait en jeu. */
+    @Test
+    void lElanSeRegleSurLEvenement_laPousseeParLePont() throws Exception {
+        assertEquals(List.of("1"), jouer("""
+                var ev = new org.bukkit.event.player.PlayerVelocityEvent();
+                c.onRecul(ev);
+                recu.add("" + ev.reglee);
+                """));
+        MethodNode gel = tisse().classe(Noms.P + "Combat").methods.stream().filter(m -> m.name.equals("freeze")).findFirst().orElseThrow();
+        assertEquals(1, Code.chercher(gel, i -> Code.appel(i, Noms.P + "MoteurReborn", "pousser")).size());
     }
 
     @Test
@@ -221,12 +294,23 @@ class TissageTest {
                 {"Combat.cleanup", "void cleanup(Player p)", "void cleanup(LivingEntity p)"},
                 {"Tomoe.reglage", "int reglage(Player p)", "int reglage(LivingEntity p)"},
                 {"Arbre.debloquer", "debloquer(", "ouvrir("},
+                {"Arbre.sync", " sync(", " envoyer("},
                 {"Combat.techniquePnj", "techniquePnj(", "techniqueBete("},
                 {"Bete.jutsu", " jutsu(PState", " sort(PState"},
                 {"royaume : coût", "Royaume : pas assez de chakra", "Royaume : chakra insuffisant"},
                 {"envoie : coût", "getOrDefault(k.id, 0)", "getOrDefault(k.id, 0) + c.pl.energieCout.size()"},
                 {"gratuite : Uchiha.seul", "static void bascule(", "static void seul(PState s) { s.energie -= 5f; }\n    static void bascule("},
-                {"loadSettings", "        reloadConfig();\n        energieCout", "        energieCout"},
+                {"basculeAura : coût", "t.nom() + \" : pas assez de chakra", "t.nom() + \" : trop cher"},
+                {"Combat.basculeAura", " basculeAura(", " allume("},
+                {"Combat.paie", " paie(LivingEntity e, PState s) {", " paie(PState s, LivingEntity e) {", "paie(e, s);", "paie(s, e);"},
+                {"Combat.englue", " englue(", " colle("},
+                {"Arts.prend introuvable", "Vector axe, float base, int n)", "Vector axe, double base, int n)"},
+                {"Arts.libere", "float degats, float force, int n)", "float degats, double force, int n)"},
+                {"3 lecture(s) de dealing trouvée(s), dont 3", "else if (dealing && imparable)", "else if (dealing && geste)"},
+                {"2 lecture(s) de dealing trouvée(s)", "else if (dealing && imparable) recus++;", ""},
+                {"force par rang", "        Move.degatsParGrade(this);\n", ""},
+                {"borne des coûts : RebornCombat.loadSettings, 7", "Math.min(100, getInt(\"energie.cout.suiton_dragon\", 80))", "getInt(\"energie.cout.suiton_dragon\", 80)"},
+                {"loadSettings : relecture", "        reloadConfig();\n        Move", "        Move"},
                 {"borne des coûts : Uchiha.borne", "Math.min(100, v)", "Math.min(200, v)"},
                 {"borne des coûts : Hakke.couts, 0", "Math.min(100, pl.getInt(\"energie.cout.\" + c[0]", "Math.min(200, pl.getInt(\"energie.cout.\" + c[0]"},
                 {"chute des joueurs", "ev.getEntity() instanceof Player ||", "ev.getEntity() != null ||"},

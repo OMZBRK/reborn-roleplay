@@ -25,7 +25,7 @@ public final class Tiers {
      * techniques Uchiha, rangées avec le Juken, partent de tous les styles. Tout autre nom est tenu pour tiers.
      */
     private static final Map<String, Integer> PROPRES = Map.of("poing/", 3, "auth/div_", 3, "jambes/", 4, "os/", 7,
-            "auth/tanto_air_", 0, "poing/ken_", 8, "jk/", 9, "jk/u_", 0);
+            "auth/tanto_air_", 0, "poing/ken_", 8, "poing/ken_h", 9, "jk/", 10, "jk/u_", 0);
 
     private static Set<Integer> ouverts = livres();
 

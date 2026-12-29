@@ -6,17 +6,24 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TypeInsnNode;
+import org.objectweb.asm.tree.VarInsnNode;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -101,6 +108,58 @@ class CorrectifsClientTest implements Opcodes {
         assertEquals("poing/repos", a.getMethod("libreName", v, e, float.class).invoke(null, joueur, s, 0F));
     }
 
+    /** Sabre au fourreau : debout, les poses libres du développeur ; sans pose, le sabre ne se dessinerait plus. */
+    @Test
+    void auFourreauLesPosesLibresReviennent() throws Exception {
+        ClassNode vivant = classe(VIVANT), clip = classe(CLIP, "name", "Ljava/lang/String;"), etat = classe(ETAT, "action", "L" + CLIP + ";");
+        methode(vivant, 0, "getId", "()I", new InsnNode(ICONST_5), new InsnNode(IRETURN));
+        ClassNode anim = classe(ANIM, "STATES", "Ljava/util/Map;", "debout", "Z", "range", "Z"), styles = classe(Noms.C + "Styles");
+        methode(anim, ACC_STATIC, "libreOk", "(L" + VIVANT + ";)Z", new FieldInsnNode(GETSTATIC, ANIM, "debout", "Z"), new InsnNode(IRETURN));
+        methode(anim, ACC_STATIC, "libreName", "(L" + VIVANT + ";L" + ETAT + ";F)Ljava/lang/String;", new LdcInsnNode("libre/idle"), new InsnNode(ARETURN));
+        methode(styles, ACC_STATIC, "rangee", "(L" + VIVANT + ";)Z", new FieldInsnNode(GETSTATIC, ANIM, "range", "Z"), new InsnNode(IRETURN));
+        Class<?> a = charger(adapter(vivant, clip, etat, anim, styles), ANIM);
+        Class<?> v = a.getClassLoader().loadClass(VIVANT.replace('/', '.')), e = a.getClassLoader().loadClass(ETAT.replace('/', '.'));
+        Object joueur = v.getConstructor().newInstance();
+        a.getField("STATES").set(null, new HashMap<>());
+        for (Object[] cas : new Object[][] {{true, true, true, "libre/idle"}, {true, false, false, "libre/idle"}, {false, true, false, "poing/repos"}}) {
+            a.getField("range").set(null, cas[0]);
+            a.getField("debout").set(null, cas[1]);
+            assertEquals(cas[2], a.getMethod("libreOk", v).invoke(null, joueur), "rangé : " + cas[0] + ", debout : " + cas[1]);
+            assertEquals(cas[3], a.getMethod("libreName", v, e, float.class).invoke(null, joueur, null, 0F));
+        }
+    }
+
+    @Test
+    void lesEffetsLourdsOntUneLimite() throws Exception {
+        ClassNode vague = classe(Noms.C + "Deferlante"), arret = classe(Noms.C + "ArretMonde");
+        vague.fields.add(new FieldNode(ACC_PUBLIC | ACC_STATIC, "TS", "Ljava/util/List;", null, null));
+        methode(vague, ACC_STATIC, "leve", "(Ljava/lang/Object;)V", new FieldInsnNode(GETSTATIC, vague.name, "TS", "Ljava/util/List;"), Code.objet(0),
+                new MethodInsnNode(INVOKEINTERFACE, "java/util/List", "add", "(Ljava/lang/Object;)Z", true), new InsnNode(org.objectweb.asm.Opcodes.POP), new InsnNode(RETURN));
+        methode(vague, ACC_STATIC, "tsunami", "()I", new org.objectweb.asm.tree.IntInsnNode(BIPUSH, 72), new InsnNode(IRETURN));
+        methode(arret, ACC_STATIC, "pres", "()D", new LdcInsnNode(2304.0), new InsnNode(DRETURN));
+        Jar jar = adapter(vague, arret);
+        Class<?> d = charger(jar, vague.name);
+        List<Object> l = new java.util.ArrayList<>();
+        d.getField("TS").set(null, l);
+        for (int i = 0; i < 5; i++) d.getMethod("leve", Object.class).invoke(null, i);
+        assertEquals(List.of(2, 3, 4), l, "les plus récents restent");
+        assertEquals(40, d.getMethod("tsunami").invoke(null));
+        assertEquals(1024.0, charger(jar, arret.name).getMethod("pres").invoke(null));
+    }
+
+    /** La texture d'une épée : le vide n'assombrit pas la lame, et son contour reste net. */
+    @Test
+    void laMoitieDUnObjetGardeSonContour() throws Exception {
+        BufferedImage im = new BufferedImage(4, 2, BufferedImage.TYPE_4BYTE_ABGR);
+        im.getRaster().setPixels(0, 0, 4, 2, new int[] {200, 100, 0, 255, 0, 0, 0, 0, 9, 9, 9, 255, 0, 0, 0, 0,
+                100, 100, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        ImageIO.write(im, "png", o);
+        BufferedImage r = Dessins.lire(Dessins.moitieObjet(o.toByteArray()));
+        assertArrayEquals(new int[] {150, 100, 0, 255}, r.getRaster().getPixel(0, 0, (int[]) null));
+        assertEquals(0, r.getRaster().getPixel(1, 0, (int[]) null)[3]);
+    }
+
     @Test
     void unSeulByakugan() throws Exception {
         ClassNode b = classe(Noms.C + "Byakugan"), o = classe(Noms.C + "OeilJuken");
@@ -113,6 +172,34 @@ class CorrectifsClientTest implements Opcodes {
         assertTrue(Code.appel(ecran.instructions.getFirst(), Noms.C + "ClanFx", "ecran"), "la vue du Sharingan reste");
         assertEquals(1, Code.methode(jar.classe(o.name), "peau").instructions.size());
         assertEquals(List.of(), jar.entrees.keySet().stream().filter(n -> n.contains("byakugan") || n.contains("textures/entity/oeil_juken")).toList());
+    }
+
+    /** Une barre ne garde que ce qu'on possède : trois techniques reçues ensemble y restent toutes les trois. */
+    @Test
+    void uneBarreGardeLesTechniquesArriveesEnsemble() throws Exception {
+        String t = Noms.C + "Techniques", ens = "java/util/Set", liste = "java/util/List", o = "Ljava/lang/Object;";
+        ClassNode c = classe(t);
+        c.version = V1_5;   // sans image de pile à écrire
+        c.fields.add(new FieldNode(ACC_PUBLIC | ACC_STATIC, "DEBLOQUEES", "L" + ens + ";", null, null));
+        c.fields.add(new FieldNode(ACC_PUBLIC | ACC_STATIC, "barre", "L" + liste + ";", null, null));
+        methode(c, ACC_STATIC, "ajouterABarre", "(Ljava/lang/String;)V", new FieldInsnNode(GETSTATIC, t, "barre", "L" + liste + ";"),
+                new FieldInsnNode(GETSTATIC, t, "DEBLOQUEES", "L" + ens + ";"), new MethodInsnNode(INVOKEINTERFACE, liste, "retainAll", "(Ljava/util/Collection;)Z", true),
+                new InsnNode(POP), new FieldInsnNode(GETSTATIC, t, "barre", "L" + liste + ";"), Code.objet(0),
+                new MethodInsnNode(INVOKEINTERFACE, liste, "add", "(" + o + ")Z", true), new InsnNode(POP), new InsnNode(RETURN));
+        LabelNode tour = new LabelNode(), neuve = new LabelNode(), fin = new LabelNode();
+        methode(c, ACC_STATIC, "lireArbre", "(L" + ens + ";)V", Code.objet(0), new MethodInsnNode(INVOKEINTERFACE, ens, "iterator", "()Ljava/util/Iterator;", true),
+                new VarInsnNode(ASTORE, 1), tour, Code.objet(1), new MethodInsnNode(INVOKEINTERFACE, "java/util/Iterator", "hasNext", "()Z", true),
+                new JumpInsnNode(IFEQ, fin), Code.objet(1), new MethodInsnNode(INVOKEINTERFACE, "java/util/Iterator", "next", "()" + o, true),
+                new TypeInsnNode(CHECKCAST, "java/lang/String"), new VarInsnNode(ASTORE, 2), new FieldInsnNode(GETSTATIC, t, "DEBLOQUEES", "L" + ens + ";"),
+                Code.objet(2), new MethodInsnNode(INVOKEINTERFACE, ens, "contains", "(" + o + ")Z", true), new JumpInsnNode(IFEQ, neuve),
+                new JumpInsnNode(GOTO, tour), neuve, Code.objet(2), Code.statique(t, "ajouterABarre", "(Ljava/lang/String;)V"), new JumpInsnNode(GOTO, tour),
+                fin, new InsnNode(RETURN));
+        Class<?> k = charger(adapter(c), t);
+        List<String> barre = new ArrayList<>();
+        k.getField("DEBLOQUEES").set(null, new HashSet<>(Set.of("dash_y")));
+        k.getField("barre").set(null, barre);
+        k.getMethod("lireArbre", Set.class).invoke(null, Set.of("juken_kaiten", "juken_64", "juken_lions", "dash_y"));
+        assertEquals(List.of("juken_64", "juken_kaiten", "juken_lions"), barre);
     }
 
     @Test

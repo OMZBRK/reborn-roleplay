@@ -41,7 +41,8 @@ class TiersTest {
         assertTrue(Tiers.clip("jk/u_boule"), "les techniques Uchiha partent de tous les styles");
         assertFalse(Tiers.clip("jk/x1"));
         assertFalse(Tiers.clip("poing/ken_x1"), "le Kenjutsu est rangé avec les poings, il se ferme à part");
-        Tiers.ouvrir("8 9");
+        Tiers.ouvrir("8 10");
+        assertFalse(Tiers.clip("poing/ken_h1"), "l'épée lourde a son style à elle");
         assertTrue(Tiers.clip("jk/x1"));
         assertTrue(Tiers.clip("poing/ken_x1"));
         assertFalse(Tiers.clip("poing/direct"));

@@ -1,7 +1,7 @@
 package fr.reborn.outil.combat;
 
 /** Une étape indépendante : elle peut être retirée ou remplacée sans toucher aux autres. */
-interface Etape {
+public interface Etape {
 
     String nom();
 

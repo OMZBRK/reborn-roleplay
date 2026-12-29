@@ -2,10 +2,12 @@ package fr.reborn.outil.combat;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.objectweb.asm.ClassReader;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -36,6 +38,7 @@ final class Verifications implements Etape {
         if (restes.isEmpty()) j.info("aucun ancien nom, jars embarqués compris");
         else restes.forEach(r -> j.erreur("ancien nom : " + r));
         ressources(jar, j);
+        shaders(jar, j);
         Liens.verifier(jar, monde, j);
     }
 
@@ -46,6 +49,19 @@ final class Verifications implements Etape {
             for (String a : ANCIENS) if (nom.contains(a) || contenu.contains(a)) restes.add(ou + e.getKey() + " (" + a + ")");
             if (nom.endsWith(".jar")) anciens(ou + e.getKey() + "!", Jar.lire(new ByteArrayInputStream(e.getValue())), restes);
         }
+    }
+
+    /** Une variable de shader que le code ne nomme pas à l'identique : le jeu s'arrête au chargement des ressources. */
+    private void shaders(Jar jar, Journal j) {
+        Set<String> variables = TextesFr.variables(jar), textes = new HashSet<>();
+        variables.removeIf(v -> v.matches("Sampler\\d"));   // celles-là sont posées par Minecraft
+        if (variables.isEmpty()) return;
+        for (String nom : jar.classes()) {
+            new ClassReader(jar.entrees.get(nom + ".class")).accept(new Chaines(null, (c, m, s) -> { textes.add(s); return s; }), ClassReader.SKIP_DEBUG);
+        }
+        List<String> absentes = variables.stream().filter(v -> !textes.contains(v)).toList();
+        if (absentes.isEmpty()) j.info("variables des shaders nommées à l'identique dans le code : " + String.join(", ", variables));
+        else absentes.forEach(v -> j.erreur("variable de shader que le code ne nomme pas : " + v));
     }
 
     private void ressources(Jar jar, Journal j) {

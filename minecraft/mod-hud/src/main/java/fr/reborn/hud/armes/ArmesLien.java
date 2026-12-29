@@ -2,8 +2,10 @@ package fr.reborn.hud.armes;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -27,6 +29,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +59,8 @@ public final class ArmesLien {
     static final int RECHARGER = 17;
     /** Message « technique de clan tenue ou relâchée » (Boule de Feu, copie), depuis le mod 2.90. */
     private static final int CLAN = 18;
+    /** Message « technique tenue ou relâchée » (Prison aqueuse, Sphère noire), depuis le mod 2.248. */
+    private static final int TENUE = 20;
     /** Pose de la recharge et geste de la réserve pleine : dans le jar du mod, mais absentes de la liste qu'il charge. */
     private static final String[] CLIPS_RECHARGE = {"chakra_charge", "chakra_plein"};
 
@@ -113,6 +118,15 @@ public final class ArmesLien {
 
     /* ================================================================ lectures */
 
+    /**
+     * Ce personnage a-t-il pris le style Jūken ? Cherché par son nom : son numéro change d'une livraison à l'autre (9, puis 10
+     * depuis que le Kenjutsu lourd a pris le 9).
+     */
+    public static boolean juken(LivingEntity e) {
+        Acces a = acces();
+        return a != null && a.juken > 0 && styleDe(e) == a.juken;
+    }
+
     /** Style d'un joueur quelconque (0 = aucun). */
     public static int styleDe(LivingEntity e) {
         Acces a = acces();
@@ -145,6 +159,15 @@ public final class ArmesLien {
         Acces a = acces();
         return a != null && a.vrai(a.garde) && a.entier(a.ageGarde) <= a.entier(a.fenetre);
     }
+
+    /** Endurance du moteur, 0 à 1 : les coups en prennent depuis le mod 2.248 ; pleine avant, ou quand le serveur la coupe. */
+    static float endurance() {
+        Acces a = acces();
+        return a == null || a.endurance == null ? 1f : Math.max(0f, Math.min(1f, a.entier(a.endurance) / 200f));
+    }
+
+    /** À bout : plus un coup ne part avant d'avoir repris son souffle. */
+    static boolean essouffle() { Acces a = acces(); return a != null && a.aBout != null && a.vrai(a.aBout); }
 
     /** Recharge du coup lourd et du Black Flash : {restant, total} en ms, d'après le dernier état reçu. */
     static long[] rechargeLourd() { Acces a = acces(); return a == null ? null : a.recharge(a.lourd, a.lourdMax); }
@@ -309,14 +332,20 @@ public final class ArmesLien {
     }
 
     /**
-     * Le mod ne lit plus ses chiffres : une technique de clan encore tenue est relâchée pour lui, une fois, sinon le serveur
-     * la croirait tenue jusqu'au bout.
+     * Le mod ne lit plus ses chiffres : une technique encore tenue est relâchée pour lui, une fois, sinon le serveur la
+     * croirait tenue jusqu'au bout. Celles des clans ont leur propre message.
      */
-    public static void relacherClan() {
+    public static void relacherTechnique() {
         Acces a = present ? acces() : null;
-        if (a == null || a.clanTenu == null || !a.vrai(a.clanTenu)) return;
-        a.clanTenu.set(false);
-        envoyer(a, CLAN, false);
+        if (a == null) return;
+        if (a.clanTenu != null && a.vrai(a.clanTenu)) {
+            a.clanTenu.set(false);
+            envoyer(a, CLAN, false);
+        }
+        if (a.tenue != null && a.objet(a.tenue) != null) {
+            a.tenue.set((KeyMapping) null);
+            envoyer(a, TENUE, false);
+        }
     }
 
     private static void envoyer(Acces a, int message, boolean tenue) {
@@ -422,9 +451,11 @@ public final class ArmesLien {
         final long[] fins;
         final float[] durees;
         final Class<?> ecranArbre, ecranTechniques, ecranStyle;
-        /** Apparus avec le mod 2.90 : null s'ils manquent, le reste de la liaison marche sans eux. */
+        /** Numéro du style Jūken, 0 s'il n'est pas dans cette livraison. */
+        final int juken;
+        /** Apparus avec le mod 2.90 ou 2.248 : null s'ils manquent, le reste de la liaison marche sans eux. */
         MethodHandle ecranClan, hausse, recul;
-        VarHandle clanTenu;
+        VarHandle clanTenu, tenue, endurance, aBout;
         final List<String> absents = new ArrayList<>();
 
         @SuppressWarnings("unchecked")
@@ -437,6 +468,7 @@ public final class ArmesLien {
             changeMs = champ(styles, "changeMs");
             styleDe = methode(styles, "of", LivingEntity.class);
             noms = (String[]) valeur(styles, "NOMS");
+            juken = numero("juken");
             garde = champ(etat, "guarding");
             etourdi = champ(etat, "stunned");
             gardeBrisee = champ(etat, "guardBroken");
@@ -487,16 +519,39 @@ public final class ArmesLien {
             facultatif("voiles de clan",
                 () -> ecranClan = methode(classe("Byakugan"), "ecran", GuiGraphicsExtractor.class, Minecraft.class));
             facultatif("technique de clan tenue", () -> clanTenu = champ(classe("ClanFx"), "tenu"));
+            facultatif("technique tenue", () -> tenue = champ(techniques, "tenue"));
+            facultatif("endurance", () -> {
+                aBout = champ(classe("Endurance"), "aBout");
+                endurance = champ(classe("Endurance"), "valeur");
+            });
             facultatif("cadrage des lions", () -> {
                 hausse = methode(classe("JukenPont"), "hausse", float.class);
                 recul = methode(classe("JukenPont"), "recul", float.class);
             });
             // visés par nos mixins seulement
             facultatif("effets du Jūken", () -> valeur(classe("JukenFx"), "ETATS"));
+            facultatif("aura de chakra", () -> valeur(classe("ChakraArme"), "PORTEURS"));
+            facultatif("arrêt du monde", () -> methode(classe("ArretMonde"), "peins", RenderTarget.class));
+            facultatif("déplacements par une technique", () -> {
+                methode(classe("Prise"), "mene", LocalPlayer.class);
+                methode(classe("PrisonEau"), "tient", LocalPlayer.class);
+                methode(classe("Deferlante"), "porte", LocalPlayer.class);
+                methode(classe("Dome"), "nage", Minecraft.class, LocalPlayer.class);
+                methode(classe("Kaminari"), "tick", Minecraft.class);
+                methode(classe("SpiraleNoire"), "tick", Minecraft.class, long.class);
+            });
             facultatif("coup joué d'avance", () -> {
                 methode(classe("CoupLocal"), "tick", LocalPlayer.class);
                 methode(classe("CoupLocal"), "oublie");
             });
+        }
+
+        /** Le style de ce nom, accents et casse mis à part ; 0 s'il n'y est pas. */
+        private int numero(String nom) {
+            for (int i = 1; i < noms.length; i++) {
+                if (Normalizer.normalize(noms[i], Normalizer.Form.NFD).replaceAll("\\p{M}", "").equalsIgnoreCase(nom)) return i;
+            }
+            return 0;
         }
 
         @FunctionalInterface private interface Recherche { void faire() throws ReflectiveOperationException; }

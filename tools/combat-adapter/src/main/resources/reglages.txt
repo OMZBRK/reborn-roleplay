@@ -1,17 +1,43 @@
 # Réglages du plugin de combat pour Reborn : clé | valeur | explication écrite au-dessus dans config.yml.
 # Valeur « = » : celle du plugin fourni. « retirer » : la clé disparaît. « titre » : commentaire d'une section.
 # L'ordre des lignes est l'ordre du fichier produit.
-contenu-tiers | false | Styles et coups dont les animations viennent d'Epic Fight ou de Nightfall (katana, griffes, tantō, chaînes, kenjutsu), et tout style dont l'origine n'est pas encore vérifiée. false = refusés, et leurs sons remplacés : à laisser avec le mod « sans-tiers ». true = tous les styles, avec le mod complet.
+contenu-tiers | false | Styles et coups dont les animations viennent d'Epic Fight ou de Nightfall (katana, griffes, tantō, chaînes, kenjutsu, kenjutsu lourd), et tout style dont l'origine n'est pas encore vérifiée. false = refusés, et leurs sons remplacés : à laisser avec le mod « sans-tiers ». true = tous les styles, avec le mod complet.
 degats-base | 5.5 | Dégâts d'un coup de force 1, avant la stat Taïjutsu ou Kenjutsu. 5.5 donne le même nombre de coups par KO que les anciens M1 (11 en donnait deux fois moins).
-degats-techniques-style | 2.0 | Les techniques du Kenjutsu et du Jūken payées en chakra (Croissant d'acier, Pas de l'ombre, Ruée des dix lames, Tourbillon Divin, 64 Poings) font leurs dégâts d'origine multipliés par ce nombre ; à 1.0, la plus chère fait moins mal que six coups gratuits. Les Lions Jumeaux gardent leur force : ils durent 20 s.
+degats-techniques | titre | Force d'une technique selon son rang. Un coup de force 1 vaut 11 ici et degats-base en jeu ; s'y ajoutent la stat du personnage et les multiplicateurs de Reborn.
+degats-techniques.jutsus | titre | Katon, Raiton, Futon, Suiton, Doton et Kaminari. Sur un personnage neuf de 300 PV : 22, 33, 46, 64 et 88.
+degats-techniques.jutsus.d | = | Rang D.
+degats-techniques.jutsus.c | = | Rang C.
+degats-techniques.jutsus.b | = | Rang B.
+degats-techniques.jutsus.a | = | Rang A.
+degats-techniques.jutsus.s | = | Rang S.
+degats-techniques.corps-a-corps | titre | Taijutsu, Kenjutsu et Kenjutsu lourd : un peu moins, car trois fois moins chers. Avec degats-techniques-style, sur un personnage neuf : 17, 27, 39, 60 et 81.
+degats-techniques.corps-a-corps.d | = | Rang D.
+degats-techniques.corps-a-corps.c | = | Rang C.
+degats-techniques.corps-a-corps.b | = | Rang B.
+degats-techniques.corps-a-corps.a | = | Rang A.
+degats-techniques.corps-a-corps.s | = | Rang S.
+degats-techniques-style | 2.0 | Les techniques de corps à corps payées en chakra (Taijutsu, Kenjutsu, Kenjutsu lourd, Tourbillon Divin et 64 Poings) font leurs dégâts multipliés par ce nombre, comme les techniques de nature chez Reborn ; à 1.0, la plus chère fait moins mal que six coups gratuits. Les Lions Jumeaux gardent leur force : ils durent 20 s.
 styles-reserves | titre | Styles de lignée : seulement pour les personnages de ces clans, sinon refusés et absents de la roue. Liste vide ([]) = ouvert à tous. Le staff (reborncombat.admin) passe outre.
 styles-reserves.shikotsumyaku | ["Kaguya"] | Les os du clan Kaguya.
 styles-reserves.juken | ["Hyūga"] | La paume du clan Hyūga.
 techniques-reservees | titre | Techniques de lignée, par début d'identifiant : seulement pour les personnages de ces clans, au lancer, dans l'arbre et pour la Copie. Liste vide ([]) = ouvert à tous. Le staff (reborncombat.admin) passe outre.
 techniques-reservees.clan_uchiha | ["Uchiha"] | Sharingan, Boule de Feu Suprême, Copie de Jutsu et Royaume Cauchemardesque.
 techniques-fermees | ["clan_uchiha_royaume"] | Techniques fermées à tous, par identifiant. Liste vide ([]) = aucune. Le staff passe outre.
+familles-fermees | ["kaminari"] | La même chose pour une famille entière : le début de l'identifiant, avant le premier « _ ». Kaminari, la foudre noire, attend une décision ; la rouvrir : []. Elle demande alors l'affinité Raiton.
 armure-ignoree | = | Part de l'armure ignorée (0.8 = 80 %).
-garde | titre | Garde (touche C ou clic droit). Elle ne coûte pas d'endurance Reborn, seulement sa propre barre.
+endurance | titre | Endurance des coups. Une seule jauge : celle de Reborn, que la course dépense aussi. Sa taille, sa remontée et son affichage sont dans ShinobiCombat.
+endurance.active | = | false = frapper ne coûte plus d'endurance.
+endurance.par-seconde | retirer | la remontée est celle de l'endurance Reborn
+endurance.delai | retirer | la remontée est celle de l'endurance Reborn
+endurance.delai-essouffle | retirer | la remontée est celle de l'endurance Reborn
+endurance.reprise | = | À bout de souffle, on ne frappe de nouveau qu'à partir de cette part de l'endurance (25 = un quart).
+endurance.m1 | = | Un coup simple aux poings, aux jambes et dans les autres styles, en points d'endurance (100 pour un personnage neuf).
+endurance.r | = | Un coup lourd, dans les mêmes styles.
+endurance.m1-katana | = | Un coup simple au Kenjutsu.
+endurance.r-katana | = | Un coup lourd au Kenjutsu.
+endurance.m1-lourd | = | Un coup simple au Kenjutsu lourd.
+endurance.r-lourd | = | Un coup lourd au Kenjutsu lourd.
+garde | titre | Garde (touche C ou clic droit). Elle ne coûte pas d'endurance, seulement sa propre barre.
 garde.toujours | = | Garder et parer reste possible étourdi, en plein coup ou de dos.
 garde.cout-par-coup | = | Barre perdue par coup bloqué (x1,6 pour un coup lourd) ; à 0 la garde casse.
 garde.jutsu-reduction | = | Garde levée face à une technique : part des dégâts annulée (0.3 = 30 %). Une technique ne se pare pas, elle se garde.
@@ -31,11 +57,23 @@ cooldown-r-xxxy | = | Après trois coups simples.
 cooldown-black-flash | = | Éclair noir (R à l'instant de l'impact) : attente en ticks.
 fenetre-black-flash | = | Ticks après l'impact pendant lesquels R le déclenche.
 energie | titre | Chakra : la réserve est celle du personnage (ShinobiCore), coûts en points comme les techniques Reborn.
-energie.cout-par-grade | titre | Coût des techniques de nature et des trois techniques du Kenjutsu, selon le grade que leur a donné leur auteur. Pour une seule : ajouter son nom sous « cout ».
+energie.cout-par-grade | titre | Coût des techniques de nature, selon le grade que leur a donné leur auteur : genin pour un rang D, chūnin pour un C, jōnin pour un B ou un A. Pour une seule : ajouter son nom sous « cout ».
 energie.cout-par-grade.genin | 2000 | Autant qu'une technique Reborn de rang C.
 energie.cout-par-grade.chunin | 5000 | Autant qu'un rang B.
 energie.cout-par-grade.jonin | 12000 | Autant qu'un rang A.
-energie.cout | titre | Techniques à part : Juken et clan Uchiha.
+energie.cout-corps-a-corps | titre | Coût des techniques de Taijutsu, de Kenjutsu et de Kenjutsu lourd, aura de chakra comprise : le tiers d'une technique de nature.
+energie.cout-corps-a-corps.genin | 700 | Rang D, et l'aura de chakra quand on l'allume.
+energie.cout-corps-a-corps.chunin | 1700 | Rang C.
+energie.cout-corps-a-corps.jonin | 4000 | Rang B. Les quatre rangs A ont leur prix ci-dessous.
+energie.cout | titre | Techniques à part : les plus fortes, Juken et clan Uchiha.
+energie.cout.tai_monde | 6000 | Le Poing qui arrête le monde, rang A du Taijutsu.
+energie.cout.ken_ciel | 6000 | Les cinq entailles du ciel, rang A du Kenjutsu.
+energie.cout.ken_hmontagne | 6000 | La lame qui fend les montagnes, rang A du Kenjutsu lourd.
+energie.cout.ken_hrempart | 6000 | Le Rempart, rang A du Kenjutsu lourd.
+energie.cout.suiton_cataracte | 13500 | Grande cataracte, rang A : elle porte ses cibles.
+energie.cout.suiton_tsunami | 13500 | Tsunami, rang A : il porte ses cibles.
+energie.cout.suiton_dragon | 15000 | Morsure du dragon aqueux, rang S.
+energie.cout.kaminari_panthere | 15000 | La Panthère noire, rang S.
 energie.cout.div_poing | retirer | technique du Taijutsu retirée du jeu en 1.74
 energie.cout.div_flux | retirer | technique du Taijutsu retirée du jeu en 1.74
 energie.cout.div_rafale | retirer | technique du Taijutsu retirée du jeu en 1.74
@@ -48,6 +86,11 @@ energie.cout.clan_uchiha_copie | 5000 | Copie de Jutsu, rang B. L'envoi coûte e
 energie.cout.clan_uchiha_royaume | 15000 | Royaume Cauchemardesque, rang S.
 energie.charge-par-seconde | retirer | le rythme de la recharge est dans ShinobiCore (combat.recharge-par-seconde)
 energie.passive-par-seconde | retirer | la récupération passive est celle de Reborn (stat Contrôle)
+aura-chakra | titre | Aura de chakra des poings et du sabre : on l'allume et on l'éteint avec la même technique.
+aura-chakra.degats-bonus | = | Part ajoutée aux coups et aux techniques de corps à corps tant qu'elle brûle (0.2 = 20 %). Pas aux techniques de nature.
+aura-chakra.consommation-par-seconde | = | Chakra brûlé par seconde, en % de la réserve d'un personnage neuf (2 = 320 points). À sec, elle s'éteint.
+prison | titre | Suiton : Prison aqueuse.
+prison.resistance-lanceur | = | Dégâts en moins, en %, pour le lanceur tant qu'il tient quelqu'un dedans.
 jutsu | titre | Techniques interrompues.
 jutsu.cooldown-interrompu-secondes | = | Un coup reçu pendant les signes annule la technique ; attente avant de la relancer. En jeu : /combat cooldown jutsu-interrompu <secondes>.
 divergent.delai | retirer | technique du Taijutsu retirée du jeu en 1.74

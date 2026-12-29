@@ -137,8 +137,10 @@ public final class EmplacementsService {
 
     Rang rang(TechniqueCombat t) {
         Rang r = reglages.rangs().get(t.id());
-        return r != null ? r : EmplacementsRegles.rangDeduit(t.nature() != null, t.palier(), t.points());
+        return r != null ? r : EmplacementsRegles.rangDeduit(nature(t) != null, t.palier(), t.points());
     }
+
+    static String nature(TechniqueCombat t) { return EmplacementsRegles.nature(t.nature(), t.id()); }
 
     /**
      * Une nature s'apprend (parchemin, séances, staff) ; le reste, c'est le combat qui le dit : payé dans son arbre, ouvert à
@@ -148,7 +150,7 @@ public final class EmplacementsService {
     boolean connue(Player p, ShinobiCharacter c, TechniqueCombat t) { return connue(catalogue, p, c.knowsAbility(t.id()), t); }
 
     static boolean connue(CatalogueCombat catalogue, Player p, boolean apprise, TechniqueCombat t) {
-        return (t.nature() == null || apprise) && (p == null || catalogue != null && catalogue.debloquee(p, t.id()));
+        return (nature(t) == null || apprise) && (p == null || catalogue != null && catalogue.debloquee(p, t.id()));
     }
 
     Etat etat(ShinobiCharacter c) {
@@ -168,7 +170,7 @@ public final class EmplacementsService {
 
     /** L'arbre n'y peut rien : une nature, une technique gratuite, ou celle d'un clan que ce personnage n'a plus. */
     static boolean horsArbre(CatalogueCombat catalogue, Player p, TechniqueCombat t) {
-        return t.nature() != null || t.points() <= 0 || p != null && !catalogue.permise(p, t.id());
+        return nature(t) != null || t.points() <= 0 || p != null && !catalogue.permise(p, t.id());
     }
 
     long attente(ShinobiCharacter c) {
@@ -193,14 +195,21 @@ public final class EmplacementsService {
         canal.pousserATous();
     }
 
-    /** null = la technique part ; sinon une phrase courte prête à afficher. */
+    /**
+     * null = la technique part ; sinon une phrase courte prête à afficher. Une nature fermée l'est aussi quand les
+     * emplacements sont éteints ; l'essai libre du staff passe toujours.
+     */
     public String refusTechnique(Player p, String id) {
-        if (p == null || !impose(p)) return null;
+        if (p == null) return null;
         ShinobiCharacter c = perso(p);
+        if (!libre(p) && EmplacementsRegles.fermee(EmplacementsRegles.nature(null, id)) && (c == null || !c.knowsAbility(id))) {
+            return "Cette technique n'est pas encore ouverte.";
+        }
+        if (!impose(p)) return null;
         if (c == null) return "Choisis d'abord un personnage.";
         TechniqueCombat t = techniques().get(id);
         boolean connue = t != null && connue(p, c, t);
-        if (t != null && !connue && t.nature() == null) return !horsArbre(catalogue, p, t)
+        if (t != null && !connue && nature(t) == null) return !horsArbre(catalogue, p, t)
                 ? "Débloque d'abord cette technique dans l'arbre (F9)." : "Cette technique n'est pas ouverte à ton personnage.";
         return EmplacementsRegles.refusLancer(etat(c), id, t == null ? null : rang(t), connue);
     }
@@ -210,20 +219,20 @@ public final class EmplacementsService {
         ShinobiCharacter c = p == null ? null : perso(p);
         if (c == null || !c.knowsAbility(id) || c.abilityMastery(id) >= MAITRISE_MAX) return;
         TechniqueCombat t = techniques().get(id);
-        if (t != null && t.nature() != null) c.addAbilityMastery(id, 1);
+        if (t != null && nature(t) != null) c.addAbilityMastery(id, 1);
     }
 
     /**
      * Une fiche d'apprentissage par technique de nature du combat, pour les parchemins, les séances et la fiche du joueur.
      * Jamais lançable par l'ancien système ({@code PHYSICAL}). Pas de fiche pour les coups de style : elle changerait les
-     * étiquettes de leurs dégâts.
+     * étiquettes de leurs dégâts. Pas de fiche non plus pour une nature fermée : aucun parchemin ne la montre.
      */
     private void fiches() {
         if (catalogue == null) return;
         Map<String, TechniqueCombat> l = techniques();
         duCombat = Set.copyOf(l.keySet());
         List<Ability> fiches = new ArrayList<>();
-        for (TechniqueCombat t : l.values()) if (t.nature() != null) fiches.add(fiche(t, rang(t)));
+        for (TechniqueCombat t : l.values()) if (t.nature() != null && !EmplacementsRegles.fermee(t.nature())) fiches.add(fiche(t, rang(t)));
         plugin.techniques().complement(fiches);
     }
 

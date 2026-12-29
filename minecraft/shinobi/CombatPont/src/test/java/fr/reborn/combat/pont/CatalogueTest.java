@@ -48,7 +48,9 @@ class CatalogueTest {
         ajouter("raiton_dard", "Dard", "Katana", 0, 0, "");
         ajouter("saut", "Saut", "Griffes", 2, 2, "");
         assertEquals(List.of("saut", "raiton_dard"), List.copyOf(l.keySet()));
-        assertEquals("Katana", l.get("saut").style());
+        assertEquals(new TechniqueCombat("saut", "Saut", null, "Katana ou Griffes", 0, 0, ""), l.get("saut"), "la fiche nomme ses deux styles");
+        ajouter("saut", "Saut", "Griffes", 2, 2, "");
+        assertEquals("Katana ou Griffes", l.get("saut").style());
     }
 
     @Test

@@ -4,6 +4,7 @@
 > 24/12** (`/emplacements systeme on`) ; reste l'essai à deux joueurs. Un serveur neuf démarre éteint. Première version : `reborn-hud` 0.5.2, ShinobiCore, ShinobiAbilities et RebornCombat r3.
 > **Emplacements de tous rangs, sans délai** : `reborn-hud` 0.5.3 et ShinobiCore, **le mod d'abord** (§5).
 > **Avec le combat 1.74** (publié sur le dev le 25/12) : techniques de clan, du Kenjutsu et du Jūken, rangs ci-dessous.
+> **Avec le combat 1.209** (assemblé le 29/12, **pas en ligne**) : 28 techniques de plus et 5 Suiton de moins, marquées « 1.209 ».
 > Décisions : [`DECISIONS.md`](../pilotage/DECISIONS.md), 24/12, planche « Pour l'alpha », puis « tous rangs, sans délai ».
 > Voir aussi [`COMBAT_ARMES.md`](./COMBAT_ARMES.md) (le combat) et [`APPRENTISSAGE.md`](./APPRENTISSAGE.md) (les parchemins).
 
@@ -37,7 +38,8 @@ changer une demande un jeton.
 - **Technique de clan quand le personnage change de clan**, ou technique que le serveur ferme : elle reste affichée, éteinte, et se
   remplace sans jeton. Le joueur n'y est pour rien.
 - **Les treize techniques des Poings supprimées par le combat 1.74** : leur case se vide seule, une phrase le dit, et un jeton est
-  rendu à celui qui avait déjà payé un changement.
+  rendu à celui qui avait déjà payé un changement. **Pareil avec le 1.209** pour cinq Suiton : Mille aiguilles, Balles d'eau, Cloche des
+  abysses, Muraille d'eau, Maelstrom. Leur apprentissage n'est pas reporté sur une autre technique (§8).
 - **Technique d'un autre style** : elle garde sa place, pâle, et ne part pas tant que le bon style n'est pas pris.
 - Les jetons appartiennent au **personnage**, pas au compte.
 - **Se déconnecter ne met pas fin au combat** : au retour, le verrou court toujours.
@@ -67,6 +69,7 @@ changement:
 | **De nature** (Katon, Suiton…) | parchemin, séances, professeur ([`APPRENTISSAGE.md`](./APPRENTISSAGE.md)) ou don du staff ; l'affinité reste exigée |
 | **D'un style** (Katana, Jambes…) | arbre de compétences (F9) ; celles qui coûtent 0 point sont connues d'office, si le style est ouvert au personnage |
 | **D'un clan** (Uchiha) | être du clan, puis l'arbre. Le Sharingan coûte 1 point et demande un œil éveillé (stade 1 dans la fiche) |
+| **Kaminari** (1.209) | personne : hors de nos cinq natures. Aucun parchemin, jamais dans la fiche ; seulement le staff, qui la nomme dans `/emplacements apprendre` ou passe en essai libre |
 
 Les enchaînements au clic et à R ne demandent aucun emplacement : ce sont les coups du style, pas des techniques posées.
 
@@ -79,26 +82,30 @@ Le rang d'une technique vient, dans l'ordre : du réglage `rangs`, sinon de sa p
 | 1re ligne, ou 0 point | D | D |
 | 2e ligne, ou 1 point | C | C |
 | 3e ligne, ou 2 points | B | B |
-| 3 points | — | A |
-| 4 points et plus | — | S |
+| 4e ligne, ou 3 points | A | A |
+| 5e ligne, ou 4 points et plus | S | S |
 
-Les plus fortes de chaque nature sont réglées à la main :
+Les 4e et 5e lignes d'une nature comptent depuis le combat 1.209. Les techniques fortes d'avant sont restées en 3e ligne : leur rang est
+réglé à la main.
 
 | Nature | D | C | B | A | S |
 |---|---|---|---|---|---|
 | Katon | Souffle de feu, Fleurs du phénix, Traînée ardente | Boule de feu, Couronne ardente, Cendres ardentes | Éruption | Pluie de météores | Astre ardent |
 | Raiton | Chaîne d'éclairs, Dards de foudre, Onde foudroyante | Percée foudroyante, Orbe foudroyant, Rayon foudroyant | Cage de foudre | Foudre céleste | Jugement du tonnerre |
 | Fūton | Lame de vent, Paume de vent, Lames croisées | Bourrasque, Souffle du vide, Danse des faux | Trombe | Shuriken du vide | Œil du cyclone |
-| Suiton | Mille aiguilles, Balles d'eau, Fouet d'eau | Ressac, Cloche des abysses, Canon d'eau | Muraille d'eau | Maelstrom | Grande cataracte |
+| Suiton (en ligne) | Mille aiguilles, Balles d'eau, Fouet d'eau | Ressac, Cloche des abysses, Canon d'eau | Muraille d'eau | Maelstrom | Grande cataracte |
+| **Suiton (1.209)** | Senbon d'eau, Paume aqueuse, Fouet d'eau | Ressac, Serpent aqueux, Canon d'eau | Dôme aqueux, Prison aqueuse | Grande cataracte, Tsunami | Morsure du dragon aqueux |
 | Doton | Mâchoire de pierre, Éclats de roche, Rempart | Poing du colosse, Chute des stèles, Forêt de pics | Étau de la montagne | Fracture du monde | Astre de pierre |
 
 | Style ou clan | D | C | B | A | S |
 |---|---|---|---|---|---|
-| Kenjutsu | Croissant d'acier | Pas de l'ombre | Ruée des dix lames | — | — |
+| Kenjutsu | Croissant d'acier ; 1.209 : Triple estoc, Lame de chakra (aussi au Kenjutsu lourd) | Pas de l'ombre ; 1.209 : Lune montante | Ruée des dix lames | 1.209 : Les cinq entailles du ciel | — |
+| Kenjutsu lourd (1.209) | Fendeur de terre, Le Revers | Le Tourbillon, Le Harpon | La Meule | La lame qui fend les montagnes, Le Rempart | — |
+| Taïjutsu (1.209) | Ouragan de la feuille, L'Escalier du singe, Poings de chakra | Vent ascendant, Renversement de la montagne | Météore | Le Poing qui arrête le monde | — |
 | Jūken (Hyūga) | — | — | Tourbillon Divin | Les 64 Poings | Lions Jumeaux |
 | Uchiha | — | Sharingan | Copie de Jutsu | Boule de Feu Suprême | Royaume Cauchemardesque (fermé) |
 
-Il manque **une technique B et une A par nature** pour atteindre le barème de l'alpha (3 D, 3 C, 2 B, 2 A, 1 S).
+Le Suiton du 1.209 atteint le barème de l'alpha (3 D, 3 C, 2 B, 2 A, 1 S). Il manque **une technique B et une A** aux quatre autres natures.
 
 ---
 
@@ -218,5 +225,7 @@ combat depuis une ancienne case D ; fiche verrouillée tant qu'un style est pris
 |---|---|---|
 | Répartition par rang et délai | aucune limite (décidé le 24/12, « pour le moment ») | à revoir après l'alpha : rien n'empêche huit rangs S |
 | Jetons | 1 au départ, puis donnés par le staff | en vendre, en gagner ? |
+| Suiton supprimées (1.209) | la touche et le jeton reviennent ; les séances d'apprentissage déjà faites, et les parchemins de ces cinq techniques, sont perdus | donner l'équivalent ? Mille aiguilles → Senbon, Balles → Paume, Cloche → Serpent, Muraille → Dôme, Maelstrom → Tsunami (mêmes rangs). En attendant, le staff le fait à la main : `/emplacements apprendre` |
+| Techniques de corps à corps (1.209) | connues d'office, même B et A | les faire apprendre ? |
 | Passifs de clan (rang C) | prévus hors des huit emplacements ; le Sharingan du combat, lui, en prend un | l'en sortir quand il sera sur la touche O ? |
 | Style de départ de chaque voie | pas commencé | à voir avec ceux qui font les styles |

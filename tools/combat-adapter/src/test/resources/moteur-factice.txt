@@ -56,6 +56,16 @@ public class EntityDamageEvent {
     public DamageCause getCause() { return cause; }
     public void setCancelled(boolean a) { annule = a; }
 }
+---- org/bukkit/event/player/PlayerVelocityEvent.java
+package org.bukkit.event.player;
+import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
+public class PlayerVelocityEvent {
+    public Player joueur;
+    public int reglee;
+    public Player getPlayer() { return joueur; }
+    public void setVelocity(Vector v) { reglee++; }
+}
 ---- org/bukkit/command/CommandSender.java
 package org.bukkit.command;
 public interface CommandSender { }
@@ -65,6 +75,7 @@ public final class Move {
     public final String id;
     Move(String id) { this.id = id; }
     static Move get(String id) { return new Move(id); }
+    static void degatsParGrade(RebornCombat pl) { pl.config.put("grades", pl.relus); }
 }
 ---- fr/reborn/combat/PState.java
 package fr.reborn.combat;
@@ -75,6 +86,7 @@ final class PState {
 ---- fr/reborn/combat/Techniques.java
 package fr.reborn.combat;
 final class Techniques {
+    record Tech(String id, String nom) { }
     static Object get(String id) { return id; }
     static byte[] couts() { return new byte[0]; }
 }
@@ -84,6 +96,23 @@ final class Weapon {
     static final int NB = 10;
     static void createTanto() { }
 }
+---- fr/reborn/combat/Arts.java
+package fr.reborn.combat;
+import org.bukkit.Location;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.util.Vector;
+final class Arts {
+    int pris, relaches;
+    private void prend(LivingEntity p, PState s, Move m, LivingEntity e, Vector axe, float base, int n) { pris++; }
+    private void libere(LivingEntity p, LivingEntity e, java.util.UUID id, Location o, double r, float degats, float force, int n) { relaches++; }
+    void prison(LivingEntity p, LivingEntity e, Location o) {
+        prend(p, null, null, e, null, 1f, 7);
+        if (!e.isDead()) libere(p, e, null, o, 1.5, 2f, 0.5f, 7);
+    }
+}
+---- fr/reborn/combat/Lourd.java
+package fr.reborn.combat;
+final class Lourd { static boolean dure(org.bukkit.entity.LivingEntity p) { return !p.isDead(); } }
 ---- fr/reborn/combat/Os.java
 package fr.reborn.combat;
 import org.bukkit.Location;
@@ -218,6 +247,7 @@ final class Arbre {
     private void debloquer(Player p, String id) {
         if (p.getPersistentDataContainer() != null) ouverte = true;
     }
+    void sync(Player p) { if (p.getPersistentDataContainer() != null) ouverte = !ouverte; }
     void reset(Player p) { Techniques.get("x"); }
 }
 ---- fr/reborn/combat/Bete.java
@@ -249,7 +279,14 @@ public final class RebornCombat {
     public void onDisable() { combat = null; }
     void loadSettings() {
         reloadConfig();
+        Move.degatsParGrade(this);
         energieCout.clear();
+        energieCout.put("tai_monde", Math.max(0, Math.min(100, getInt("energie.cout.tai_monde", 28))));
+        energieCout.put("ken_ciel", Math.max(0, Math.min(100, getInt("energie.cout.ken_ciel", 28))));
+        energieCout.put("ken_hmontagne", Math.max(0, Math.min(100, getInt("energie.cout.ken_hmontagne", 28))));
+        energieCout.put("ken_hrempart", Math.max(0, Math.min(100, getInt("energie.cout.ken_hrempart", 28))));
+        energieCout.put("kaminari_panthere", Math.max(0, Math.min(100, getInt("energie.cout.kaminari_panthere", 80))));
+        energieCout.put("suiton_dragon", Math.max(0, Math.min(100, getInt("energie.cout.suiton_dragon", 80))));
         energieCout.put("div_poing", Math.max(0, Math.min(100, getInt("energie.cout.div_poing", 25))));
         energieCout.put("katon_boule", Math.max(0, Math.min(100, getInt("energie.cout.katon_boule", 15))));
         Hakke.couts(this);
@@ -273,7 +310,7 @@ import java.util.List;
 public final class Combat {
     final RebornCombat pl;
     Bete bete = new Bete();
-    boolean dealing, geste;
+    boolean dealing, geste, imparable;
     int recus, geles;
     float jauge;
     Combat(RebornCombat pl) { this.pl = pl; }
@@ -317,6 +354,22 @@ public final class Combat {
             s.energie -= cout;
         }
     }
+    boolean aura;
+    void basculeAura(Player p, PState s, Techniques.Tech t) {
+        int cout = pl.energieCout.getOrDefault(t.id(), 0);
+        String refus = !aura && s.energie < cout ? t.nom() + " : pas assez de chakra (" + (int) s.energie + " / " + cout + ")" : null;
+        if (refus != null) Uchiha.DITS.add(refus);
+        else if (aura) aura = false;
+        else {
+            s.energie -= cout;
+            aura = true;
+        }
+    }
+    int payes;
+    private void paie(LivingEntity e, PState s) { payes++; }
+    static void englue(LivingEntity e, boolean oui) { Uchiha.DITS.add("englue " + oui); }
+    static void trempe(LivingEntity e, boolean oui) { Uchiha.DITS.add("trempe " + oui); }
+    void part(LivingEntity e, PState s) { paie(e, s); }
     boolean techniquePnj(LivingEntity e, PState s, String id) {
         int cout = pl.energieCout.getOrDefault(id, 0);
         if (s.energie < cout) return false;
@@ -333,6 +386,7 @@ public final class Combat {
     }
     void sendState(Player p, PState s) { jauge = s.energie; }
     int partis;
+    boolean tient(LivingEntity e) { return !e.isDead(); }
     void cleanup(Player p) { partis++; }
     public void onDamage(EntityDamageEvent ev) {
         if (ev.getCause() == DamageCause.FALL && (ev.getEntity() instanceof Player || ev.getEntity() instanceof LivingEntity e && bete != null && bete.isNpc(e))) {
@@ -341,5 +395,7 @@ public final class Combat {
         }
         if (!dealing && ev.getCause() == DamageCause.ENTITY_ATTACK) ev.setCancelled(true);
         else if (!dealing && ev.getEntity() instanceof Entity x) x.setVelocity(new Vector());
+        else if (dealing && imparable) recus++;
     }
+    public void onRecul(org.bukkit.event.player.PlayerVelocityEvent ev) { ev.setVelocity(new Vector()); }
 }

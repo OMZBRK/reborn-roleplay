@@ -41,11 +41,31 @@ public final class EmplacementsRegles {
         }
     }
 
-    /** Rang d'une technique que personne n'a réglée : sa ligne pour une nature, ses points d'arbre pour un style. */
+    /**
+     * Rang d'une technique que personne n'a réglée : sa ligne pour une nature, ses points d'arbre pour un style. Le combat
+     * compte cinq lignes (0 à 4), une par rang, et règle dessus la force de la technique.
+     */
     public static Rang rangDeduit(boolean nature, int palier, int points) {
-        int place = nature ? Math.min(palier, 2) : Math.min(points, 4);
-        return Rang.values()[Math.max(0, place)];
+        return Rang.values()[Math.clamp(nature ? palier : points, 0, 4)];
     }
+
+    /* ================================================================ natures */
+
+    /** Les natures qui ont une voie d'apprentissage : parchemins, séances, professeur. */
+    private static final Set<String> NATURES = Set.of("katon", "suiton", "futon", "doton", "raiton");
+    /** Début du nom d'une technique dont la nature n'existe pas chez nous : le moteur la donne sans nature. */
+    private static final String KAMINARI = "kaminari";
+
+    /** La nature d'une technique, celle du moteur ou, pour le Kaminari, celle de son nom ; null pour un style ou un clan. */
+    public static String nature(String nature, String id) {
+        return nature != null ? nature : id != null && id.startsWith(KAMINARI + "_") ? KAMINARI : null;
+    }
+
+    /**
+     * Une nature sans voie d'apprentissage reste fermée : aucun parchemin, et seul le staff peut l'apprendre à quelqu'un,
+     * technique par technique ({@code /emplacements apprendre}).
+     */
+    public static boolean fermee(String nature) { return nature != null && !NATURES.contains(nature); }
 
     /* ================================================================ description */
 
@@ -64,6 +84,17 @@ public final class EmplacementsRegles {
             boolean debut = avant.isEmpty() || ".!?".indexOf(avant.charAt(0)) >= 0;
             return Matcher.quoteReplacement(debut ? avant + suite.toUpperCase(Locale.ROOT) : m.group(2) + " " + suite);
         }).strip();
+    }
+
+    /**
+     * Une description trop longue s'arrête à la fin d'une phrase ; si cela en coûte plus de la moitié, au dernier mot, avec
+     * « … ».
+     */
+    static String courte(String d, int max) {
+        if (d.length() <= max) return d;
+        for (int i = max - 1; i >= max / 2; i--) if (".!?".indexOf(d.charAt(i)) >= 0 && d.charAt(i + 1) == ' ') return d.substring(0, i + 1);
+        int mot = d.lastIndexOf(' ', max - 1);
+        return d.substring(0, mot > 0 ? mot : max - 1) + "…";
     }
 
     /* ================================================================ réglages */
@@ -211,9 +242,13 @@ public final class EmplacementsRegles {
         return !c.vide() && (rang == null || !libre && rang != c.rang() || horsArbre && !connue);
     }
 
-    /** Retirées pour de bon par le combat 1.74 (son {@code Techniques.RETIREES}, et les deux qui étaient gratuites). */
+    /**
+     * Retirées pour de bon : par le combat 1.74 (son {@code Techniques.RETIREES}, et les deux qui étaient gratuites), puis par
+     * le 1.209, qui refait tout le Suiton.
+     */
     static final Set<String> RETIREES = Set.of("poing_crit", "poing_xy", "poing_crit_dash", "poing_crit_air", "poing_xxy",
-            "poing_phenix", "poing_rafale", "poing_xxxy", "poing_tornade", "div_flux", "div_poing", "div_rafale", "div_ultime");
+            "poing_phenix", "poing_rafale", "poing_xxxy", "poing_tornade", "div_flux", "div_poing", "div_rafale", "div_ultime",
+            "suiton_aiguilles", "suiton_balles", "suiton_cloche", "suiton_muraille", "suiton_maelstrom");
 
     /**
      * Les lignes d'un personnage, cases des {@link #RETIREES} vidées ; la touche garde son rang. Une technique que le combat

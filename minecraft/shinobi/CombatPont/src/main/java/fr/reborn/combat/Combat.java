@@ -16,6 +16,9 @@ final class Combat {
     void setStyle(Player p, int style, boolean son) { }
     void lowerGuard(LivingEntity e, PState s) { }
     void unfreeze(LivingEntity e) { }
+    boolean inebranlable(LivingEntity e) { return false; }
+    void cloue(LivingEntity e, boolean oui) { }
+    void eteintAura(LivingEntity e, PState s) { }
     /** Le corps d'origine de {@code tickFighter}, renommé par l'adaptateur. */
     void tickMoteur(LivingEntity e, PState s) { }
     void closeBlade(Player p, PState s, boolean fin) { }
@@ -24,6 +27,7 @@ final class Combat {
     NamespacedKey kChargeSpeed, kChargeJump;
     static void addMod(LivingEntity e, Attribute a, NamespacedKey cle, double montant) { }
     static void vfxEnergie(String modele, Location l, float lacet, float tangage, float roulis, float taille, LivingEntity e) { }
+    void montreAura(LivingEntity e) { }
     void stopCharge(LivingEntity e, PState s, boolean couperAnim) { }
     void sendState(Player p, PState s, boolean style) { }
     /** Le corps d'origine de {@code damage}, renommé par l'adaptateur. */

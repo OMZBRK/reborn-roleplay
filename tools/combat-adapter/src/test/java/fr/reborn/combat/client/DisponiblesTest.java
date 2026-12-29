@@ -4,7 +4,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -82,6 +84,14 @@ class DisponiblesTest {
         assertTrue(Disponibles.message(new byte[] {3, 1, 7}), "les messages du moteur passent");
         assertFalse(Disponibles.message(new byte[] {60, 9, 3}), "nombre faux : on lit ce qui est là");
         assertEquals(List.of(4, 7), parcourus(8));
+    }
+
+    @Test
+    void lesNouvellesTechniquesSontToutesConnuesDAbord() {
+        Set<String> connues = new HashSet<>(Set.of("dash_y"));
+        assertEquals(List.of("juken_64", "juken_kaiten"), List.copyOf(Disponibles.nouvelles(Set.of("juken_kaiten", "dash_y", "juken_64"), connues)));
+        assertEquals(Set.of("dash_y", "juken_kaiten", "juken_64"), connues);
+        assertEquals(Set.of(), Disponibles.nouvelles(Set.of("dash_y"), connues));
     }
 
     @Test

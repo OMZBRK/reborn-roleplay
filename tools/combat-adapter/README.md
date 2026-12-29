@@ -29,6 +29,11 @@ changent sans nouvelle livraison du développeur.
 sorts. Il lui faut le jar du développeur, pas un jar déjà adapté. Côté serveur, le réglage `contenu-tiers` du plugin (`config.yml`,
 `false` par défaut) refuse ce que ce jar n'a pas ; le mettre à `true` pour essayer le jar complet.
 
+`--clans-client <mod.jar>` et `--clans-plugin <plugin.jar>` donnent la livraison du second développeur : Jūken, techniques Uchiha,
+tomoe, adversaires d'essai. L'outil greffe ses classes et ses ressources dans le jar du moteur avant toute autre étape (paquet
+`fusion`), et pose les accroches que ce moteur n'a pas. Le Jūken y prend le premier numéro de style libre : les deux jars doivent
+venir de la même paire de livraisons. À refaire à chaque nouveau jar de l'un ou de l'autre ; une accroche perdue est un `XX`.
+
 `--client` et `--plugin` marchent aussi séparément. `--monde-*` sert à vérifier que chaque classe, champ et méthode
 appelés existent : facultatif, mais à donner avant de poser un jar sur un serveur.
 
@@ -70,7 +75,7 @@ Une classe par étape (`Etape`), dans l'ordre de `Adapter.main` :
 | `Renommage` | paquet, classes, espaces, canal, clés enregistrées | `Noms.java` |
 | `TextesFr` | accents, tournures, commande, touches citées, pas de kanji | `accents.txt`, `phrases.txt` |
 | `DescripteursClient` | `fabric.mod.json`, langues | `Touches.java` |
-| `CorrectifsClient` | défauts du mod, images allégées ou retirées ; dessins refaits sans caractères (`Dessins`) | |
+| `CorrectifsClient` | défauts du mod, images allégées ou retirées, effets lourds limités en nombre ; dessins refaits sans caractères (`Dessins`) | table `EFFETS` |
 | `RoueDesStyles` | roue, touches et onglets de l'arbre : seulement les styles livrés et permis par le serveur | `Disponibles.java` |
 | `CorrectifsPlugin` | défauts du plugin | |
 | `TissagePont` | remplace les accès du moteur par `fr.reborn.combat.MoteurReborn` | module `minecraft/shinobi/CombatPont` |
@@ -78,7 +83,7 @@ Une classe par étape (`Etape`), dans l'ordre de `Adapter.main` :
 | `DescripteursPlugin` | `plugin.yml`, `config.yml` | `reglages.txt` |
 | `SansTiers` (option) | retire archives, téléchargement et styles fermés ; réécrit les animations du mod sans squelette | `styles.txt`, `Style.java`, `ClipsDeSecours.java` |
 | `ControleTiers` (option) | verrou : empreintes, mots interdits, archives, classes et animations absentes | |
-| `Verifications`, `Liens` | anciens noms, ressources, références | |
+| `Verifications`, `Liens` | anciens noms, ressources, variables des shaders, références | |
 
 Ajouter une étape : une classe qui implémente `Etape`, une ligne dans `Adapter.main` avant les vérifications.
 
@@ -95,10 +100,13 @@ Quand une vraie animation remplace une provisoire : ajouter le fichier, retirer 
 
 ## Quelle livraison
 
-**L'outil suit la dernière livraison, et elle seule** : 1.74.0 / 2.90.0, passée le 25/12/2026. Jar complet sans alerte ; jar sans
+**L'outil suit la dernière livraison, et elle seule** : 1.209.0 / 2.248.0, reçue le 29/12/2026. Jar complet sans alerte ; jar sans
 tiers avec quatre `!!`, les sons de clan, retirés tant que leur origine n'est pas confirmée.
 
-Le plugin 1.32.0 n'y passe plus (`XX`, rien d'écrit) : il n'a ni Juken ni techniques Uchiha, que le pont appelle. Pour refaire
-les jars de 1.32.0 / 2.45.0, construire l'outil **et** `minecraft/shinobi` au commit `272955e1` : rejoué le 25/12, sans alerte.
+Cette livraison n'a ni Juken ni techniques Uchiha, que le pont appelle : seule, elle ne passe pas (`XX`, rien d'écrit). Il faut
+la greffe, avec les deux jars d'avant.
+
+Les plugins plus anciens n'y passent plus. Pour refaire leurs jars, construire l'outil **et** `minecraft/shinobi` au commit
+`4badbf64` (1.74.0 / 2.90.0) ou `272955e1` (1.32.0 / 2.45.0).
 
 Contexte, défauts corrigés et marche à suivre avec le développeur : `docs/technique/INTEGRATION_COMBAT.md`.

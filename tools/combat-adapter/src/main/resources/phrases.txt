@@ -81,10 +81,11 @@ Un point vital est touche => Un point vital est touché
 Jûken => Jūken
 coup local corrige => coup local corrigé
 # Le mod n'envoie un rapport que lancé pour cela (-Dreborn.combat.rapport=true) : sa version n'y est pour rien.
-Aucune reponse du mod (version trop ancienne, attendue 2.90.0, ou joueur deconnecte). => Le mod de ce joueur n'envoie pas de rapport (désactivé par défaut).
+Aucune reponse du mod (version trop ancienne, attendue 2.168.0, ou joueur deconnecte). => Le mod de ce joueur n'envoie pas de rapport (désactivé par défaut).
 # Aides de /combat : ce qu'elles oubliaient.
 cooldown <double-saut| => cooldown <esquive|double-saut|
 <give|griffes|taijutsu|jambes|tanto|chaines|shikotsumyaku|juken [joueur]|points => <style <nom> [joueur]|couleur <nom> [joueur]|tomoe [joueur]|cauchemar [joueur]|points
+<give|griffes|taijutsu|jambes|tanto|chaines|shikotsumyaku [joueur]|points => <style <nom> [joueur]|couleur <nom> [joueur]|tomoe [joueur]|cauchemar [joueur]|points
 # « Boule de Feu Suprême » est la technique du clan Uchiha (clan_uchiha_boule), pas la technique Katon de base.
 Katon : Boule de feu supreme => Katon : Boule de feu
 KATON  Boule de feu suprême => KATON  Boule de feu
@@ -120,3 +121,23 @@ HF-MURASAMA => REBORN COMBAT
 HF-Murasama (EpicFight Nightfall) => Reborn Combat (modèles)
 [HF-Murasama] => [Reborn Combat]
 HF-Murasama : combos => Katana : combos
+# Livraison 1.209 / 2.248
+la ou l'epee => là où l'épée
+La ou elle s'arrete => Là où elle s'arrête
+ou que tu sois => où que tu sois
+s'arrete => s'arrête
+qui arrete => qui arrête
+relache pour => relâche pour
+est frappe et repousse => est frappé et repoussé
+est frappe et projete => est frappé et projeté
+est taille et souleve => est taillé et soulevé
+l'air, souleve ceux => l'air, soulève ceux
+sont charges => sont chargés
+sont forces de => sont forcés de
+plante sur place => planté sur place
+coup local confirme => coup local confirmé
+TEST REBORN => REBORN COMBAT
+Test Reborn => Reborn Combat
+[TestReborn] => [RebornCombat]
+que la lame a encaisse => qu'elle a encaissé
+un seul slash de => une seule entaille de

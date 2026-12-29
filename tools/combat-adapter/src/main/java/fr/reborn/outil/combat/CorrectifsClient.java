@@ -20,6 +20,8 @@ import org.objectweb.asm.tree.VarInsnNode;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Défauts prouvés du mod, corrigés sans ses sources (liste et raisons : docs/technique/INTEGRATION_COMBAT.md). Chaque
@@ -29,7 +31,13 @@ import java.util.List;
 final class CorrectifsClient implements Etape, Opcodes {
 
     private static final String VIVANT = "net/minecraft/world/entity/LivingEntity", MINECRAFT = "net/minecraft/client/Minecraft";
-    private static final String ASSETS = "assets/" + Noms.ESPACE + "/", FEU = "textures/vfx/feu.png";
+    private static final String ASSETS = "assets/" + Noms.ESPACE + "/", FEU = "textures/vfx/feu.png", EPEE = "textures/item/brise_ecume.png",
+            STYLES = Noms.C + "Styles";
+    /** Liste d'un effet lourd → combien à la fois chez un joueur. Assez pour un vrai combat de groupe, 5 au plus (ICONST). */
+    private static final Map<String, Integer> EFFETS = new TreeMap<>(Map.of("Deferlante.TS", 3, "Cataracte.KS", 3, "DragonEau.TOUS", 3, "PrisonEau.PS", 4,
+            "Dome.DS", 4, "SphereNoire.SPHERES", 3, "SpiraleNoire.LS", 2, "Panthere.BETES", 2));
+    /** Tranches de la vague du Tsunami, large de 13 blocs ; et portée, en blocs, des effets plein écran de l'arrêt du monde. */
+    private static final int TRANCHES = 72, TRANCHES_REBORN = 40, VOILE = 32;
 
     @Override
     public String nom() { return "Correctifs du mod client"; }
@@ -50,8 +58,11 @@ final class CorrectifsClient implements Etape, Opcodes {
         posesLibres(jar, j);
         byakugan(jar, j);
         signes(jar, j);
+        epee(jar, j);
+        effetsLourds(jar, j);
         rapport(jar, j);
         telechargement(jar, j);
+        barres(jar, j);
         atlas(jar, j);
     }
 
@@ -137,9 +148,35 @@ final class CorrectifsClient implements Etape, Opcodes {
     }
 
     /**
+     * Plusieurs techniques débloquées d'un coup (connexion, changement de personnage ou de clan) : le mod les rangeait une à une
+     * dans la barre en croyant ne pas posséder les autres, et n'en gardait qu'une. Elles sont maintenant toutes connues d'abord.
+     */
+    private void barres(Jar jar, Journal j) {
+        ClassNode c = jar.classe(Noms.C + "Techniques");
+        MethodNode m = Code.methode(c, "lireArbre");
+        String ens = "java/util/Set", connues = "DEBLOQUEES";
+        List<AbstractInsnNode> tours = Code.chercher(m, i -> Code.appel(i, ens, "iterator")),
+                sues = Code.chercher(m, i -> Code.champ(i, GETSTATIC, Noms.C + "Techniques", connues) && Code.appel(Code.suivante(Code.suivante(i)), ens, "contains"));
+        if (tours.size() != 1 || sues.size() != 1) {
+            j.alerte("barres : arrivée de plusieurs techniques à la fois non reconnue (déjà corrigé ?)");
+            return;
+        }
+        m.instructions.insertBefore(tours.getFirst(), Code.suite(new FieldInsnNode(GETSTATIC, c.name, connues, "L" + ens + ";"),
+                Code.statique(RoueDesStyles.DISPONIBLES, "nouvelles", "(L" + ens + ";L" + ens + ";)L" + ens + ";")));
+        // La boucle ne reçoit plus que des nouvelles : la question « déjà connue ? » répond non.
+        AbstractInsnNode connue = Code.suivante(Code.suivante(sues.getFirst()));
+        m.instructions.insertBefore(connue, new InsnNode(POP2));
+        m.instructions.set(connue, new InsnNode(ICONST_0));
+        jar.ranger(c);
+        j.fait("barres gardées quand plusieurs techniques arrivent ensemble");
+    }
+
+    /**
      * Hors combat, la pose « libre » écrasait emotes, démarches et postures de tous les joueurs affichés. Deux restent : la
      * recharge du chakra, qui se fait aussi sans style, et la réaction au coup reçu, sur quelqu'un debout (ni à terre, ni dans
      * l'eau, ni en selle : la condition du développeur). Elles partent de la garde des poings, les poses libres étant tierces.
+     * Sabre au fourreau, le joueur est en style : il garde les poses libres du développeur, sans quoi il marcherait en garde de
+     * poings ; et sans pose du tout, le sabre à la ceinture ne se dessine plus.
      */
     private void posesLibres(Jar jar, Journal j) {
         String anim = Noms.C + "Anim", etat = anim + "$State";
@@ -163,19 +200,35 @@ final class CorrectifsClient implements Etape, Opcodes {
                     new MethodInsnNode(INVOKEINTERFACE, "java/util/Map", "get", "(Ljava/lang/Object;)Ljava/lang/Object;", true),
                     new TypeInsnNode(CHECKCAST, etat), Code.objet(0),
                     Code.statique(anim, "reborn$permise", "(L" + etat + ";L" + VIVANT + ";)Z"), new InsnNode(IRETURN)));
-            Code.corps(nom, new LdcInsnNode("poing/repos"), new InsnNode(ARETURN));
+            boolean fourreau = Code.methode(jar.classe(STYLES), "rangee") != null && nom.desc.equals("(L" + VIVANT + ";L" + etat + ";F)Ljava/lang/String;");
+            if (fourreau) c.methods.add(auFourreau(anim, nom));
+            else {
+                Code.corps(nom, new LdcInsnNode("poing/repos"), new InsnNode(ARETURN));
+                j.alerte("sabre au fourreau : point d'accroche absent, le joueur y garde la pose de garde");
+            }
             c.methods.add(ok);
-            c.methods.add(permise(anim, etat, action));
+            c.methods.add(permise(anim, etat, action, fourreau));
         }
         jar.ranger(c);
         j.fait("aucune pose du mod sur un joueur hors combat, sauf la recharge du chakra et la réaction au coup reçu");
     }
 
+    /** {@code libreName} : la pose libre du développeur si le sabre est au fourreau, sinon la garde des poings. */
+    private static MethodNode auFourreau(String anim, MethodNode nom) {
+        MethodNode m = new MethodNode(nom.access, nom.name, nom.desc, null, null);
+        nom.name = "reborn$libre";
+        LabelNode non = new LabelNode();
+        m.instructions.add(Code.suite(Code.objet(0), Code.statique(STYLES, "rangee", "(L" + VIVANT + ";)Z"), new JumpInsnNode(IFEQ, non),
+                Code.objet(0), Code.objet(1), new VarInsnNode(FLOAD, 2), Code.statique(anim, nom.name, nom.desc), new InsnNode(ARETURN),
+                non, new FrameNode(F_SAME, 0, null, 0, null), new LdcInsnNode("poing/repos"), new InsnNode(ARETURN)));
+        return m;
+    }
+
     /**
      * {@code etat != null && etat.action != null && (nom.startsWith("poing/chakra_") || nom.startsWith("poing/touche_") &&
-     * reborn$debout(joueur))}, où {@code nom} est celui de l'action en cours.
+     * reborn$debout(joueur)) || Styles.rangee(joueur) && reborn$debout(joueur)}, où {@code nom} est celui de l'action en cours.
      */
-    private static MethodNode permise(String anim, String etat, FieldNode action) {
+    private static MethodNode permise(String anim, String etat, FieldNode action, boolean fourreau) {
         MethodNode m = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, "reborn$permise", "(L" + etat + ";L" + VIVANT + ";)Z", null, null);
         LabelNode non = new LabelNode(), touche = new LabelNode();
         m.instructions.add(Code.suite(Code.objet(0), new JumpInsnNode(IFNULL, non),
@@ -186,7 +239,14 @@ final class CorrectifsClient implements Etape, Opcodes {
         m.instructions.add(commence(etat, action, "poing/touche_"));
         m.instructions.add(Code.suite(new JumpInsnNode(IFEQ, non), Code.objet(1),
                 Code.statique(anim, "reborn$debout", "(L" + VIVANT + ";)Z"), new InsnNode(IRETURN),
-                non, new FrameNode(F_SAME, 0, null, 0, null), new InsnNode(ICONST_0), new InsnNode(IRETURN)));
+                non, new FrameNode(F_SAME, 0, null, 0, null)));
+        if (fourreau) {
+            LabelNode range = new LabelNode();
+            m.instructions.add(Code.suite(Code.objet(1), Code.statique(STYLES, "rangee", "(L" + VIVANT + ";)Z"), new JumpInsnNode(IFEQ, range),
+                    Code.objet(1), Code.statique(anim, "reborn$debout", "(L" + VIVANT + ";)Z"), new InsnNode(IRETURN),
+                    range, new FrameNode(F_SAME, 0, null, 0, null)));
+        }
+        m.instructions.add(Code.suite(new InsnNode(ICONST_0), new InsnNode(IRETURN)));
         return m;
     }
 
@@ -203,7 +263,10 @@ final class CorrectifsClient implements Etape, Opcodes {
      */
     private void byakugan(Jar jar, Journal j) {
         ClassNode c = jar.classe(Noms.C + "Byakugan"), o = jar.classe(Noms.C + "OeilJuken");
-        if (c == null && o == null) return;   // livraison d'avant le Juken
+        if (c == null && o == null) {
+            j.alerte("second Byakugan du Juken : classes absentes, la greffe des clans n'est pas passée");
+            return;
+        }
         MethodNode ecran = Code.methode(c, "ecran"), peau = Code.methode(o, "peau");
         List<AbstractInsnNode> eveils = Code.chercher(ecran, x -> Code.appel(x, Noms.C + "Byakugan", "eveil"));
         if (eveils.size() != 1 || !((MethodInsnNode) eveils.getFirst()).desc.equals("()V") || peau == null || !peau.desc.endsWith(")V")) {
@@ -265,7 +328,7 @@ final class CorrectifsClient implements Etape, Opcodes {
                 jar.texte(chemin, r);
                 j.fait("champ des 64 Poings : huit ronds de huit points à la place des caractères");
             }
-        }
+        } else j.alerte("champ des 64 Poings : caractères introuvables dans poing.fsh (déjà retirés, ou greffe des clans absente ?)");
         int n = 0;
         for (String suffixe : List.of("", "_p")) {
             String icone = ASSETS + "textures/gui/technique/juken_64" + suffixe + ".png";
@@ -274,6 +337,57 @@ final class CorrectifsClient implements Etape, Opcodes {
             n++;
         }
         if (n > 0) j.fait(n + " icônes des 64 Poings redessinées sans caractères");
+        else j.alerte("icônes des 64 Poings absentes : elles portaient des caractères, vérifier leur nouveau nom");
+    }
+
+    /** L'épée lourde a une texture de 1024 x 1024 pour un seul objet, rangée dans l'atlas de tous les blocs et objets. */
+    private void epee(Jar jar, Journal j) throws IOException {
+        byte[] image = jar.entrees.get(ASSETS + EPEE);
+        if (image == null) j.alerte("épée lourde : image introuvable");
+        else if (Dessins.largeur(image) < 1024) j.fait("épée lourde : déjà allégée par le développeur");
+        else {
+            jar.entrees.put(ASSETS + EPEE, Dessins.moitieObjet(image));
+            j.fait("épée lourde : image réduite de moitié, trois quarts de mémoire en moins");
+        }
+    }
+
+    /**
+     * Aucun effet n'avait de limite : chaque Tsunami ou chaque dragon de plus redessine des milliers de faces par image. Au-delà
+     * du nombre donné, le plus ancien s'arrête chez ce joueur ; dégâts et déplacements viennent du serveur, qui ne change pas.
+     */
+    private void effetsLourds(Jar jar, Journal j) {
+        int poses = 0;
+        for (var e : EFFETS.entrySet()) {
+            String[] ou = e.getKey().split("\\.");
+            ClassNode c = jar.classe(Noms.C + ou[0]);
+            int ici = 0;
+            if (c != null) for (MethodNode m : c.methods) for (AbstractInsnNode i : Code.chercher(m, x -> Code.champ(x, GETSTATIC, c.name, ou[1]))) {
+                AbstractInsnNode effet = Code.suivante(i), ajout = effet == null ? null : Code.suivante(effet);
+                if (effet == null || effet.getOpcode() != ALOAD || !Code.appel(ajout, "java/util/List", "add")) continue;
+                m.instructions.insertBefore(ajout, new InsnNode(ICONST_0 + e.getValue()));
+                m.instructions.set(ajout, Code.statique(RoueDesStyles.DISPONIBLES, "ajouter", "(Ljava/util/List;Ljava/lang/Object;I)Z"));
+                ici++;
+            }
+            if (ici == 0) j.alerte("nombre d'effets : " + e.getKey() + " introuvable, il reste sans limite");
+            else {
+                jar.ranger(c);
+                poses++;
+            }
+        }
+        if (poses > 0) j.fait(poses + " effets lourds limités en nombre à l'écran");
+        ClassNode vague = jar.classe(Noms.C + "Deferlante"), arret = jar.classe(Noms.C + "ArretMonde");
+        List<AbstractInsnNode> tranches = Code.chercher(Code.methode(vague, "tsunami"), x -> x instanceof IntInsnNode n && n.operand == TRANCHES);
+        if (tranches.size() == 1) {
+            ((IntInsnNode) tranches.getFirst()).operand = TRANCHES_REBORN;
+            jar.ranger(vague);
+            j.fait("Tsunami : la vague se dessine en " + TRANCHES_REBORN + " tranches au lieu de " + TRANCHES);
+        } else j.alerte("Tsunami : découpe de la vague introuvable, il reste l'effet le plus lourd");
+        List<AbstractInsnNode> portee = Code.chercher(Code.methode(arret, "pres"), x -> x instanceof LdcInsnNode l && l.cst instanceof Double d && d == 48 * 48);
+        if (portee.size() == 1) {
+            ((LdcInsnNode) portee.getFirst()).cst = (double) VOILE * VOILE;
+            jar.ranger(arret);
+            j.fait("arrêt du monde : l'image ne change que pour qui est à moins de " + VOILE + " blocs, au lieu de 48");
+        } else j.alerte("arrêt du monde : portée de l'effet plein écran introuvable");
     }
 
     /** Le serveur pouvait demander versions, mods et journaux du joueur sans son accord. */
