@@ -90,8 +90,8 @@
 - 🟡 **Combat 1.209 / 2.248 (29/12)** — grosse livraison du développeur du moteur : style **Kenjutsu lourd**, 28 techniques, endurance qui
   se paie en frappant, 5 Suiton remplacées. Elle ne contient pas le travail du second développeur (Jūken, Uchiha, tomoe) : l'outil
   **assemble les deux** ([`technique/INTEGRATION_COMBAT.md`](./technique/INTEGRATION_COMBAT.md) §1.1 et §4.5). Côté Reborn : catalogue, rangs,
-  touches rendues et HUD prêts (`reborn-hud` 0.5.9, ShinobiCore). **Joué le 29/12 sur un serveur local, un vrai client contre un joueur
-  simulé ; rien en ligne.** Partira **en un seul bloc** : les deux jars du combat, `reborn-hud` 0.5.9 et les plugins. **Reste** : l'essai à deux
+  touches rendues et HUD prêts (`reborn-hud` 0.5.9, ShinobiCore). **Rien en ligne.** Joué le 29/12 sur un serveur local, un vrai client
+  contre un joueur simulé. Partira **en un seul bloc** : les deux jars du combat, `reborn-hud` 0.5.9 et les plugins. **Reste** : l'essai à deux
   ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §7, 37 à 53), et à trancher (§8) : Kaminari, prix, techniques de corps à corps connues
   d'office.
 - 🟢 **Combat 1.74 / 2.90 (25/12)** — la livraison du développeur, tissée avec Reborn : nouveau style **Kenjutsu**, trois
