@@ -264,8 +264,9 @@ Ouvertes à qui prend le style, sans point d'arbre ni parchemin (§8). Ce sont d
 | Tsunami | A | 38 s | une vague que tu chevauches et diriges ; s'accroupir la brise |
 | Morsure du dragon aqueux | S | 50 s | un bassin sous la cible, puis un dragon qui retombe sur 22 blocs |
 
-**Kaminari, la foudre noire** : Percée de la foudre noire (A), La Sphère noire (A), La Panthère noire (S). **Fermée aux joueurs** : ce n'est
-pas une de nos cinq natures (§8). Aucun parchemin ne la donne ; le staff l'essaie avec `/emplacements libre`.
+**Kaminari, la foudre noire, est du Raiton** (décidé le 29/12) : Percée de la foudre noire (A), La Sphère noire (A), La Panthère noire (S).
+Mêmes règles que les autres techniques Raiton : l'affinité, puis un parchemin, des séances avec l'épreuve de la foudre, ou un professeur ; la
+Panthère, rang S, se fait valider par le staff. Sans l'affinité : « Ton personnage n'a pas l'affinité Raiton. »
 
 **L'arbre de compétences** débloque les techniques propres aux styles. Il appartient au **personnage** : 3 points au
 départ, puis 1 point toutes les 100 de maîtrise. Mettre un joueur à terre en donne 25, un monstre 2, un duel aucune.
@@ -321,7 +322,9 @@ techniques du Kenjutsu et du Jūken qui se paient en chakra, sauf les Lions Jume
 | `styles-reserves` | `shikotsumyaku: ["Kaguya"]`, `juken: ["Hyūga"]` | un style, et ses techniques |
 | `techniques-reservees` | `clan_uchiha: ["Uchiha"]` | toutes les techniques dont l'identifiant commence ainsi |
 | `techniques-fermees` | `["clan_uchiha_royaume"]` | fermées à tous les joueurs ; `[]` pour les ouvrir |
-| `familles-fermees` (combat 1.209) | `["kaminari"]` | pareil, pour toutes les techniques d'une famille. **ShinobiCore la ferme aussi** de son côté |
+| `familles-fermees` (combat 1.209) | `[]` | pareil, pour toutes les techniques d'une famille : `["kaminari"]` fermerait la foudre noire. Les parchemins, eux, continuent de se tirer |
+
+`version-reglages` n'est pas un réglage : c'est le repère du plugin, à laisser tel quel ([pourquoi](../technique/INTEGRATION_COMBAT.md#5-les-chiffres)).
 
 Une liste vide (`[]`) ouvre à tous. Le staff (`reborncombat.admin`) passe outre : **essayer ces règles avec un compte sans cette
 permission**. Si les lignes manquent dans le fichier du serveur, les valeurs de départ s'appliquent quand même.
@@ -396,7 +399,9 @@ staff, sauf mention.
 47. Poing qui arrête le monde, à 20 blocs d'un joueur en pleine scène ou narration : son écran ne se fige pas et garde ses couleurs.
 48. Pas de l'ombre, Harpon et Percée (staff) : la cible reçoit bien les dégâts après le déplacement. Dans un duel, un tiers collé ne prend rien.
 49. Personnage qui avait posé une Suiton supprimée : touche libre, une phrase, un jeton rendu s'il avait payé un changement.
-50. Personnage Suiton et Raiton : aucune technique Kaminari dans sa fiche, ni en parchemin, ni au lancer.
+50. Personnage **Raiton** : `/parchemin donner <joueur> kaminari_sphere`, lire le rouleau, faire une séance : l'épreuve est celle de la foudre.
+    `/parchemin seance <joueur> kaminari_sphere 12`, terminer, poser la technique (K), la lancer. Puis un personnage **sans Raiton** :
+    « Ton personnage n'a pas l'affinité Raiton. »
 51. Chaque nouvelle technique une fois : une seule dépense de chakra, du bon montant ; réserve vide, rien ne part.
 52. Petit PC : Tsunami et Dragon lancés à 10 blocs. Noter les images par seconde.
 53. Hyūga : poser les trois techniques Jūken dans la barre, quitter, revenir : les trois y sont toujours.
@@ -407,7 +412,7 @@ staff, sauf mention.
 
 | Sujet | Aujourd'hui | Question |
 |---|---|---|
-| Apprentissage | 7 styles sont ouverts à tous, le Shikotsumyaku au clan Kaguya, le Jūken au clan Hyūga ; les 45 techniques de nature à qui a l'affinité | codé : les [emplacements](./EMPLACEMENTS_TECHNIQUES.md) les font apprendre par parchemin ou professeur, allumés sur le dev depuis le 24/12. Quel rythme pour l'alpha ? |
+| Apprentissage | 7 styles sont ouverts à tous, le Shikotsumyaku au clan Kaguya, le Jūken au clan Hyūga ; les techniques de nature (45 en ligne, 50 avec le combat 1.209, Kaminari comprise) à qui a l'affinité | codé : les [emplacements](./EMPLACEMENTS_TECHNIQUES.md) les font apprendre par parchemin ou professeur, allumés sur le dev depuis le 24/12. Quel rythme pour l'alpha ? |
 | Techniques Kenjutsu et Jūken | décidé le 25/12 : dégâts doublés (`degats-techniques-style`), la Ruée des dix lames et les 64 Poings valent un enchaînement gratuit de six coups | 2.0 est-il le bon chiffre ? Les **Lions Jumeaux** ne sont pas doublés : ils durent 20 s, et doublés ils enlevaient 145 PV en un seul enchaînement. Leur force d'origine est à mesurer en jeu |
 | Boule de Feu Suprême | 51 PV mesurés à elle seule, contre 23 pour la Boule de feu | trop forte ? |
 | Rang S | 15 000 de chakra : presque toute la réserve d'un personnage neuf (16 000) | garder ainsi ? |
@@ -417,8 +422,6 @@ staff, sauf mention.
 | Jūken | Hyūga seuls | l'ouvrir aussi aux Ōtsutsuki, qui ont notre Byakugan ? |
 | Garde cassée par une technique | n'étourdit pas | étourdir, comme avec un coup ? |
 | Endurance | en ligne : les coups n'en coûtent pas. Combat 1.209 : clics et R en coûtent, dans la même réserve que le sprint | les prix du développeur (5 à 9 par clic, 18 à 25 par R) conviennent-ils ? |
-| Kaminari (combat 1.209) | fermée aux joueurs : ce n'est pas une de nos cinq natures | la donner à une lignée (kekkei genkai) ou au Raiton ? |
-| Techniques de corps à corps (combat 1.209) | connues d'office par qui prend le style, même les rangs B et A | les faire apprendre, au moins les B et les A ? |
 | Prix des nouvelles techniques | **proposé** : corps à corps 700, 1 700, 4 000, 6 000 (D à A) ; Suiton 2 000, 5 000, 12 000, 13 500, 15 000 (D à S), Dôme 5 000 ; auras 2 % de la réserve d'un personnage neuf par seconde | ce barème convient-il ? Le corps à corps reste bien moins cher que les natures, comme chez le développeur |
 | Force et rang | la force suit le grade du développeur, qui met Pluie de météores, Astre ardent et leurs pareils un cran sous nos rangs | demander au développeur de reprendre nos rangs ? |
 | Coupe finale du katana | elle rendait toute la vie ; retiré | garder ainsi, ou rendre un peu de vie ? |

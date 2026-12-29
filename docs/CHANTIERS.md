@@ -92,10 +92,11 @@
 - 🟡 **Combat 1.209 / 2.248 (29/12)** — grosse livraison du développeur du moteur : style **Kenjutsu lourd**, 28 techniques, endurance qui
   se paie en frappant, 5 Suiton remplacées. Elle ne contient pas le travail du second développeur (Jūken, Uchiha, tomoe) : l'outil
   **assemble les deux** ([`technique/INTEGRATION_COMBAT.md`](./technique/INTEGRATION_COMBAT.md) §1.1 et §4.5). Côté Reborn : catalogue, rangs,
-  touches rendues et HUD prêts (`reborn-hud` 0.5.9, ShinobiCore). **Rien en ligne.** Joué le 29/12 sur un serveur local, un vrai client
+  touches rendues et HUD prêts (`reborn-hud` 0.5.9, ShinobiCore). **Tranché le 29/12** :
+  **Kaminari est du Raiton**, ouverte aux joueurs (RebornCombat **1.209.0-r2** et ShinobiCore, à poser ensemble ; mod inchangé, 2.248.0-r1) ; les
+  cinq anciennes Suiton ne reviennent pas ; pas d'apprentissage pour le corps à corps. **Rien en ligne.** Joué le 29/12 sur un serveur local, un vrai client
   contre un joueur simulé. Partira **en un seul bloc** : les deux jars du combat, `reborn-hud` 0.5.9 et les plugins. **Reste** : l'essai à deux
-  ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §7, 37 à 53), et à trancher (§8) : Kaminari, prix, techniques de corps à corps connues
-  d'office.
+  ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §7, 37 à 53), et à trancher (§8) : les prix, l'endurance.
 - 🟢 **Combat 1.74 / 2.90 (25/12)** — la livraison du développeur, tissée avec Reborn : nouveau style **Kenjutsu**, trois
   techniques **Jūken** (Hyūga), **Sharingan**, Copie et Boule de Feu Suprême (Uchiha), adversaires d'entraînement (staff). Le tout
   paie notre chakra, suit notre KO, nos états, le duel et les emplacements. **Joué sur un serveur local, un vrai client contre des

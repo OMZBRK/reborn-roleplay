@@ -22,8 +22,8 @@ Une technique ajoutée au catalogue du combat (`Techniques`) apparaît d'elle-m�
 1. **L'identifiant ne change plus jamais** une fois publié : il est rangé dans les personnages. Minuscules, chiffres et `_`,
    48 caractères au plus.
 2. **Technique de nature : le préfixe compte.** `katon_`, `raiton_`, `futon_`, `suiton_` ou `doton_`. C'est lui qui l'ouvre à
-   tous les styles, exige l'affinité et fixe son prix en chakra. Il n'y a que ces cinq natures : une autre (`kaminari_`) reste
-   fermée aux joueurs tant que le projet n'a pas décidé à qui elle va.
+   tous les styles, exige l'affinité et fixe son prix en chakra. `kaminari_` vaut `raiton_`. Un autre préfixe ne crée **pas** de nature : la
+   technique serait prise pour celle d'un style, sans affinité ni parchemin. Une nature de plus se décide d'abord avec nous.
 3. **Technique de clan ou de lignée** : `clan_<clan>_<nom>` (`clan_uchiha_boule`). Elle part de tous les styles. Le début de
    l'identifiant suffit à la réserver : une ligne dans `techniques-reservees` (`clan_uchiha: ["Uchiha"]`). La Copie de Jutsu ne
    la prend jamais.
@@ -51,8 +51,8 @@ Un nom, une phrase de description sans jargon, en français avec ses accents, **
 ### Fermer une technique
 
 `techniques-fermees: ["identifiant"]` dans la configuration du plugin : elle disparaît pour les joueurs, le staff la garde pour
-l'essayer. C'est le cas du Royaume Cauchemardesque. `familles-fermees: ["kaminari"]` ferme de même toute une famille, d'après le
-début de l'identifiant.
+l'essayer. C'est le cas du Royaume Cauchemardesque. `familles-fermees: ["kaminari"]` fermerait de même toute une famille, d'après
+le début de l'identifiant ; livrée vide. Fermer empêche de lancer, pas de tirer le parchemin : à éviter pour une technique de nature déjà apprise.
 
 ---
 
@@ -76,7 +76,8 @@ et de clan y ont déjà le rang voulu par leur auteur : **donne le tien en livra
 | Famille | Objectif | Aujourd'hui | À faire |
 |---|---|---|---|
 | Suiton | 3 D, 3 C, 2 B, 2 A, 1 S | complet | — |
-| Katon, Raiton, Fūton, Doton | pareil | 3 D, 3 C, 1 B, 1 A, 1 S | **1 B et 1 A par nature**, huit en tout |
+| Katon, Fūton, Doton | pareil | 3 D, 3 C, 1 B, 1 A, 1 S | **1 B et 1 A par nature**, six en tout |
+| Raiton, Kaminari comprise | pareil | 3 D, 3 C, 1 B, 3 A, 2 S | **1 B** |
 | Ken | 2 D, 2 C, 1 B, 1 A, 1 S | Kenjutsu : tout sauf le S (et une aura en D) ; Kenjutsu lourd : pareil, avec deux A | **1 S** |
 | Taï | pareil | Taïjutsu : tout sauf le S (et une aura en D) | **1 S** |
 | Uchiha | un passif de rang C, puis B, A, S | Sharingan (C), Copie de Jutsu (B), Boule de Feu Suprême (A), Royaume Cauchemardesque (S, fermé) | décider du rang S |
