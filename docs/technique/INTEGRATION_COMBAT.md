@@ -5,10 +5,10 @@
 > Pour ajouter une technique : [`AJOUTER_UNE_TECHNIQUE.md`](./AJOUTER_UNE_TECHNIQUE.md).
 >
 > **Reçu le 29/12 : plugin 1.209.0, mod client 2.248.0**, assemblé avec le travail du second développeur (§1.1). Ce qui
-> change : §4.5. **Rien n'est en ligne.** Joué le 29/12 sur un serveur local, un vrai client contre un joueur simulé (§9).
-> **En ligne sur le serveur dev depuis le 25/12** : `1.74.0-r3` et `2.90.0+r3` (§4.4). Ce qui tourne sur le serveur est dans
+> change : §4.5. **Sur le serveur dev depuis le 29/12** : `1.209.0-r2` et `2.248.0-r1`. Joué le 29/12 sur un serveur local, un vrai client contre un joueur simulé (§9).
+> **Avant, depuis le 25/12** : `1.74.0-r3` et `2.90.0+r3` (§4.4). Ce qui tourne sur le serveur est dans
 > [`ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md).
-> Publiés **en un seul bloc** : ShinobiCore, RebornCombat, `reborn-combat` et `reborn-hud` 0.5.4.
+> Publiés **en un seul bloc** : ShinobiCore, RebornCombat, `reborn-combat` et `reborn-hud` 0.5.9.
 
 **En une phrase :** le moteur de combat garde ses coups, ses animations et ses effets ; tout ce qui touche au personnage
 (chakra, stats, KO, droit d'agir) passe par une seule porte de ShinobiCore, `CombatService`.
