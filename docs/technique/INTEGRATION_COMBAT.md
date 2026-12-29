@@ -354,7 +354,7 @@ Une seule échelle : celle de Reborn. Un personnage neuf a 300 PV et environ 16 
 | `degats-techniques-style` | — | **2.0** | techniques payantes de corps à corps : Taïjutsu, Kenjutsu, Kenjutsu lourd, Jūken (§4.4) |
 | `degats-techniques.jutsus`, `.corps-a-corps` | par rang, D à S | gardés | sur un personnage neuf, d'après les forces du moteur : 22, 33, 46, 64, 88 PV et 17, 27, 39, 60, 81 PV |
 | `endurance.*` | jauge à part | **celle de Reborn** | prix des coups gardés ; remontée et délais retirés, ils sont dans ShinobiCombat |
-| `familles-fermees` | — | `[]` | rien de fermé ; la 1.209.0-r1, jamais publiée, livrait `["kaminari"]` |
+| `familles-fermees` | — | `[]` | rien de fermé ; la 1.209.0-r1 livrait `["kaminari"]` |
 | `version-reglages` | — | 2 | repère du plugin, voir plus bas |
 | `energie.cout-par-grade` genin / chunin / jonin | 15 / 30 / 55 | **2 000 / 5 000 / 12 000** | rangs C / B / A de Reborn |
 | `energie.cout-corps-a-corps` genin / chunin / jonin | 5 / 10 / 18 | **700 / 1 700 / 4 000** | le tiers d'une technique de nature, comme chez le développeur |
@@ -651,7 +651,8 @@ l'outil.
 **Vérifié le 29/12, plugin 1.209.0-r2 (Kaminari ouverte)**, serveur Purpur 26.3 local, **joueur simulé, aucun client**
 - Écart avec la r1, fichier par fichier : trois classes (`MoteurReborn`, `TechniquesReservees`, et trois descriptions dans `Techniques`),
   `config.yml`, le numéro. **Le mod client ne change que de numéro : la 2.248.0-r1 reste la bonne**, rien à republier.
-- Avec la r1, le défaut : le parchemin se tirait et s'apprenait, mais la technique posée répondait « Tu ne connais pas cette technique. »
+- Avec la r1, le défaut : ShinobiCore tirait et apprenait déjà ces parchemins, mais le plugin livrait `familles-fermees: ["kaminari"]` : au lancer,
+  « Technique fermée sur ce serveur. » La r2 livre la liste vide, et ShinobiCore ne ferme plus rien de son côté : les deux se posent ensemble.
 - Personnage Raiton : parchemin, séance (l'épreuve ouverte est celle de la foudre), apprentissage, pose, puis les trois techniques lancées : le
   chakra baisse et la cible est touchée. Panthère : demande au staff, validation, place de rang S tenue.
 - Personnage sans Raiton : « Ton personnage n'a pas l'affinité Raiton. », rien de payé.
@@ -659,11 +660,13 @@ l'outil.
   Sans fichier : `[]`.
 - Personnage qui avait posé deux anciennes Suiton : touches libres, une phrase, un jeton (il avait payé un changement), et la séance commencée
   sur une troisième n'apparaît plus dans sa fiche.
-- Tests automatiques sans échec : 389 (ShinobiCore), 235 (ShinobiAbilities), 97 (pont), 99 (outil).
+- Retour à la r1 et à son ShinobiCore : le serveur démarre, et Kaminari **reste ouverte**, car `config.yml` garde la liste vide. La refermer :
+  `familles-fermees: ["kaminari"]`, puis `/combat reload`.
+- Tests automatiques sans échec : 391 (ShinobiCore), 235 (ShinobiCreatures), 86 (ShinobiAbilities), 97 (pont), 99 (outil).
 - **Pas vérifié** : l'épreuve jouée jusqu'au bout, l'écran du parchemin et la fiche avec un vrai client.
 
 **Vérifié hors jeu le 29/12, plugin 1.209.0 et mod 2.248.0**, sur les jars sortis des quatre jars reçus
-- Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiAbilities), 96 (pont), 99 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
+- Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiCreatures), 86 (ShinobiAbilities), 96 (pont), 99 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
 - Outil, greffe comprise : aucun `XX`. Jar complet et plugin sans alerte ; jar sans tiers, quatre `!!` (les sons de clan).
 - 54 277 références vérifiées dans le mod et 26 411 dans le plugin, aucune cassée. Jar sans tiers : aucun fichier en commun avec les
   1 542 empreintes des deux archives.
