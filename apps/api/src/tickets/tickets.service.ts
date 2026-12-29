@@ -18,7 +18,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { WebhooksService } from '../webhooks/webhooks.service';
 import { CreateTicketDto, PostMessageDto } from './dto/tickets.dto';
-import { reponsesALire } from './tickets.regles';
+import { ticketsALire } from './tickets.regles';
 
 export interface TicketSummary {
   id: string;
@@ -80,20 +80,25 @@ export class TicketsService {
       where: { id: userId },
       select: { ticketsReadAt: true },
     });
-    const tickets = await this.prisma.ticket.findMany({
-      where: { userId },
-      orderBy: { updatedAt: 'desc' },
-      include: {
-        messages: { orderBy: { createdAt: 'desc' }, take: 1 },
-        _count: {
-          select: {
-            messages: { where: reponsesALire(lecteur?.ticketsReadAt ?? null) },
-          },
+    const [tickets, nonLus] = await Promise.all([
+      this.prisma.ticket.findMany({
+        where: { userId },
+        orderBy: { updatedAt: 'desc' },
+        include: {
+          messages: { orderBy: { createdAt: 'desc' }, take: 1 },
         },
-      },
-    });
+      }),
+      // Pas un `_count` dans la lecture d'à côté : Prisma y regroupe les
+      // messages du staff de tous les joueurs, et la liste est relue toutes
+      // les 5 s.
+      this.prisma.ticket.findMany({
+        where: ticketsALire(userId, lecteur?.ticketsReadAt ?? null),
+        select: { id: true },
+      }),
+    ]);
+    const aLire = new Set(nonLus.map((t) => t.id));
     return tickets.map((t) =>
-      this.toSummary(t, t.messages[0], t._count.messages > 0),
+      this.toSummary(t, t.messages[0], aLire.has(t.id)),
     );
   }
 

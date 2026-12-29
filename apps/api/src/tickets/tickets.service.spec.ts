@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { ForbiddenException, Logger } from '@nestjs/common';
 import { MessageAuthor, TicketCategory, TicketStatus } from '@prisma/client';
 import { MeService } from '../me/me.service';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -6,9 +6,11 @@ import type { WebhooksService } from '../webhooks/webhooks.service';
 import { TicketsService } from './tickets.service';
 
 // Liste et détail des tickets lus par le launcher, sur une base simulée qui
-// applique le filtre « à lire » : la pastille de /v1/me/badges la partage.
+// applique le compte et le filtre « à lire » : la pastille de /v1/me/badges la
+// partage. Elle contient aussi le ticket d'un autre joueur, avec une réponse.
 
 const JOUEUR = 'j1';
+const AUTRE_JOUEUR = 'j2';
 const HIER = new Date('2026-12-28T10:00:00Z');
 const LECTURE = new Date('2026-12-28T12:00:00Z');
 const DEPUIS = new Date('2026-12-28T14:00:00Z');
@@ -23,9 +25,9 @@ interface Message {
   createdAt: Date;
 }
 
-interface FiltreMessages {
-  authorType: MessageAuthor;
-  createdAt: { gt: Date };
+interface FiltreTickets {
+  userId: string;
+  messages?: { some: { authorType: MessageAuthor; createdAt: { gt: Date } } };
 }
 
 let numero = 0;
@@ -62,12 +64,10 @@ function monter(
   tickets: { id: string; messages: Message[]; assignedTo?: typeof MEI }[],
   ticketsReadAt: Date | null = LECTURE,
 ) {
-  const aLire = (messages: Message[], f: FiltreMessages) =>
-    messages.filter(
-      (m) => m.authorType === f.authorType && m.createdAt > f.createdAt.gt,
-    ).length;
-  const lignes = tickets.map((t) => ({
-    userId: JOUEUR,
+  const lignes = [
+    ...tickets.map((t) => ({ ...t, userId: JOUEUR })),
+    { id: 'ailleurs', userId: AUTRE_JOUEUR, messages: [staff(DEPUIS)] },
+  ].map((t) => ({
     category: TicketCategory.BUG,
     subject: 'Porte bloquée',
     status: TicketStatus.OPEN,
@@ -77,6 +77,17 @@ function monter(
     assignedAt: null,
     ...t,
   }));
+  const filtrer = ({ userId, messages }: FiltreTickets) =>
+    lignes.filter(
+      (t) =>
+        t.userId === userId &&
+        (!messages ||
+          t.messages.some(
+            (m) =>
+              m.authorType === messages.some.authorType &&
+              m.createdAt > messages.some.createdAt.gt,
+          )),
+    );
   const prisma = {
     user: {
       findUnique: jest.fn(() =>
@@ -89,31 +100,19 @@ function monter(
     },
     patchNote: { count: jest.fn(() => Promise.resolve(0)) },
     ticket: {
-      findMany: jest.fn(
-        (q: {
-          include: {
-            _count: { select: { messages: { where: FiltreMessages } } };
-          };
-        }) =>
-          Promise.resolve(
-            lignes.map((t) => ({
-              ...t,
-              messages: t.messages.slice(-1),
-              _count: {
-                messages: aLire(
-                  t.messages,
-                  q.include._count.select.messages.where,
-                ),
-              },
-            })),
-          ),
-      ),
-      findUnique: jest.fn(() => Promise.resolve(lignes[0])),
-      count: jest.fn((q: { where: { messages: { some: FiltreMessages } } }) =>
+      findMany: jest.fn((q: { where: FiltreTickets }) =>
         Promise.resolve(
-          lignes.filter((t) => aLire(t.messages, q.where.messages.some) > 0)
-            .length,
+          filtrer(q.where).map((t) => ({
+            ...t,
+            messages: t.messages.slice(-1),
+          })),
         ),
+      ),
+      findUnique: jest.fn((q: { where: { id: string } }) =>
+        Promise.resolve(lignes.find((t) => t.id === q.where.id) ?? null),
+      ),
+      count: jest.fn((q: { where: FiltreTickets }) =>
+        Promise.resolve(filtrer(q.where).length),
       ),
     },
   };
@@ -168,15 +167,19 @@ describe('TicketsService — liste', () => {
     });
   });
 
-  it('une seule lecture des tickets, quel que soit leur nombre', async () => {
+  it('le même nombre de lectures pour 20 tickets, sans compter les messages de tous les joueurs', async () => {
     const { service, prisma } = monter(
       Array.from({ length: 20 }, (_, i) => ({
         id: `t${i}`,
         messages: [staff(DEPUIS)],
       })),
     );
-    await service.listMine(JOUEUR);
-    expect(prisma.ticket.findMany).toHaveBeenCalledTimes(1);
+    expect(await service.listMine(JOUEUR)).toHaveLength(20);
+    expect(prisma.ticket.findMany).toHaveBeenCalledTimes(2);
+    // Un `_count` de messages se calcule sur toute la table (SQL de Prisma).
+    expect(JSON.stringify(prisma.ticket.findMany.mock.calls)).not.toContain(
+      '_count',
+    );
     expect(prisma.user.findUnique).toHaveBeenCalledTimes(1);
     expect(prisma.ticket.findUnique).not.toHaveBeenCalled();
   });
@@ -206,6 +209,18 @@ describe('TicketsService — liste', () => {
       expect((await me.getBadges(JOUEUR)).unreadTickets).toBe(attendus.length);
     },
   );
+});
+
+describe('TicketsService — un joueur ne voit que ses tickets', () => {
+  it('ni dans la liste, ni dans la pastille, ni en détail', async () => {
+    const { service, me } = monter([{ id: 't1', messages: [message({})] }]);
+    const liste = await service.listMine(JOUEUR);
+    expect(liste.map((t) => t.id)).toEqual(['t1']);
+    expect((await me.getBadges(JOUEUR)).unreadTickets).toBe(0);
+    await expect(service.getOne(JOUEUR, 'ailleurs')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
 });
 
 describe('TicketsService — responsable', () => {

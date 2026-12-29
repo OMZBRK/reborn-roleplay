@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { reponsesALire } from '../tickets/tickets.regles';
+import { ticketsALire } from '../tickets/tickets.regles';
 
 export type BadgesDto = {
   unreadTickets: number;
@@ -21,7 +21,7 @@ export class MeService {
   /**
    * Compteurs non-lus pour la cloche + la sidebar, et solde de monnaie.
    * - tickets non-lus = tickets de l'utilisateur ayant une réponse du staff à
-   *   lire (`reponsesALire`, la même règle que `unread` dans /v1/tickets).
+   *   lire (`ticketsALire`, la même règle que `unread` dans /v1/tickets).
    * - patchnotes non-lus = patch notes publiés après `patchnotesReadAt`.
    */
   async getBadges(userId: string): Promise<BadgesDto> {
@@ -39,10 +39,7 @@ export class MeService {
 
     const [unreadTickets, unreadPatchnotes] = await Promise.all([
       this.prisma.ticket.count({
-        where: {
-          userId,
-          messages: { some: reponsesALire(user.ticketsReadAt) },
-        },
+        where: ticketsALire(userId, user.ticketsReadAt),
       }),
       this.prisma.patchNote.count({
         where: { publishedAt: { gt: user.patchnotesReadAt ?? EPOCH } },

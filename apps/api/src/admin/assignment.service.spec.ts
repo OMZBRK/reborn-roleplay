@@ -1,5 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Logger,
 } from '@nestjs/common';
@@ -26,12 +28,11 @@ function monter(role: Role, category: TicketCategory = TicketCategory.BUG) {
   const table = {
     findUnique: jest.fn(() => Promise.resolve(ligne)),
     update: jest.fn(() => Promise.resolve(ligne)),
-    updateMany: jest.fn(() => Promise.resolve({ count: 0 })),
+    updateMany: jest.fn(() => Promise.resolve({ count: 1 })),
   };
   const prisma = {
     ticket: table,
     whitelistApplication: table,
-    $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
     user: {
       findUnique: jest.fn(() =>
         Promise.resolve({
@@ -66,7 +67,7 @@ describe('AssignmentService — prise depuis Discord', () => {
     async (role) => {
       const bug = monter(role);
       await bug.service.claimTicket('x1', DISCORD);
-      expect(bug.table.update).toHaveBeenCalled();
+      expect(bug.table.updateMany).toHaveBeenCalled();
 
       const autre = monter(role, TicketCategory.REPORT_PLAYER);
       await expect(
@@ -76,6 +77,7 @@ describe('AssignmentService — prise depuis Discord', () => {
         autre.service.claimWhitelist('x1', DISCORD),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(autre.table.update).not.toHaveBeenCalled();
+      expect(autre.table.updateMany).not.toHaveBeenCalled();
     },
   );
 
@@ -95,6 +97,7 @@ describe('AssignmentService — prise depuis Discord', () => {
       ForbiddenException,
     );
     expect(table.update).not.toHaveBeenCalled();
+    expect(table.updateMany).not.toHaveBeenCalled();
   });
 
   it.each([Role.HELPER, Role.RESPONSABLE])(
@@ -102,14 +105,15 @@ describe('AssignmentService — prise depuis Discord', () => {
     async (role) => {
       const { service, table } = monter(role, TicketCategory.REPORT_PLAYER);
       await service.claimTicket('x1', DISCORD);
+      expect(table.updateMany).toHaveBeenCalledTimes(1);
       await service.claimWhitelist('x1', DISCORD);
-      expect(table.update).toHaveBeenCalledTimes(2);
+      expect(table.update).toHaveBeenCalledTimes(1);
     },
   );
 });
 
 // Le statut suit la prise en charge : sur une table simulée qui applique
-// vraiment la condition d'écriture (`where.status`).
+// vraiment toute la condition d'écriture (`where`).
 
 interface LigneTicket {
   id: string;
@@ -128,8 +132,8 @@ const IL_Y_A_5H = () => new Date(Date.now() - 5 * 60 * 60 * 1000);
 
 function monterTicket(
   depart: Partial<LigneTicket>,
-  /** Décision du staff arrivée juste après la lecture. */
-  entreTemps?: TicketStatus,
+  /** Ce qu'un autre a écrit juste après la lecture. */
+  entreTemps?: Partial<LigneTicket>,
 ) {
   const ligne: LigneTicket = {
     id: 't1',
@@ -156,27 +160,21 @@ function monterTicket(
     ticket: {
       findUnique: jest.fn(() => {
         const avant = lue();
-        if (entreTemps) ligne.status = entreTemps;
+        Object.assign(ligne, entreTemps);
         return Promise.resolve(avant);
       }),
       updateMany: jest.fn(
-        (q: {
-          where: { status: TicketStatus };
-          data: Partial<LigneTicket>;
-        }) => {
-          if (ligne.status !== q.where.status) {
-            return Promise.resolve({ count: 0 });
-          }
+        (q: { where: Partial<LigneTicket>; data: Partial<LigneTicket> }) => {
+          // Par valeur, dates comprises, comme en base.
+          const encoreVrai = Object.entries(q.where).every(([cle, v]) =>
+            isDeepStrictEqual(ligne[cle as keyof LigneTicket], v),
+          );
+          if (!encoreVrai) return Promise.resolve({ count: 0 });
           Object.assign(ligne, q.data);
           return Promise.resolve({ count: 1 });
         },
       ),
-      update: jest.fn((q: { data: Partial<LigneTicket> }) => {
-        Object.assign(ligne, q.data);
-        return Promise.resolve(lue());
-      }),
     },
-    $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
     user: {
       findUnique: jest.fn((q: { where: { id: string } }) =>
         Promise.resolve({
@@ -311,20 +309,82 @@ describe('AssignmentService — statut du ticket', () => {
     },
   );
 
-  it('résolu entre la lecture et l’écriture : ni la prise ni la libération ne le rouvrent', async () => {
-    const prise = monterTicket({}, TicketStatus.RESOLVED);
-    await prise.service.claimTicket('t1', { userId: STAFF });
-    expect(prise.ligne.status).toBe(TicketStatus.RESOLVED);
+  // Quelqu'un d'autre a écrit entre la lecture et l'écriture : rien ne bouge,
+  // personne n'est prévenu à tort.
+  const pris = (depuis: Date) => ({
+    status: TicketStatus.IN_PROGRESS,
+    assignedToUserId: STAFF,
+    assignedAt: depuis,
+  });
+  const parUnAutre = () => ({
+    status: TicketStatus.IN_PROGRESS,
+    assignedToUserId: AUTRE,
+    assignedAt: new Date(),
+  });
+  const prendre = (s: AssignmentService) =>
+    s.claimTicket('t1', { userId: STAFF });
+  const liberer = (s: AssignmentService) =>
+    s.releaseTicket('t1', { userId: STAFF });
+  const reprendre = (s: AssignmentService) => s.reclaimTicketByUser('j1', 't1');
 
-    const rendu = monterTicket(
-      {
-        status: TicketStatus.IN_PROGRESS,
-        assignedToUserId: STAFF,
-        assignedAt: new Date(),
+  it.each([
+    ['prise, déjà pris par un collègue', prendre, {}, parUnAutre()],
+    ['prise, résolu', prendre, {}, { status: TicketStatus.RESOLVED }],
+    [
+      'libération, repris par un responsable',
+      liberer,
+      pris(new Date()),
+      parUnAutre(),
+    ],
+    [
+      'libération, fermé',
+      liberer,
+      pris(new Date()),
+      { status: TicketStatus.CLOSED },
+    ],
+    [
+      'reprise du joueur, pris par un autre',
+      reprendre,
+      pris(IL_Y_A_5H()),
+      parUnAutre(),
+    ],
+    [
+      'reprise du joueur, repris par le même',
+      reprendre,
+      pris(IL_Y_A_5H()),
+      { assignedAt: new Date() },
+    ],
+    [
+      'reprise du joueur, résolu',
+      reprendre,
+      pris(IL_Y_A_5H()),
+      { status: TicketStatus.RESOLVED },
+    ],
+  ])('%s entre-temps : refusé, sans effet', async (_, agir, depart, autre) => {
+    const { service, ligne, webhooks, audit } = monterTicket(depart, autre);
+    await expect(agir(service)).rejects.toBeInstanceOf(ConflictException);
+    expect(ligne).toMatchObject({ ...depart, ...autre });
+    expect(webhooks.assignmentChanged).not.toHaveBeenCalled();
+    expect(audit.log).not.toHaveBeenCalled();
+  });
+
+  it('répond avec le responsable qui vient d’être écrit', async () => {
+    const { service, ligne } = monterTicket({});
+    expect(await prendre(service)).toEqual({
+      kind: 'ticket',
+      id: 't1',
+      assignee: {
+        id: STAFF,
+        minecraftUsername: 'Renji',
+        discordUsername: null,
       },
-      TicketStatus.CLOSED,
-    );
-    await rendu.service.releaseTicket('t1', { userId: STAFF });
-    expect(rendu.ligne.status).toBe(TicketStatus.CLOSED);
+      assignedAt: ligne.assignedAt?.toISOString(),
+    });
+    expect(await liberer(service)).toEqual({
+      kind: 'ticket',
+      id: 't1',
+      assignee: null,
+      assignedAt: null,
+    });
   });
 });
