@@ -286,6 +286,18 @@ export function ChatThread({
     if (el && stickRef.current) el.scrollTop = el.scrollHeight;
   }, [messages.length, loading, sync.error]);
 
+  // Menu déplié, bandeau de panne, image jointe : le cadre change de taille sans
+  // nouveau message, et le dernier passerait sous « Ta réponse ».
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const suivi = new ResizeObserver(() => {
+      if (stickRef.current) el.scrollTop = el.scrollHeight;
+    });
+    suivi.observe(el);
+    return () => suivi.disconnect();
+  }, []);
+
   function handleScroll() {
     const el = listRef.current;
     if (el) stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_PX;

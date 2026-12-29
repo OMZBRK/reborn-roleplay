@@ -23,7 +23,7 @@ import { closeLogsPanel, useLogsPanelStore } from "./logs-panel-store";
 // « Journal du jeu » : stdout + stderr de Minecraft (tampon de LOG_BUFFER_MAX
 // lignes tenu par stores/logs-store.ts, recale sur le tampon Rust). Le meme
 // journal sert deux fois :
-//   - <JournalPage> : la page /journal, ouverte depuis « Plus » ;
+//   - <JournalPage> : la page /journal, ouverte depuis le compte ;
 //   - <LogsPanel> : une fenetre par-dessus tout, ouverte via openLogsPanel()
 //     depuis l'avis de diagnostic, l'ecran de crash ou l'accueil, pour lire le
 //     journal sans quitter ce qu'on faisait.

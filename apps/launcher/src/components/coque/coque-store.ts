@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 /** Ce qui flotte au-dessus de la page : un seul à la fois. */
-export type Volet = "plus" | "profil" | "cloche";
+export type Volet = "profil" | "cloche";
 
 type EtatCoque = {
   volet: Volet | null;

@@ -252,8 +252,12 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-width: 640px;
   max-height: 100%;
+}
+/* Le fil va jusqu'à la marge de droite ; seul le texte garde une largeur de lecture,
+   sans toucher la barre de défilement. */
+.out-ticket .out-message-texte {
+  max-width: min(640px, 100% - 12px);
 }
 /* L'introduction du fil suit la ligne de titre, sans l'écart des blocs. */
 .out-ticket > .out-fil {
@@ -299,9 +303,6 @@
 .out-ferme > .lucide {
   width: 16px;
   height: 16px;
-}
-.out-nouveau {
-  max-width: 640px;
 }
 .out-nouveau > .out-ticket-titre {
   margin-bottom: 18px;
@@ -463,7 +464,7 @@
 }
 .out-rangee {
   display: grid;
-  grid-template-columns: 128px minmax(0, 1fr) 130px 90px auto;
+  grid-template-columns: 128px minmax(0, 1fr) 140px 90px auto;
   align-items: center;
   gap: 20px;
   padding: 10px 0;
@@ -498,11 +499,19 @@
 .out-legende {
   margin-bottom: 0;
 }
+/* L'anneau reste dans le champ : la fenêtre défile et couperait ce qui dépasse. */
+.out-legende .af-saisie:focus-visible {
+  outline-offset: -2px;
+}
 .out-legende + .af-etat {
   margin-top: 12px;
 }
 .out-avis {
   z-index: 96;
+}
+/* La visionneuse couvre toute la fenêtre : au milieu de celle-ci. */
+:root:has(.out-vue) .out-avis {
+  left: 50%;
 }
 .out-avis--erreur {
   background: #7a1626;
@@ -757,7 +766,7 @@
 .out-echec {
   position: fixed;
   z-index: 70;
-  left: 50%;
+  left: calc(var(--af-menu) + var(--af-page) / 2);
   bottom: 28px;
   width: 640px;
   transform: translateX(-50%);
@@ -868,6 +877,11 @@
   gap: 24px;
   margin-right: auto;
 }
+/* Une seule ligne, quoi qu'il arrive : c'est la liste des sorties qui cède. */
+.out-journal-filtres > .af-choix {
+  min-width: 120px;
+  text-overflow: ellipsis;
+}
 .out-case {
   display: inline-flex;
   align-items: center;
@@ -898,6 +912,13 @@
 }
 .out-case > small {
   font-variant-numeric: tabular-nums;
+}
+/* La police rétro est plus large. */
+:root[data-font="arcade"] :is(.out-journal-filtres, .out-journal-filtres > div) {
+  gap: 12px;
+}
+:root[data-font="arcade"] .out-journal-filtres :is(.out-case, .af-choix) {
+  font-size: 14px;
 }
 .out-journal-mot {
   display: flex;

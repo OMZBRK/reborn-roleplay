@@ -6,7 +6,7 @@ import type { SavedAccount } from "../lib/types";
 
 // « Deuxième jeu » : une seconde fenêtre de jeu, avec un autre compte enregistré.
 // Réservé à l'équipe, pour essayer à deux. Même logique partout où il est proposé
-// (tiroir « Plus », accueil) ; le launcher revérifie de son côté (SameAccount).
+// (menu du compte, accueil) ; le launcher revérifie de son côté (SameAccount).
 
 export type DeuxiemeJeu = {
   /** Faux pour un joueur : ne rien afficher. */

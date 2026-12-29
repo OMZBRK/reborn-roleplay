@@ -64,7 +64,8 @@
   Deux relectures de sécurité, essai avec une vraie base et un vrai serveur. **En ligne** depuis le 25/12
   ([`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis).
 - 🟢 **Launcher, style « Affiches » (28/12)** — 0.5.0 prête, **à publier** : toutes les pages refaites,
-  aucune fonction en moins ([`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md) « Le style Affiches »). Vue et parcourue
+  aucune fonction en moins ([`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md) « Le style Affiches »). Barre latérale du
+  launcher d'origine, avec toutes les pages, rétractable (demande du 29/12). Vue et parcourue
   seulement avec des données de démonstration, dans un navigateur. **Reste** : l'essai du vrai launcher, Windows et Mac, puis la publication groupée.
 - ✅ **Launcher plus léger (27/12)** — 0.4.3 publiée, Windows et Mac. Accueil de 4,7 % à 0,7 % du processeur, de 6,9 % à 0,4 % une fois
   réduit ; la page dort quand la fenêtre est cachée ; Distant Horizons et les shaders sont signalés comme lourds

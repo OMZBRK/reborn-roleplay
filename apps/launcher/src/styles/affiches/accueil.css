@@ -4,7 +4,6 @@
 /* ---------- La scène ---------- */
 .acc-page > .af-voile {
   background:
-    linear-gradient(to right, rgba(16, 7, 10, 0.7) 0, rgba(16, 7, 10, 0.5) 130px, rgba(16, 7, 10, 0) 236px),
     linear-gradient(to top, rgba(16, 7, 10, 0.92) 0, rgba(16, 7, 10, 0.74) 130px, rgba(16, 7, 10, 0) 300px);
 }
 .acc-plan {
@@ -18,18 +17,19 @@
 }
 .acc-action {
   position: absolute;
-  left: 236px;
+  left: calc(var(--af-menu) + var(--af-gauche));
   top: 640px;
   animation-delay: 0.08s;
 }
 
 /* ---------- Le grand REBORN ---------- */
+/* Il tient dans la largeur de la page, barre dépliée ou réduite. */
 .acc-geant {
   position: absolute;
-  left: 225px;
+  left: calc(var(--af-menu) + 25px);
   top: 52px;
   color: var(--af-creme);
-  font: 900 342px/0.86 var(--af-titre);
+  font: 900 calc(342px * var(--af-echelle))/0.86 var(--af-titre);
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -235,9 +235,16 @@ a.acc-nouvelle:hover strong {
 
 /* ---------- La connexion (routes/Login.tsx) : la scène de l'accueil du candidat ---------- */
 .acc-connexion {
+  --af-menu: 200px; /* pas de barre latérale ici : les comptes déjà venus */
   color: var(--af-creme);
   font-size: 16px;
   line-height: 1.5;
+}
+.acc-connexion > .af-voile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, rgba(10, 8, 16, 0.6) 0, rgba(10, 8, 16, 0.42) 130px, rgba(10, 8, 16, 0) 232px);
 }
 /* À la place du menu : l'emblème, puis les comptes déjà venus. */
 .acc-colonne {
@@ -247,10 +254,14 @@ a.acc-nouvelle:hover strong {
   width: 180px;
 }
 .acc-colonne > .af-marque {
+  margin-bottom: 46px;
   cursor: default;
 }
 :root[data-os="mac"] .acc-colonne {
   top: 46px;
+}
+:root[data-os="mac"] .acc-colonne > .af-marque {
+  margin-bottom: 28px;
 }
 .acc-anciens > h2 {
   margin: 0 0 8px;
@@ -321,6 +332,7 @@ a.acc-nouvelle:hover strong {
   right: auto;
   width: 742px;
   grid-template-columns: 1fr 1fr;
+  gap: 20px;
 }
 .acc-etapes .af-lien {
   margin-left: 14px;

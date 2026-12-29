@@ -53,8 +53,10 @@ function SeBattre() {
   return (
     <>
       <p>
-        Sors ton style de combat avec <Touche>L</Touche>, puis lance tes techniques avec les touches <Touche>1</Touche> à{" "}
-        <Touche>8</Touche>.
+        Sors ton style de combat avec <Touche>L</Touche>, puis lance tes techniques avec les{" "}
+        <span className="whitespace-nowrap">
+          touches <Touche>1</Touche> à <Touche>8</Touche>.
+        </span>
       </p>
       <Touches
         lignes={[

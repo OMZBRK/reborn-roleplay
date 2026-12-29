@@ -411,12 +411,13 @@ function toChatMessage(m: TicketMessage): ChatMessage {
   };
 }
 
-/** « 12 min », « 3 h », « 3 h 20 ». */
+/** « 12 min », « 3 h », « 3 h 20 », « 6 jours ». */
 function depuis(ms: number): string {
   const minutes = Math.max(1, Math.floor(ms / 60_000));
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   if (h === 0) return `${minutes}\u00a0min`;
+  if (h >= 48) return `${Math.floor(h / 24)}\u00a0jours`;
   return m > 0 ? `${h}\u00a0h\u00a0${String(m).padStart(2, "0")}` : `${h}\u00a0h`;
 }
 
@@ -513,6 +514,8 @@ function Conversation({
   }
 
   const fini = ticket.status === "CLOSED" || ticket.status === "RESOLVED";
+  // « envoyé hier », mais « envoyé le 22 décembre ».
+  const envoye = moment(ticket.createdAt).replace(/^(?=\d)/, "le ");
   const prisDepuis = ticket.assignedAt ? Date.now() - new Date(ticket.assignedAt).getTime() : 0;
 
   return (
@@ -521,7 +524,7 @@ function Conversation({
         <div>
           <h2 className="out-ticket-titre">{ticket.subject}</h2>
           <p>
-            <b>{STATUTS[ticket.status]}</b>, {nomCategorie(ticket.category).toLowerCase()}, envoyé {moment(ticket.createdAt)}.
+            <b>{STATUTS[ticket.status]}</b>, {nomCategorie(ticket.category).toLowerCase()}, envoyé {envoye}.
           </p>
         </div>
         {!fini && (

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, type ComponentType } from "react";
 import { Navigate, Route, Routes, useLocation, useSearchParams } from "react-router";
 import { MotionConfig } from "framer-motion";
 import { AuthenticatedLayout } from "./components/AuthenticatedLayout";
@@ -157,6 +157,15 @@ export function App() {
   const needsDiscord = isAuthenticated && !user?.discord && !discordGateSkipped;
   const canEnter = isAuthenticated && !needsDiscord;
   const avecMenu = canEnter && !isResuming && location.pathname !== "/login";
+
+  // Barre latérale réduite : sa largeur est une variable CSS de toute la fenêtre (page, zone
+  // de déplacement, bandeaux). L'écran de connexion n'a pas de barre.
+  const menuReduit = useSettingsStore((s) => s.ui.menuReduit);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (avecMenu && menuReduit) root.dataset.menu = "reduit";
+    else delete root.dataset.menu;
+  }, [avecMenu, menuReduit]);
 
   // Une fois dans le launcher, le reste des pages se charge au repos.
   useEffect(() => {

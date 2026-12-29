@@ -7,7 +7,7 @@ const AVIS_MS = 5_000;
 /**
  * « Deuxième jeu », à côté d'« Arrêter le jeu », pour l'équipe seulement : la liste des
  * comptes enregistrés, et un clic lance une seconde fenêtre avec celui choisi.
- * Toute la logique est dans hooks/use-deuxieme-jeu.ts (aussi dans le tiroir « Plus »).
+ * Toute la logique est dans hooks/use-deuxieme-jeu.ts (aussi dans le menu du compte).
  */
 export function DeuxiemeJeu() {
   const { permis, comptes, enCours, fait, erreur, lancer } = useDeuxiemeJeu();
