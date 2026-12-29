@@ -17,6 +17,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,6 +38,8 @@ final class TextesFr implements Etape {
      * la greffe des clans range des techniques dans une seule chaîne ({@code " ken_ciel tai_meteore "}), qui a l'air d'une phrase.
      */
     private static final Pattern MOT = Pattern.compile("(?<=§.)\\p{L}+(?![_\\p{L}])|§.|(?<![|<\\[/{\"_\\p{L}])\\p{L}+(?![|>\\]}\"_\\p{L}])");
+    /** {@code uniform sampler2D Ecran;} ou {@code uniform Arret { … }}. */
+    private static final Pattern VARIABLE = Pattern.compile("\\buniform\\s+(?:\\w+\\s+)?(\\w+)");
     /** « a » préposition ; pas le verbe (« il y a », « on a »). */
     private static final Pattern A_SEUL = Pattern.compile("(?<=^|[ (])(?<!\\b(?:y|il|elle|on|qui|en|tout|joueur) )a(?= )");
 
@@ -93,10 +97,12 @@ final class TextesFr implements Etape {
     @Override
     public void appliquer(Jar jar, Journal j) {
         int[] n = {0};
+        Set<String> variables = variables(jar);
         for (String nom : jar.classes()) {
             ClassWriter w = new ClassWriter(0);
             int avant = n[0];
             new ClassReader(jar.entrees.get(nom + ".class")).accept(new Chaines(w, (classe, methode, s) -> {
+                if (variables.contains(s)) return s;
                 // Le même nom coiffe l'écran des réglages (mod) et la fiche du sabre (plugin).
                 String r = classe.equals(Noms.P + "Weapon") && s.equals("HF-MURASAMA") ? "KATANA" : kanji(corriger(s));
                 if (!r.equals(s)) n[0]++;
@@ -111,6 +117,18 @@ final class TextesFr implements Etape {
             jar.texte(sons, sousTitres(jar.texte(sons), n));
             j.fait(n[0] - avant + " sous-titres de sons corrigés");
         }
+    }
+
+    /**
+     * Variables des shaders du jar. Le code les pose par leur nom : « Écran » pour {@code Ecran}, et le jeu refuse le shader,
+     * qui est obligatoire, donc s'arrête au chargement.
+     */
+    static Set<String> variables(Jar jar) {
+        Set<String> r = new TreeSet<>();
+        for (String f : jar.entrees.keySet()) {
+            if (f.contains("/shaders/")) VARIABLE.matcher(jar.texte(f)).results().forEach(m -> r.add(m.group(1)));
+        }
+        return r;
     }
 
     /** Les sous-titres de {@code sounds.json} sont écrits en clair, hors des fichiers de langue. */
