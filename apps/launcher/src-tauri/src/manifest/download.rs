@@ -23,7 +23,9 @@ use tokio::fs;
 use tokio::io::AsyncWriteExt;
 
 use super::{ManifestFile, SignedManifest};
-use crate::launcher::mojang::{describe_http_error, describe_io_error, short_hash, Transfert};
+use crate::launcher::mojang::{
+    describe_http_error, describe_io_error, short_hash, Suivi, Transfert,
+};
 use crate::plateforme;
 
 /// Concurrence maximale (cf §8.1 étape [4]).
@@ -269,10 +271,10 @@ async fn telecharger(
         .map(|item| {
             let http = http.clone();
             let game_dir = game_dir.to_path_buf();
-            let received = received.clone();
-            Transfert::lancer(
-                async move { download_one(&http, &item.file, &game_dir, &received).await },
-            )
+            let mut suivi = Suivi::new(received.clone(), item.file.size);
+            Transfert::lancer(async move {
+                download_one(&http, &item.file, &game_dir, &mut suivi).await
+            })
         })
         .buffer_unordered(MAX_CONCURRENT_DOWNLOADS);
 
@@ -331,16 +333,13 @@ pub(crate) async fn download_one(
     http: &reqwest::Client,
     file: &ManifestFile,
     game_dir: &Path,
-    received: &AtomicU64,
+    suivi: &mut Suivi,
 ) -> Result<String, DownloadError> {
     let mut attempt = 1u32;
     loop {
-        let mut counted = 0u64;
-        match try_download_once(http, file, game_dir, received, &mut counted).await {
+        match try_download_once(http, file, game_dir, suivi).await {
             Ok(()) => return Ok(file.path.clone()),
             Err(e) => {
-                // Les octets de la tentative ratée ne comptent plus.
-                received.fetch_sub(counted, Ordering::Relaxed);
                 if attempt < DOWNLOAD_ATTEMPTS && is_retryable(&e) {
                     tracing::warn!(
                         path = %file.path,
@@ -367,8 +366,7 @@ async fn try_download_once(
     http: &reqwest::Client,
     wanted: &ManifestFile,
     game_dir: &Path,
-    received: &AtomicU64,
-    counted: &mut u64,
+    suivi: &mut Suivi,
 ) -> Result<(), DownloadError> {
     let dest: PathBuf = game_dir.join(&wanted.path);
     if let Some(parent) = dest.parent() {
@@ -397,12 +395,12 @@ async fn try_download_once(
         let file = fs::File::create(&tmp).await.map_err(io_at(&tmp))?;
         let mut writer = tokio::io::BufWriter::with_capacity(WRITE_BUFFER, file);
         let mut hasher = Sha256::new();
+        let mut octets = 0u64;
         while let Some(chunk) = response.chunk().await.map_err(http_err)? {
             hasher.update(&chunk);
             writer.write_all(&chunk).await.map_err(io_at(&tmp))?;
-            let len = chunk.len() as u64;
-            *counted += len;
-            received.fetch_add(len, Ordering::Relaxed);
+            octets += chunk.len() as u64;
+            suivi.recu(octets);
         }
         writer.flush().await.map_err(io_at(&tmp))?;
         drop(writer);
@@ -415,7 +413,9 @@ async fn try_download_once(
                 actual,
             });
         }
-        fs::rename(&tmp, &dest).await.map_err(io_at(&dest))
+        fs::rename(&tmp, &dest).await.map_err(io_at(&dest))?;
+        suivi.fini();
+        Ok(())
     }
     .await;
     if result.is_err() {
@@ -629,6 +629,42 @@ mod tests {
         assert!(matches!(erreur, Err(DownloadError::HashMismatch { .. })));
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert_eq!(coupes.load(Ordering::SeqCst), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Connexion coupée aux trois quarts, puis nouvel essai depuis zéro : la
+    /// barre attend, elle ne recule pas.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn l_avancement_ne_recule_pas_apres_une_coupure() {
+        use std::io::Write;
+        use std::sync::atomic::AtomicUsize;
+        const MORCEAU: usize = 50_000;
+        let contenu = vec![7u8; MORCEAU * 8];
+        let essais = Arc::new(AtomicUsize::new(0));
+        let base = lancer({
+            let (essais, contenu) = (essais.clone(), contenu.clone());
+            move |_, _, connexion| {
+                let premier = essais.fetch_add(1, Ordering::SeqCst) == 0;
+                entetes(connexion, contenu.len(), "");
+                for morceau in contenu.chunks(MORCEAU).take(if premier { 6 } else { 8 }) {
+                    let _ = connexion.write_all(morceau);
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            }
+        });
+        let dir = std::env::temp_dir().join(format!("reborn-plan-{}", uuid::Uuid::new_v4()));
+        let plan = vec![a_recevoir(&base, "mods/gros.jar", &contenu)];
+        let releves = std::sync::Mutex::new(Vec::new());
+        telecharger(&reqwest::Client::new(), plan, &dir, |p| {
+            releves.lock().unwrap().push(p.bytes_downloaded);
+        })
+        .await
+        .unwrap();
+        assert_eq!(essais.load(Ordering::SeqCst), 2);
+        let releves = releves.into_inner().unwrap();
+        assert!(releves.is_sorted(), "{releves:?}");
+        assert_eq!(releves.last(), Some(&(contenu.len() as u64)));
+        assert_eq!(std::fs::read(dir.join("mods/gros.jar")).unwrap(), contenu);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

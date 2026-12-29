@@ -32,6 +32,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::watch;
 use tokio::time::sleep;
 
+use super::mojang::Suivi;
 use super::pack::{relever, Releve};
 use super::{GameState, DOSSIER_TEMOINS};
 use crate::manifest::{download_one, sha256_file, DownloadError, ManifestFile};
@@ -396,9 +397,10 @@ async fn passe(
     let compteur = std::sync::Arc::new(AtomicU64::new(0));
     let mut receptions = stream::iter(a_recevoir)
         .map(|piste| {
-            let (http, dir, compteur) = (http.clone(), dir.to_path_buf(), compteur.clone());
+            let (http, dir) = (http.clone(), dir.to_path_buf());
+            let mut suivi = Suivi::new(compteur.clone(), piste.size);
             async move {
-                let issue = download_one(&http, &piste, &dir, &compteur).await;
+                let issue = download_one(&http, &piste, &dir, &mut suivi).await;
                 (piste, issue)
             }
         })

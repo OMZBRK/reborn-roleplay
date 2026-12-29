@@ -575,14 +575,14 @@ pub(crate) async fn ecrire_atomique(path: &Path, bytes: &[u8]) -> std::io::Resul
 /// `acquis` est commun à l'ensemble et ne redescend jamais : après une coupure,
 /// un fichier repart de zéro, et ses octets ne comptent à nouveau qu'une fois
 /// dépassés ceux déjà comptés.
-struct Suivi {
+pub(crate) struct Suivi {
     acquis: Arc<AtomicU64>,
     poids: u64,
     compte: u64,
 }
 
 impl Suivi {
-    fn new(acquis: Arc<AtomicU64>, poids: u64) -> Self {
+    pub fn new(acquis: Arc<AtomicU64>, poids: u64) -> Self {
         Self {
             acquis,
             poids,
@@ -591,7 +591,7 @@ impl Suivi {
     }
 
     /// `octets` : reçus depuis le début de la tentative en cours.
-    fn recu(&mut self, octets: u64) {
+    pub fn recu(&mut self, octets: u64) {
         let vise = octets.min(self.poids);
         if vise > self.compte {
             self.acquis.fetch_add(vise - self.compte, Ordering::Relaxed);
@@ -600,7 +600,7 @@ impl Suivi {
     }
 
     /// Fichier acquis en entier (reçu, ou déjà là et vérifié).
-    fn fini(&mut self) {
+    pub fn fini(&mut self) {
         self.recu(self.poids);
     }
 }
