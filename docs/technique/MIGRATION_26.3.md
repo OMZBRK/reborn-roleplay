@@ -86,6 +86,26 @@ selected resourcepacks »). Ceux du pack Nexo ont été portés le 23/12 : `mine
 ModelEngine R4.1.1 apporte son propre `entity.vsh` 26.3 ; Nexo garde notre `entity.fsh`. Les deux s'accordent, sauf pour les
 modèles qui reprennent le skin du joueur (aucun chez nous) : leur seconde couche de skin ne serait plus mélangée.
 
+### Arrêt net au rechargement : `spirv-cross.dll` (29/12)
+
+À chaque chargement de ressources (démarrage, pack du serveur, retour en jeu), Minecraft traduit ses shaders de SPIR-V en
+GLSL sur tous ses fils de travail à la fois. La bibliothèque livrée avec le jeu ne le supporte pas toujours : le client
+s'arrête net, code `0xC0000409` (3221226505), sans rapport ni `hs_err`. Windows, lui, nomme le module fautif (journal
+« Application », événement 1000 : `spirv-cross.dll`, contrôle de pile). **Le défaut est dans Minecraft 26.3, pas chez nous** :
+l'ancien mod avec l'ancien pack s'arrête aussi.
+
+Mesuré sur un seul PC (Intel Iris Xe), vrai serveur local et modpack complet, joueur en jeu :
+
+| Client | Rechargements | Arrêts |
+|---|---|---|
+| `reborn-hud` 0.5.9, ancien pack Nexo | 20 | 1 |
+| 0.6.0, nouveau pack | 28 | 6 |
+| 0.6.0, pile de 4 Mo par fil (`-Xss4M`), compris dans la ligne du dessus | 4 | 1 |
+| 0.6.0 **avec le verrou** | 47 | **0** |
+
+`mixin/TraductionShadersMixin` fait passer `GlPipelineRecompiler.decompileShaders` par un seul fil à la fois. À retirer le jour
+où Mojang ou LWJGL le corrige. Un débogueur attaché cache le défaut (51 rechargements sans arrêt) : ne pas s'y fier.
+
 ### Une seule passe pour le monde
 
 Le monde se dessine dans **une** `RenderPass` ouverte : pendant qu'elle est ouverte, ni écriture de tampon, ni autre

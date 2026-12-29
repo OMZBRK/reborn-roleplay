@@ -4,6 +4,7 @@
   "package": "fr.reborn.hud.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "TraductionShadersMixin",
     "modele.AvatarRendererModeleMixin",
     "modele.ItemStackRenderStateAccessor",
     "modele.ModelManagerModeleMixin",
