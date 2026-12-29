@@ -97,6 +97,7 @@ function Journal({ enPage = false }: { enPage?: boolean }) {
   const filtered = useFilteredLogs();
   const counts = useLogCounts();
   const total = useLogsStore((s) => s.lines.length);
+  const pret = useLogsStore((s) => s.pret);
   const dropped = useLogsStore((s) => s.dropped);
   const levels = useLogsStore((s) => s.levels);
   const stream = useLogsStore((s) => s.stream);
@@ -361,9 +362,12 @@ function Journal({ enPage = false }: { enPage?: boolean }) {
         </div>
         {filtered.length === 0 &&
           (total === 0 ? (
-            <Message titre="Le journal est vide">
-              Il se remplit dès que tu lances le jeu, et garde ta dernière partie.
-            </Message>
+            // Pas avant d'avoir lu le tampon du Rust, une ou deux images après l'ouverture.
+            pret && (
+              <Message titre="Le journal est vide">
+                Il se remplit dès que tu lances le jeu, et garde ta dernière partie.
+              </Message>
+            )
           ) : (
             <Message pose={null} titre="Aucune ligne trouvée" actions={<Bouton onClick={resetFilters}>Tout afficher</Bouton>}>
               Tes filtres cachent toutes les lignes.

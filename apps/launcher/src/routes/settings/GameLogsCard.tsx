@@ -15,6 +15,7 @@ import { Copier } from "./Copier";
 /** Résumé du journal (partie en cours ou dernière partie), ouverture et export à joindre à un ticket. */
 export function JournalDuJeu() {
   const total = useLogsStore((s) => s.lines.length);
+  const pret = useLogsStore((s) => s.pret);
   const counts = useLogCounts();
   const running = useGameRunning();
   const [exporting, setExporting] = useState(false);
@@ -48,7 +49,10 @@ export function JournalDuJeu() {
       nom="Journal du jeu"
       explication={
         total === 0
-          ? "Il se remplit dès que le jeu démarre."
+          ? // Le temps de lire le tampon du Rust, une ligne vide plutôt qu'un faux « rien ».
+            pret
+            ? "Il se remplit dès que le jeu démarre."
+            : "\u00a0"
           : `${running ? "Partie en cours" : "Dernière partie"}\u00a0: ${compte(total, "ligne")}, ${compte(counts.error, "erreur")}, ${compte(counts.warn, "avertissement")}.`
       }
       suite={
@@ -74,7 +78,7 @@ export function JournalDuJeu() {
       <Bouton variante="lien" onClick={openLogsPanel}>
         Ouvrir
       </Bouton>
-      <Bouton icone={Download} occupe={exporting} disabled={total === 0} onClick={() => void runExport()}>
+      <Bouton icone={Download} occupe={exporting} disabled={pret && total === 0} onClick={() => void runExport()}>
         Exporter
       </Bouton>
     </Rang>
