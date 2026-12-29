@@ -62,6 +62,8 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
      * appliquer en direct.
      */
     private static final Map<String, CosmeticTransform> LIVE = new ConcurrentHashMap<>();
+    /** Pour chaque objet de {@link #LIVE} : dernier emplacement vu, tête ou corps. */
+    private static final Map<String, Boolean> SUR_TETE = new ConcurrentHashMap<>();
 
     /**
      * Essai au tailleur (boutiques, 15/10) : cosmétiques 3D posés sur le joueur LOCAL pour lui seul, par-dessus ce qu'il
@@ -119,14 +121,16 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
      * {@code display.head} (bandeau_ninja, masque_hannya, akatsuki_hat). L'oreillette radio (générée par script, centrée
      * dans son bloc) irait au milieu de la tête : elle est posée sur l'oreille droite. Un placement enregistré par le
      * joueur, puis celui du serveur, restent prioritaires ({@link #defaut}).
+     *
+     * @param tete porté sur la tête : un masque réglé aussi pour le dos y garde sa pose de casque
      */
-    private static CosmeticTransform defautModele(String id) {
+    private static CosmeticTransform defautModele(String id, boolean tete) {
         if (id == null) return null;
         String chemin = id.substring(id.indexOf(':') + 1);
         if (chemin.equals("oreillette") || chemin.equals("item/oreillette")) {
             return new CosmeticTransform(CosmeticTransform.Anchor.HEAD, -0.27f, -0.05f, 0.0f, 180f, 180f, 0f, 0.625f);
         }
-        return fr.reborn.hud.modele.Modeles.placementPorte(id);   // objets du pack réglés pour le dos ou l'étui
+        return tete ? null : fr.reborn.hud.modele.Modeles.placementPorte(id);   // objets du pack réglés pour le corps
     }
 
     /** Placements par défaut (jamais ceux du joueur), pour les autres joueurs qui n'ont rien réglé. */
@@ -139,33 +143,38 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
      * staff), sinon celui du modèle, sinon celui de l'emplacement.
      */
     public static CosmeticTransform defaut(String id, CosmeticSlot slot) {
-        return defaut(id, () -> defautPour(slot));
+        return defaut(id, surLaTete(slot), () -> defautPour(slot));
     }
 
-    private static CosmeticTransform defaut(String id, java.util.function.Supplier<CosmeticTransform> emplacement) {
+    private static CosmeticTransform defaut(String id, boolean tete, java.util.function.Supplier<CosmeticTransform> emplacement) {
         CosmeticTransform t = PlacementsServeur.get(id);
-        if (t == null) t = defautModele(id);
+        if (t == null) t = defautModele(id, tete);
         return t != null ? t : emplacement.get();
     }
+
+    private static boolean surLaTete(CosmeticSlot slot) { return anchorForSlot(slot) == CosmeticTransform.Anchor.HEAD; }
 
     /**
      * Placement en cours d'un objet du joueur local : <b>le sien, sinon {@link #defaut}</b>. Instance partagée : l'outil de
      * placement la modifie, le rendu suit.
      */
     public static CosmeticTransform live(String id, CosmeticSlot slot) {
-        return live(id, () -> defautPour(slot));
+        return live(id, surLaTete(slot), () -> defautPour(slot));
     }
 
     /** Idem pour un objet sans emplacement connu. */
     public static CosmeticTransform live(String id, CosmeticTransform.Anchor defaultAnchor) {
-        return live(id, () -> CosmeticTransform.defaultFor(defaultAnchor));
+        return live(id, defaultAnchor == CosmeticTransform.Anchor.HEAD, () -> CosmeticTransform.defaultFor(defaultAnchor));
     }
 
-    private static CosmeticTransform live(String id, java.util.function.Supplier<CosmeticTransform> emplacement) {
+    private static CosmeticTransform live(String id, boolean tete, java.util.function.Supplier<CosmeticTransform> emplacement) {
         suivreServeur();
+        // le même masque passe de la tête au dos : son placement par défaut change, sauf si le joueur l'a réglé
+        Boolean avant = SUR_TETE.put(id, tete);
+        if (avant != null && avant != tete && !RepositionMode.INSTANCE.isActive() && CosmeticPresets.loadApplied(id) == null) LIVE.remove(id);
         return LIVE.computeIfAbsent(id, k -> {
             CosmeticTransform mien = CosmeticPresets.loadApplied(k);
-            return mien != null ? mien : defaut(k, emplacement);
+            return mien != null ? mien : defaut(k, tete, emplacement);
         });
     }
 
@@ -270,7 +279,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
     private static CosmeticTransform placement(String id, CosmeticSlot slot, LivingEntity porteur) {
         if (porteur == Minecraft.getInstance().player) return live(id, slot);
         suivreServeur();
-        return DEFAUTS.computeIfAbsent(id, k -> defaut(k, slot));
+        return DEFAUTS.computeIfAbsent(surLaTete(slot) ? id + "@tete" : id, k -> defaut(id, slot));
     }
 
     /** Contexte d'affichage adapté à l'os : {@code HEAD} pour la tête/cou, {@code FIXED} sinon. */
