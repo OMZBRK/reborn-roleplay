@@ -38,7 +38,7 @@ import java.util.stream.Stream;
  * (9 → premier libre), la famille d'icônes (8 → première libre) et les modes du shader (70 à 80 → 100 à 110). Aucun message
  * réseau ne change.
  */
-public final class GreffeClient extends Greffe {
+public class GreffeClient extends Greffe {
 
     private static final String C = "client/", K = P + C, MIXIN = C + "mixin/", ASSETS = "assets/shinoda_murasama/";
     private static final List<String> RACINES = Stream.of("Byakugan", "ClanFx", "HakkeFx", "JukenFx", "JukenPont", "OeilJuken", "TomoeFx",
@@ -68,7 +68,7 @@ public final class GreffeClient extends Greffe {
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     /** Numéro du Juken : le premier que le nouveau moteur n'emploie pas. */
-    private int juken;
+    int juken;
     /** Rang de la famille « clans » dans les écrans de techniques. */
     private int famille;
 
@@ -255,7 +255,7 @@ public final class GreffeClient extends Greffe {
                         new FieldInsnNode(PUTSTATIC, c.name, "memoire", "I")));
             }
         }
-        // Onze noms ne tiennent plus dans un petit écran : la rangée suit l'onglet choisi.
+        // Dix noms ne tiennent plus dans un petit écran : la rangée suit l'onglet choisi.
         MethodNode x0 = methode(c, "ongletX0", "()I");
         List<AbstractInsnNode> fin = Code.chercher(x0, i -> i.getOpcode() == IRETURN);
         if (compte("arbre : début des onglets", fin.size(), 1)) {
@@ -324,7 +324,7 @@ public final class GreffeClient extends Greffe {
     // ------------------------------------------------------------------ effets
 
     /** Le Tourbillon Divin arrête les techniques : tout effet qui cherche un mur demande aussi la sphère, nouveautés comprises. */
-    private void effets() {
+    void effets() {
         Set<String> faits = new TreeSet<>();
         Predicate<AbstractInsnNode> mur = i -> i instanceof MethodInsnNode a && a.owner.equals(NIVEAU) && a.name.equals("clip") && a.desc.equals(SUIVI);
         for (String nom : jar.classes()) {
@@ -379,7 +379,7 @@ public final class GreffeClient extends Greffe {
     // ------------------------------------------------------------------ shader et fichiers
 
     /** Les dessins du Juken forment un bloc du shader, et une suite de cas en tête de son aiguillage. */
-    private void shader() {
+    void shader() {
         String f = ASSETS + "shaders/core/poing.fsh", neuf = jar.texte(f), vieux = clans.texte(f);
         String main = "void main() {", aiguille = "vec4 f = ", premier = "vMode == 2 ? ";
         int bloc = vieux == null ? -1 : vieux.indexOf("// ================= Juken"), fin = bloc < 0 ? -1 : vieux.indexOf(main, bloc);
@@ -409,7 +409,7 @@ public final class GreffeClient extends Greffe {
         jar.texte(f, neuf.substring(0, ici) + dessins + neuf.substring(ici, la + aiguille.length()) + suite + neuf.substring(la + aiguille.length()));
     }
 
-    private void ressources() {
+    void ressources() {
         List<String> differentes = copierRessources(RESSOURCES);
         if (!differentes.isEmpty()) j.info("présentes des deux côtés, celles du moteur sont gardées : " + differentes);
         TreeSet<String> reste = new TreeSet<>();
@@ -456,7 +456,7 @@ public final class GreffeClient extends Greffe {
     // ------------------------------------------------------------------ contrôles
 
     /** Les classes greffées appellent des membres que leur auteur avait ouverts dans son moteur : les ouvrir dans le nouveau. */
-    private void acces() {
+    void acces() {
         Set<String> ouverts = new TreeSet<>();
         for (String nom : greffees()) for (MethodNode m : jar.classe(P + nom).methods) for (AbstractInsnNode i : m.instructions) {
             String o, n, d;
@@ -493,7 +493,7 @@ public final class GreffeClient extends Greffe {
     }
 
     /** Chaque appel de l'ancien moteur vers les clans doit exister dans le nouveau, ou être connu comme inutile. */
-    private void comparer() {
+    void comparer() {
         int n = 0;
         for (String nom : clans.classes()) {
             if (!nom.startsWith(P) || greffee(nom)) continue;
@@ -593,7 +593,7 @@ public final class GreffeClient extends Greffe {
      * Le second développeur agrandit les tableaux du moteur à la fin de leur initialisation : cette fin est reprise telle
      * quelle, tailles et rangs mis à jour. Aucune de ses valeurs n'est recopiée dans ce dépôt.
      */
-    private void queue(String classe, IntUnaryOperator nombres) {
+    void queue(String classe, IntUnaryOperator nombres) {
         MethodNode vieux = Code.methode(ancienne(C + classe), "<clinit>"), neuf = methode(ouvrir(C + classe), "<clinit>", "()V");
         List<AbstractInsnNode> copies = Code.chercher(vieux, i -> Code.appel(i, "java/util/Arrays", "copyOf"));
         if (copies.isEmpty()) {
