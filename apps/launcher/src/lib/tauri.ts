@@ -16,6 +16,7 @@ import type {
   LaunchedGame,
   LaunchProgress,
   ModsPurgedEvent,
+  MusiquesProgress,
   TamperingEvent,
 } from "./launcher";
 import type { LogBatchEvent } from "./logs";
@@ -69,6 +70,8 @@ export type TauriEventMap = {
   "game:log-batch": LogBatchEvent;
   "launch:progress": LaunchProgress;
   "manifest:progress": DownloadProgress;
+  /** Null : plus rien à recevoir. */
+  "musiques:progress": MusiquesProgress | null;
   "mods:purged": ModsPurgedEvent;
   "integrity:tampering": TamperingEvent;
 };

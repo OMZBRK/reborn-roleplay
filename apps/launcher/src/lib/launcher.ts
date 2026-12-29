@@ -96,7 +96,7 @@ export async function onDownloadProgress(
 export async function onMusiquesProgress(
   callback: (p: MusiquesProgress | null) => void,
 ): Promise<UnlistenFn> {
-  return onTauriEvent<MusiquesProgress | null>("musiques:progress", callback);
+  return onTauriEvent("musiques:progress", callback);
 }
 
 // ──────────────────────────────────────────────────────
@@ -128,7 +128,9 @@ export type TamperingEvent = {
 };
 
 /** Progression du flux de lancement (etapes 1..6), event `launch:progress`.
- *  `current`/`total` ne sont remplis que pour l'etape assets (la plus longue). */
+ *  `current`/`total` : octets acquis des etapes qui telechargent (Java,
+ *  bibliotheques, ressources, Fabric). Elles s'annoncent avec `current` = 0
+ *  sans total ; les deux a null : etape sans mesure (cf partLancement). */
 export type LaunchProgress = {
   step: number;
   totalSteps: number;

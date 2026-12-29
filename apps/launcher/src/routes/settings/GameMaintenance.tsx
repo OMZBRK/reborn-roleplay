@@ -122,7 +122,7 @@ function Integrite({ verrou }: PropsVerrou) {
         explication="Cherche les fichiers manquants ou abîmés."
         suite={
           verify.kind === "ok" ? (
-            <Etat ton="fait">Tous les fichiers sont là et intacts.</Etat>
+            <Etat ton="fait">Tous les mods sont là et intacts.</Etat>
           ) : verify.kind === "needs" ? (
             <Etat>
               {compte(verify.count, "fichier")} à réparer ({poids(verify.bytes)}).{" "}

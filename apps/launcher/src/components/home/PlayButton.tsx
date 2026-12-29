@@ -564,7 +564,7 @@ export function PlayButton() {
   const { statut, erreur: erreurStatut, ferme } = useStatutServeur();
   const serveurFerme = ferme && !candidat && phase === "ready" && !isRunning && !checkFailed && !hasUpdate;
 
-  // % de l'etape assets (seule a sous-progression) ; null pour les autres.
+  // % de l'etape en cours, d'apres ses octets ; null si elle ne telecharge rien.
   const launchPercent =
     launch && launch.total
       ? Math.min(100, Math.round(((launch.current ?? 0) / Math.max(launch.total, 1)) * 100))
@@ -878,6 +878,7 @@ export function PlayButton() {
 
 /** Les étapes de game.rs, en mots de joueur ; une étape inconnue garde son nom. */
 const ETAPES: Record<string, string> = {
+  "Connexion à Minecraft": "connexion à Minecraft",
   "Runtime Java": "Java",
   "Métadonnées Minecraft": "version de Minecraft",
   "Bibliothèques & natives": "bibliothèques du jeu",

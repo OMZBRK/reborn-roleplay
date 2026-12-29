@@ -11,6 +11,9 @@ import { applyUpdate, requestFullVerify, type UpdateStatus } from "../../lib/lau
 //  2. Modpack Reborn : `launcher_apply_update` recalcule le plan (SHA-256 de
 //     chaque mod, toujours complet) et retélécharge tout de suite les
 //     fichiers manquants ou corrompus, purge les orphelins et les résidus.
+//
+// Les musiques suivent en arrière-plan : leur témoin est effacé avec les
+// autres, elles sont donc relues une à une (cf launcher/musiques.rs).
 
 export type RepairResult = {
   /** Résultat de la resynchronisation du modpack (undefined hors Tauri). */
