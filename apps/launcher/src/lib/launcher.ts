@@ -26,6 +26,20 @@ export type UpdatePreview = {
   minLauncherVersion: string;
   launcherVersion: string;
   launcherOutdated: boolean;
+  /** False : reponse d'une verification recente, sans relecture des mods
+   *  (cf `rapide`). Le depart du jeu en demande alors une vraie. */
+  verifieMaintenant?: boolean;
+  /** Musiques en cours de reception en arriere-plan (hors du plan), ou null. */
+  musiques?: MusiquesProgress | null;
+};
+
+/** Musiques du mod OST, recues apres les mods sans retenir « Jouer »
+ *  (launcher/musiques.rs). Celles deja sur le disque sont comptees. */
+export type MusiquesProgress = {
+  recues: number;
+  total: number;
+  octetsRecus: number;
+  octetsTotal: number;
 };
 
 export type UpdateStatus =
@@ -41,8 +55,12 @@ export type DownloadProgress = {
   currentFile: string | null;
 };
 
-export async function checkUpdate(): Promise<UpdatePreview> {
-  return invoke<UpdatePreview>("launcher_check_update");
+/** Verifie le pack : manifest relu en ligne, tous les mods haches. Une seule a
+ *  la fois cote Rust : les appels simultanes partagent la meme reponse.
+ *  `rapide` (retour sur l'accueil) se contente d'une verification reussie il y
+ *  a moins de dix minutes si rien n'a bouge dans mods/. */
+export async function checkUpdate({ rapide = false }: { rapide?: boolean } = {}): Promise<UpdatePreview> {
+  return invoke<UpdatePreview>("launcher_check_update", { rapide });
 }
 
 export async function applyUpdate(): Promise<UpdateStatus> {
@@ -71,6 +89,14 @@ export async function onDownloadProgress(
   callback: (p: DownloadProgress) => void,
 ): Promise<UnlistenFn> {
   return onTauriEvent("manifest:progress", callback);
+}
+
+/** Avancement des musiques, une fois par seconde au plus ; null quand il n'y a
+ *  plus rien a recevoir. */
+export async function onMusiquesProgress(
+  callback: (p: MusiquesProgress | null) => void,
+): Promise<UnlistenFn> {
+  return onTauriEvent<MusiquesProgress | null>("musiques:progress", callback);
 }
 
 // ──────────────────────────────────────────────────────
@@ -129,9 +155,9 @@ export type PreparedGame = {
 };
 
 /** « Préparer le jeu » : installe Java, bibliothèques, ressources et Fabric
- *  SANS jeton ni démarrage (candidat avant sa séance de douane : le premier
- *  téléchargement se fait hors de la fenêtre d'entrée). Progression sur
- *  `launch:progress`, en 5 étapes. */
+ *  SANS jeton ni démarrage. Suit « Mettre à jour », pour que « Jouer » n'ait
+ *  plus rien à télécharger ; et bouton à part d'un candidat avant sa séance de
+ *  douane. Progression sur `launch:progress`, en 5 étapes. */
 export async function prepareGame(): Promise<PreparedGame> {
   return invoke<PreparedGame>("launcher_prepare_game");
 }
@@ -275,6 +301,11 @@ export async function getGameInfo(): Promise<GameInfo> {
   return invoke<GameInfo>("launcher_game_info");
 }
 
+/** Version de Minecraft que lance ce launcher, sans interroger les disques. */
+export async function getMinecraftVersion(): Promise<string> {
+  return invoke<string>("launcher_minecraft_version");
+}
+
 export async function openInstallDir(): Promise<void> {
   await invoke<void>("launcher_open_install_dir");
 }
@@ -284,7 +315,8 @@ export async function reinstallAll(): Promise<void> {
 }
 
 /** « Réparer » : efface les témoins de vérification ; le « Jouer » suivant
- *  revérifie par hash Java, bibliothèques, ressources et Fabric. */
+ *  revérifie par hash Java, bibliothèques, ressources et Fabric. Les musiques
+ *  sont relues en arrière-plan après la mise à jour qui suit. */
 export async function requestFullVerify(): Promise<void> {
   await invoke<void>("launcher_repair");
 }
