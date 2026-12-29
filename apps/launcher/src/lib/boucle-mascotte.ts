@@ -54,6 +54,11 @@ async function attendre(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+/** Ce que montre chaque petite toile : elle reste en place quand la pose ou la lumière change. */
+const PEINTES = new WeakMap<HTMLCanvasElement, string>();
+/** Des pertes plus rapprochées se suivent ; au-delà, c'est une autre sortie de veille. */
+const PERTES_LIEES_MS = 60_000;
+
 type Boucle = {
   /** Petite toile : le premier tour, puis l'image laissée pendant une partie. */
   toile: HTMLCanvasElement;
@@ -65,8 +70,8 @@ type Boucle = {
   filtre: string;
   /** Pose d'accueil : gardée en priorité. */
   accueil: boolean;
-  /** Une image est posée : l'image fixe peut se cacher. */
-  onPrete: () => void;
+  /** Vrai : une image est posée, l'image fixe peut se cacher. Faux : plus rien de juste, elle revient. */
+  onPrete: (prete: boolean) => void;
 };
 
 /** Joue la boucle jusqu'à l'appel de la fonction rendue. */
@@ -81,6 +86,8 @@ export function jouerBoucle({ toile, ouverture, src, lumiere, filtre, accueil, o
   let cote = 0;
   let suivante = 0;
   let pertes = 0;
+  let dernierePerte = 0;
+  const image = `${src} ${lumiere}`;
   // `defile` : la planche est complète et à l'écran. Sans lui, elle se remplit.
   let planche: Planche | null = null;
   let defile: Animation | null = null;
@@ -93,12 +100,19 @@ export function jouerBoucle({ toile, ouverture, src, lumiere, filtre, accueil, o
   // Le trait reste net et le dessin coûte moins. Plafond de 600 px, soit 300 px sur un écran à
   // 200 % (65 Mo au plus).
   const mesurer = () => Math.min(600, largeur());
-  const cle = () => `${src} ${lumiere} ${cote}`;
+  const cle = () => `${image} ${cote}`;
 
   /** L'une ou l'autre, dans la même image de l'écran : jamais les deux, jamais aucune. */
   const montrer = (quoi: HTMLElement) => {
     toile.style.visibility = quoi === toile ? "visible" : "hidden";
     ouverture.style.visibility = quoi === ouverture ? "visible" : "hidden";
+  };
+
+  /** Rien de juste sur la toile (jamais peinte, ou restée à la pose d'avant) : l'image fixe reprend la place. */
+  const rendreLaPlace = () => {
+    if (PEINTES.get(toile) === image) return;
+    toile.style.visibility = ouverture.style.visibility = "hidden";
+    onPrete(false);
   };
 
   const dimensionner = (taille: number) => {
@@ -118,9 +132,11 @@ export function jouerBoucle({ toile, ouverture, src, lumiere, filtre, accueil, o
         const pixels = p.toile.getContext("2d")?.getImageData(...coin(i, p.cote), p.cote, p.cote);
         dimensionner(p.cote);
         if (pixels) dessin.putImageData(pixels, 0, 0);
+        PEINTES.set(toile, image);
         suivante = (i + 1) % p.durees.length;
       }
       montrer(toile);
+      rendreLaPlace();
     }
     defile?.cancel();
     planche = defile = null;
@@ -134,7 +150,8 @@ export function jouerBoucle({ toile, ouverture, src, lumiere, filtre, accueil, o
     liberer(false);
     cote = mesurer();
     // Pas encore de place à l'écran : l'observateur préviendra.
-    if (!cote || useGameStore.getState().running) return;
+    if (!cote) return;
+    if (useGameStore.getState().running) return rendreLaPlace();
     const gardee = RESERVE.prendre(cle());
     if (gardee && !gardee.perdue) return defiler(gardee);
     if (gardee) jeter(gardee);
@@ -143,12 +160,17 @@ export function jouerBoucle({ toile, ouverture, src, lumiere, filtre, accueil, o
       if (signal.aborted) return;
       console.warn("[mascotte] boucle illisible, l’image reste fixe :", e);
       liberer(false);
+      rendreLaPlace();
     });
   };
 
-  /** La carte graphique a redémarré (pilote, sortie de veille) : la planche est vide. */
+  /** La carte graphique a redémarré (pilote, sortie de veille) : la planche est vide. On renonce à la quatrième
+   *  d'affilée, pas à la quatrième en tout : un launcher reste ouvert des jours. */
   const refaire = () => {
-    if (++pertes < 4) commencer();
+    const t = performance.now();
+    pertes = t - dernierePerte < PERTES_LIEES_MS ? pertes + 1 : 1;
+    dernierePerte = t;
+    if (pertes < 4) commencer();
     else liberer(false);
   };
 
@@ -168,27 +190,28 @@ export function jouerBoucle({ toile, ouverture, src, lumiere, filtre, accueil, o
       for (let n = 0; n < total; n++) {
         const debut = performance.now();
         const i = suivante % total;
-        const { image } = await decodeur.decode({ frameIndex: i });
-        p.durees[i] = (image.duration ?? 66_000) / 1000;
-        const reduite = await createImageBitmap(image, {
+        const { image: grande } = await decodeur.decode({ frameIndex: i });
+        p.durees[i] = (grande.duration ?? 66_000) / 1000;
+        const reduite = await createImageBitmap(grande, {
           resizeWidth: p.cote,
           resizeHeight: p.cote,
           resizeQuality: "high",
         });
-        image.close();
+        grande.close();
         if (signal.aborted) return reduite.close();
         dimensionner(p.cote);
         // Après la taille, qui le remet à zéro.
         dessin!.filter = filtre;
         dessin!.clearRect(0, 0, p.cote, p.cote);
         dessin!.drawImage(reduite, 0, 0);
+        PEINTES.set(toile, image);
         reduite.close();
         // D'une toile à l'autre par les pixels : dessinée, chaque image resterait en double chez la
         // carte graphique.
         range.putImageData(dessin!.getImageData(0, 0, p.cote, p.cote), ...coin(i, p.cote));
         suivante = (i + 1) % total;
         montrer(toile);
-        onPrete();
+        onPrete(true);
         await attendre(p.durees[i] - (performance.now() - debut), signal);
         if (signal.aborted) return;
       }
@@ -216,7 +239,7 @@ export function jouerBoucle({ toile, ouverture, src, lumiere, filtre, accueil, o
     defile.currentTime = debuts[suivante % debuts.length];
     suivreVue();
     montrer(ouverture);
-    onPrete();
+    onPrete(true);
   }
 
   const suivreVue = () => (document.hidden ? defile?.pause() : defile?.play());

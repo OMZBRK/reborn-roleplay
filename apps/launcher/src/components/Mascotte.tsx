@@ -183,7 +183,7 @@ export function Mascotte({ pose, taille, lumiere = "jour", vedette = false, clas
           filtre={lumiere === "jour" ? "none" : `url(#${filtre})`}
           lumiere={lumiere}
           accueil={vedette}
-          onPrete={() => setEnBoucle(true)}
+          onPrete={setEnBoucle}
         />
       )}
     </motion.div>
