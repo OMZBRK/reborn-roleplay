@@ -5,7 +5,7 @@
 > [`../pilotage/DECISIONS.md`](../pilotage/DECISIONS.md) (13/10). Maquettes validées (hors dépôt) :
 > `Maquettes/gameplan/02_inventaire/` (01 sacoche, 02 surpoids, 03 notifications, 04 ramassage).
 > Ajouts du 29/12 (codés, **non publiés**) : l'**armure** (§3 bis), les armes, masques, cape et colliers de la livraison,
-> les **placements par défaut** réglés par le staff (§10 ter).
+> les **placements par défaut** réglés par le staff (§10 quater).
 >
 > Code : `ShinobiCore/…/inventory/` (serveur), `mod-hud/…/menu/inventory/` (sacoche), `mod-hud/…/sol/`
 > (ramassage, lueur de rareté), `mod-hud/…/notif/` (notifications, indicateur de surcharge), `mod-hud/…/cosmetic/` (rendu porté).
