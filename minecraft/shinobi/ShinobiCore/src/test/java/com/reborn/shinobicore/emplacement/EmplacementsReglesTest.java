@@ -59,8 +59,8 @@ class EmplacementsReglesTest {
 
     @Test
     void rangDeduit_natureParLigne_styleParPoints() {
-        assertEquals(List.of(D, C, B, B, B), List.of(rangDeduit(true, 0, 0), rangDeduit(true, 1, 0), rangDeduit(true, 2, 0),
-                rangDeduit(true, 3, 0), rangDeduit(true, 9, 9)));
+        assertEquals(List.of(D, C, B, A, S, S), List.of(rangDeduit(true, 0, 0), rangDeduit(true, 1, 0), rangDeduit(true, 2, 0),
+                rangDeduit(true, 3, 0), rangDeduit(true, 4, 0), rangDeduit(true, 9, 9)));
         assertEquals(List.of(D, C, B, A, S, S), List.of(rangDeduit(false, 3, 0), rangDeduit(false, 0, 1), rangDeduit(false, 0, 2),
                 rangDeduit(false, 0, 3), rangDeduit(false, 0, 4), rangDeduit(false, 0, 12)));
         assertEquals(D, rangDeduit(true, -1, 5));
@@ -74,6 +74,27 @@ class EmplacementsReglesTest {
         assertNull(Rang.lire("HIDEN"));
         assertNull(Rang.lire(""));
         assertNull(Rang.lire(null));
+    }
+
+    @Test
+    void nature_leKaminariSeReconnaitASonNom_etResteFerme() {
+        assertEquals("katon", EmplacementsRegles.nature("katon", "katon_boule"));
+        assertNull(EmplacementsRegles.nature(null, "ken_lune"));
+        assertNull(EmplacementsRegles.nature(null, null));
+        assertEquals("kaminari", EmplacementsRegles.nature(null, "kaminari_sphere"));
+        assertTrue(EmplacementsRegles.fermee("kaminari"));
+        for (String n : List.of("katon", "suiton", "futon", "doton", "raiton")) assertFalse(EmplacementsRegles.fermee(n), n);
+        assertFalse(EmplacementsRegles.fermee(null), "un style se débloque dans son arbre");
+    }
+
+    @Test
+    void description_coupeeALaFinDUnePhrase() {
+        assertEquals("Un. Deux.", EmplacementsRegles.courte("Un. Deux.", 9));
+        assertEquals("Un mur. Il tombe !", EmplacementsRegles.courte("Un mur. Il tombe ! Il se relève encore.", 25));
+        assertEquals("Un. Deux 1.5 blocs…", EmplacementsRegles.courte("Un. Deux 1.5 blocs de large.", 20), "ni un nombre, ni une phrase trop tôt");
+        assertEquals("Une vague qui…", EmplacementsRegles.courte("Une vague qui emporte tout sur son passage", 15));
+        assertEquals("aaaaaaaaa…", EmplacementsRegles.courte("a".repeat(30), 10));
+        assertEquals("Fin.", EmplacementsRegles.courte("Fin. Suite", 4));
     }
 
     /* ---------------------------------------------------------------- cases */
@@ -170,6 +191,9 @@ class EmplacementsReglesTest {
         assertEquals(List.of("katon_souffle", "", "", "", "", "", "", ""), ids(HUIT.cases(apres)));
         // le serveur tourne encore avec l'ancien combat, qui les donne : rien ne part
         assertEquals(l, sansRetirees(l, EmplacementsRegles.RETIREES));
+        // le Suiton refait par le 1.209 : la touche est rendue, la Cataracte reste
+        assertEquals(List.of("D", "B", "S:suiton_cataracte"), sansRetirees(
+                List.of("D:suiton_balles", "B:suiton_muraille", "S:suiton_cataracte"), Set.of("suiton_cataracte", "suiton_paume")));
         // retirée sans être dans la liste (technique fermée, style coupé) : elle peut revenir
         assertEquals(List.of("D:claw_xy"), sansRetirees(List.of("D:claw_xy"), Set.of()));
     }

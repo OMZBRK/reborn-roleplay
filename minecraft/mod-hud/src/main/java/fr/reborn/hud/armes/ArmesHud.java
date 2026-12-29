@@ -1,5 +1,6 @@
 package fr.reborn.hud.armes;
 
+import fr.reborn.hud.allure.Allure;
 import fr.reborn.hud.combat.BrushRing;
 import fr.reborn.hud.combat.CombatHud;
 import fr.reborn.hud.element.HudElement;
@@ -32,12 +33,13 @@ import java.util.Map;
  *   <li>{@link #barre} : les techniques, à la place de la barre d'objets et à ses dimensions (élément « Barre d'objets » de
  *       l'éditeur : position, taille, masquage). Icônes de 16 px, voile et secondes de recharge ; une case vide n'est qu'un
  *       point. Emplacements imposés par le serveur ({@link BarreImposee}) : huit cases, et celle d'un autre style pâle.</li>
- *   <li>{@link #garde} : la tenue de la garde sur l'ensō du viseur, à la place de l'endurance. Acier en garde, or pendant
- *       la fenêtre de parade, vermillon quand elle cède, pâle tant qu'elle se recharge.</li>
+ *   <li>{@link #anneau} : une seule jauge sur l'ensō du viseur. La garde tant qu'elle est levée ou brisée : acier, or
+ *       pendant la fenêtre de parade, vermillon quand elle cède. Sinon l'endurance, en or, dès que les coups ou le sprint en
+ *       ont pris : vermillon et battante quand on est essoufflé. Sinon la garde qui se recharge, pâle.</li>
  *   <li>{@link #render} : un mot sous le viseur (Étourdi, Parade…) et une ligne au-dessus de la barre (style pris, technique
  *       lancée, « Pas assez de chakra »).</li>
  * </ul>
- * Le chakra reste dans les vitals, seule jauge à l'écran ; le coup lourd, le Black Flash et le double saut rechargent dans
+ * Le chakra reste dans les vitals ; le coup lourd, le Black Flash et le double saut rechargent dans
  * la rangée d'icônes de {@code combat/CooldownHud}.
  */
 public final class ArmesHud {
@@ -66,14 +68,15 @@ public final class ArmesHud {
     private static String manqueId;
     private static long manqueMs;
 
-    /* garde : valeurs lissées entre deux images */
+    /* anneau du viseur : valeurs lissées entre deux images, et ce qu'il montre (garde ou endurance) */
     private static float alpha, tenue = 1f, trace = 1f;
+    private static boolean montreGarde = true;
     private static long derniere;
 
     private static final Map<String, Component> TEXTES = new HashMap<>();
     private static final Component ETOURDI = DaKit.inter("Étourdi"), BRISEE = DaKit.inter("Garde brisée"),
         PARADE = DaKit.inter("Parade"), PARE = DaKit.inter("Paré"), BLOQUE = DaKit.inter("Bloqué"),
-        PERCEE = DaKit.inter("Garde percée"), CHAKRA = DaKit.inter("Pas assez de chakra"), RANGE = DaKit.inter("Style rangé");
+        PERCEE = DaKit.inter("Garde percée"), ESSOUFFLE = DaKit.inter("Essoufflé"), CHAKRA = DaKit.inter("Pas assez de chakra"), RANGE = DaKit.inter("Style rangé");
 
     private ArmesHud() {}
 
@@ -119,6 +122,7 @@ public final class ArmesHud {
         barrePrete = false;
         alpha = 0f;
         tenue = trace = 1f;
+        montreGarde = true;
         manqueMs = 0L;
         for (int i = 0; i < CASES; i++) { IDS[i] = null; TECHNIQUES[i] = null; RECHARGE[i] = null; PALE[i] = null; }
     }
@@ -188,27 +192,49 @@ public final class ArmesHud {
         g.fill(x + c - 1, y + 1, x + c, y + c - 1, col);
     }
 
-    /* ================================================================ garde, sur l'ensō du viseur */
+    /* ================================================================ garde ou endurance, sur l'ensō du viseur */
 
-    /** Appelée par {@link CombatHud} à la place de l'anneau d'endurance quand un style est pris. */
-    public static void garde(GuiGraphicsExtractor g, int cx, int cy, long now) {
+    /** L'endurance vue du joueur : celle des coups et celle du sprint, la plus basse des deux tant que le sprint se montre. */
+    private static float endurance(long now) {
+        float coups = ArmesLien.endurance();
+        return Allure.INSTANCE.aMontrer(now) ? Math.min(coups, Allure.INSTANCE.endurance()) : coups;
+    }
+
+    private static boolean essouffle() { return ArmesLien.essouffle() || Allure.INSTANCE.essouffle(); }
+
+    /** Appelée par {@link CombatHud} à la place de son anneau quand un style est pris. */
+    public static void anneau(GuiGraphicsExtractor g, int cx, int cy, long now) {
         if (ArmesRegles.vueBloquee()) return;
         float dt = derniere == 0L ? 0.016f : Math.min(0.1f, (now - derniere) / 1000f);
         derniere = now;
         boolean enGarde = ArmesLien.enGarde(), brisee = ArmesLien.gardeBrisee();
-        float t = ArmesLien.tenue();
+        float garde = ArmesLien.tenue(), souffle = endurance(now);
+        boolean aBout = essouffle(), effort = aBout || souffle < 0.995f, voulu = enGarde || brisee || effort || garde < 0.995f;
+        boolean laGarde = voulu ? enGarde || brisee || !effort : montreGarde;   // rien à montrer : ce qui s'efface ne change pas
+        float t = laGarde ? garde : souffle;
+        if (laGarde != montreGarde) {
+            montreGarde = laGarde;
+            tenue = trace = t;
+        }
         tenue += (t - tenue) * Math.min(1f, dt * 18f);
         trace = t >= trace ? t : Math.max(t, trace - dt * 0.35f);
-        alpha = Math.max(0f, Math.min(1f, alpha + (enGarde || brisee || t < 0.995f ? dt * 8f : -dt * 2.5f)));
+        alpha = Math.max(0f, Math.min(1f, alpha + (voulu ? dt * 8f : -dt * 2.5f)));
         long depuis = now - ArmesLien.retourMs();
         if (ArmesLien.retour() == 1 && ArmesLien.retourMs() > 0L && depuis < 420L) {
             CombatHud.onde(g, cx, cy, RAYON + 3, depuis / 420f, IVOIRE);
         }
         if (alpha <= 0.01f) return;
-        long[] recharge = ArmesLien.rechargeGeste(1);
-        boolean prete = enGarde || recharge == null || recharge[0] <= now;
-        int col = brisee ? VERM : ArmesLien.fenetreParade() ? OR : t < 0.25f ? melange(ACIER, VERM, 1f - t * 4f) : ACIER;
-        float a = alpha * (enGarde || brisee ? 0.85f : prete ? 0.5f : 0.28f);
+        int col;
+        float a;
+        if (laGarde) {
+            long[] recharge = ArmesLien.rechargeGeste(1);
+            boolean prete = enGarde || recharge == null || recharge[0] <= now;
+            col = brisee ? VERM : ArmesLien.fenetreParade() ? OR : t < 0.25f ? melange(ACIER, VERM, 1f - t * 4f) : ACIER;
+            a = alpha * (enGarde || brisee ? 0.85f : prete ? 0.5f : 0.28f);
+        } else {
+            col = aBout ? VERM : t < 0.25f ? melange(DaKit.OR, VERM, 1f - t * 4f) : DaKit.OR;
+            a = alpha * (aBout ? 0.6f + 0.2f * (float) Math.sin(now / 160.0) : 0.65f);
+        }
         BrushRing.enso(g, cx, cy, RAYON, tenue, trace, DaKit.alpha(col, a), DaKit.alpha(LAQUE, a * 0.85f), DaKit.alpha(IVOIRE, a * 0.16f));
     }
 
@@ -239,6 +265,7 @@ public final class ArmesHud {
                     }
                 }
             }
+            if (mot == null && essouffle()) { mot = ESSOUFFLE; col = VERM; a = 0.9f; }
             if (mot != null) DaKit.inter7o(g, mc.font, mot, cx, g.guiHeight() / 2f + SOUS_VISEUR, DaKit.alpha(col, a), 1);
         }
         if (!fr.reborn.hud.combat.SautHud.refusVisible()) ligne(g, mc.font, cx, g.guiHeight() - AU_DESSUS, now);

@@ -94,9 +94,9 @@ public final class CombatHud {
             }
         }
 
-        // ── Style de combat pris : l'ensō montre la garde du moteur d'armes, qui ne dépense pas d'endurance ──
+        // ── Style de combat pris : le même ensō montre la garde ou l'endurance du moteur d'armes ──
         if (fr.reborn.hud.armes.ArmesLien.actif()) {
-            fr.reborn.hud.armes.ArmesHud.garde(ctx, cx, cy, now);
+            fr.reborn.hud.armes.ArmesHud.anneau(ctx, cx, cy, now);
             return;
         }
 
@@ -148,7 +148,7 @@ public final class CombatHud {
      * coin haut-gauche ; {@code scale} depuis l'état HUD.
      */
     public static void renderEnduranceBar(GuiGraphicsExtractor ctx, int x, int y, float scale) {
-        if (fr.reborn.hud.armes.ArmesLien.actif()) return;   // le moteur d'armes n'use pas l'endurance
+        if (fr.reborn.hud.armes.ArmesLien.actif()) return;   // une seule jauge : l'ensō du viseur
         CombatState st = CombatState.INSTANCE;
         boolean blocking = CombatInput.INSTANCE.isBlocking();
         float barA = Math.max(st.combatModeAlpha(System.currentTimeMillis()), blocking ? 1f : 0f);

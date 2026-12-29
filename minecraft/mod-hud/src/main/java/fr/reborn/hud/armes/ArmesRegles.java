@@ -9,6 +9,7 @@ import fr.reborn.hud.combat.MobilityInput;
 import fr.reborn.hud.concentration.ModeConcentration;
 import fr.reborn.hud.crosshair.CrosshairManager;
 import fr.reborn.hud.douane.DouaneClient;
+import fr.reborn.hud.etat.EtatClient;
 import fr.reborn.hud.immersion.PhotoMode;
 import fr.reborn.hud.interaction.InteractionMode;
 import fr.reborn.hud.keybind.HudKeybinds;
@@ -153,7 +154,7 @@ public final class ArmesRegles {
     }
 
     /**
-     * Os et chaînes dessinés autour d'un joueur : seulement s'il tient encore un style, si son corps est à lui, s'il se voit
+     * Os, chaînes et aura de chakra dessinés autour d'un joueur : seulement s'il tient encore un style, si son corps est à lui, s'il se voit
      * (mode invisible du staff, spectateur) et s'il ne porte personne (les os traverseraient le corps porté). À la première
      * personne, ou caméra collée à la tête (dos à un mur), les siens passeraient devant l'œil.
      */
@@ -164,6 +165,17 @@ public final class ArmesRegles {
         if (e.getFirstPassenger() instanceof Player) return false;
         var cam = mc.gameRenderer.mainCamera();
         return e != mc.player || cam.isDetached() && cam.position().distanceToSqr(e.getEyePosition()) > CAMERA_LIBRE * CAMERA_LIBRE;
+    }
+
+    /**
+     * Le corps du joueur local est tenu par autre chose qu'une technique : à terre, porté ou en selle, accroché à un mur. Une
+     * technique (prison, vague, prise, foudre) ne le déplace pas : ce serait l'arracher à qui le tient, ici seulement.
+     */
+    public static boolean deplacementRefuse(LivingEntity e) {
+        if (e != Minecraft.getInstance().player) return false;
+        EtatClient.Etat etat = EtatClient.etat();
+        return e.isPassenger() || MurClient.corpsPris || MurClient.enBond || KoMasqueHud.masque() || EtatClient.voileImpose()
+            || etat != null && etat.ctrl().equals("PORTE");
     }
 
     /** Le joueur joue une émote et aucun coup n'est parti. */

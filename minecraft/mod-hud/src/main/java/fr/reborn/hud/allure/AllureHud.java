@@ -8,7 +8,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * Barre d'endurance du <b>sprint</b> (RedLine : « sous le personnage, au-dessus de la barre d'action, n'apparaît qu'en
  * sprint ») dans la règle 9 de la DA (HUD en jeu subtil) : un filet de 2 pixels écran sur un voile nuit, rien d'autre
  * (plus de kanji depuis le 18/10, DA règle 10). Visible pendant le sprint puis pendant la récupération, fondu d'entrée et de sortie ; vermillon
- * quand le personnage est essoufflé (plus de sprint avant 30 %). Le trot et la marche n'affichent rien.
+ * quand le personnage est essoufflé (plus de sprint avant 30 %). Le trot et la marche n'affichent rien. Style de combat pris,
+ * c'est l'ensō du viseur qui montre l'endurance.
  */
 public final class AllureHud {
 
@@ -36,9 +37,8 @@ public final class AllureHud {
         float dt = dernierRendu == 0 ? 0f : Math.min(0.1f, (now - dernierRendu) / 1000f);
         dernierRendu = now;
 
-        boolean sprint = a.sprinte();
-        boolean recup = a.endurance() < 0.995f && now - a.dernierSprintMs() < 20_000L;
-        boolean voulu = sprint || a.essouffle() || recup;
+        // style pris : l'ensō du viseur montre la même endurance (ArmesHud.anneau), une seule jauge à l'écran
+        boolean voulu = a.aMontrer(now) && !fr.reborn.hud.armes.ArmesLien.actif();
         alpha = voulu ? Math.min(1f, alpha + dt * 6f) : Math.max(0f, alpha - dt * 2.5f);
         affiche += (a.endurance() - affiche) * Math.min(1f, dt * 10f);
         if (alpha <= 0.01f) return;
