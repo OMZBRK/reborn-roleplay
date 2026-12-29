@@ -157,7 +157,7 @@ après l'ouverture de la page, part de tout le processeur :
   partie. Si Windows demande moins d'animations, c'est l'image fixe, comme avant.
 - **La mascotte ne se décode qu'une fois** (`lib/boucle-mascotte.ts`) : au premier tour, ses images sont rangées sur une planche, à
   la taille affichée. Ensuite plus rien n'est repeint : la planche passe derrière une ouverture (12 Mo pour 45 images de 252 px).
-  La planche de l'accueil et celle de la dernière page restent prêtes ; sous 6 Go de mémoire, l'accueil seul. Pendant une partie,
+  La planche de l'accueil et celle de la dernière page restent prêtes ; avec 6 Go de mémoire ou moins, l'accueil seul. Pendant une partie,
   tout est rendu, sauf l'image affichée.
 - **Elle reste la dépense principale de l'accueil au repos.** Sur un PC occupé, la planche coûte moitié moins ; au calme, autant
   qu'avant : c'est le prix d'une fenêtre qui change 15 fois par seconde. Aller plus loin demande moins d'images ou une pause.
