@@ -237,7 +237,9 @@ def texte_modele(f, nom_texture, neuf, plan):
 def modele_de_base(f):
     """Le modèle ordinaire de l'objet : ses poses (main, interface, sol…), que le mod garde, et une feuille de papier à la place
     de la forme. Voir du papier en jeu = le mod n'a pas remplacé le rendu."""
-    return j(OrderedDict(parent="minecraft:item/generated", gui_light=f.m.eclairage_interface,
+    # éclairée de côté, une armure sombre devient illisible dans une case de la sacoche
+    lumiere = "front" if f.regle.get("corps") else f.m.eclairage_interface
+    return j(OrderedDict(parent="minecraft:item/generated", gui_light=lumiere,
                          textures={"layer0": "minecraft:item/paper", "particle": "minecraft:item/paper"}, display=f.affichage)) + "\n"
 
 

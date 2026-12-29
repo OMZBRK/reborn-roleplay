@@ -48,6 +48,8 @@ def bloc(id_, o):
         l += ["  Mechanics:", "    furniture:"]
         if m == "sol_plat":  # tracé au sol : le plan du modèle est à mi-hauteur, on le pose juste au-dessus du bloc
             l += ["      properties:", "        translation: 0,-0.48,0"]
+        elif o.get("face_nord"):  # posé, un meuble montre sa face sud : celui-ci regarde l'autre côté
+            l += ["      properties:", "        left_rotation: 180.0"]  # écrit « 180 », Nexo l'ignore
         l += ["      limited_placing:", "        roof: false", "        floor: true", "        wall: false",
               "      restricted_rotation: NONE" if m == "sol_plat" else "      restricted_rotation: STRICT",
               "      block_sounds:", "        place_sound: block.wood.place", "        break_sound: block.wood.break",

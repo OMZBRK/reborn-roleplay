@@ -102,6 +102,8 @@ presentoir_kitsune:
       value: 1.5
   Mechanics:
     furniture:
+      properties:
+        left_rotation: 180.0
       limited_placing:
         roof: false
         floor: true
@@ -129,6 +131,8 @@ presentoir_hibou:
       value: 1.5
   Mechanics:
     furniture:
+      properties:
+        left_rotation: 180.0
       limited_placing:
         roof: false
         floor: true
@@ -156,6 +160,8 @@ presentoir_lievre:
       value: 1.5
   Mechanics:
     furniture:
+      properties:
+        left_rotation: 180.0
       limited_placing:
         roof: false
         floor: true
@@ -183,6 +189,8 @@ presentoir_renard:
       value: 1.5
   Mechanics:
     furniture:
+      properties:
+        left_rotation: 180.0
       limited_placing:
         roof: false
         floor: true

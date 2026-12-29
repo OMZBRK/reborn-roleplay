@@ -163,14 +163,16 @@ for id_, src, nom_, quoi, rar, visage in (("masque_kitsune", "kitsune_braise_seu
     objet(id_, "masques", nom_, quoi, rar, id_)
 
 # ─────────── Tenues et bijoux ───────────
+# Un collier se porte devant : sa pose « head » est celle de la version « _main » (la « _dos » pend dans le dos). Il passe par le
+# mod, qui sait poser un objet sur le buste ; un modèle ordinaire y prendrait sa pose de cadre, pendentif à l'envers.
 T7 = H + "05_Tenues/"
 forme("cape_des_cimes", f"{T7}cape_des_cimes/cape_des_cimes_main.bbmodel", porte=f"{D}Cape des cimes/ninshu_cape_des_cimes.bbmodel")
 forme("cape_des_cimes_portee", f"{T7}cape_des_cimes/cape_des_cimes_dos.bbmodel")
 objet("cape_des_cimes", "tenues", "Cape des cimes", "Cape de voyage à capuche, passementerie dorée.", "RARE", "cape_des_cimes",
       dos="cape_des_cimes_portee", dos_texture=("cape_des_cimes_portee", f"{T7}cape_des_cimes/cape_des_cimes_dos.bbmodel"))
-forme("collier_de_rosee", f"{T7}collier_de_rosee/collier_de_rosee_main.bbmodel", dos=f"{T7}collier_de_rosee/collier_de_rosee_dos.bbmodel", atlas=True)
+forme("collier_de_rosee", f"{T7}collier_de_rosee/collier_de_rosee_main.bbmodel", dos=f"{T7}collier_de_rosee/collier_de_rosee_main.bbmodel")
 objet("collier_de_rosee", "tenues", "Collier de rosée de Tsunade", "Jade des sources et perles d'argent.", "LEGENDAIRE", "collier_de_rosee")
-forme("collier_de_rosee_cristal", f"{T7}collier_rosee_v2/collier_rosee_v2_main.bbmodel", dos=f"{T7}collier_rosee_v2/collier_rosee_v2_dos.bbmodel", atlas=True)
+forme("collier_de_rosee_cristal", f"{T7}collier_rosee_v2/collier_rosee_v2_main.bbmodel", dos=f"{T7}collier_rosee_v2/collier_rosee_v2_main.bbmodel")
 objet("collier_de_rosee_cristal", "tenues", "Collier de rosée, cristal", "Cordon sombre et cristal de rosée.", "EPIQUE", "collier_de_rosee_cristal")
 
 # ─────────── Sceaux ───────────
@@ -196,7 +198,7 @@ for id_, src, nom_ in (("presentoir_kitsune", "Kitsune Braise/kitsune_braise", "
                        ("presentoir_lievre", "Lièvre Jade/lievre_jade", "Masque Lièvre sur présentoir"),
                        ("presentoir_renard", "Renard Braise/renard_braise", "Masque Renard sur présentoir")):
     forme(id_, f"{C_}{src}.bbmodel", atlas=id_ != "presentoir_kitsune")
-    objet(id_, "decoration", nom_, "Masque de fête posé sur son socle de bois.", "PEU_COMMUN", id_, meuble="sol")
+    objet(id_, "decoration", nom_, "Masque de fête posé sur son socle de bois.", "PEU_COMMUN", id_, meuble="sol", face_nord=True)
 
 # ─────────── Soins ───────────
 forme("pilules_trois_couleurs", f"{P}Pilules de trois couleurs/pilules_trois_couleurs.bbmodel", atlas=True)
