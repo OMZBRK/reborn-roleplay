@@ -13,13 +13,15 @@ export type Section = {
   era?: string;
 };
 
-export type RulesCategory = { id: string; name: string; sections: Section[] };
+/** `intro` : une phrase, ce que couvre le thème. */
+export type RulesCategory = { id: string; name: string; intro: string; sections: Section[] };
 export type LoreCategory = { id: string; name: string; intro: string; sections: Section[] };
 
 export const RULES_CATEGORIES: readonly RulesCategory[] = [
   {
     id: "roleplay",
     name: "Roleplay",
+    intro: "Armes uniques, captures, guerres, masques\u00a0: ce qui encadre les scènes en jeu.",
     sections: [
       {
         title: "Armes uniques / Item unique",
@@ -66,6 +68,7 @@ export const RULES_CATEGORIES: readonly RulesCategory[] = [
   {
     id: "hrp",
     name: "HRP",
+    intro: "Discord, comptes, informations\u00a0: ce qui se passe hors de ton personnage.",
     sections: [
       {
         title: "Discord & vocaux",
@@ -84,6 +87,7 @@ export const RULES_CATEGORIES: readonly RulesCategory[] = [
   {
     id: "lexique",
     name: "Lexique RP",
+    intro: "Les mots à connaître pour comprendre les autres règles.",
     sections: [
       {
         title: "IC / OOC / IG / HRP",
@@ -102,6 +106,7 @@ export const RULES_CATEGORIES: readonly RulesCategory[] = [
   {
     id: "rpk",
     name: "RPK",
+    intro: "Quand un personnage peut mourir en RP, et ce qui se passe ensuite.",
     sections: [
       {
         title: "Conditions du RPK",
@@ -120,6 +125,7 @@ export const RULES_CATEGORIES: readonly RulesCategory[] = [
   {
     id: "diplo",
     name: "Diplomatie",
+    intro: "Traités et ambassadeurs\u00a0: ce qui lie les villages entre eux.",
     sections: [
       {
         title: "Traités & Alliances",
@@ -134,6 +140,7 @@ export const RULES_CATEGORIES: readonly RulesCategory[] = [
   {
     id: "clans",
     name: "Clans",
+    intro: "Qui dirige un clan, et à qui il transmet ses techniques.",
     sections: [
       {
         title: "Hiérarchie de clan",
