@@ -98,13 +98,43 @@ struct Service {
     pauses: AtomicUsize,
 }
 
-static SERVICE: LazyLock<Service> = LazyLock::new(|| Service {
-    tour: watch::Sender::new(0),
-    liste: Mutex::new(None),
-    seul: tokio::sync::Mutex::new(()),
-    progres: Mutex::new(None),
-    pauses: AtomicUsize::new(0),
-});
+static SERVICE: LazyLock<Service> = LazyLock::new(Service::nouveau);
+
+impl Service {
+    fn nouveau() -> Self {
+        Self {
+            tour: watch::Sender::new(0),
+            liste: Mutex::new(None),
+            seul: tokio::sync::Mutex::new(()),
+            progres: Mutex::new(None),
+            pauses: AtomicUsize::new(0),
+        }
+    }
+
+    /// Prend la place du travail en cours, qui s'arrête. `None` si cette liste
+    /// est déjà celle en cours.
+    fn prendre(&self, empreinte: String) -> Option<(u64, watch::Receiver<u64>)> {
+        let mut liste = verrou(&self.liste);
+        if liste.as_deref() == Some(&empreinte) {
+            return None;
+        }
+        *liste = Some(empreinte);
+        self.tour.send_modify(|t| *t += 1);
+        let arret = self.tour.subscribe();
+        let tour = *arret.borrow();
+        Some((tour, arret))
+    }
+
+    /// Travail du tour `tour` fini. Une liste arrivée entre-temps garde sa
+    /// place. On compare les tours : le receveur, lui, a déjà vu passer le
+    /// changement qui l'a arrêté.
+    fn rendre(&self, tour: u64) {
+        let mut liste = verrou(&self.liste);
+        if *self.tour.borrow() == tour {
+            *liste = None;
+        }
+    }
+}
 
 fn verrou<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -137,15 +167,8 @@ pub fn lancer<R: Runtime>(
     dir: &Path,
     musiques: Vec<ManifestFile>,
 ) {
-    let empreinte = empreinte(&musiques);
-    let mut arret = {
-        let mut liste = verrou(&SERVICE.liste);
-        if liste.as_deref() == Some(&empreinte) {
-            return;
-        }
-        *liste = Some(empreinte);
-        SERVICE.tour.send_modify(|t| *t += 1);
-        SERVICE.tour.subscribe()
+    let Some((tour, mut arret)) = SERVICE.prendre(empreinte(&musiques)) else {
+        return;
     };
     let (app, http, dir) = (app.clone(), http.clone(), dir.to_path_buf());
     tauri::async_runtime::spawn(async move {
@@ -163,11 +186,7 @@ pub fn lancer<R: Runtime>(
             &http, &dir, &musiques, &mut arret, &occupe, &signaler, RYTHME,
         )
         .await;
-        // Sous le verrou : une liste arrivée entre-temps garde sa place.
-        let mut liste = verrou(&SERVICE.liste);
-        if !arret.has_changed().unwrap_or(true) {
-            *liste = None;
-        }
+        SERVICE.rendre(tour);
     });
 }
 
@@ -745,6 +764,27 @@ mod tests {
         assert_eq!(intactes(&dir, 4), 2);
         assert_eq!(serveur.demandes(), 4, "une seule demande chacune");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Nouveau patch pendant une réception : l'ancienne liste s'arrête, et ne
+    /// libère pas la place de la nouvelle. Sinon, chaque vérification suivante
+    /// couperait les pistes en cours pour tout reprendre.
+    #[tokio::test]
+    async fn une_liste_remplacee_ne_libere_pas_la_place_de_la_suivante() {
+        let service = Service::nouveau();
+        let (ancien_tour, mut ancienne) = service.prendre("ancienne".into()).unwrap();
+        assert!(
+            service.prendre("ancienne".into()).is_none(),
+            "déjà en cours"
+        );
+        let (tour, nouvelle) = service.prendre("nouvelle".into()).unwrap();
+        let jamais = std::future::pending::<()>();
+        assert!(ou_arret(&mut ancienne, jamais).await.is_none());
+        service.rendre(ancien_tour);
+        assert!(service.prendre("nouvelle".into()).is_none(), "en cours");
+        assert!(!nouvelle.has_changed().unwrap(), "pas coupée");
+        service.rendre(tour);
+        assert!(service.prendre("nouvelle".into()).is_some(), "finie");
     }
 
     #[tokio::test(flavor = "multi_thread")]
