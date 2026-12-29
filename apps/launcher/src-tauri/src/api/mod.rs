@@ -25,7 +25,7 @@ const FALLBACK_API_URL: &str = "http://localhost:3000/v1";
 /// c'est presque toujours une trace ou une page complète, illisible en toast.
 const MAX_DETAIL_CHARS: usize = 300;
 
-fn default_api_url() -> String {
+pub(crate) fn default_api_url() -> String {
     if let Ok(runtime) = std::env::var("REBORN_API_URL") {
         return runtime;
     }
