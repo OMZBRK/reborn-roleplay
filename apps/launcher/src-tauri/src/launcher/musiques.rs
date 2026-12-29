@@ -417,8 +417,8 @@ async fn passe(
                     recues += 1;
                     de_suite = 0;
                     // Vérifiée pendant la réception : pas besoin de la relire.
-                    if let Some(Some(r)) = relever(vec![dir.join(&piste.path)]).await.first() {
-                        temoin.noter(&piste, *r);
+                    if let Some(releve) = relever_posee(dir.join(&piste.path)).await {
+                        temoin.noter(&piste, releve);
                     }
                 }
                 Some((piste, Err(e))) => {
@@ -457,6 +457,24 @@ async fn passe(
         total,
     );
     issue
+}
+
+/// Relève une piste reçue, une fois ses octets vraiment sur le disque. Sans
+/// ça, une coupure de courant pouvait garder le témoin et une piste vide à la
+/// bonne taille, jamais relue. `None` : elle le sera au prochain passage.
+async fn relever_posee(piste: PathBuf) -> Option<Releve> {
+    let chemin = piste.clone();
+    tokio::task::spawn_blocking(move || {
+        // Windows n'accepte de vider le tampon que d'un fichier ouvert en écriture.
+        std::fs::File::options()
+            .write(true)
+            .open(chemin)?
+            .sync_all()
+    })
+    .await
+    .ok()?
+    .ok()?;
+    relever(vec![piste]).await.pop().flatten()
 }
 
 /// Le serveur répond, mais pas avec la piste attendue (absente, ou différente
