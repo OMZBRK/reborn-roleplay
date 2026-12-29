@@ -14,7 +14,7 @@ Archivo. Pas de verre dépoli, pas d'écriture chinoise ou japonaise.
 | Quoi | Où (`apps/launcher/`) |
 |---|---|
 | Pièces communes : boutons, onglets, champs, fenêtres, décors | `src/components/affiches/`, tout passe par `index.ts` |
-| Menu, tiroir « Plus », cloche, profil | `src/components/coque/` ; l'ordre des pages est dans `navigation.ts` |
+| Barre latérale, cloche, compte | `src/components/coque/` ; les rubriques et l'ordre des pages sont dans `navigation.ts` |
 | Styles : une feuille par zone | `src/styles/affiches/` : `socle` (couleurs, pièces), `coque`, `accueil`, `candidat`, `lecture`, `outils` |
 | Images, deux tailles chacune | `src/assets/affiches/`, adresses dans `src/components/affiches/images.ts` |
 | Mascotte animée | `src/components/Mascotte.tsx` ; dessinée par `tools/mascotte/` |
@@ -22,6 +22,11 @@ Archivo. Pas de verre dépoli, pas d'écriture chinoise ou japonaise.
 
 - **Trois sortes de page** : `Scene` (photo plein écran : accueil, connexion, Personnages), `Bande` (photo en haut : Règlement,
   Lore, Patch Notes), `PageTravail` (titre simple et décor sombre en bas : tout le reste).
+- **Barre latérale** (29/12) : celle du launcher d'origine, avec toutes les pages rangées en trois rubriques. Le bouton
+  « Réduire le menu » (ou Ctrl+B) ne laisse que les icônes, le nom apparaît au survol ; le choix est gardé sur le PC. Journal,
+  Paramètres, « Deuxième jeu » (équipe) et déconnexion sont dans le menu du compte, en bas.
+- **La largeur d'une page change** avec la barre : 1048 px dépliée, 1204 px réduite. Ne jamais écrire ces nombres : prendre
+  `--af-menu`, `--af-page` et `--af-echelle` (`socle.css`), et regarder chaque page dans les deux états.
 - **On ne montre que du vrai** : sans donnée, la page le dit. Sans l'apparence d'un personnage, l'emblème de son clan. Les
   exemples restent dans `src/dev/demo.ts`, absent du launcher livré.
 - **Voir une page sans le vrai launcher** : `pnpm --filter @reborn/launcher dev`, puis `http://localhost:1420/home?demo=accueil` (`&os=mac`
