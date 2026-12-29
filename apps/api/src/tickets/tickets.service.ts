@@ -10,9 +10,15 @@ import {
   TicketMessage,
   TicketStatus,
 } from '@prisma/client';
+import {
+  nomResponsable,
+  SELECT_RESPONSABLE,
+  type Responsable,
+} from '../common/responsable';
 import { PrismaService } from '../prisma/prisma.service';
 import { WebhooksService } from '../webhooks/webhooks.service';
 import { CreateTicketDto, PostMessageDto } from './dto/tickets.dto';
+import { reponsesALire } from './tickets.regles';
 
 export interface TicketSummary {
   id: string;
@@ -22,6 +28,12 @@ export interface TicketSummary {
   createdAt: string;
   updatedAt: string;
   lastMessagePreview: string | null;
+  // Ajoutés pour le launcher 0.5.0 ; les précédents les ignorent.
+  lastMessageAt: string | null;
+  lastMessageAuthor: string | null;
+  lastMessageFromStaff: boolean | null;
+  /** Réponse du staff à lire : même règle que la pastille de /v1/me/badges. */
+  unread: boolean;
 }
 
 export interface TicketMessageDto {
@@ -64,14 +76,25 @@ export class TicketsService {
   ) {}
 
   async listMine(userId: string): Promise<TicketSummary[]> {
+    const lecteur = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { ticketsReadAt: true },
+    });
     const tickets = await this.prisma.ticket.findMany({
       where: { userId },
       orderBy: { updatedAt: 'desc' },
       include: {
         messages: { orderBy: { createdAt: 'desc' }, take: 1 },
+        _count: {
+          select: {
+            messages: { where: reponsesALire(lecteur?.ticketsReadAt ?? null) },
+          },
+        },
       },
     });
-    return tickets.map((t) => this.toSummary(t, t.messages[0]));
+    return tickets.map((t) =>
+      this.toSummary(t, t.messages[0], t._count.messages > 0),
+    );
   }
 
   async create(userId: string, dto: CreateTicketDto): Promise<TicketDetail> {
@@ -187,7 +210,7 @@ export class TicketsService {
       where: { id: ticketId },
       include: {
         messages: { orderBy: { createdAt: 'asc' } },
-        assignedTo: { select: { minecraftUsername: true, discordUsername: true } },
+        assignedTo: { select: SELECT_RESPONSABLE },
       },
     });
     if (!ticket) throw new NotFoundException('Ticket introuvable.');
@@ -399,7 +422,11 @@ export class TicketsService {
     return this.toMessageDto(created, ticket.userId);
   }
 
-  private toSummary(ticket: Ticket, lastMessage?: TicketMessage): TicketSummary {
+  private toSummary(
+    ticket: Ticket,
+    lastMessage: TicketMessage | undefined,
+    unread: boolean,
+  ): TicketSummary {
     return {
       id: ticket.id,
       category: ticket.category,
@@ -410,13 +437,17 @@ export class TicketsService {
       lastMessagePreview: lastMessage
         ? lastMessage.content.slice(0, 140)
         : null,
+      lastMessageAt: lastMessage?.createdAt.toISOString() ?? null,
+      lastMessageAuthor: lastMessage?.authorName ?? null,
+      lastMessageFromStaff: lastMessage
+        ? this.estDuStaff(lastMessage, ticket.userId)
+        : null,
+      unread,
     };
   }
 
   private toDetail(
-    ticket: Ticket & {
-      assignedTo?: { minecraftUsername: string; discordUsername: string | null } | null;
-    },
+    ticket: Ticket & { assignedTo?: Responsable | null },
     messages: TicketMessage[],
     viewerId: string,
   ): TicketDetail {
@@ -429,14 +460,21 @@ export class TicketsService {
       updatedAt: ticket.updatedAt.toISOString(),
       messages: messages.map((m) => this.toMessageDto(m, viewerId)),
       assignee: ticket.assignedTo
-        ? {
-            username:
-              ticket.assignedTo.discordUsername ??
-              ticket.assignedTo.minecraftUsername,
-          }
+        ? { username: nomResponsable(ticket.assignedTo, messages) }
         : null,
       assignedAt: ticket.assignedAt?.toISOString() ?? null,
     };
+  }
+
+  /**
+   * true si authorType=STAFF, ou si authorId !== viewerId pour les anciens
+   * messages avant migration (backward compat).
+   */
+  private estDuStaff(message: TicketMessage, viewerId: string): boolean {
+    return (
+      message.authorType === 'STAFF' ||
+      (message.authorType === 'USER' && message.authorId !== viewerId)
+    );
   }
 
   private toMessageDto(message: TicketMessage, viewerId: string): TicketMessageDto {
@@ -448,16 +486,11 @@ export class TicketsService {
         })
         .map((a) => ({ url: a.url }));
     }
-    // isStaff = true si authorType=STAFF, ou si authorId !== viewerId pour
-    // les anciens messages avant migration (backward compat).
-    const isStaff =
-      message.authorType === 'STAFF' ||
-      (message.authorType === 'USER' && message.authorId !== viewerId);
     return {
       id: message.id,
       authorId: message.authorId,
       authorName: message.authorName,
-      isStaff,
+      isStaff: this.estDuStaff(message, viewerId),
       content: message.content,
       attachments,
       createdAt: message.createdAt.toISOString(),

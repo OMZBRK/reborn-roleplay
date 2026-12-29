@@ -893,6 +893,16 @@ export class StaffService {
       where: { id: ticketId },
     });
     if (!ticket) throw new NotFoundException('Ticket introuvable.');
+    // Déjà à ce statut : ni notification, ni ligne au journal. Le panel prend un
+    // ticket puis demande IN_PROGRESS, ce que la prise a déjà fait et annoncé.
+    if (ticket.status === dto.status) {
+      return {
+        id: ticket.id,
+        status: ticket.status,
+        userId: ticket.userId,
+        subject: ticket.subject,
+      };
+    }
 
     const updated = await this.prisma.ticket.update({
       where: { id: ticketId },

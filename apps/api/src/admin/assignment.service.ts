@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Role, TicketCategory } from '@prisma/client';
+import { Role, TicketCategory, TicketStatus } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import {
   aCapacite,
@@ -43,6 +43,11 @@ function peutPrendre(role: Role, categorieTicket?: TicketCategory): boolean {
     auMoins(role, Role.HELPER) ||
     (categorieTicket !== undefined && peutTraiterTicket(role, categorieTicket))
   );
+}
+
+/** Pour le journal : le statut d'avant et d'après, s'il a changé. */
+function changementDeStatut(avant: TicketStatus, apres: TicketStatus) {
+  return avant === apres ? {} : { previousStatus: avant, newStatus: apres };
 }
 
 /**
@@ -191,8 +196,8 @@ export class AssignmentService {
 
   /**
    * Joueur lui-meme libere la prise en charge si > 4h sans bouger.
-   * Ne touche pas au statut — le cas redevient simplement non-assigne,
-   * et un autre staff peut le reprendre.
+   * Ne touche pas au statut de la candidature — le cas redevient simplement
+   * non-assigne, et un autre staff peut le reprendre.
    */
   async reclaimWhitelistByUser(userId: string) {
     const app = await this.prisma.whitelistApplication.findUnique({
@@ -224,11 +229,7 @@ export class AssignmentService {
         );
       }
     }
-    const updated = await this.prisma.ticket.update({
-      where: { id: ticketId },
-      data: { assignedToUserId: staff.id, assignedAt: new Date() },
-      include: this.assigneeInclude(),
-    });
+    const updated = await this.prendreTicket(ticketId, staff.id);
     this.logger.log(
       `ticket ${ticketId} claim par ${staff.minecraftUsername}`,
     );
@@ -244,7 +245,10 @@ export class AssignmentService {
       action: 'ticket.claim',
       targetUserId: ticket.userId,
       targetEntity: `ticket:${ticketId}`,
-      metadata: { force: actor.force === true },
+      metadata: {
+        force: actor.force === true,
+        ...changementDeStatut(ticket.status, updated.status),
+      },
       source: actor.discordUserId ? 'discord' : 'panel',
     });
     return this.toAssignmentDto('ticket', updated);
@@ -267,11 +271,7 @@ export class AssignmentService {
         `Ce ticket est pris par ${ticket.assignedTo?.minecraftUsername ?? 'un autre membre du staff'} : seul un responsable ou un administrateur peut le reprendre.`,
       );
     }
-    const updated = await this.prisma.ticket.update({
-      where: { id: ticketId },
-      data: { assignedToUserId: null, assignedAt: null },
-      include: this.assigneeInclude(),
-    });
+    const updated = await this.rendreTicket(ticketId);
     this.logger.log(
       `ticket ${ticketId} release par ${staff.minecraftUsername}` +
         (isSelf ? '' : ' (force ADMIN)'),
@@ -291,6 +291,7 @@ export class AssignmentService {
       metadata: {
         previousAssignee: ticket.assignedToUserId,
         force: !isSelf,
+        ...changementDeStatut(ticket.status, updated.status),
       },
       source: actor.discordUserId ? 'discord' : 'panel',
     });
@@ -310,6 +311,50 @@ export class AssignmentService {
   }
 
   // ── helpers ────────────────────────────────────────────
+
+  /** Assigne le ticket ; un ticket « En attente » passe « En cours ». */
+  private prendreTicket(ticketId: string, staffId: string) {
+    return this.majPrise(
+      ticketId,
+      { assignedToUserId: staffId, assignedAt: new Date() },
+      { de: TicketStatus.OPEN, vers: TicketStatus.IN_PROGRESS },
+    );
+  }
+
+  /** Retire le responsable ; un ticket « En cours » redevient « En attente ». */
+  private rendreTicket(ticketId: string) {
+    return this.majPrise(
+      ticketId,
+      { assignedToUserId: null, assignedAt: null },
+      { de: TicketStatus.IN_PROGRESS, vers: TicketStatus.OPEN },
+    );
+  }
+
+  /**
+   * Le statut suit la prise en charge, sans jamais rouvrir un ticket résolu ou
+   * fermé : la condition est dans l'écriture, une décision arrivée depuis la
+   * lecture compte aussi. Pas de notification de statut en plus de
+   * `assignmentChanged` : côté bot, elle retirerait le bouton « Prendre en
+   * charge » que la libération vient de remettre.
+   */
+  private async majPrise(
+    ticketId: string,
+    prise: { assignedToUserId: string | null; assignedAt: Date | null },
+    statut: { de: TicketStatus; vers: TicketStatus },
+  ) {
+    const [, ticket] = await this.prisma.$transaction([
+      this.prisma.ticket.updateMany({
+        where: { id: ticketId, status: statut.de },
+        data: { status: statut.vers },
+      }),
+      this.prisma.ticket.update({
+        where: { id: ticketId },
+        data: prise,
+        include: this.assigneeInclude(),
+      }),
+    ]);
+    return ticket;
+  }
 
   private async reclaimGeneric(
     kind: AssignKind,
@@ -356,11 +401,7 @@ export class AssignmentService {
             data: { assignedToUserId: null, assignedAt: null },
             include: this.assigneeInclude(),
           })
-        : await this.prisma.ticket.update({
-            where: { id: entity.id },
-            data: { assignedToUserId: null, assignedAt: null },
-            include: this.assigneeInclude(),
-          });
+        : await this.rendreTicket(entity.id);
     this.logger.log(
       `${kind} ${entity.id} reclame par le joueur (etait assigne a ${entity.assignedTo?.minecraftUsername ?? '?'})`,
     );

@@ -19,6 +19,12 @@ import {
   RpYears,
   WhitelistApplication,
 } from '@prisma/client';
+import {
+  nomResponsable,
+  SELECT_RESPONSABLE,
+  type MessageSigne,
+  type Responsable,
+} from '../common/responsable';
 import { estActif, lireRetardMax } from '../douane/douane.regles';
 import {
   OPTIONS_TRANSACTION,
@@ -169,10 +175,9 @@ type Formulaire = Pick<
 > & { formVersion: number };
 
 type ApplicationLue = WhitelistApplication & {
-  assignedTo?: {
-    minecraftUsername: string;
-    discordUsername: string | null;
-  } | null;
+  assignedTo?: Responsable | null;
+  /** Messages du staff dans le fil, du plus ancien au plus récent. */
+  messages?: MessageSigne[];
 };
 
 interface Contexte {
@@ -593,8 +598,11 @@ export class WhitelistService {
       db.whitelistApplication.findUnique({
         where: { userId },
         include: {
-          assignedTo: {
-            select: { minecraftUsername: true, discordUsername: true },
+          assignedTo: { select: SELECT_RESPONSABLE },
+          messages: {
+            where: { authorType: 'STAFF' },
+            orderBy: { createdAt: 'asc' },
+            select: { authorType: true, authorId: true, authorName: true },
           },
         },
       }),
@@ -1035,11 +1043,7 @@ export class WhitelistService {
       oralVia: app.oralVia,
       oralReason: app.oralReason,
       assignee: app.assignedTo
-        ? {
-            username:
-              app.assignedTo.discordUsername ??
-              app.assignedTo.minecraftUsername,
-          }
+        ? { username: nomResponsable(app.assignedTo, app.messages ?? []) }
         : null,
       assignedAt: iso(app.assignedAt),
     };

@@ -278,6 +278,32 @@ describe('WhitelistService (candidat)', () => {
     });
   });
 
+  it('GET /me : le responsable porte le nom de ses messages, sans exposer ses identifiants', async () => {
+    const assignedTo = {
+      id: '44444444-4444-4444-8444-444444444444',
+      discordUserId: '900',
+      minecraftUsername: 'MeiMC',
+      discordUsername: 'mei.helper',
+    };
+    etat.app = candidature({ assignedToUserId: assignedTo.id });
+    const { service, prisma } = monter(etat);
+    const lire = (messages: { authorId: string; authorName: string }[]) => {
+      prisma.whitelistApplication.findUnique.mockResolvedValueOnce({
+        ...etat.app,
+        assignedTo,
+        messages: messages.map((m) => ({ authorType: 'STAFF', ...m })),
+      } as never);
+      return service.getMine(USER_ID);
+    };
+
+    const ecrit = await lire([{ authorId: '900', authorName: 'Mei' }]);
+    expect(ecrit.application?.assignee).toEqual({ username: 'Mei' });
+    expect(ecrit.application).not.toHaveProperty('messages');
+
+    const muet = await lire([{ authorId: '901', authorName: 'Raiden' }]);
+    expect(muet.application?.assignee).toEqual({ username: 'mei.helper' });
+  });
+
   it('GET /me sans candidature : phase BROUILLON', async () => {
     const { service } = monter(etat);
     expect(await service.getMine(USER_ID)).toMatchObject({

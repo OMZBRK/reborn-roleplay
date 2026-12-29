@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { AppStatus, Role } from '@prisma/client';
+import { AppStatus, Role, TicketStatus } from '@prisma/client';
 import type { AuditService } from '../audit/audit.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { WebhooksService } from '../webhooks/webhooks.service';
@@ -1302,5 +1302,75 @@ describe('StaffService.resetWhitelist — « Refaire aussi l’oral » (01/11)',
     );
     expect(res).toMatchObject({ roleDemoted: false, oralReinitialise: true });
     expect(m.tx.user.update.mock.calls[0][0].data).not.toHaveProperty('role');
+  });
+});
+
+describe('StaffService — statut d’un ticket', () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  function monterTicket(status: TicketStatus) {
+    const ticket = {
+      id: 't1',
+      userId: JOUEUR,
+      subject: 'Porte bloquée',
+      status,
+      discordThreadId: null,
+      discordMessageId: 'msg-1',
+    };
+    const prisma = {
+      ticket: {
+        findUnique: jest.fn(() => Promise.resolve(ticket)),
+        update: jest.fn(({ data }: { data: { status: TicketStatus } }) =>
+          Promise.resolve({ ...ticket, ...data }),
+        ),
+      },
+      user: {
+        findUnique: jest.fn(() =>
+          Promise.resolve({ discordUsername: 'Ayame', minecraftUsername: 'A' }),
+        ),
+      },
+    };
+    const webhooks = { statusUpdate: jest.fn(() => Promise.resolve()) };
+    const audit = { log: jest.fn(() => Promise.resolve()) };
+    const service = new StaffService(
+      prisma as unknown as PrismaService,
+      webhooks as unknown as WebhooksService,
+      audit as unknown as AuditService,
+      {} as unknown as WhitelistMessagesService,
+      {} as unknown as WhitelistVoixService,
+    );
+    return { service, prisma, webhooks, audit };
+  }
+
+  it('déjà en cours (le panel le redemande après « Prendre ») : ni notification ni journal', async () => {
+    const m = monterTicket(TicketStatus.IN_PROGRESS);
+    const res = await m.service.setTicketStatus(
+      't1',
+      { status: TicketStatus.IN_PROGRESS },
+      { userId: STAFF },
+    );
+    expect(res).toEqual({
+      id: 't1',
+      status: TicketStatus.IN_PROGRESS,
+      userId: JOUEUR,
+      subject: 'Porte bloquée',
+    });
+    expect(m.prisma.ticket.update).not.toHaveBeenCalled();
+    expect(m.webhooks.statusUpdate).not.toHaveBeenCalled();
+    expect(m.audit.log).not.toHaveBeenCalled();
+  });
+
+  it('un vrai changement est notifié et journalisé une fois', async () => {
+    const m = monterTicket(TicketStatus.IN_PROGRESS);
+    await m.service.setTicketStatus(
+      't1',
+      { status: TicketStatus.RESOLVED },
+      { userId: STAFF },
+    );
+    expect(m.webhooks.statusUpdate).toHaveBeenCalledTimes(1);
+    expect(m.audit.log).toHaveBeenCalledTimes(1);
   });
 });
