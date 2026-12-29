@@ -157,7 +157,7 @@ public final class TeintureDebug {
         pas(4, () -> { if (mc.gui.screen() instanceof InventoryScreen s) s.bancPanneauCosmetique(CosmeticSlot.BANDEAU); curseur(mc, 344, 337); });
         pas(14, () -> shot(mc, "tete_01_sacoche_clic_droit_teinture"));
         // 02 — l'écran Teinture : le bandeau sur la tête sans aucun réglage (avant le 18/10 : sur la poitrine)
-        pas(2, () -> mc.setScreenAndShow(new TeintureScreen(CosmeticSlot.BANDEAU, InventoryData.get().equipped().get(CosmeticSlot.BANDEAU))));
+        pas(2, () -> mc.setScreenAndShow(TeintureScreen.de(CosmeticSlot.BANDEAU, InventoryData.get().equipped().get(CosmeticSlot.BANDEAU))));
         pas(14, () -> shot(mc, "tete_02_ecran_teinture_defaut"));
         pas(2, () -> { if (mc.gui.screen() instanceof TeintureScreen s) s.bancChoisir(0x9E2A2E); });
         pas(10, () -> shot(mc, "tete_03_ecran_teinture_rouge"));

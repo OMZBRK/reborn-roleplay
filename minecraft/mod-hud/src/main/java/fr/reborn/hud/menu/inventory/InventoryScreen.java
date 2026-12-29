@@ -74,9 +74,10 @@ public class InventoryScreen extends Screen {
         lastTab = equipement ? TAB_EQUIP : TAB_COSM;
     }
 
-    /** Banc d'essai (REBORN_ARMURE_DEBUG) : centre d'une case (« H0 », « B3 »), de la plaque « ARMURE » ou du « bouton0 » du panneau. */
+    /** Banc d'essai (REBORN_ARMURE_DEBUG) : centre d'une case (« H0 », « B3 »), des plaques « ARMURE » et « ETUI » ou du « bouton0 » du panneau. */
     public int[] bancPoint(String quoi) {
         if (quoi.equals("ARMURE")) return new int[] {cosmLeftX + PLATE / 2, armeY() + PLATE / 2};
+        if (quoi.equals("ETUI")) return new int[] {cosmRightX + PLATE / 2, armeY() + PLATE / 2};
         if (quoi.startsWith("bouton")) {
             int i = Integer.parseInt(quoi.substring(6));
             return i < panelButtons.size() ? new int[] {panelButtons.get(i).x + panelButtons.get(i).w / 2, panelButtons.get(i).y + 8} : null;
@@ -1102,10 +1103,12 @@ public class InventoryScreen extends Screen {
         if (selRef == null) return;
         if (selRef.equals("CARME")) {
             panelButtons.add(new Btn("Dégainer", false, () -> { send("arme:basculer"); closePanel(); }));
+            boutonTeinture(CosmeticSlot.ARME);
             panelButtons.add(new Btn("Retirer", true, () -> { send("arme:unequip"); closePanel(); }));
             return;
         }
         if (selRef.equals(REF_ARMURE)) {   // jamais « Repositionner » : elle tient au corps
+            boutonTeinture(CosmeticSlot.ARMURE);
             panelButtons.add(new Btn("Retirer", true, () -> { send("armure:unequip"); closePanel(); }));
             return;
         }
@@ -1121,12 +1124,7 @@ public class InventoryScreen extends Screen {
                     fr.reborn.hud.cosmetic.CosmeticFeatureRenderer.anchorForSlot(cs);
                 mc.setScreenAndShow(new fr.reborn.hud.menu.cosmetic.RepositionScreen(id, cs.label, anchor));
             }));
-            if (cosmItem != null && cosmItem.teintable) {   // teinture du tissu (bandeaux, 18/10)
-                panelButtons.add(new Btn("Teinture", false, () -> {
-                    closePanel();
-                    Minecraft.getInstance().setScreenAndShow(new fr.reborn.hud.menu.cosmetic.TeintureScreen(cs, cosmItem));
-                }));
-            }
+            boutonTeinture(cs);
             panelButtons.add(new Btn("Retirer", true, () -> {
                 if (cs != null) send("cos:unequip:" + cs.name());
                 closePanel();
@@ -1151,6 +1149,17 @@ public class InventoryScreen extends Screen {
         }
         panelButtons.add(new Btn("Jeter", false, () -> { send("drop:" + ref); closePanel(); }));
         panelButtons.add(new Btn("Détruire", true, () -> { send("del:" + ref); closePanel(); }));
+    }
+
+    /** Le bandeau ; et les armures et armes dont la fiche du pack donne des couleurs. */
+    private void boutonTeinture(CosmeticSlot cs) {
+        SlotItem it = cs == null ? null : snap.equipped().get(cs);
+        if (it == null || !it.teintable) return;
+        if (!cs.cosmetique() && !fr.reborn.hud.menu.cosmetic.TeintureScreen.possible(it)) return;
+        panelButtons.add(new Btn("Teinture", false, () -> {
+            closePanel();
+            Minecraft.getInstance().setScreenAndShow(fr.reborn.hud.menu.cosmetic.TeintureScreen.de(cs, it));
+        }));
     }
 
     private void openPanel(String ref, ItemStack st, SlotItem meta, int ax, int ay) {
