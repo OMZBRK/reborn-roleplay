@@ -240,6 +240,8 @@ final class TissagePont implements Etape, Opcodes {
                 new LdcInsnNode("clan_uchiha_sharingan"), vers("autorise", "(" + JOUEUR + CHAINE + ")Z"))));
         dans(jar, j, ARBRE, "debloquer", "(" + JOUEUR + CHAINE + ")V", m -> Code.siFauxRetour(m, Code.suite(Code.objet(1), Code.objet(2),
                 vers("autorise", "(" + JOUEUR + CHAINE + ")Z"))));
+        // Avant le choix du personnage, l'arbre envoyé serait celui du compte, vide : le suivant passerait pour des déblocages.
+        dans(jar, j, ARBRE, "sync", "(" + JOUEUR + ")V", m -> Code.siFauxRetour(m, Code.suite(Code.objet(1), vers("arbrePret", "(" + JOUEUR + ")Z"))));
         dans(jar, j, UCHIHA, "observe", "(" + MOTEUR + JOUEUR + ETAT_L + ")V", m -> Code.siFauxRetour(m, Code.suite(Code.objet(1),
                 vers("observer", "(" + JOUEUR + ")Z"))));
         String copie = UCHIHA + "$Copie";

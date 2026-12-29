@@ -62,6 +62,7 @@ final class CorrectifsClient implements Etape, Opcodes {
         effetsLourds(jar, j);
         rapport(jar, j);
         telechargement(jar, j);
+        barres(jar, j);
         atlas(jar, j);
     }
 
@@ -144,6 +145,30 @@ final class CorrectifsClient implements Etape, Opcodes {
         }
         if (n > 0) j.fait("touche de combat relue dans " + n + " phrases");
         else j.alerte("touche de combat citée : aucune phrase reconnue (déjà corrigé ?)");
+    }
+
+    /**
+     * Plusieurs techniques débloquées d'un coup (connexion, changement de personnage ou de clan) : le mod les rangeait une à une
+     * dans la barre en croyant ne pas posséder les autres, et n'en gardait qu'une. Elles sont maintenant toutes connues d'abord.
+     */
+    private void barres(Jar jar, Journal j) {
+        ClassNode c = jar.classe(Noms.C + "Techniques");
+        MethodNode m = Code.methode(c, "lireArbre");
+        String ens = "java/util/Set", connues = "DEBLOQUEES";
+        List<AbstractInsnNode> tours = Code.chercher(m, i -> Code.appel(i, ens, "iterator")),
+                sues = Code.chercher(m, i -> Code.champ(i, GETSTATIC, Noms.C + "Techniques", connues) && Code.appel(Code.suivante(Code.suivante(i)), ens, "contains"));
+        if (tours.size() != 1 || sues.size() != 1) {
+            j.alerte("barres : arrivée de plusieurs techniques à la fois non reconnue (déjà corrigé ?)");
+            return;
+        }
+        m.instructions.insertBefore(tours.getFirst(), Code.suite(new FieldInsnNode(GETSTATIC, c.name, connues, "L" + ens + ";"),
+                Code.statique(RoueDesStyles.DISPONIBLES, "nouvelles", "(L" + ens + ";L" + ens + ";)L" + ens + ";")));
+        // La boucle ne reçoit plus que des nouvelles : la question « déjà connue ? » répond non.
+        AbstractInsnNode connue = Code.suivante(Code.suivante(sues.getFirst()));
+        m.instructions.insertBefore(connue, new InsnNode(POP2));
+        m.instructions.set(connue, new InsnNode(ICONST_0));
+        jar.ranger(c);
+        j.fait("barres gardées quand plusieurs techniques arrivent ensemble");
     }
 
     /**

@@ -584,6 +584,9 @@ final class MoteurReborn {
         }
     }
 
+    /** Tête de {@code Arbre.sync} : l'arbre d'un personnage ne part pas avant que son personnage soit choisi. */
+    static boolean arbrePret(Player p) { return service == null || service.personnage(p) != null; }
+
     /** Styles que ce joueur ne peut pas prendre : sa roue et son arbre ne les montrent plus. */
     private static byte[] fermes(Player p) {
         ByteArrayOutputStream l = new ByteArrayOutputStream();

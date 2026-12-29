@@ -188,7 +188,7 @@ class TissageTest {
 
     @Test
     void unFauxDuPontArreteLeMoteur() throws Exception {
-        assertEquals(List.of("geler", "enfermer", "deplacer", "autorise clan_uchiha_sharingan", "autorise katon_boule", "envoyer katon_boule",
+        assertEquals(List.of("geler", "enfermer", "deplacer", "autorise clan_uchiha_sharingan", "autorise katon_boule", "arbrePret", "envoyer katon_boule",
                 "0 false false false 20000.0"), jouer("""
                 MoteurReborn.oui = false;
                 Arbre arbre = new Arbre();
@@ -197,6 +197,7 @@ class TissageTest {
                 Hakke.fixe(pnj, ici);
                 Uchiha.bascule(c, joueur, s);
                 arbre.action(joueur, "katon_boule");
+                arbre.sync(joueur);
                 Uchiha.envoie(c, joueur, s, new Uchiha.Copie("katon_boule", "Boule"));
                 recu.add(c.geles + " " + Uchiha.tenu + " " + Uchiha.ouvert + " " + arbre.ouverte + " " + s.energie);
                 """));
@@ -293,6 +294,7 @@ class TissageTest {
                 {"Combat.cleanup", "void cleanup(Player p)", "void cleanup(LivingEntity p)"},
                 {"Tomoe.reglage", "int reglage(Player p)", "int reglage(LivingEntity p)"},
                 {"Arbre.debloquer", "debloquer(", "ouvrir("},
+                {"Arbre.sync", " sync(", " envoyer("},
                 {"Combat.techniquePnj", "techniquePnj(", "techniqueBete("},
                 {"Bete.jutsu", " jutsu(PState", " sort(PState"},
                 {"royaume : coût", "Royaume : pas assez de chakra", "Royaume : chakra insuffisant"},

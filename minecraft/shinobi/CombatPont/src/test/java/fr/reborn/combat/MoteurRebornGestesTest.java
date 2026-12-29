@@ -623,6 +623,14 @@ class MoteurRebornGestesTest {
         toutEstOublie(s);
     }
 
+    /** Envoyé avant, l'arbre serait celui du compte, vide : le suivant ferait ranger toutes les techniques dans les barres. */
+    @Test
+    void lArbreAttendLeChoixDuPersonnage() {
+        assertTrue(MoteurReborn.arbrePret(a));
+        m.personnages.remove(a);
+        assertFalse(MoteurReborn.arbrePret(a));
+    }
+
     @Test
     void accrocheAUnMurLOeilResteOuvert_puisSuitLeStyle() {
         PState s = toutEnCours();

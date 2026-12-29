@@ -86,6 +86,7 @@ final class MoteurReborn {
     static boolean envoyer(Player p, String id) { return dit("envoyer " + id); }
     static boolean observer(Player p) { return dit("observer"); }
     static boolean autorise(Player p, String id) { return dit("autorise " + id); }
+    static boolean arbrePret(Player p) { return dit("arbrePret"); }
     static int tomoe(Player p) { return 2; }
     static int cout(int base, Player p) { return base * 2; }
     static float payer(float energie, float cout, Player p, PState s, String id) { dit("payer " + id + " " + (int) cout); return energie - cout; }

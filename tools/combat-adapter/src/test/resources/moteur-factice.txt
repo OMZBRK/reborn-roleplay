@@ -247,6 +247,7 @@ final class Arbre {
     private void debloquer(Player p, String id) {
         if (p.getPersistentDataContainer() != null) ouverte = true;
     }
+    void sync(Player p) { if (p.getPersistentDataContainer() != null) ouverte = !ouverte; }
     void reset(Player p) { Techniques.get("x"); }
 }
 ---- fr/reborn/combat/Bete.java

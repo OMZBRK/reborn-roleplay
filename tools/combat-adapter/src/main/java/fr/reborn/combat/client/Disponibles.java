@@ -5,6 +5,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -57,6 +59,17 @@ public final class Disponibles {
     public static boolean ajouter(List<Object> effets, Object effet, int max) {
         while (effets.size() >= max) effets.removeFirst();
         return effets.add(effet);
+    }
+
+    /**
+     * Les techniques de {@code recues} qui n'étaient pas dans {@code connues}, où elles entrent toutes avant que la première
+     * ne se range dans une barre : une barre ne garde que ce qu'on possède, et perdait les autres arrivées en même temps.
+     */
+    public static Set<String> nouvelles(Set<String> recues, Set<String> connues) {
+        Set<String> l = new TreeSet<>(recues);
+        l.removeAll(connues);
+        connues.addAll(l);
+        return l;
     }
 
     /** Faux pour le message des styles fermés, qui s'arrête ici ; vrai pour ceux du moteur. */
