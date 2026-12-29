@@ -50,7 +50,8 @@ class StyleTest implements Opcodes {
     @Test
     void laLigneDonneLesStylesDuJar() {
         Journal j = new Journal();
-        assertEquals(List.of(3, 4, 7, 9), List.copyOf(Style.ouverts(LIGNE, jar(10, "Juken"), j)), "le Kenjutsu (8) reste fermé");
+        assertEquals(List.of(3, 4, 7, 10), List.copyOf(Style.ouverts(LIGNE, jar(11, "Juken"), j)), "les deux Kenjutsu (8 et 9) restent fermés");
+        assertEquals(List.of(3, 4, 7), List.copyOf(Style.ouverts(LIGNE, jar(10, "Kenjutsu lourd"), j)), "jar reçu, avant la greffe des clans");
         assertEquals(List.of(3, 4, 7), List.copyOf(Style.ouverts(LIGNE, jar(8, "Shikotsumyaku"), j)), "jar d'avant le Kenjutsu et le Juken");
         assertEquals(List.of(3, 4), List.copyOf(Style.ouverts(LIGNE, jar(7, "Chaînes"), j)), "ancien jar : pas de style 7");
         assertEquals(List.of(3), List.copyOf(Style.ouverts("sans-tiers = poings", jar(8, "Shikotsumyaku"), j)));
@@ -61,14 +62,14 @@ class StyleTest implements Opcodes {
     @Test
     void unStyleInconnuEstSignaleEtFerme() {
         Journal j = new Journal();
-        assertEquals(List.of(3, 4, 7, 9), List.copyOf(Style.ouverts(LIGNE, jar(11, "Marionnettes"), j)));
+        assertEquals(List.of(3, 4, 7, 10), List.copyOf(Style.ouverts(LIGNE, jar(12, "Marionnettes"), j)));
         assertEquals(1, j.alertes.size());
-        assertTrue(j.alertes.getFirst().contains("n° 10 « Marionnettes »"), j.alertes.getFirst());
+        assertTrue(j.alertes.getFirst().contains("n° 11 « Marionnettes »"), j.alertes.getFirst());
     }
 
     @Test
     void unStyleTiersOuMalEcritNeSOuvrePas() {
-        for (String l : List.of("sans-tiers = katana", "sans-tiers = kenjutsu", "sans-tiers = poing", "autre = poings")) {
+        for (String l : List.of("sans-tiers = katana", "sans-tiers = kenjutsu", "sans-tiers = kenjutsu_lourd", "sans-tiers = poing", "autre = poings")) {
             Journal j = new Journal();
             Style.ouverts(l, jar(8, "Shikotsumyaku"), j);
             assertEquals(1, j.erreurs.size(), l);
@@ -78,9 +79,9 @@ class StyleTest implements Opcodes {
     @Test
     void leReglageLivreEstLisible() throws Exception {
         Journal j = new Journal();
-        TreeSet<Integer> l = new TreeSet<>(Style.ouverts(jar(10, "Juken"), j));
+        TreeSet<Integer> l = new TreeSet<>(Style.ouverts(jar(11, "Juken"), j));
         assertEquals(List.of(), j.erreurs);
-        assertEquals(List.of(), j.alertes, "plus de style inconnu dans la livraison 1.74");
+        assertEquals(List.of(), j.alertes, "plus de style inconnu dans la livraison 1.209 greffée");
         assertTrue(l.containsAll(List.of(3, 4)), "Poings et Jambes sont au mod");
     }
 
@@ -91,6 +92,16 @@ class StyleTest implements Opcodes {
         }
         for (String f : List.of("anims/jk_u_boule.json", "textures/gui/technique/clan_uchiha_boule.png", "anims/poing_direct.json")) {
             assertFalse(Style.JUKEN.fichiers.matcher(f).matches(), f + " sert aux autres styles");
+        }
+    }
+
+    @Test
+    void lesDeuxKenjutsuNeSePrennentPasLeursFichiers() {
+        for (String f : List.of("anims/poing_ken_x1.json", "textures/gui/technique/ken_lune.png", "items/kenjutsu_c3.json")) {
+            assertTrue(Style.KENJUTSU.fichiers.matcher(f).matches() && !Style.KENJUTSU_LOURD.fichiers.matcher(f).matches(), f);
+        }
+        for (String f : List.of("anims/poing_ken_h1.json", "textures/gui/technique/ken_hmeule.png", "textures/item/brise_ecume.png")) {
+            assertTrue(Style.KENJUTSU_LOURD.fichiers.matcher(f).matches() && !Style.KENJUTSU.fichiers.matcher(f).matches(), f);
         }
     }
 

@@ -24,7 +24,9 @@ enum Style implements Opcodes {
     KATANA(true, null), GRIFFES(true, null), POINGS(false, null), JAMBES(false, null), TANTO(true, null), CHAINES(true, null),
     SHIKOTSUMYAKU(false, "anims/os_.*|sounds/os/.*|(items|models/item)/os\\.json|textures/item/os\\.png"),
     /** Son sabre et son fourreau sont ceux de Nightfall, fabriqués au premier lancement. */
-    KENJUTSU(true, "anims/poing_ken_.*|sounds/ken/.*|(items|models/item)/kenjutsu.*|textures/gui/technique/ken_.*"),
+    KENJUTSU(true, "anims/poing_ken_(?!h).*|sounds/ken/.*|(items|models/item)/kenjutsu.*|textures/gui/technique/ken_(?!h).*"),
+    /** L'épée à deux mains, nommée « Kenjutsu lourd ». Sa lame est au développeur ; ses mouvements partagent les sons du Kenjutsu. */
+    KENJUTSU_LOURD(true, "anims/poing_ken_h.*|(items|models/item|textures/item)/brise_ecume.*|textures/gui/technique/ken_h.*"),
     /** Les clips « jk_u_ » sont ceux des techniques Uchiha, ouvertes dans tous les styles : ils ne partent pas avec lui. */
     JUKEN(false, "anims/jk_(?!u_).*|sounds/juken/.*|textures/item/(oeil_)?juken\\.png|textures/entity/oeil_juken/.*|textures/gui/byakugan/.*"
             + "|textures/gui/technique/juken_.*");

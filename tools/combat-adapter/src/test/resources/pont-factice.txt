@@ -58,6 +58,12 @@ final class MoteurReborn {
     static boolean entree(Combat c, Player p, byte[] data) { return true; }
     static void avant(Combat c) { }
     static void defauts(RebornCombat pl) { RECU.add("defauts " + pl.relus + " " + pl.energieCout.size()); }
+    static void forces(RebornCombat pl) { dit("forces " + pl.config.get("grades") + " " + pl.energieCout.size()); }
+    static boolean horsCombat(Entity e) { return dit("dure") && e instanceof Player; }
+    static boolean essouffler(LivingEntity e, PState s) { return dit("essouffler"); }
+    static boolean ralentir(LivingEntity e, boolean pose) { return dit("ralentir " + pose); }
+    static boolean prendre(Arts a, LivingEntity p, LivingEntity e, int n) { return dit("prendre " + a.pris + " " + (e instanceof Player) + " " + n); }
+    static void relacher(LivingEntity e, Location bulle, float force, int n) { dit("relacher " + (e instanceof Player) + " " + force + " " + n); }
     static boolean frapper(Combat c, LivingEntity p, LivingEntity t, float montant) { return dit("frapper") && c.degatsMoteur(p, t, montant); }
     static boolean corps(Combat c, LivingEntity p, LivingEntity t, float montant) { return dit("corps") && c.degatsMoteur(p, t, montant); }
     static boolean sort(Combat c, LivingEntity p, LivingEntity t, float montant) { return dit("sort"); }
