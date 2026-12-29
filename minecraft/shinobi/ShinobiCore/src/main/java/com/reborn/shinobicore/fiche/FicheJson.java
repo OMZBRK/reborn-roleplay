@@ -7,7 +7,6 @@ import com.google.gson.JsonObject;
 import com.reborn.shinobicore.ShinobiCore;
 import com.reborn.shinobicore.api.ApprenticeshipService;
 import com.reborn.shinobicore.api.EnduranceService;
-import com.reborn.shinobicore.character.ChakraAffinity;
 import com.reborn.shinobicore.character.LearnOrigin;
 import com.reborn.shinobicore.character.ShinobiCharacter;
 import com.reborn.shinobicore.ko.KoState;
@@ -158,12 +157,13 @@ public final class FicheJson {
         long now = System.currentTimeMillis();
         for (ApprenticeshipService.Learning l : list) {
             Ability a = plugin == null || plugin.techniques() == null ? null : plugin.techniques().byId(l.techId());
+            if (a == null) continue;   // retirée du jeu en cours d'étude, ou moteur de combat absent : rien à montrer
             JsonObject o = new JsonObject();
             o.addProperty("id", l.techId());
-            o.addProperty("name", a == null ? l.techId() : a.name());
-            o.addProperty("letter", a == null ? "D" : letter(a.rank()));
-            o.addProperty("nature", a == null ? ChakraAffinity.NONE.name() : a.profile().nature().name());
-            o.addProperty("cat", a == null ? "" : a.category());
+            o.addProperty("name", a.name());
+            o.addProperty("letter", letter(a.rank()));
+            o.addProperty("nature", a.profile().nature().name());
+            o.addProperty("cat", a.category());
             o.addProperty("done", l.done());
             o.addProperty("total", l.required());
             String etat;
@@ -188,7 +188,7 @@ public final class FicheJson {
             o.addProperty("txt", txt);
             arr.add(o);
         }
-        return arr;
+        return arr.isEmpty() ? null : arr;
     }
 
     /* ========================================================= techniques */
