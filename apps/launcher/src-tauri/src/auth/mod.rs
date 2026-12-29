@@ -553,6 +553,11 @@ async fn try_resume(state: &AuthState) -> AuthResult<Option<AuthSession>> {
                 microsoft::refresh_tokens(&state.http, &client_id, &ms_refresh),
             )
             .await?;
+            // Tout de suite : si Xbox ou Mojang ne répond pas, le délai coupe
+            // la suite, et le jeton que Microsoft vient de rendre serait perdu.
+            if let Some(nouveau) = &ms_tokens.refresh_token {
+                warn_on_store_error(state.store.set(SecretKey::MicrosoftRefresh, nouveau));
+            }
             finalize_login(state, ms_tokens).await
         };
         return tokio::time::timeout(REPRISE_MICROSOFT_TIMEOUT, par_microsoft)
@@ -715,6 +720,9 @@ pub async fn auth_login_with_saved_account(
     let client_id = ms_client_id()?;
     match microsoft::refresh_tokens(&inner.http, &client_id, &ms_refresh).await {
         Ok(ms_tokens) => {
+            if let Some(nouveau) = &ms_tokens.refresh_token {
+                warn_on_store_error(inner.store.set_ms_refresh_token_for(&uuid, nouveau));
+            }
             // finalize_login s'occupe de la double-ecriture (legacy + per-uuid)
             // a partir de l'UUID renvoye par l'API Reborn.
             finalize_login(inner, ms_tokens).await
