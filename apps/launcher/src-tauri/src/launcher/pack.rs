@@ -438,4 +438,26 @@ mod tests {
         assert_eq!(vu, (7, false));
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// « Réinstaller » : la vérification demandée pendant la suppression
+    /// attend, puis relit tout, même si celle d'avant était récente.
+    #[tokio::test]
+    async fn une_reinstallation_fait_attendre_puis_tout_relire() {
+        let dir = dossier("reinstalle");
+        let registre = Registre::new();
+        registre
+            .verifier("a", None, || async { (true, etat(&dir).await) })
+            .await;
+        let place = registre.reserver().await;
+        let jar = dir.join("mods/a.jar");
+        let accueil = registre.verifier("a", MINUTE, || async { (jar.is_file(), None) });
+        let suppression = async {
+            tokio::time::sleep(Duration::from_millis(40)).await;
+            std::fs::remove_file(&jar).unwrap();
+            drop(place);
+        };
+        let (vu, ()) = tokio::join!(accueil, suppression);
+        assert_eq!(vu, (false, true));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
