@@ -83,6 +83,11 @@ public final class Allure {
     public boolean essouffle() { return srvEssouffle; }
     public long dernierSprintMs() { return dernierSprintMs; }
 
+    /** L'endurance vaut d'être montrée : on sprinte, on est essoufflé, ou on récupère d'un sprint récent. */
+    public boolean aMontrer(long now) {
+        return sprinte() || srvEssouffle || endurance < 0.995f && now - dernierSprintMs < 20_000L;
+    }
+
     /** Lu par {@code LocalPlayerAllureMixin} : le trot s'arrête quand la touche est relâchée. */
     public boolean arretTrot() { return arretTrot; }
 

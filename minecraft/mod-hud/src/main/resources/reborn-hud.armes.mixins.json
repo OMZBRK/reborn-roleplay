@@ -6,9 +6,13 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "ArmeTenueMixin",
+    "ArretArmesMixin",
+    "AspirationArmesMixin",
+    "AuraArmesMixin",
     "ChampJukenMixin",
     "CorpsArmesMixin",
     "CoupLocalArmesMixin",
+    "DeplacementsArmesMixin",
     "EnvoiArmesMixin",
     "GestesArmesMixin",
     "HudArmesMixin",

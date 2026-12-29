@@ -18,7 +18,7 @@ changement:
 
 # Rangs réglés à la main (D, C, B, A, S) : affichés au joueur et suivis par les parchemins ; dans des emplacements libres,
 # ils n'empêchent rien. Une technique absente prend le rang de sa place dans l'arbre du combat : par sa ligne pour une
-# nature (D, C, B), par ses points pour un style ou un clan (0 = D, 1 = C, 2 = B, 3 = A, 4 et plus = S).
+# nature (D, C, B, A, S), par ses points pour un style ou un clan (0 = D, 1 = C, 2 = B, 3 = A, 4 et plus = S).
 rangs:
   katon_eruption: B
   katon_meteores: A
@@ -29,16 +29,47 @@ rangs:
   futon_trombe: B
   futon_shuriken: A
   futon_cyclone: S
-  suiton_muraille: B
-  suiton_maelstrom: A
-  suiton_cataracte: S
+  # Suiton, refait par le combat 1.209 : les rangs de son auteur, la Cataracte passe de S à A
+  suiton_senbon: D
+  suiton_paume: D
+  suiton_serpent: C
+  suiton_dome: B
+  suiton_prison: B
+  suiton_cataracte: A
+  suiton_tsunami: A
+  suiton_dragon: S
   doton_etau: B
   doton_seisme: A
   doton_meteore: S
-  # Kenjutsu : 0 point dans l'arbre, les trois seraient de rang D
+  # Kaminari : hors de nos cinq natures, fermé aux joueurs (aucun parchemin)
+  kaminari_percee: A
+  kaminari_sphere: A
+  kaminari_panthere: S
+  # Styles : 0 point dans l'arbre, toutes seraient de rang D. Rangs de leur auteur.
+  # Kenjutsu ; l'aura sert aussi au Kenjutsu lourd
   ken_lune: D
+  ken_estoc: D
+  ken_aura: D
   ken_ombre: C
+  ken_montante: C
   ken_ruee: B
+  ken_ciel: A
+  # Kenjutsu lourd
+  ken_hfaille: D
+  ken_hrevers: D
+  ken_hproue: C
+  ken_hharpon: C
+  ken_hmeule: B
+  ken_hmontagne: A
+  ken_hrempart: A
+  # Taijutsu
+  tai_ouragan: D
+  tai_singe: D
+  tai_aura: D
+  tai_envol: C
+  tai_renverse: C
+  tai_meteore: B
+  tai_monde: A
   # Techniques de clan : les rangs de leur auteur, gardés même si leur prix dans l'arbre change
   clan_uchiha_sharingan: C
   clan_uchiha_copie: B

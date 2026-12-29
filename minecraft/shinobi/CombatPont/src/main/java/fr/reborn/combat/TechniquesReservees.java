@@ -13,15 +13,17 @@ import java.util.Set;
 
 /**
  * Les techniques de lignée, à côté des styles ({@link StylesReserves}). {@code techniques-reservees} : début d'identifiant →
- * clans ; {@code techniques-fermees} : identifiants que seul le staff lance. Le Sharingan suit la fiche du personnage :
+ * clans ; {@code techniques-fermees} : identifiants que seul le staff lance ; {@code familles-fermees} : la même chose par
+ * famille (« kaminari »). Une famille a sa clé à elle : un serveur déjà installé a déjà sa liste de techniques, et une clé
+ * qu'il a ne reçoit jamais les nouveautés livrées. Le Sharingan suit la fiche du personnage :
  * clan ou œil greffé, et stade éveillé ({@link CombatService#dojutsu}).
  */
 final class TechniquesReservees {
 
-    static final String CLE = "techniques-reservees", FERMEES = "techniques-fermees", SHARINGAN = "clan_uchiha_sharingan";
+    static final String CLE = "techniques-reservees", FERMEES = "techniques-fermees", FAMILLES = "familles-fermees", SHARINGAN = "clan_uchiha_sharingan";
 
     private static Map<String, List<String>> clans = Map.of();
-    private static Set<String> fermees = Set.of();
+    private static Set<String> fermees = Set.of(), familles = Set.of();
 
     private TechniquesReservees() { }
 
@@ -32,16 +34,20 @@ final class TechniquesReservees {
         if (ecrits != null) for (String debut : ecrits.getKeys(false)) l.put(debut.toLowerCase(Locale.ROOT), Regles.clans(ecrits.get(debut)));
         clans = l;
         fermees = Set.copyOf(Regles.clans(plugin.getConfig().get(FERMEES)));
+        familles = Set.copyOf(Regles.clans(plugin.getConfig().get(FAMILLES)));
         l.forEach((debut, c) -> { if (!c.isEmpty()) plugin.getLogger().info(debut + " : " + phrase(c)); });
         if (!fermees.isEmpty()) plugin.getLogger().info("Techniques fermées aux joueurs : " + String.join(", ", fermees) + ".");
+        if (!familles.isEmpty()) plugin.getLogger().info("Familles de techniques fermées aux joueurs : " + String.join(", ", familles) + ".");
     }
 
     private static String phrase(List<String> clans) { return Regles.reserve("Technique réservée", clans); }
 
+    private static boolean fermee(String id) { return fermees.contains(id) || familles.contains(Regles.famille(id)); }
+
     /** Phrase à afficher si cette technique n'est pas ouverte au personnage de ce joueur, ou null. */
     static String refus(Player p, String id) {
         if (p.hasPermission(StylesReserves.PASSE)) return null;
-        if (fermees.contains(id)) return "Technique fermée sur ce serveur.";
+        if (fermee(id)) return "Technique fermée sur ce serveur.";
         CombatService service = CombatService.get();
         boolean sharingan = id.equals(SHARINGAN);
         if (sharingan && service != null && service.dojutsu(p, "sharingan") > 0) return null;
@@ -54,11 +60,11 @@ final class TechniquesReservees {
 
     /**
      * Tenue d'un clan, par son nom ou par le style de son auteur ? La Copie de Jutsu ne la prend pas. L'auteur dit son style :
-     * un simple coup n'est rangé dans aucune liste.
+     * un simple coup n'est rangé dans aucune liste. Une technique fermée ne se prend pas non plus.
      */
     static boolean reservee(String id, int style) {
         String debut = Regles.debut(clans.keySet(), id);
-        return debut != null && !clans.get(debut).isEmpty() || !Regles.sansStyle(id) && StylesReserves.reserve(style);
+        return fermee(id) || debut != null && !clans.get(debut).isEmpty() || !Regles.sansStyle(id) && StylesReserves.reserve(style);
     }
 
     /** Le style qui possède cette technique ; 0 si elle part de tous, ou si aucun style ne la range. */

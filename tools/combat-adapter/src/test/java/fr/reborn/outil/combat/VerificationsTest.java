@@ -56,4 +56,33 @@ class VerificationsTest {
         assertEquals(List.of(), j.erreurs);
         assertTrue(new String(jar.entrees.get(Noms.P + "Debug.class"), java.nio.charset.StandardCharsets.ISO_8859_1).contains("rebornCombatTexte"));
     }
+
+    /** « Écran » dans le code pour {@code uniform sampler2D Ecran} : Minecraft s'arrête au chargement (livraison 2.248). */
+    @Test
+    void lesVariablesDesShadersGardentLeurNom() throws Exception {
+        Jar jar = MoteurFactice.compiler(Map.of("fr/reborn/combat/client/Voile.java", """
+                package fr.reborn.combat.client;
+                final class Voile {
+                    static String[] dire() { return new String[] {"Ecran", "Arret", "Etourdi", "Arret du monde"}; }
+                }
+                """));
+        jar.texte("assets/" + Noms.ESPACE + "/shaders/core/voile.fsh", """
+                uniform sampler2D Sampler0;
+                uniform sampler2D Ecran;
+                layout(std140) uniform Arret { vec4 etat; };
+                // des cercles uniformes et reguliers
+                """);
+        assertEquals(java.util.Set.of("Sampler0", "Ecran", "Arret"), TextesFr.variables(jar));
+        new TextesFr().appliquer(jar, new Journal());
+        List<String> textes = new java.util.ArrayList<>();
+        new org.objectweb.asm.ClassReader(jar.entrees.get("fr/reborn/combat/client/Voile.class"))
+                .accept(new Chaines(null, (c, m, t) -> { textes.add(t); return t; }), 0);
+        assertEquals(List.of("Ecran", "Arret", "Étourdi", "Arrêt du monde"), textes);
+        Journal j = new Journal();
+        new Verifications(List.of()).appliquer(jar, j);
+        assertEquals(List.of(), j.erreurs);
+        jar.texte("assets/" + Noms.ESPACE + "/shaders/core/voile.fsh", "uniform sampler2D Nuit;");
+        new Verifications(List.of()).appliquer(jar, j);
+        assertEquals(1, j.erreurs.size(), "un shader dont la variable n'est nommée nulle part ne se livre pas");
+    }
 }

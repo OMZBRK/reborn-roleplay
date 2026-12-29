@@ -6,6 +6,7 @@ import com.reborn.shinobicore.api.CombatService.Action;
 import com.reborn.shinobicore.api.CombatService.Coup;
 import com.reborn.shinobicore.api.CombatService.Issue;
 import com.reborn.shinobicore.api.CombatService.TechniqueCombat;
+import com.reborn.shinobicore.api.EnduranceService;
 import fr.reborn.combat.pont.Catalogue;
 import fr.reborn.combat.pont.Donnees;
 import fr.reborn.combat.pont.Regles;
@@ -14,6 +15,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.SoundCategory;
 import org.bukkit.configuration.Configuration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -71,8 +73,12 @@ final class MoteurReborn {
     private static final Map<UUID, Map<String, Long>> RECHARGES = new HashMap<>();
     /** Erreurs du moteur déjà écrites au journal. */
     private static final Set<String> INCIDENTS = new HashSet<>();
-    /** Force des techniques payantes telle que livrée : {@code /combat reload} repart d'elle. */
+    /** Force des techniques payantes avant {@code degats-techniques-style} : {@code /combat reload} repart d'elle. */
     private static final Map<String, Float> FORCES = new HashMap<>();
+    /** En ticks : l'aura de chakra se paie chaque seconde, et se renvoie avant de s'éteindre à l'écran (qui arrive la voit aussi). */
+    private static final int AURA_PAIE = 20, AURA_RELANCE = 40;
+    /** Le mod reçoit ses effets à moins de 64 blocs. */
+    private static final double PORTEE_EFFETS = 60;
     /** Dernière demande de rapport vue, et le tick où l'on cesse d'attendre les réponses. */
     private static int rapport;
     private static long rapportFin = -1;
@@ -96,21 +102,26 @@ final class MoteurReborn {
 
     /**
      * Après la lecture de config.yml : une clé que ce serveur n'a pas encore prend la valeur livrée avec le plugin. Le moteur
-     * lit ses réglages avec une valeur de secours à son échelle (un coût de 45), qui passait avant celle du jar.
+     * lit ses réglages avec une valeur de secours à son échelle (un coût de 45), qui passait avant celle du jar. Les forces
+     * d'origine reviennent aussi : il les recalcule juste après, et {@link #forces} les multiplie de nouveau.
      */
     static void defauts(RebornCombat plugin) {
         completer(plugin.getConfig());
         ContenuTiers.rouvrir();
-        renforcer(plugin.getConfig().getDouble("degats-techniques-style", 2));
+        FORCES.forEach((id, force) -> { if (Move.ALL.get(id) != null) Move.ALL.get(id).mult = force; });
+        FORCES.clear();
     }
 
+    /** Juste après {@code Move.degatsParGrade}, qui pose la force de chaque technique selon son rang. */
+    static void forces(RebornCombat plugin) { renforcer(plugin.getConfig().getDouble("degats-techniques-style", 2)); }
+
     /**
-     * Croissant, Ruée, 64 Poings… : des coups, donc ni facteur de technique ni stat Chakra, mais payés en chakra. Le moteur
-     * calcule tous leurs dégâts, même différés, à partir de la force du mouvement : c'est elle qu'on multiplie.
+     * Croissant, Météore, 64 Poings… : des coups, donc ni facteur de technique ni stat Chakra, mais payés en chakra. Le moteur
+     * calcule tous leurs dégâts, même différés, à partir de la force du mouvement : c'est elle qu'on multiplie, une seule fois.
      */
     static void renforcer(double facteur) {
         Move.ALL.forEach((id, m) -> {
-            if (Regles.payante(id)) m.mult = FORCES.computeIfAbsent(id, x -> m.mult) * (float) Math.max(0, facteur);
+            if (Regles.payante(id)) m.mult = FORCES.merge(id, m.mult, (avant, x) -> avant) * (float) Math.max(0, facteur);
         });
     }
 
@@ -212,7 +223,7 @@ final class MoteurReborn {
         Map<String, TechniqueCombat> l = new LinkedHashMap<>();
         Techniques.PAR_STYLE.forEach((s, techs) -> {
             String style = s >= 0 && s < Weapon.NOMS.length ? Weapon.NOMS[s] : null;
-            for (Techniques.Tech t : techs) Catalogue.ajouter(l, t.id(), t.nom(), style, t.ligne(), t.cout(), t.desc());
+            for (Techniques.Tech t : techs) Catalogue.ajouter(l, t.id(), t.nom(), style, t.ligne(), t.cout(), Regles.resume(t.desc()));
         });
         return List.copyOf(l.values());
     }
@@ -260,8 +271,19 @@ final class MoteurReborn {
                 yield false;   // la suite est dans Recharge, avec ou sans style
             }
             case Regles.ARBRE, Regles.COULEUR -> service.personnage(p) != null;
-            default -> true;   // relâchements, double appui, fourreau
+            case Regles.VISEE -> visee(p, data);
+            default -> true;   // relâchements, double appui, fourreau, technique tenue
         };
+    }
+
+    /** Le point visé à la troisième personne : le moteur y pose ses effets, chez tout le monde. */
+    private static boolean visee(Player p, byte[] data) {
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data, 1, data.length - 1))) {
+            Location l = p.getLocation();
+            return Regles.viseeValide(in.readDouble() - l.getX(), in.readDouble() - l.getY(), in.readDouble() - l.getZ());
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private static boolean rapportAttendu(Combat c) {
@@ -310,7 +332,7 @@ final class MoteurReborn {
         }
         if (!Regles.idValide(id)) return false;
         v.demandee = id;
-        if (ouvert(p, id)) return true;
+        if (ouvert(p, id) || s.aura && Regles.aura(id)) return true;   // éteindre ne demande aucun droit
         String refus = service.refus(p, Action.TECHNIQUE);
         if (refus == null) refus = TechniquesReservees.refus(p, id);
         if (refus == null) refus = service.refusNature(p, Regles.nature(id));
@@ -419,7 +441,28 @@ final class MoteurReborn {
             fermerOeil(p);   // œil perdu, clan ou fiche changés
         }
         if (v.style != pris || v.geste != geste) service.geste(p, v.style = pris, v.geste = geste);
+        if (pris) {
+            aura(c, p, s, v);
+            souffle(p, s);
+        }
         recharge.tick(p, s, v);
+    }
+
+    /**
+     * L'aura de chakra des poings et du sabre. Le moteur la fait brûler dans {@code energie}, que les joueurs ne traversent plus :
+     * elle se paie donc ici, chaque seconde, dans la réserve du personnage, et s'éteint avec elle. Pas pendant la recharge.
+     */
+    private static void aura(Combat c, Player p, PState s, Suivi v) {
+        if (!s.aura) {
+            v.aura = 0;
+            v.auraRefusee = false;
+            return;
+        }
+        if (v.aura == 0) v.aura = c.now();
+        long age = c.now() - v.aura;
+        double cout = Regles.points(RebornCombat.get().auraConso);
+        if (v.auraRefusee || age % AURA_PAIE == 0 && !s.charging && cout > 0 && !service.payer(p, cout)) c.eteintAura(p, s);
+        else if (age > 0 && age % AURA_RELANCE == 0) c.montreAura(p);
     }
 
     /** Range l'arme et coupe le geste de celui qui n'a plus le droit de combattre. */
@@ -459,6 +502,10 @@ final class MoteurReborn {
         s.pendingY = null;
         s.yHeld = false;
         s.guardHeld = false;
+        s.tient = false;
+        s.prison = null;   // la bulle ou la vague le voit au tick suivant et relâche sa prise
+        s.ancre = false;
+        c.cloue(p, false);   // planté pour la Cataracte ou la Prison : sans style, le moteur ne le libérerait plus
         if (s.guarding) c.lowerGuard(p, s);
         if (s.blade) c.closeBlade(p, s, false);
         lacher(p, s);
@@ -470,6 +517,9 @@ final class MoteurReborn {
         Tomoe.montre(p);
         Uchiha.REGARDS.remove(p.getUniqueId());
         s.proie = null;
+        s.portee = null;
+        s.harpon = null;
+        s.kamiElan = null;
         s.lotusCible = null;
         s.emportes.clear();
     }
@@ -482,6 +532,10 @@ final class MoteurReborn {
     private static void ranger(Player p, PState s, Suivi v) {
         v.aRanger = false;
         lacher(p, s);
+        if (s.ancre) {   // rangé dans les derniers ticks de la Cataracte : il ne sauterait plus
+            s.ancre = false;
+            RebornCombat.get().combat.cloue(p, false);
+        }
         Uchiha.EMPRUNTS.remove(p.getUniqueId());
         Juken.ONDES.remove(p.getUniqueId());
         fermerOeil(p);
@@ -529,6 +583,9 @@ final class MoteurReborn {
             }
         }
     }
+
+    /** Tête de {@code Arbre.sync} : l'arbre d'un personnage ne part pas avant que son personnage soit choisi. */
+    static boolean arbrePret(Player p) { return service == null || service.personnage(p) != null; }
 
     /** Styles que ce joueur ne peut pas prendre : sa roue et son arbre ne les montrent plus. */
     private static byte[] fermes(Player p) {
@@ -582,6 +639,7 @@ final class MoteurReborn {
             return Math.max(0f, energie - cout);
         }
         s.move = null;   // réserve vidée entre la vérification et le lancer
+        suivi(s).auraRefusee = Regles.aura(id);   // le moteur l'allume juste après
         Proto.broadcast(p.getLocation(), Proto.stop(p.getEntityId()));
         return energie;
     }
@@ -616,6 +674,41 @@ final class MoteurReborn {
             throw new IllegalStateException(e);
         }
         return bo.toByteArray();
+    }
+
+    /* ------------------------------------------------------------------ endurance */
+
+    private static EnduranceService endurance() { return Bukkit.getServicesManager().load(EnduranceService.class); }
+
+    /**
+     * Une seule endurance, celle de Reborn : courir et frapper la partagent, sa remontée et son anneau aussi. Le moteur en lit
+     * une copie en pourcentage et garde sa règle : à bout de souffle, plus de coup avant {@code endurance.reprise}.
+     */
+    private static void souffle(Player p, PState s) {
+        EnduranceService e = endurance();
+        if (e == null) return;   // sans ShinobiCombat, la jauge du moteur continue seule
+        s.endurance = Regles.pourcent(e.current(p), e.max(p));
+        s.enduranceDes = Long.MAX_VALUE;   // il ne la fait plus remonter
+    }
+
+    /**
+     * Tête de {@code paie} : le coup qui part ({@code saisie} : 1 simple, 2 lourd) se paie dans l'endurance de Reborn. Le dernier
+     * part même s'il en manque un peu, comme chez le moteur, et met à bout de souffle. Vrai : au moteur de payer dans sa jauge.
+     */
+    static boolean essouffler(LivingEntity e, PState s) {
+        EnduranceService reserve = e instanceof Player && service != null ? endurance() : null;
+        if (reserve == null) return true;
+        Player p = (Player) e;
+        RebornCombat pl = RebornCombat.get();
+        if (s.saisie == 0 || !pl.endurance) return false;
+        int arme = Weapon.holdingLourd(p) ? 2 : Weapon.holdingKen(p) ? 1 : 0;
+        double cout = (s.saisie == 1 ? pl.enduranceM1 : pl.enduranceR)[arme], reste = reserve.current(p);
+        if (!reserve.tryConsume(p, Math.min(cout, reste)) || reste - cout <= 0.01) {
+            s.aBout = true;
+            p.getWorld().playSound(p.getLocation(), "minecraft:entity.player.breath", SoundCategory.PLAYERS, 0.9f, 0.85f);
+        }
+        souffle(p, s);
+        return false;
     }
 
     /* ------------------------------------------------------------------ dégâts */
@@ -665,7 +758,7 @@ final class MoteurReborn {
 
     private static boolean porter(Combat c, LivingEntity p, LivingEntity t, float montant, String technique) {
         if (!(p instanceof Player a)) return c.degatsMoteur(p, t, montant);   // le PNJ d'entraînement
-        if (service == null) return false;
+        if (service == null || !a.isOnline()) return false;   // parti : sa boule de feu ou son dragon ne blesse plus
         PState s = c.peek(a);
         // Souffle, éruption, cyclone… durent plus que la grâce donnée à quelqu'un qui tombe : la même technique l'achèverait.
         if (technique != null && s != null && suivi(s).couches.contains(t.getUniqueId()) && service.estKo(t)) return false;
@@ -733,21 +826,59 @@ final class MoteurReborn {
     }
 
     /**
+     * Ne combat plus : mort, à terre, ligoté, porté, accroché à un mur, en douane… Remplace {@code isDead} dans les techniques
+     * qui durent : chez Reborn on ne meurt presque jamais, et une bulle ou un dragon tenait un corps à terre jusqu'au bout.
+     * Celui qui vient de tomber compte encore : il part avec le coup.
+     */
+    static boolean horsCombat(Entity e) {
+        return e.isDead() || e instanceof Player p && service != null && !TOMBES.contains(p.getUniqueId()) && !service.peut(p, Action.STYLE);
+    }
+
+    /**
      * Remplace tout {@code teleport(Location)} du moteur. Sans cause, c'est une téléportation de plugin : EssentialsX rend alors
      * le joueur intouchable et inoffensif quelques secondes ({@code teleport-invulnerability}). Le Pas de l'ombre ne blessait
-     * personne, et une cible ramenée à sa place par le Jūken ne prenait plus rien.
+     * personne, et une cible ramenée à sa place par le Jūken ne prenait plus rien. Celui qui ne combat plus (Percée noire ou
+     * Harpon coupés par un KO, des menottes, un mur) reste où il est.
      */
-    static boolean replacer(Entity e, Location l) { return e.teleport(l, PlayerTeleportEvent.TeleportCause.UNKNOWN); }
+    static boolean replacer(Entity e, Location l) {
+        return !(e instanceof Player p && service != null && !service.peut(p, Action.STYLE)) && e.teleport(l, PlayerTeleportEvent.TeleportCause.UNKNOWN);
+    }
 
-    /** Tête de {@code freeze} : faux pour un corps à terre, que la chaîne KO tient déjà. */
-    static boolean geler(LivingEntity e) { return service == null || !service.estKo(e); }
+    /** Tête de {@code freeze} (gel d'impact, arrêt du monde) : faux pour qui ne combat pas, la chaîne KO et les menottes le tiennent déjà. */
+    static boolean geler(LivingEntity e) { return !(e instanceof Player p) || service == null || service.peut(p, Action.STYLE); }
+
+    /** Tête de {@code englue} (Sphère noire) et {@code trempe} (Suiton) : on ne ralentit que qui combat ; relâcher, toujours. */
+    static boolean ralentir(LivingEntity e, boolean oui) {
+        return !oui || !(e instanceof Player p) || service == null || service.peut(p, Action.STYLE) && service.peutViser(null, p);
+    }
+
+    /**
+     * Tête de {@code Arts.prend} : la Prison aqueuse éclate sur quelqu'un qui ne combat pas ou plus (son premier coup vient
+     * peut-être de le mettre à terre) au lieu de l'enfermer, intouchable.
+     */
+    static boolean prendre(Arts arts, LivingEntity p, LivingEntity e, int num) {
+        if (!(e instanceof Player j) || service == null || service.peut(j, Action.STYLE) && accepte(p, j)) return true;
+        arts.creve(p, e, e.getLocation(), num);
+        return false;
+    }
+
+    /**
+     * Tête de {@code Arts.libere}. Le moteur annonce la fin autour de la bulle et ne rend sa pose qu'à un vivant : un captif
+     * emmené loin, ou à terre, restait figé dans l'eau chez lui.
+     */
+    static void relacher(LivingEntity e, Location bulle, float force, int num) {
+        if (!(e instanceof Player p)) return;
+        Location ici = p.getLocation();
+        if (!Objects.equals(ici.getWorld(), bulle.getWorld()) || ici.distanceSquared(bulle) > PORTEE_EFFETS * PORTEE_EFFETS) Arts.fin("suiton_prison", ici, force, num);
+        if (horsCombat(p)) Proto.broadcast(ici, Proto.stop(p.getEntityId()));
+    }
 
     /**
      * Tête de {@code stun} : faux si cette personne ne combat pas (KO, porté, ligoté, au mur, en douane…), ou si le moteur va
-     * refuser juste après : Tourbillon Divin, technique qui n'étourdit pas.
+     * refuser juste après : Tourbillon Divin, technique qui n'étourdit pas, geste que rien n'interrompt.
      */
     static boolean etourdir(Combat c, LivingEntity e, int ticks) {
-        if (Hakke.intouchable(c, e) || Uchiha.jutsuEnCours(c)) return false;
+        if (c.inebranlable(e) || Hakke.intouchable(c, e) || Uchiha.jutsuEnCours(c)) return false;
         if (!(e instanceof Player p) || service == null) return true;
         if (!service.peut(p, Action.STYLE)) return false;
         // Comme le moteur : un petit étourdi ne raccourcit pas un long.

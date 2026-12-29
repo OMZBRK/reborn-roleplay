@@ -169,7 +169,7 @@ final class CorrectifsPlugin implements Etape, Opcodes {
      */
     private void couts(Jar jar, Journal j) {
         int n = 0;
-        for (String[] ou : new String[][] {{"RebornCombat", "loadSettings", "2"}, {"Hakke", "couts", "1"}, {"Uchiha", "borne", "1"}}) {
+        for (String[] ou : new String[][] {{"RebornCombat", "loadSettings", "8"}, {"Hakke", "couts", "1"}, {"Uchiha", "borne", "1"}}) {
             ClassNode c = jar.classe(Noms.P + ou[0]);
             MethodNode m = Code.methode(c, ou[1]);
             List<AbstractInsnNode> bornes = Code.chercher(m, x -> x instanceof IntInsnNode i && i.operand == 100
@@ -182,7 +182,7 @@ final class CorrectifsPlugin implements Etape, Opcodes {
             n += bornes.size();
             jar.ranger(c);
         }
-        if (n == 4) j.fait("coûts en points de chakra Reborn (" + n + " bornes levées)");
+        if (n == 10) j.fait("coûts en points de chakra Reborn (" + n + " bornes levées)");
     }
 
     /** /heal contourne le KO et prend le nom d'une commande Reborn ; keep-inventory change les règles de mort. */
@@ -208,7 +208,7 @@ final class CorrectifsPlugin implements Etape, Opcodes {
         }
         if (m.localVariables != null) m.localVariables.clear();
         jar.entrees.keySet().removeIf(n -> n.equals(util + ".class") || n.startsWith(util + "$"));
-        j.fait("/heal, /keepinventory et la garde de l'inventaire à la mort retirés");
+        j.fait("/heal, /cd, /keepinventory et la garde de l'inventaire à la mort retirés");
     }
 
     /** Un joueur ne meurt presque jamais chez Reborn : sa maîtrise se gagne à la mise à terre (pont), pas à la mort. */

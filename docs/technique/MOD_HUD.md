@@ -755,6 +755,12 @@ Le combat d'armes est un mod à part (`reborn-combat`), jamais une dépendance :
 - **HUD** : barre, garde et mots sont les nôtres, ceux du mod sont coupés par `mixin/armes/HudArmesMixin`. Le nombre vert au-dessus de
   la barre (niveau d'expérience, où ShinobiCore recopie le chakra) est masqué là où le moteur tourne : une seule jauge.
   Cœurs et phrase de la monture invisible (méditation, chaise) masqués aussi (`InGameHudMixin`, tout `ArmorStand`).
+- **Une seule jauge** (0.5.9) : `ArmesHud.anneau` dessine sur le même trait la garde levée ou brisée, sinon l'endurance (la plus basse
+  entre celle que dit le moteur et celle du sprint), sinon la garde qui remonte. `AllureHud` se tait tant qu'un style est pris.
+- **Combat 2.248** (0.5.9) : `ArretArmesMixin` coupe l'arrêt du monde sur une scène, `AuraArmesMixin` range l'aura avec les os,
+  `DeplacementsArmesMixin` et `AspirationArmesMixin` refusent les déplacements décidés sur le client quand `ArmesRegles.deplacementRefuse`
+  (selle, mur, à terre, voile imposé, porté). `ArmesLien.relacherTechnique` relâche la touche tenue. Le Jūken se trouve par son nom.
+  Tout ce qui manque dans un ancien jar est facultatif : le mod 2.90 marche encore.
 - **Nombre de styles** : `ArmesLien.nombre()`, lu dans le mod au démarrage (« liaison prête, 7 styles » dans le journal). Un
   huitième style ne demande rien ici.
 - **Os et chaînes sortis du corps** (`mixin/armes/OsArmesMixin` + `ArmesRegles.osVisibles`) : le mod les dessinait encore

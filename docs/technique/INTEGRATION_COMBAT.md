@@ -4,8 +4,9 @@
 > [`../gameplay/COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md). Outil : [`tools/combat-adapter`](../../tools/combat-adapter/README.md).
 > Pour ajouter une technique : [`AJOUTER_UNE_TECHNIQUE.md`](./AJOUTER_UNE_TECHNIQUE.md).
 >
-> **Reçu le 25/12 : plugin 1.74.0, mod client 2.90.0** (avant : 1.32.0 et 2.45.0). Ce qui change : §4.4.
-> **Publiés sur le serveur dev le 25/12** : `1.74.0-r3` et `2.90.0+r3`. Ce qui tourne sur le serveur est dans
+> **Reçu le 29/12 : plugin 1.209.0, mod client 2.248.0**, assemblé avec le travail du second développeur (§1.1). Ce qui
+> change : §4.5. **Rien n'est en ligne.** Joué le 29/12 sur un serveur local, un vrai client contre un joueur simulé (§9).
+> **En ligne sur le serveur dev depuis le 25/12** : `1.74.0-r3` et `2.90.0+r3` (§4.4). Ce qui tourne sur le serveur est dans
 > [`ETAT_DES_LIEUX.md`](../ETAT_DES_LIEUX.md).
 > Publiés **en un seul bloc** : ShinobiCore, RebornCombat, `reborn-combat` et `reborn-hud` 0.5.4.
 
@@ -34,6 +35,34 @@ jars du développeur ──► tools/combat-adapter ──► reborn-combat-<v>-
 - Quand les sources du combat appelleront `CombatService` elles-mêmes, l'outil le verra et ne greffera plus rien.
 
 Le mod client et le plugin se publient **toujours ensemble** : ils partagent un protocole sans numéro de version.
+
+### 1.1 Deux développeurs, un seul combat
+
+Le combat vient de **deux développeurs**, et nous assemblons leurs deux travaux (décision du 29/12) :
+
+| Développeur | Son travail | Dernière livraison |
+|---|---|---|
+| **du moteur** | le moteur, les styles, les techniques de nature et de corps à corps | plugin 1.209.0, mod 2.248.0 |
+| **des clans** | Jūken (Hyūga), techniques Uchiha, tomoe, adversaires d'entraînement | 1.74.0 et 2.90.0, partis d'un moteur plus ancien |
+
+La livraison du moteur ne contient **pas** le travail des clans. L'outil le reprend dans la 1.74 / 2.90 et le remet dans le
+nouveau moteur, à chaque passage : c'est la **greffe** (paquet `fusion` de `tools/combat-adapter`).
+
+```
+moteur 1.209 / 2.248 ─────────────────────┐
+                                           ├─► greffe ─► noms, textes, correctifs, pont ─► les deux jars Reborn
+clans, pris dans 1.74 / 2.90 ─────────────┘
+   (--clans-plugin, --clans-client)
+```
+
+- **Un numéro était pris deux fois** : le style 9 est le Kenjutsu lourd chez l'un, le Jūken chez l'autre. **9 = Kenjutsu lourd,
+  10 = Jūken.** Les styles 1 à 8 ne bougent pas. Aucun numéro de message ni format ne change.
+- **Le Jūken d'un joueur le suit.** Le mod écrit chez lui (`config/reborn-combat_vue.json`) le numéro de son dernier style et une barre par
+  numéro : à la première lecture, 9 devient 10, une seule fois (repère `jukenDeplace`). Le serveur, lui, n'enregistre aucun numéro
+  de style : arbre et emplacements sont rangés par identifiant de technique.
+- `reborn-hud` trouve le Jūken par son **nom** dans la liste des styles du mod, jamais par son numéro (`ArmesLien.juken`).
+- Un appel de l'ancien moteur vers les clans qui n'a plus sa place dans le nouveau **arrête l'outil** : rien ne se perd en silence.
+- **La greffe est une solution d'attente.** Le mieux : que les deux partent de la même base et livrent ensemble (§6).
 
 ---
 
@@ -133,6 +162,8 @@ par le développeur ». Si le code a changé sans que le défaut soit clairement
 | Client, sol et icônes des 64 Poings | caractères chinois dessinés au sol et sur deux icônes | huit ronds de huit points, icônes redessinées |
 | Client, `feu.png` | 2048 × 6144 (13,5 Mo), chargée au premier effet : l'image se fige (lu, pas mesuré en jeu) | moitié en largeur et en hauteur, chargée au démarrage |
 | Client, style 9 | second Byakugan : éclat plein écran, yeux et son | un seul, celui de Reborn (touche O) |
+| Client, `Techniques.lireArbre` → `ajouterABarre` | plusieurs techniques arrivent ensemble (connexion, changement de clan) : la barre est relue avant que `DEBLOQUEES` soit à jour, et n'en garde qu'une | mettre `DEBLOQUEES` à jour d'abord, ranger ensuite |
+| Plugin, `Arbre.sync` | l'arbre part avant le choix du personnage : c'est celui du compte, vide, et le suivant passe pour des déblocages | attendre le personnage |
 | Client, touche de recharge | envoyée dans un seul style | dans tous les styles. **Corrigé par le développeur en 2.45** |
 | Client, touches | 8 sur 11 déjà prises par `reborn-hud` | C garde, G esquive, V recharge, R coup lourd, L mode combat, F8 techniques, F9 arbre, les autres sans touche |
 | Client, phrases « touche L » (`MurasamaClient`, `EcranVue`) | la touche est écrite en dur | celle que le joueur a réglée (`Disponibles.touche`) |
@@ -252,6 +283,67 @@ ajoutée à ces deux styles s'inscrit dans `Regles.PAYANTES`. Les Lions Jumeaux 
 
 ---
 
+### 4.5 Ce que change la livraison 1.209 / 2.248
+
+Du développeur du moteur seul ; Jūken, Uchiha, tomoe et adversaires viennent de la greffe (§1.1) et ne changent pas.
+
+| Nouveauté | Chez nous |
+|---|---|
+| **Kenjutsu lourd**, 9e style : une grande épée, cinq coups lents, sept techniques | coups d'**arme** (stat Kenjutsu) ; ouvert à tous, comme le Kenjutsu |
+| **28 techniques** : 7 Taïjutsu, 4 Kenjutsu, 7 Kenjutsu lourd, 7 Suiton, 3 Kaminari | toutes au catalogue avec leur rang ([`EMPLACEMENTS_TECHNIQUES.md`](../gameplay/EMPLACEMENTS_TECHNIQUES.md) §2) ; leurs 56 icônes sont livrées |
+| **5 Suiton supprimées** : Mille aiguilles, Balles d'eau, Cloche des abysses, Muraille d'eau, Maelstrom | leur case se vide seule, une phrase le dit, et un jeton est rendu à qui avait payé un changement (`EmplacementsRegles.RETIREES`) |
+| **Kaminari**, une « nature » de plus, posée sur tous les styles | ce n'est pas une de nos cinq natures : **fermée aux joueurs** (`familles-fermees`), aucun parchemin ; ses dégâts et son affinité sont ceux du Raiton. Le staff peut l'essayer. À trancher ([`COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §8) |
+| **Endurance** : M1 et coup lourd se paient, à zéro on est essoufflé | **une seule réserve, celle de Reborn**, déjà partagée avec le sprint ; le moteur garde sa règle d'essoufflement. Un seul anneau à l'écran |
+| **Auras** (Lame de chakra, Poings de chakra) : +20 % sur les coups et les techniques de corps à corps, tant qu'elles brûlent | payées dans la réserve de chakra du personnage, une fois par seconde |
+| Force des techniques fixée par grade (`degats-techniques`) | nos rangs ne changent pas la force : elle suit le grade du développeur (§8 de la fiche du jeu) |
+| **Touche tenue** (message 20) pour la Prison aqueuse et la Sphère noire ; **point visé** (message 21) | relâchée quand un écran, une émote ou un KO prend la main (`ArmesLien.relacherTechnique`) ; le point visé est refusé au-delà de 64 blocs |
+| **Arrêt du monde** plein écran (Poing qui arrête le monde) | coupé pendant une scène, une narration ou un écran qui cache le monde (`ArretArmesMixin`) |
+| Techniques qui déplacent le joueur depuis son propre écran : saisie, bulle, déferlante, dôme, aspiration de la Sphère et de la Panthère | refusé à terre, porté, en selle, au mur ou en scène (`DeplacementsArmesMixin`, `AspirationArmesMixin`, `ArmesRegles.deplacementRefuse`) |
+| Aura dessinée autour du corps | suit les mêmes règles que les os du Shikotsumyaku : ni invisible, ni en 1re personne, ni en émote (`AuraArmesMixin`) |
+| Prises, prison d'eau, harpon, ancre | jamais sur qui `peutViser` refuse ; la cible est étourdie chez Reborn aussi, et relâchée dès que l'un des deux tombe ou part |
+| « Mort » écrit `isDead` à 90 endroits | un joueur ne meurt pas chez nous : à terre, il quitte la technique (`MoteurReborn.horsCombat`). Viser et achever un corps restent possibles |
+| Sabre au fourreau tant qu'on n'a pas frappé | visible : les poses libres du développeur reviennent quand il est rangé, et là seulement |
+| Effets de l'eau et de la foudre noire, sans limite de nombre | 2 à 4 à la fois selon l'effet, le plus ancien s'arrête ; vague du Tsunami en 40 tranches au lieu de 72 ; arrêt du monde vu à 32 blocs au lieu de 48 ; texture de l'épée lourde réduite de moitié |
+| `/cd` (remet les recharges à zéro) | retirée, avec `/heal` et `/keepinventory` |
+| `Styles.NB` passe à 10, puis 11 avec la greffe | roue et arbre suivent |
+
+**Dans `reborn-hud` 0.5.9** : une seule jauge autour du viseur (garde levée d'abord, puis endurance en or, vermillon quand on est
+essoufflé), le filet de sprint se cache tant qu'un style est pris, et le mot « Essoufflé » s'écrit sous le viseur. Le mod marche aussi
+avec le combat 2.90 en ligne : ce qui manque dans l'ancien jar est facultatif.
+
+**Comptes du tissage**, à comparer à la prochaine livraison :
+
+| | 1.74 | 1.209 |
+|---|---|---|
+| Coups au corps, frappes | 1, 2 | 1, 2 |
+| Effets nommés, autres effets | 3, 53 | 3, 62 |
+| Choix de cible | 63 | 95 |
+| Poussées | 115 | 170 |
+| Déplacements, autres téléportations | 1, 3 | 1, 6 |
+| Recherches de cibles (dont avec tireur) | 57 (5) | 88 (8) |
+| Fins de technique sur qui ne combat plus | — | 90 |
+
+L'écart vient des 28 techniques nouvelles ; les trois téléportations de plus sont le Harpon, la percée de la foudre noire et la
+flèche déviée. Une vitesse réglée sur un événement (`PlayerVelocityEvent`, la percée) n'est pas une poussée : elle reste au moteur.
+
+**Encore à corriger dans les sources**, par ordre d'importance :
+
+| Développeur | Où | Demande |
+|---|---|---|
+| Moteur | Prison, dragon, serpent, panthère, sphère, dôme | ils demandent « est-il mort ? » (`isDead`) : chez nous on tombe à terre sans mourir. Demander s'il combat encore |
+| Moteur | Grande cataracte, Prison aqueuse | coupées en route, elles laissent leur lanceur cloué, sans saut |
+| Moteur | auras, `degats-techniques`, coûts | paiement à part dans la jauge du mod ; prix de quatre techniques écrits dans le code ; plafonds à 100 à huit endroits |
+| Moteur | saisie, bulle, déferlante, dôme, aspirations | le client se déplace seul, sans demander au serveur s'il en a le droit |
+| Moteur | Tsunami, Panthère noire, sphère, dragon, cataracte | trop lourds pour une puce intégrée : environ 12 à 28 ms par image pour les deux premiers (calculé, pas mesuré en jeu) |
+| Moteur | `ArretMonde`, `brise_ecume.png` | copie de l'écran jamais libérée ; image de 1024 × 1024 pour un seul objet, 512 suffit |
+| Moteur | textes | sans accents ; treize descriptions de plus de 300 caractères, coupées dans la fiche à la fin d'une phrase |
+| Clans | `Hakke.ruee` (64 Poings) | si l'image du joueur se fige 0,1 à 0,2 s au départ de la ruée, il reste sur place, la technique rate et le chakra est payé. Le compteur de blocage ne sert qu'après un bloc parcouru |
+| Moteur | Météore | bond fixe d'environ 21 blocs, sans suivre le regard : une cible à 9 blocs n'est pas touchée |
+| Moteur | barres du mod | rangées par ordinateur, pas par personnage : un Hyūga retrouve dans sa barre une technique Uchiha |
+| Clans | tout | repartir du moteur 1.209 : Jūken au numéro 10, message 18 séparé du rapport de diagnostic |
+
+---
+
 ## 5. Les chiffres
 
 Une seule échelle : celle de Reborn. Un personnage neuf a 300 PV et environ 16 000 de chakra.
@@ -259,8 +351,15 @@ Une seule échelle : celle de Reborn. Un personnage neuf a 300 PV et environ 16 
 | Réglage (`plugins/RebornCombat/config.yml`) | Reçu | Reborn | Pourquoi |
 |---|---|---|---|
 | `degats-base` | 11 | **5.5** | même nombre de coups par KO que les anciens M1 (environ 53 contre un personnage neuf) |
-| `degats-techniques-style` | — | **2.0** | techniques payantes du Kenjutsu et du Jūken (§4.4) |
-| `energie.cout-par-grade` genin / chunin / jonin | 15 / 30 / 55 | **2 000 / 5 000 / 12 000** | rangs C / B / A de Reborn ; vaut aussi pour les trois techniques du Kenjutsu |
+| `degats-techniques-style` | — | **2.0** | techniques payantes de corps à corps : Taïjutsu, Kenjutsu, Kenjutsu lourd, Jūken (§4.4) |
+| `degats-techniques.jutsus`, `.corps-a-corps` | par rang, D à S | gardés | sur un personnage neuf, d'après les forces du moteur : 22, 33, 46, 64, 88 PV et 17, 27, 39, 60, 81 PV |
+| `endurance.*` | jauge à part | **celle de Reborn** | prix des coups gardés ; remontée et délais retirés, ils sont dans ShinobiCombat |
+| `familles-fermees` | — | **["kaminari"]** | en attente d'une décision ; `[]` pour rouvrir |
+| `energie.cout-par-grade` genin / chunin / jonin | 15 / 30 / 55 | **2 000 / 5 000 / 12 000** | rangs C / B / A de Reborn |
+| `energie.cout-corps-a-corps` genin / chunin / jonin | 5 / 10 / 18 | **700 / 1 700 / 4 000** | le tiers d'une technique de nature, comme chez le développeur |
+| `energie.cout` : les quatre rangs A de corps à corps | — | **6 000** | Poing qui arrête le monde, cinq entailles, lame des montagnes, Rempart |
+| `energie.cout` : Grande cataracte, Tsunami | — | **13 500** | rang A, ils portent leurs cibles |
+| `energie.cout` : Dragon aqueux, Panthère noire | — | **15 000** | rang S |
 | `energie.cout` : Tourbillon Divin, Copie de Jutsu | 30 et 15 | **5 000** | rang B ; l'envoi d'une copie coûte en plus la technique copiée |
 | `energie.cout` : 64 Poings, Boule de Feu Suprême | 45 | **12 000** | rang A |
 | `energie.cout` : Lions Jumeaux, Royaume Cauchemardesque | 75 et 60 | **15 000** | rang S |
@@ -325,9 +424,11 @@ les Jambes. Le nombre de coups est celui d'avant, mais le KO vient plus vite : r
 
 **Le développeur :**
 
-1. reprend les noms du §2 et coche ce qu'il a corrigé au §4 ;
+1. **part de la dernière base commune** : avant de coder, il demande la dernière livraison de l'autre développeur (§1.1) ;
+   il reprend les noms du §2 et coche ce qu'il a corrigé au §4 ;
 2. monte les deux numéros de version, et livre **les deux jars ensemble**, plus les sources ;
-3. liste en quelques lignes les nouveaux coups, techniques, messages réseau et réglages.
+3. liste en quelques lignes les nouveaux coups, techniques, messages réseau et réglages. **Un numéro de style ou de message déjà
+   pris par l'autre ne se reprend pas** : styles 1 à 10 pris, messages 1 à 21 du mod vers le serveur, 60 réservé à Reborn.
 
 **Celui qui intègre :**
 
@@ -352,7 +453,7 @@ adapter `TissagePont.java`, ou mieux, faire appeler `CombatService` par les sour
 passés pour des techniques. Comparer au journal précédent les nombres de la ligne « coups, frappes, effets » : chaque écart doit
 s'expliquer.
 
-**L'outil suit la dernière livraison** (1.74.0 / 2.90.0). Il refuse le plugin 1.32.0 ; le commit à reprendre pour celui-là est
+**L'outil suit la dernière livraison** (1.209.0 / 2.248.0). Il refuse les plugins d'avant ; les commits à reprendre pour ceux-là sont
 dans le mode d'emploi de l'outil.
 
 ---
@@ -373,7 +474,7 @@ solution de repli. Les notes de travail sur ces ressources ne sont pas dans le d
 | Sert à | la version à publier (décision du 23/12) | solution de repli |
 | Archives Epic Fight et Nightfall | embarquées | absentes |
 | Téléchargement de secours, fouille du disque | présents | code retiré |
-| Styles | les 9 | **Taïjutsu, Jambes, Shikotsumyaku et Jūken** |
+| Styles | les 10 | **Taïjutsu, Jambes, Shikotsumyaku et Jūken** |
 | Techniques | toutes | les 5 natures, Jambes, Jūken et clan Uchiha |
 | Sons du clan Uchiha | tous | sept retirés, origine à confirmer |
 | Réglage du plugin | `contenu-tiers: true` | `contenu-tiers: false` (défaut) |
@@ -382,7 +483,7 @@ solution de repli. Les notes de travail sur ces ressources ne sont pas dans le d
 - **Les styles ouverts sans tiers tiennent en une ligne** : `sans-tiers = poings jambes shikotsumyaku juken`
   (`tools/combat-adapter/src/main/resources/styles.txt`). Retirer un nom et relancer l'outil ferme le style dans le mod **et**
   dans le plugin ; ses fichiers quittent le jar.
-- Le serveur décide : fermé, il refuse les styles Katana, Griffes, Tantō, Chaînes et Kenjutsu, leurs techniques, leurs commandes
+- Le serveur décide : fermé, il refuse les styles Katana, Griffes, Tantō, Chaînes, Kenjutsu et Kenjutsu lourd, leurs techniques, leurs commandes
   et tous les PNJ sauf `jambes`. Il n'envoie plus ni animation ni son tiers. `/combat reload` applique le réglage.
 - **Ne pas mélanger.** Jar sans tiers avec `true` : un coup tiers porterait sans se voir. Jar complet avec `false` : sans
   danger, la roue cache les styles que le serveur ferme.
@@ -539,6 +640,40 @@ l'outil.
 ---
 
 ## 9. Vérifié, et pas vérifié
+
+**Vérifié hors jeu le 29/12, plugin 1.209.0 et mod 2.248.0**, sur les jars sortis des quatre jars reçus
+- Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiAbilities), 96 (pont), 99 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
+- Outil, greffe comprise : aucun `XX`. Jar complet et plugin sans alerte ; jar sans tiers, quatre `!!` (les sons de clan).
+- 54 277 références vérifiées dans le mod et 26 411 dans le plugin, aucune cassée. Jar sans tiers : aucun fichier en commun avec les
+  1 542 empreintes des deux archives.
+- Toutes les classes chargées avec contrôle strict (`-Xverify:all`), aucune refusée : 112 (plugin), 330 (mod), 313 (mod sans tiers).
+- **Clans comparés méthode par méthode aux jars publiés le 25/12** : seuls les numéros changent (style, famille, modes du shader), plus
+  l'épée lourde et Kaminari à reconnaître ; les 87 appels au pont sont tous là. Ce contrôle a trouvé une faute, corrigée :
+  l'outil mettait des accents dans cinq identifiants, dont le rythme sous le Sharingan ne suivait plus.
+- **Shaders compilés avec le compilateur de Minecraft, sans fenêtre** : 202 pipelines sur 202, jeu et mod. Ce contrôle a trouvé la même
+  faute dans deux shaders nouveaux (`Ecran` et `Arret` accentués) : le jeu se serait arrêté au chargement. Corrigée, et `Verifications`
+  refuse désormais un jar dont le code ne nomme pas une variable de shader à l'identique.
+- Messages : mêmes numéros des deux côtés, 1 à 21, 40 à 43 et 60 (6, 7 et 8 : envoyés par le mod, ignorés par le moteur lui-même). Le
+  message 18 passe par les clans avant le rapport de diagnostic.
+- Les 30 accroches de `reborn-hud` sur le mod trouvent leur cible, et tous les noms qu'il y lit existent.
+- Descriptions des techniques relues une par une ; aucune écriture asiatique dans les textes, icônes et effets nouveaux.
+- Identifiants comparés entre 1.74 et 1.209 : 28 ajoutés, 5 retirés, aucun autre changement. Les 28 ont leurs deux icônes.
+- `plugin.yml`, `config.yml` et `techniques.yml` relus par un vrai analyseur YAML, clés en double refusées : 51 rangs, tous dans le plugin fini.
+
+**Joué le 29/12 sur un serveur local**, un vrai client contre un joueur simulé, contenu tiers ouvert comme sur le dev
+- Les 28 techniques, les deux auras, le Jūken (style 10) et l'Uchiha : chacune part et se paie ; celles qui frappent touchent. Aucune erreur du combat,
+  ni sur le serveur ni dans le jeu.
+- Une technique tenue ou subie se défait sur KO, menottes, déconnexion de la victime ou du lanceur : la vitesse et le saut reviennent.
+- Endurance à zéro : « Essoufflé », coups refusés, reprise vers 27 %.
+- Un joueur sans permission staff : Kaminari et le Shikotsumyaku d'un autre clan sont refusés, et la roue ne montre pas ce style.
+- Serveur : 1,2 à 2,2 ms par tick en moyenne pendant une technique, contre 1 ms au repos (serveur seul, deux joueurs).
+- Client : 100 à 180 images par seconde en moyenne pendant les plus lourdes, avec des creux à 22 (Sphère), 27 (Panthère) et 33 (Dragon).
+  Mesuré sur un PC chargé par d'autres travaux ; ce n'est pas la mesure d'un petit PC.
+- Un défaut trouvé et corrigé : la barre d'un clan ne gardait qu'une technique après une connexion (§4.1). **Le même code est dans le mod en
+  ligne depuis le 25/12.** Rejoué après la correction : les trois techniques Jūken restent, même après un arbre remis à zéro ou un changement de clan.
+
+**Pas vérifié** : deux vrais joueurs, donc la latence et ce que chacun voit de l'autre ; un petit PC ; le jar sans tiers en jeu ; le son ;
+une scène ou une narration pendant le Poing qui arrête le monde. Essais 37 à 53 de [`COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §7.
 
 **Vérifié le 25/12, plugin 1.74.0 et mod 2.90.0**
 

@@ -85,10 +85,10 @@ final class ContenuTiers {
         return retirees.size();
     }
 
-    /** Une technique de clan sans mouvement (le Sharingan) n'a pas d'animation à fermer. */
+    /** Le Sharingan et les auras n'ont pas de mouvement, donc pas d'animation à fermer. */
     private static boolean jouable(int style, Techniques.Tech t) {
         Move m = Move.get(t.id());
-        return Tiers.style(style) && (m == null ? Regles.clan(t.id()) : Tiers.clip(m.anim));
+        return Tiers.style(style) && (m == null ? Regles.clan(t.id()) || Regles.aura(t.id()) : Tiers.clip(m.anim));
     }
 
     /** Remplace {@code Techniques.get} dans la remise à zéro de l'arbre : une technique fermée rend aussi ses points. */

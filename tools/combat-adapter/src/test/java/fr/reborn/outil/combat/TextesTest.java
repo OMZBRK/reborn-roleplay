@@ -31,6 +31,9 @@ class TextesTest {
         for (String s : new String[] {"katon_meteores", "energie", "poing/chaine", "energie.cout-par-grade.genin", "tete", "{\"a\":\"tete a tete\"}"}) {
             assertEquals(s, TextesFr.corriger(s));
         }
+        // La liste de techniques posée par la greffe : des identifiants séparés par des espaces.
+        assertEquals(" kaminari_percee suiton_dome tai_meteore ", TextesFr.corriger(" kaminari_percee suiton_dome tai_meteore "));
+        assertEquals("énergie de katon_meteores", TextesFr.corriger("energie de katon_meteores"));
         assertEquals("débloquée", TextesFr.corriger("debloquee"));
         assertEquals("/combat style <chaines|poings>", TextesFr.corriger("/murasama style <chaines|poings>"));
     }
@@ -59,7 +62,7 @@ class TextesTest {
     @Test
     void lesTextesDuStaff() {
         assertEquals("Le mod de ce joueur n'envoie pas de rapport (désactivé par défaut).\n",
-                TextesFr.corriger("Aucune reponse du mod (version trop ancienne, attendue 2.90.0, ou joueur deconnecte).\n"));
+                TextesFr.corriger("Aucune reponse du mod (version trop ancienne, attendue 2.168.0, ou joueur deconnecte).\n"));
         assertEquals("§7/combat cooldown <esquive|double-saut|jutsu-interrompu|garde> <secondes>",
                 TextesFr.corriger("§7/murasama cooldown <double-saut|jutsu-interrompu|garde> <secondes>"));
         assertEquals("§7/combat <style <nom> [joueur]|couleur <nom> [joueur]|tomoe [joueur]|cauchemar [joueur]|points <joueur> [n]>",
@@ -118,5 +121,16 @@ class TextesTest {
             assertFalse(s.toLowerCase().contains("shinoda"));
         }
         assertEquals("fr/reborn/combat/Combat", Renommage.classe("fr/reborn/combat/Combat"));
+    }
+
+    /** Descriptions des techniques reçues avec 1.209 : participes, « là où », « où que tu sois ». */
+    @Test
+    void lesTechniquesDe1209() {
+        assertEquals("Tout ce qui t'entoure est frappé et repoussé.", TextesFr.corriger("Tout ce qui t'entoure est frappe et repousse."));
+        assertEquals("Tu te téléportes là où l'épée arrive. Un mur l'arrête.", TextesFr.corriger("Tu te teleportes la ou l'epee arrive. Un mur l'arrete."));
+        assertEquals("Là où elle s'arrête, elle s'ouvre.", TextesFr.corriger("La ou elle s'arrete, elle s'ouvre."));
+        assertEquals("La Brise-Écume revient dans ta main où que tu sois.", TextesFr.corriger("La Brise-Ecume revient dans ta main ou que tu sois."));
+        assertEquals("Taïjutsu : Le Poing qui arrête le monde", TextesFr.corriger("Taijutsu : Le Poing qui arrete le monde"));
+        assertEquals("§aReborn Combat : config rechargée.", TextesFr.corriger("§aTest Reborn : config rechargee."));
     }
 }

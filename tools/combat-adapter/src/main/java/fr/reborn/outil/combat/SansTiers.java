@@ -61,11 +61,11 @@ final class SansTiers implements Etape, Opcodes {
      * confirmer par le développeur.
      */
     private static final Pattern CONNUS = Pattern.compile("anims/(poing|jambes|divergent|tanto|os|jk)_\\w+\\.json|lang/.*|sounds\\.json"
-            + "|sounds/(black_flash\\.ogg|(chaines|doton|futon|juken|katon|ken|mudra|os|poing|raiton|suiton)/.*)"
-            + "|(items|models/item)/(chaines|juken|kenjutsu\\w*|oeil_juken|os|tanto)\\.json|textures/item/(chaines|juken|oeil_juken|os|samurai|tanto)\\.png"
+            + "|sounds/(black_flash\\.ogg|(chaines|chakra|ciel|devie|doton|futon|juken|kaminari|katon|ken|monde|mudra|os|poing|raiton|suiton)/.*)"
+            + "|(items|models/item)/(brise_ecume|chaines|juken|kenjutsu\\w*|oeil_juken|os|tanto)\\.json|textures/item/(brise_ecume|chaines|juken|oeil_juken|os|samurai|tanto)\\.png"
             + "|textures/gui/(byakugan|clan|recharge|technique)/.*|textures/entity/oeil_juken/.*"
             + "|textures/vfx/(divergent_(encre|point)|chiffres|feu)\\.png(\\.mcmeta)?"
-            + "|shaders/core/(chakra|degats|divergent|jauge|murasama_vfx|poing)\\.[fv]sh"
+            + "|shaders/core/(arret_monde|chakra|degats|divergent|impact|jauge|murasama_vfx|poing)\\.[fv]sh"
             + "|vfxmesh/(black|boule|coup|coupe|double|esquive|garde|griffes|impact|lame|moulin|onde|parade|poing|poings|rassemblement"
             + "|rugissement|sang|tourbillon|trace)(_.*)?\\.bin");
 

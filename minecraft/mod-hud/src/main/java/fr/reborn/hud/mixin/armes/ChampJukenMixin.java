@@ -18,11 +18,10 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(LivingEntityRenderer.class)
 public abstract class ChampJukenMixin {
 
-    @Unique private static final int REBORN$JUKEN = 9;
     @Unique private static final double REBORN$DOME = 5;
 
     @ModifyReturnValue(method = "getBoundingBoxForCulling(Lnet/minecraft/world/entity/LivingEntity;F)Lnet/minecraft/world/phys/AABB;", at = @At("RETURN"))
     private AABB reborn$jusquAuDome(AABB boite, LivingEntity e) {
-        return e instanceof Player && ArmesLien.styleDe(e) == REBORN$JUKEN ? boite.inflate(REBORN$DOME) : boite;
+        return e instanceof Player && ArmesLien.juken(e) ? boite.inflate(REBORN$DOME) : boite;
     }
 }

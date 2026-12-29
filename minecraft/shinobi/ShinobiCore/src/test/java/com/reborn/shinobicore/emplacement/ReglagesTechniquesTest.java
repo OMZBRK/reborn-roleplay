@@ -71,17 +71,24 @@ class ReglagesTechniquesTest {
         assertEquals(HUIT, r.places());
         assertEquals(0, r.delaiMs());
         assertEquals(1, r.jetonsDepart());
-        for (Rang x : List.of(Rang.B, Rang.A, Rang.S)) {
-            for (String nature : List.of("katon", "raiton", "futon", "suiton", "doton")) {
-                assertEquals(1, r.rangs().entrySet().stream().filter(e -> e.getKey().startsWith(nature + "_") && e.getValue() == x).count());
-            }
-        }
+        for (String nature : List.of("katon", "raiton", "futon", "doton")) assertEquals(List.of(0L, 0L, 1L, 1L, 1L), parRang(r, nature), nature);
+        assertEquals(List.of(2L, 1L, 2L, 2L, 1L), parRang(r, "suiton"));
+        assertEquals(List.of(0L, 0L, 0L, 2L, 1L), parRang(r, "kaminari"));
+        assertEquals(List.of(3L, 2L, 1L, 1L, 0L), parRang(r, "tai"));
+        assertEquals(List.of(5L, 4L, 2L, 3L, 0L), parRang(r, "ken"), "Kenjutsu et Kenjutsu lourd");
         assertEquals(List.of(), alertes);
+        for (String id : EmplacementsRegles.RETIREES) assertNull(r.rangs().get(id), id);
         Map<String, Rang> clans = Map.of("ken_lune", Rang.D, "ken_ombre", Rang.C, "ken_ruee", Rang.B,
                 "clan_uchiha_sharingan", Rang.C, "clan_uchiha_copie", Rang.B, "clan_uchiha_boule", Rang.A, "clan_uchiha_royaume", Rang.S,
                 "juken_kaiten", Rang.B, "juken_64", Rang.A, "juken_lions", Rang.S);
         clans.forEach((id, rang) -> assertEquals(rang, r.rangs().get(id), id));
-        assertEquals(15 + clans.size(), r.rangs().size());
+        assertEquals(12 + 8 + 3 + 7 + 14 + 7, r.rangs().size());
+    }
+
+    /** Combien de techniques de chaque rang, de D à S, pour ce début de nom. */
+    private static List<Long> parRang(Reglages r, String debut) {
+        return Arrays.stream(Rang.values()).map(x -> r.rangs().entrySet().stream()
+                .filter(e -> e.getKey().startsWith(debut + "_") && e.getValue() == x).count()).toList();
     }
 
     @Test
@@ -229,6 +236,10 @@ class ReglagesTechniquesTest {
         assertTrue(EmplacementsService.connue(combat, p, false, sabre), "un style ne s'apprend pas");
         assertTrue(EmplacementsService.connue(combat, p, true, feu));
         assertFalse(EmplacementsService.connue(combat, p, false, feu), "une nature s'apprend");
+        TechniqueCombat foudre = new TechniqueCombat("kaminari_sphere", "Sphère noire", null, null, 3, 0, "");
+        assertFalse(EmplacementsService.connue(combat, p, false, foudre), "nature fermée : gratuite dans l'arbre, mais jamais connue d'office");
+        assertTrue(EmplacementsService.connue(combat, p, true, foudre), "le staff l'a apprise à ce personnage");
+        assertTrue(EmplacementsService.horsArbre(combat, p, foudre));
         assertTrue(EmplacementsService.connue(combat, null, false, clan), "hors ligne, le combat ne peut pas répondre");
         assertFalse(EmplacementsService.connue(null, p, true, sabre), "aucun moteur de combat");
     }

@@ -46,6 +46,11 @@ final class RoueDesStyles implements Etape, Opcodes {
         for (MethodNode m : arbre.methods) onglets += parcourir(m, nb).size();
         jar.ranger(arbre);
         attendu(j, "onglets de l'arbre", onglets == 3);
+        ClassNode pont = jar.classe(Noms.C + "JukenPont");   // la greffe des clans décale la rangée d'onglets
+        if (pont != null) {
+            attendu(j, "début de la rangée d'onglets", parcourir(Code.methode(pont, "onglets"), nb).size() == 1);
+            jar.ranger(pont);
+        }
         if (j.erreurs.isEmpty()) j.fait("styles proposés : " + Style.lister(styles) + " (moins ceux que le serveur ferme au joueur)");
     }
 
@@ -95,15 +100,21 @@ final class RoueDesStyles implements Etape, Opcodes {
     }
 
     /**
-     * {@code for (s = 1; s < NB; s++)} devient {@code for (s = premier(); s < NB; s = suivant(s))}. Rend la variable de
-     * chaque boucle.
+     * {@code for (s = 1; s < NB; s++)} devient {@code for (s = premier(); s < NB; s = suivant(s))}, que la borne soit la
+     * constante ou {@code NOMS.length}. Rend la variable de chaque boucle.
      */
     static List<VarInsnNode> parcourir(MethodNode m, int nb) {
         List<VarInsnNode> l = new ArrayList<>();
         for (AbstractInsnNode un : Code.chercher(m, x -> x.getOpcode() == ICONST_1)) {
             if (!(Code.suivante(un) instanceof VarInsnNode v) || v.getOpcode() != ISTORE) continue;
             if (!(Code.suivante(v) instanceof VarInsnNode lu) || lu.getOpcode() != ILOAD || lu.var != v.var) continue;
-            if (!(Code.suivante(lu) instanceof IntInsnNode borne) || borne.operand != nb) continue;
+            AbstractInsnNode borne = Code.suivante(lu);
+            if (Code.champ(borne, GETSTATIC, Noms.C + "Styles", "NOMS")) {
+                borne = Code.suivante(borne);
+                if (borne.getOpcode() != ARRAYLENGTH) continue;
+            } else if (!(borne instanceof IntInsnNode i) || i.operand != nb) {
+                continue;
+            }
             if (!(Code.suivante(borne) instanceof JumpInsnNode saut) || saut.getOpcode() != IF_ICMPGE) continue;
             AbstractInsnNode retour = Code.precedente(saut.label);
             if (retour == null || retour.getOpcode() != GOTO || Code.suivante(((JumpInsnNode) retour).label) != lu) continue;

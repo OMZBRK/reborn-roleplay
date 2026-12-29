@@ -19,54 +19,54 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /** Petites aides de lecture et d'écriture du bytecode. */
-final class Code implements Opcodes {
+public final class Code implements Opcodes {
 
     private Code() { }
 
-    static MethodNode methode(ClassNode c, String nom) {
+    public static MethodNode methode(ClassNode c, String nom) {
         if (c == null) return null;
         for (MethodNode m : c.methods) if (m.name.equals(nom)) return m;
         return null;
     }
 
-    static List<AbstractInsnNode> chercher(MethodNode m, Predicate<AbstractInsnNode> p) {
+    public static List<AbstractInsnNode> chercher(MethodNode m, Predicate<AbstractInsnNode> p) {
         List<AbstractInsnNode> l = new ArrayList<>();
         if (m != null) for (AbstractInsnNode i : m.instructions) if (p.test(i)) l.add(i);
         return l;
     }
 
-    static boolean appel(AbstractInsnNode i, String classe, String nom) {
+    public static boolean appel(AbstractInsnNode i, String classe, String nom) {
         return i instanceof MethodInsnNode m && m.name.equals(nom) && (classe == null || m.owner.equals(classe));
     }
 
-    static boolean champ(AbstractInsnNode i, int op, String classe, String nom) {
+    public static boolean champ(AbstractInsnNode i, int op, String classe, String nom) {
         return i instanceof FieldInsnNode f && f.getOpcode() == op && f.name.equals(nom) && f.owner.equals(classe);
     }
 
-    static boolean chaine(AbstractInsnNode i, String s) { return i instanceof LdcInsnNode l && s.equals(l.cst); }
+    public static boolean chaine(AbstractInsnNode i, String s) { return i instanceof LdcInsnNode l && s.equals(l.cst); }
 
     /** Instruction suivante ou précédente qui fait quelque chose (étiquettes, lignes et images sautées). */
-    static AbstractInsnNode suivante(AbstractInsnNode i) {
+    public static AbstractInsnNode suivante(AbstractInsnNode i) {
         do i = i.getNext(); while (i != null && i.getOpcode() < 0);
         return i;
     }
 
-    static AbstractInsnNode precedente(AbstractInsnNode i) {
+    public static AbstractInsnNode precedente(AbstractInsnNode i) {
         do i = i.getPrevious(); while (i != null && i.getOpcode() < 0);
         return i;
     }
 
-    static InsnList suite(AbstractInsnNode... l) {
+    public static InsnList suite(AbstractInsnNode... l) {
         InsnList r = new InsnList();
         for (AbstractInsnNode i : l) r.add(i);
         return r;
     }
 
-    static VarInsnNode objet(int local) { return new VarInsnNode(ALOAD, local); }
+    public static VarInsnNode objet(int local) { return new VarInsnNode(ALOAD, local); }
 
-    static VarInsnNode entier(int local) { return new VarInsnNode(ILOAD, local); }
+    public static VarInsnNode entier(int local) { return new VarInsnNode(ILOAD, local); }
 
-    static MethodInsnNode statique(String classe, String nom, String desc) {
+    public static MethodInsnNode statique(String classe, String nom, String desc) {
         return new MethodInsnNode(INVOKESTATIC, classe, nom, desc, false);
     }
 

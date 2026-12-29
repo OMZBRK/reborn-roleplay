@@ -13,6 +13,7 @@ import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -35,6 +36,7 @@ final class TissagePont implements Etape, Opcodes {
             OS = Noms.P + "Os", RESERVES = Noms.P + "StylesReserves", PRINCIPAL = Noms.P + "RebornCombat",
             SUIVI = "L" + Noms.P + "pont/Suivi;", JOUEUR = "Lorg/bukkit/entity/Player;", VIVANT = "Lorg/bukkit/entity/LivingEntity;",
             HAKKE = Noms.P + "Hakke", UCHIHA = Noms.P + "Uchiha", TOMOE = Noms.P + "Tomoe", ARBRE = Noms.P + "Arbre", BETE = Noms.P + "Bete",
+            ARTS = Noms.P + "Arts", LOURD = Noms.P + "Lourd", MOVE = Noms.P + "Move",
             MOTEUR = "L" + COMBAT + ";", ETAT_L = "L" + ETAT + ";", CHAINE = "Ljava/lang/String;", LIEU = "Lorg/bukkit/Location;";
     /**
      * Coups directs du moteur, avec les méthodes d'autres classes qu'il appelle pour eux (os géants du Shikotsumyaku) ;
@@ -48,9 +50,18 @@ final class TissagePont implements Etape, Opcodes {
     /** Les classes du pont à livrer. Le reste de son jar n'est que patrons de signature. */
     private static final Pattern DU_PONT = Pattern.compile(Noms.P + "(pont/.*|(MoteurReborn|Recharge|StylesReserves|TechniquesReservees)(\\$.*)?)\\.class");
 
+    /**
+     * Là où un mort se remarque pendant qu'une technique dure : arts d'eau et de feu, épée lourde, tâches du moteur. Chez Reborn
+     * on tombe à terre au lieu de mourir. Restent au moteur : qui se laisse viser ou frapper (on peut achever quelqu'un), et les
+     * dégâts reçus.
+     */
+    private static final Pattern DUREES = Pattern.compile("(" + ARTS + "|" + LOURD + ")(\\$.*)?|" + COMBAT + "(\\$\\d+)?");
+    private static final Set<String> VISEES = Set.of("onInput", "degatsMoteur", "visableMoteur", "targets", "dansLeJet", "energie", "onDamage", "onTouche",
+            "touche", "reagit", "tickBlade", "arrache");
+
     private final Jar pont;
     private final Set<String> delegues = new HashSet<>();
-    private int corps, coups, nommes, sorts, poussees, cibles, tireurs, regards, regles, debouts, deplacements, replacements, donnees, couts, tours;
+    private int corps, coups, nommes, sorts, poussees, cibles, tireurs, regards, regles, debouts, deplacements, replacements, donnees, couts, tours, fins;
     private final Set<String> directs = new TreeSet<>(), autres = new TreeSet<>();
 
     TissagePont(Jar pont) { this.pont = pont; }
@@ -229,6 +240,8 @@ final class TissagePont implements Etape, Opcodes {
                 new LdcInsnNode("clan_uchiha_sharingan"), vers("autorise", "(" + JOUEUR + CHAINE + ")Z"))));
         dans(jar, j, ARBRE, "debloquer", "(" + JOUEUR + CHAINE + ")V", m -> Code.siFauxRetour(m, Code.suite(Code.objet(1), Code.objet(2),
                 vers("autorise", "(" + JOUEUR + CHAINE + ")Z"))));
+        // Avant le choix du personnage, l'arbre envoyé serait celui du compte, vide : le suivant passerait pour des déblocages.
+        dans(jar, j, ARBRE, "sync", "(" + JOUEUR + ")V", m -> Code.siFauxRetour(m, Code.suite(Code.objet(1), vers("arbrePret", "(" + JOUEUR + ")Z"))));
         dans(jar, j, UCHIHA, "observe", "(" + MOTEUR + JOUEUR + ETAT_L + ")V", m -> Code.siFauxRetour(m, Code.suite(Code.objet(1),
                 vers("observer", "(" + JOUEUR + ")Z"))));
         String copie = UCHIHA + "$Copie";
@@ -240,16 +253,27 @@ final class TissagePont implements Etape, Opcodes {
             if (l.size() == 1) m.instructions.insert(l.getFirst(), Code.suite(Code.objet(1), vers("copiable", "(" + CHAINE + VIVANT + ")" + CHAINE)));
             else j.erreur("Uchiha.tick : " + l.size() + " lecture(s) de la technique copiable au lieu d'une");
         });
+        // Une seule endurance : celle de Reborn, que la course dépense aussi.
+        dans(jar, j, COMBAT, "paie", "(" + VIVANT + ETAT_L + ")V", m -> Code.siFauxRetour(m, Code.suite(Code.objet(1), Code.objet(2),
+                vers("essouffler", "(" + VIVANT + ETAT_L + ")Z"))));
+        for (String nom : List.of("englue", "trempe")) {
+            dans(jar, j, COMBAT, nom, "(" + VIVANT + "Z)V", m -> Code.siFauxRetour(m, Code.suite(Code.objet(0), Code.entier(1), vers("ralentir", "(" + VIVANT + "Z)Z"))));
+        }
+        dans(jar, j, ARTS, "prend", "(" + VIVANT + ETAT_L + "L" + MOVE + ";" + VIVANT + "Lorg/bukkit/util/Vector;FI)V", m -> Code.siFauxRetour(m,
+                Code.suite(Code.objet(0), Code.objet(1), Code.objet(4), Code.entier(7), vers("prendre", "(L" + ARTS + ";" + VIVANT + VIVANT + "I)Z"))));
+        dans(jar, j, ARTS, "libere", "(" + VIVANT + VIVANT + "Ljava/util/UUID;" + LIEU + "DFFI)V", m -> m.instructions.insert(Code.suite(
+                Code.objet(2), Code.objet(4), new VarInsnNode(FLOAD, 8), Code.entier(9), vers("relacher", "(" + VIVANT + LIEU + "FI)V"))));
         dans(jar, j, COMBAT, "cleanup", "(" + JOUEUR + ")V", m -> m.instructions.insert(Code.suite(Code.objet(0), Code.objet(1),
                 vers("adieu", "(" + MOTEUR + JOUEUR + ")V"))));
         dans(jar, j, TOMOE, "reglage", "(" + JOUEUR + ")I", m -> Code.corps(m, Code.objet(0), vers("tomoe", "(" + JOUEUR + ")I"), new InsnNode(IRETURN)));
-        if (j.erreurs.size() == avant) j.fait("gel, genjutsu, copie, Sharingan, déblocage et départ soumis au pont");
+        if (j.erreurs.size() == avant) j.fait("gel, ralentissement, prison, genjutsu, copie, Sharingan, déblocage, endurance et départ soumis au pont");
     }
 
-    /** Les techniques de clan paient chacune de leur côté, sans passer par {@code technique} : quatre endroits, plus le PNJ. */
+    /** Les techniques de clan et l'aura paient chacune de leur côté, sans passer par {@code technique} : cinq endroits, plus le PNJ. */
     private void paiements(Jar jar, Journal j) {
         int avant = j.erreurs.size();
         dans(jar, j, COMBAT, "technique", "(" + JOUEUR + ETAT_L + CHAINE + ")V", m -> payer("technique", m, j));
+        dans(jar, j, COMBAT, "basculeAura", "(" + JOUEUR + ETAT_L + "L" + Noms.P + "Techniques$Tech;)V", m -> payer("basculeAura", m, j));
         for (String nom : List.of("observe", "royaume")) dans(jar, j, UCHIHA, nom, "(" + MOTEUR + JOUEUR + ETAT_L + ")V", m -> payer(nom, m, j));
         dans(jar, j, UCHIHA, "envoie", "(" + MOTEUR + JOUEUR + ETAT_L + "L" + UCHIHA + "$Copie;)V", m -> payer("envoie", m, j));
         if (j.erreurs.size() == avant) j.fait("techniques payées dans la réserve du personnage, copie et genjutsu compris ; un seul message quand le chakra manque");
@@ -310,12 +334,19 @@ final class TissagePont implements Etape, Opcodes {
 
     /**
      * Le moteur annule le clic de Minecraft d'un joueur en style ou étourdi : les deux premières lectures de
-     * {@code dealing}. Une technique de Reborn a la même cause de dégâts et tombait avec ; le pont sait les distinguer.
+     * {@code dealing}. Une technique de Reborn a la même cause de dégâts et tombait avec ; le pont sait les distinguer. La
+     * troisième, avec {@code imparable}, demande si le coup du moteur passe la garde : elle reste.
      */
     private void clicDeMinecraft(MethodNode m, Journal j) {
         List<AbstractInsnNode> l = Code.chercher(m, x -> Code.champ(x, GETFIELD, COMBAT, "dealing"));
-        if (l.size() != 2) {
-            j.erreur("techniques de Reborn en style : " + l.size() + " lecture(s) de dealing trouvée(s) au lieu de deux");
+        int lues = l.size();
+        l.removeIf(i -> {
+            AbstractInsnNode suite = i;
+            for (int n = 0; n < 3 && suite != null; n++) if (Code.champ(suite = Code.suivante(suite), GETFIELD, COMBAT, "imparable")) return true;
+            return false;
+        });
+        if (l.size() != 2 || lues != 3) {
+            j.erreur("techniques de Reborn en style : " + lues + " lecture(s) de dealing trouvée(s), dont " + l.size() + " à tisser, au lieu de 3 et 2");
             return;
         }
         for (AbstractInsnNode i : l) {
@@ -347,6 +378,10 @@ final class TissagePont implements Etape, Opcodes {
         List<AbstractInsnNode> relu = Code.chercher(reglages, x -> Code.appel(x, PRINCIPAL, "reloadConfig"));
         if (relu.size() != 1) j.erreur("loadSettings : relecture de config.yml introuvable");
         else reglages.instructions.insert(relu.getFirst(), Code.suite(Code.objet(0), vers("defauts", "(L" + PRINCIPAL + ";)V")));
+        // Le moteur calcule là la force de chaque technique d'après son rang : la nôtre se pose par-dessus.
+        List<AbstractInsnNode> grades = Code.chercher(reglages, x -> Code.appel(x, MOVE, "degatsParGrade"));
+        if (grades.size() != 1) j.erreur("loadSettings : " + grades.size() + " calcul(s) de la force par rang au lieu d'un");
+        else reglages.instructions.insert(grades.getFirst(), Code.suite(Code.objet(0), vers("forces", "(L" + PRINCIPAL + ";)V")));
         for (AbstractInsnNode r : Code.chercher(reglages, x -> x.getOpcode() == RETURN)) {
             reglages.instructions.insertBefore(r, Code.suite(Code.objet(0), Code.statique(RESERVES, "charger", "(L" + PRINCIPAL + ";)V")));
         }
@@ -394,7 +429,11 @@ final class TissagePont implements Etape, Opcodes {
                     replacements++;
                 } else if (a.name.startsWith("teleport") && a.owner.startsWith("org/bukkit/entity/")) {
                     autres.add(court(nom) + "." + m.name);
-                } else if (a.name.equals("setVelocity") && a.desc.equals("(Lorg/bukkit/util/Vector;)V")) {
+                } else if (a.name.equals("isDead") && a.desc.equals("()Z") && DUREES.matcher(nom).matches() && !VISEES.contains(m.name)) {
+                    par = vers("horsCombat", "(Lorg/bukkit/entity/Entity;)Z");
+                    fins++;
+                } else if (a.name.equals("setVelocity") && a.desc.equals("(Lorg/bukkit/util/Vector;)V")
+                        && a.owner.startsWith("org/bukkit/entity/")) {   // pas PlayerVelocityEvent : un événement n'est pas une entité
                     par = vers("pousser", "(Lorg/bukkit/entity/Entity;Lorg/bukkit/util/Vector;)V");
                     poussees++;
                 } else if (a.name.equals("getNearbyLivingEntities")) {
@@ -442,9 +481,10 @@ final class TissagePont implements Etape, Opcodes {
     private void verifierCompte(Journal j) {
         String s = corps + " coup au corps, " + coups + " frappe(s), " + nommes + " effets nommés, " + sorts + " autres effets de technique, "
                 + regles + " choix de cible, " + poussees + " poussées, " + deplacements + " déplacement de cible, " + replacements + " autre(s), " + cibles + " recherches de cibles ("
-                + tireurs + " avec le tireur), " + donnees + " accès aux données, " + couts + " envois de coûts, " + tours + " tours de combattant";
+                + tireurs + " avec le tireur), " + donnees + " accès aux données, " + couts + " envois de coûts, " + tours + " tours de combattant, "
+                + fins + " fins de technique sur qui ne combat plus";
         boolean uniques = corps == 1 && nommes == EFFETS.size() && regards == 1 && deplacements == 1 && debouts == 1;
-        if (!uniques || coups == 0 || sorts == 0 || regles == 0 || poussees == 0 || tireurs <= regards || donnees == 0 || couts == 0 || tours == 0) {
+        if (!uniques || coups == 0 || sorts == 0 || regles == 0 || poussees == 0 || tireurs <= regards || donnees == 0 || couts == 0 || tours == 0 || fins == 0) {
             j.erreur("liaison incomplète : " + s + ", " + regards + " regard du Sharingan, " + debouts + " ruée des 64 Poings");
         } else j.fait(s);
         if (!autres.isEmpty()) j.erreur("téléportation d'une autre forme, qui rendrait le joueur intouchable : " + String.join(", ", autres));
