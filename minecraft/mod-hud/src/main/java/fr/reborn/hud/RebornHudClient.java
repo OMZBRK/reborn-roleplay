@@ -844,6 +844,7 @@ public final class RebornHudClient implements ClientModInitializer {
         // propre de FreeType et des textures à l'arrêt du client ; banc REBORN_TEXTE_BANC (dev).
         fr.reborn.hud.ui.TexteCache.init();
         fr.reborn.hud.audit.TexteBanc.init();
+        fr.reborn.hud.audit.ModelesDebug.init();   // banc des modèles et armures (REBORN_MODELES_DEBUG, dev)
         fr.reborn.hud.runtime.FpsDefauts.init();   // 120 i/s + VSync + 30 i/s « AFK » levés une fois (24/10)
         // Trajet vers le serveur (15/10) : scène « nuit de pleine lune » (connexion, pack serveur, monde), fondu vers
         // le jeu, banc REBORN_CHARGEMENT_DEBUG.

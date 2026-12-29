@@ -8,13 +8,13 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Greffon des bancs de mesure ({@code reborn-hud.banc.mixins.json}) : appliqué seulement si {@code REBORN_PERF_BANC} ou
- * {@code REBORN_LUMIERE_DEBUG} est posé. Chez les joueurs, la boucle d'images du jeu n'est pas touchée. Chargé avant le
+ * Greffon des bancs de mesure ({@code reborn-hud.banc.mixins.json}) : appliqué seulement si {@code REBORN_PERF_BANC},
+ * {@code REBORN_LUMIERE_DEBUG} ou {@code REBORN_MODELES_DEBUG} est posé. Chez les joueurs, la boucle d'images du jeu n'est pas touchée. Chargé avant le
  * jeu : aucune classe de Minecraft ici.
  */
 public final class BancMixins implements IMixinConfigPlugin {
 
-    private final boolean banc = pose("REBORN_PERF_BANC") || pose("REBORN_LUMIERE_DEBUG");
+    private final boolean banc = pose("REBORN_PERF_BANC") || pose("REBORN_LUMIERE_DEBUG") || pose("REBORN_MODELES_DEBUG");
 
     /** Variable posée, et pas à « 0 ». */
     static boolean pose(String variable) {

@@ -5,7 +5,8 @@
   "plugin": "fr.reborn.hud.audit.BancMixins",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "ImageBancMixin"
+    "ImageBancMixin",
+    "ModeleBancMixin"
   ],
   "injectors": {
     "defaultRequire": 0
