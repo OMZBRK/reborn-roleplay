@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { garderAdresse } from "../../lib/images-gardees";
 import { PIEDS, type NomPied } from "./images";
 
 /** Décor sombre fixé en bas de la fenêtre, derrière une page de travail. */
 export function PiedDecor({ decor }: { decor: NomPied }) {
+  useEffect(() => garderAdresse(PIEDS[decor]), [decor]);
   return <div aria-hidden className="af-pied" style={{ backgroundImage: `url("${PIEDS[decor]}")` }} />;
 }
 
