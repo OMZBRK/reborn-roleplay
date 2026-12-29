@@ -1,6 +1,8 @@
 package fr.reborn.outil.combat;
 
 import com.google.gson.JsonParser;
+import fr.reborn.outil.combat.fusion.GreffeClient;
+import fr.reborn.outil.combat.fusion.GreffePlugin;
 import org.yaml.snakeyaml.Yaml;
 
 import java.nio.file.Path;
@@ -8,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /** Point d'entrée : voir README.md. */
@@ -16,6 +19,7 @@ public final class Adapter {
     private static final String AIDE = """
             java -jar combat-adapter.jar --sortie <dossier> [--client <jar>] [--plugin <jar> --pont <CombatPont.jar>]
                  [--monde-client <jar;jar>] [--monde-plugin <jar;jar>] [--sans-tiers]
+                 [--clans-client <ancien mod.jar>] [--clans-plugin <ancien plugin.jar>]
             """;
     /** Écrit un second mod client, sans les fichiers d'Epic Fight ni de Nightfall. */
     private static final String SANS_TIERS = "--sans-tiers";
@@ -38,24 +42,33 @@ public final class Adapter {
             Path client = Path.of(o.get("--client"));
             List<Jar> monde = monde(o.get("--monde-client"));
             // Une option s'ajoute ici : une étape de plus, avant les vérifications.
-            ok &= adapter(client, sortie, false, "", List.of(
-                    new Renommage(), new TextesFr(), new DescripteursClient(), new CorrectifsClient(), new RoueDesStyles(false)), monde);
+            String clans = o.get("--clans-client");
+            ok &= adapter(client, sortie, false, "", avec(clans, GreffeClient::new, List.of(
+                    new Renommage(), new TextesFr(), new DescripteursClient(), new CorrectifsClient(), new RoueDesStyles(false))), monde);
             if (sansTiers) {
                 SansTiers retrait = new SansTiers();
-                ok &= adapter(client, sortie, false, SANS_TIERS.substring(1), List.of(
+                ok &= adapter(client, sortie, false, SANS_TIERS.substring(1), avec(clans, GreffeClient::new, List.of(
                         new Renommage(), new TextesFr(), new DescripteursClient(), new CorrectifsClient(),
-                        new RoueDesStyles(true), retrait, new ControleTiers(retrait.empreintes)), monde);
+                        new RoueDesStyles(true), retrait, new ControleTiers(retrait.empreintes))), monde);
             }
         }
         if (o.containsKey("--plugin")) {
             Jar pont = Jar.lire(Path.of(o.get("--pont")));
-            ok &= adapter(Path.of(o.get("--plugin")), sortie, true, "", List.of(
+            ok &= adapter(Path.of(o.get("--plugin")), sortie, true, "", avec(o.get("--clans-plugin"), GreffePlugin::new, List.of(
                     new Renommage(), new TextesFr(), new CorrectifsPlugin(), new TissagePont(pont), new RefusTiers(pont),
-                    new DescripteursPlugin()),
+                    new DescripteursPlugin())),
                     monde(o.get("--monde-plugin")));
         }
         System.out.println(ok ? "\nTerminé." : "\nÉCHEC : jar(s) fautif(s) non écrit(s).");
         if (!ok) System.exit(1);
+    }
+
+    /** Le travail du second développeur se pose avant tout le reste : les étapes suivantes voient un seul moteur. */
+    private static List<Etape> avec(String clans, Function<Jar, Etape> greffe, List<Etape> etapes) throws Exception {
+        if (clans == null) return etapes;
+        List<Etape> l = new ArrayList<>(etapes);
+        l.addFirst(greffe.apply(Jar.lire(Path.of(clans))));
+        return l;
     }
 
     private static List<Jar> monde(String liste) throws Exception {
