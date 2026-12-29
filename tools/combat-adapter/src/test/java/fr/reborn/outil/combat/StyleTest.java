@@ -106,13 +106,16 @@ class StyleTest implements Opcodes {
     }
 
     /** {@code for (int s = 1; s < borne; s++) { }}, comme javac l'écrit. */
-    private static MethodNode boucle(int borne) {
+    private static MethodNode boucle(int borne) { return boucle(new IntInsnNode(BIPUSH, borne)); }
+
+    private static MethodNode boucle(AbstractInsnNode... borne) {
         MethodNode m = new MethodNode(ACC_STATIC, "x", "()V", null, null);
         LabelNode tete = new LabelNode(), fin = new LabelNode();
         for (AbstractInsnNode i : List.of(new InsnNode(ICONST_1), new VarInsnNode(ISTORE, 0), tete,
-                new FrameNode(F_APPEND, 1, new Object[] {INTEGER}, 0, null), new VarInsnNode(ILOAD, 0), new IntInsnNode(BIPUSH, borne),
+                new FrameNode(F_APPEND, 1, new Object[] {INTEGER}, 0, null), new VarInsnNode(ILOAD, 0),
                 new JumpInsnNode(IF_ICMPGE, fin), new IincInsnNode(0, 1), new JumpInsnNode(GOTO, tete), fin,
                 new FrameNode(F_CHOP, 1, null, 0, null), new InsnNode(RETURN))) m.instructions.add(i);
+        m.instructions.insert(m.instructions.get(4), Code.suite(borne));
         return m;
     }
 
@@ -120,5 +123,17 @@ class StyleTest implements Opcodes {
     void lesBouclesSontReconnuesAuNombreDeStyles() {
         for (int nb : new int[] {7, 8, 9, 20}) assertEquals(1, RoueDesStyles.parcourir(boucle(nb), nb).size(), "NB = " + nb);
         assertEquals(0, RoueDesStyles.parcourir(boucle(6), 8).size(), "une autre boucle n'est pas touchée");
+    }
+
+    /** La rangée d'onglets se centre sur les styles que le joueur voit, pas sur ceux que le serveur lui ferme. */
+    @Test
+    void laBoucleSurLesNomsNeCompteQueLesStylesOuverts() {
+        MethodNode m = boucle(new FieldInsnNode(GETSTATIC, Noms.C + "Styles", "NOMS", "[Ljava/lang/String;"), new InsnNode(ARRAYLENGTH));
+        assertEquals(1, RoueDesStyles.parcourir(m, 11).size());
+        for (String appel : List.of("premier", "suivant")) {
+            assertEquals(1, Code.chercher(m, i -> Code.appel(i, RoueDesStyles.DISPONIBLES, appel)).size(), appel);
+        }
+        assertEquals(0, RoueDesStyles.parcourir(boucle(new FieldInsnNode(GETSTATIC, Noms.C + "Styles", "DESCS", "[Ljava/lang/String;"),
+                new InsnNode(ARRAYLENGTH)), 11).size(), "un autre tableau n'est pas touché");
     }
 }
