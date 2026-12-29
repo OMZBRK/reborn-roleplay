@@ -141,3 +141,6 @@ Test Reborn => Reborn Combat
 [TestReborn] => [RebornCombat]
 que la lame a encaisse => qu'elle a encaissé
 un seul slash de => une seule entaille de
+# Kaminari est du Raiton chez nous, pas un kekkei genkai ; son rang s'affiche à côté.
+Kekkai. Trois signes => Trois signes
+Kekkai, rang S. Trois signes => Trois signes

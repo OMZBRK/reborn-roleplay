@@ -131,6 +131,8 @@ class TextesTest {
         assertEquals("Là où elle s'arrête, elle s'ouvre.", TextesFr.corriger("La ou elle s'arrete, elle s'ouvre."));
         assertEquals("La Brise-Écume revient dans ta main où que tu sois.", TextesFr.corriger("La Brise-Ecume revient dans ta main ou que tu sois."));
         assertEquals("Taïjutsu : Le Poing qui arrête le monde", TextesFr.corriger("Taijutsu : Le Poing qui arrete le monde"));
+        assertEquals("Trois signes (Tigre, Lapin, Bœuf), la nuit tombe.", TextesFr.corriger("Kekkai, rang S. Trois signes (Tigre, Lapin, Boeuf), la nuit tombe."));
+        assertEquals("Trois signes (Bœuf, Tigre, Serpent), la foudre.", TextesFr.corriger("Kekkai. Trois signes (Boeuf, Tigre, Serpent), la foudre."));
         assertEquals("§aReborn Combat : config rechargée.", TextesFr.corriger("§aTest Reborn : config rechargee."));
     }
 }
