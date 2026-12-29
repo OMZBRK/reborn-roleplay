@@ -20,11 +20,11 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /** Un jar en mémoire : chaque étape lit et remplace des entrées. L'original n'est jamais modifié. */
-final class Jar {
+public final class Jar {
 
-    final Map<String, byte[]> entrees = new LinkedHashMap<>();
+    public final Map<String, byte[]> entrees = new LinkedHashMap<>();
 
-    static Jar lire(Path p) throws IOException {
+    public static Jar lire(Path p) throws IOException {
         try (InputStream in = Files.newInputStream(p)) {
             return lire(in);
         }
@@ -58,16 +58,16 @@ final class Jar {
         }
     }
 
-    boolean a(String nom) { return entrees.containsKey(nom); }
+    public boolean a(String nom) { return entrees.containsKey(nom); }
 
-    String texte(String nom) {
+    public String texte(String nom) {
         byte[] b = entrees.get(nom);
         return b == null ? null : new String(b, StandardCharsets.UTF_8);
     }
 
-    void texte(String nom, String contenu) { entrees.put(nom, contenu.getBytes(StandardCharsets.UTF_8)); }
+    public void texte(String nom, String contenu) { entrees.put(nom, contenu.getBytes(StandardCharsets.UTF_8)); }
 
-    List<String> classes() {
+    public List<String> classes() {
         List<String> l = new ArrayList<>();
         for (String n : entrees.keySet()) if (n.endsWith(".class")) l.add(n.substring(0, n.length() - 6));
         return l;
@@ -82,7 +82,7 @@ final class Jar {
         return c;
     }
 
-    void ranger(ClassNode c) {
+    public void ranger(ClassNode c) {
         // Aucun nouveau branchement ne demande de recalcul : les rares images ajoutées le sont à la main (Code.siFauxRetour).
         ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         c.accept(w);
