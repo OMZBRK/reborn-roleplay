@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useParams } from "react-router";
 import { BookA, Drama, Flag, Handshake, MessagesSquare, Skull, type LucideIcon } from "lucide-react";
 import { Accordeon, Cartes, Fiche, Message, Ouverture, Recherche, Volets, estCtrlF, useVues, type Pli } from "../components/affiches";
@@ -60,8 +60,33 @@ export function Rules() {
   const dernier = useRef<string | null>(null);
   if (theme) dernier.current = theme.id;
 
-  const mot = motCherche(saisie);
+  // La lettre tapée s'affiche tout de suite, la liste suit : sur un petit PC, chercher et
+  // redessiner toutes les règles trouvées bloquait la frappe. Champ vidé : tout de suite aussi,
+  // sinon les résultats se verraient encore en ouvrant un thème.
+  const differee = useDeferredValue(saisie);
+  const mot = motCherche(saisie && differee);
   const trouvees = useMemo(() => trouver(mot), [mot]);
+  // Gardé tel quel d'une lettre à l'autre : React ne reparcourt pas les règles pour afficher la frappe.
+  const resultats = useMemo(
+    () =>
+      trouvees && (
+        <>
+          {trouvees.length ? (
+            <>
+              <p aria-hidden className="af-trouve">
+                {annonce(trouvees.length)}
+              </p>
+              <Accordeon toutOuvert lignes={trouvees} />
+            </>
+          ) : (
+            <Message pose={null} titre="Aucune règle ne contient ce mot.">
+              Essaie plus court, ou demande au staff.
+            </Message>
+          )}
+        </>
+      ),
+    [trouvees],
+  );
 
   // Une recherche ne suit pas d'une vue à l'autre.
   useEffect(() => {
@@ -96,22 +121,6 @@ export function Rules() {
       onChange={setSaisie}
       etiquette="Chercher dans tout le règlement"
     />
-  );
-  const resultats = trouvees && (
-    <>
-      {trouvees.length ? (
-        <>
-          <p aria-hidden className="af-trouve">
-            {annonce(trouvees.length)}
-          </p>
-          <Accordeon toutOuvert lignes={trouvees} />
-        </>
-      ) : (
-        <Message pose={null} titre="Aucune règle ne contient ce mot.">
-          Essaie plus court, ou demande au staff.
-        </Message>
-      )}
-    </>
   );
 
   return (
