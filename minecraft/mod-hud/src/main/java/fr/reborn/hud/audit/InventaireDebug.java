@@ -28,6 +28,7 @@ public final class InventaireDebug {
     private InventaireDebug() {}
 
     public static void init() {
+        ArmureDebug.init();
         if (System.getenv("REBORN_INV_DEBUG") == null) return;
         ClientTickEvents.END_CLIENT_TICK.register(InventaireDebug::tick);
     }

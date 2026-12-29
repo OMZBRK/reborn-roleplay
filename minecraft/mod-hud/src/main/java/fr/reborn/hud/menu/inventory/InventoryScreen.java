@@ -74,6 +74,16 @@ public class InventoryScreen extends Screen {
         lastTab = equipement ? TAB_EQUIP : TAB_COSM;
     }
 
+    /** Banc d'essai (REBORN_ARMURE_DEBUG) : centre d'une case (« H0 », « B3 »), de la plaque « ARMURE » ou du « bouton0 » du panneau. */
+    public int[] bancPoint(String quoi) {
+        if (quoi.equals("ARMURE")) return new int[] {cosmLeftX + PLATE / 2, armeY() + PLATE / 2};
+        if (quoi.startsWith("bouton")) {
+            int i = Integer.parseInt(quoi.substring(6));
+            return i < panelButtons.size() ? new int[] {panelButtons.get(i).x + panelButtons.get(i).w / 2, panelButtons.get(i).y + 8} : null;
+        }
+        return new int[] {slotRefX(quoi) + CELL / 2, slotRefY(quoi) + CELL / 2};
+    }
+
     /** Banc d'essai (REBORN_TEINTURE_DEBUG) : ouvre le panneau d'actions d'un cosmétique porté, comme un clic droit. */
     public void bancPanneauCosmetique(CosmeticSlot cs) {
         SlotItem it = snap == null || cs == null ? null : snap.equipped().get(cs);
@@ -1325,7 +1335,7 @@ public class InventoryScreen extends Screen {
             if (ref != null && carriedStack == null) {
                 ItemStack st = stackAt(ref);
                 if (st != null && !st.isEmpty()) {
-                    openPanel(ref, st, metaAt(ref), slotRefX(ref), slotRefY(ref));
+                    openPanel(ref, st, metaAtAny(ref), slotRefX(ref), slotRefY(ref));   // la barre aussi a son poids et sa rareté
                     RebornSounds.playReborn("sacoche.pick", 1.1f, 0.45f);
                 }
                 return true;
