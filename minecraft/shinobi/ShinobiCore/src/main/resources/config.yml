@@ -315,8 +315,8 @@ inventaire:
       "collier_*": HAUT
   cases-cachees:
     balayage: true                # range chaque seconde ce qui tombe dans les cases 9-35 de Minecraft
-  teinture:                       # (18/10) sacoche › clic droit sur le cosmétique porté › Teinture… (libre, sans coût)
-    ids: [bandeau_ninja]          # ids Nexo teintables (+ tout id bandeau_*) ; leur modèle doit teinter le tissu (dye)
+  teinture:                       # (18/10) sacoche › clic droit sur l'objet porté › Teinture (libre, sans coût)
+    ids: [bandeau_ninja]          # ids Nexo teintables EN PLUS de ceux du code : bandeau_*, armure_madara / hashirama / tobirama, eventail_temari
 
 # Rareté des objets (COMMUN, PEU_COMMUN, RARE, EPIQUE, LEGENDAIRE) par id Nexo / id de modèle. Ordre de
 # résolution : clé reborn:rarete posée sur l'objet → cette table → rang du parchemin (D → S) → rareté vanilla → Commun.

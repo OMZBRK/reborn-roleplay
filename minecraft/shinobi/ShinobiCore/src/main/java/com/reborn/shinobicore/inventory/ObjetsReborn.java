@@ -3,6 +3,7 @@ package com.reborn.shinobicore.inventory;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Ce que le serveur sait d'office des objets de la livraison du 29/12 (armes, armures, masques, cape, colliers, sceaux) :
@@ -20,6 +21,9 @@ final class ObjetsReborn {
 
     static final List<String> ARMES = List.of("katana_*", "tanto_*", "kusanagi_*", "brise_ecume*", "faux_*", "kusarigama*",
         "lance_*", "bashosen*", "benihisago*", "kohaku_no_johei*", "kokinjo*", "shichiseiken*", "lames_*", "raijin*", "eventail_*");
+
+    /** Une seule armure et un seul éventail, dans toutes leurs couleurs : elles sont dans la fiche de l'objet, côté pack. */
+    static final Set<String> TEINTABLES = Set.of("armure_madara", "armure_hashirama", "armure_tobirama", "eventail_temari");
 
     static final Map<String, String> SONS = Map.of(   // gilets et tenues de tissu
         "armure_konoha_*", "item.armor.equip_leather",

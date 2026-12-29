@@ -143,9 +143,12 @@ public final class InventaireConfig {
         return t.matches("([a-z0-9_.-]+:)?[a-z0-9_./-]+") ? t : null;
     }
 
-    /** Objet teintable (bandeau…) : id listé dans {@code inventaire.teinture.ids}, ou tout id {@code bandeau_*}. */
+    /**
+     * Objet teintable : tout id {@code bandeau_*}, les armures et l'éventail de {@link ObjetsReborn#TEINTABLES}, et ce que
+     * {@code inventaire.teinture.ids} ajoute. Le code décide : une config écrite avant une livraison n'a pas à être retouchée.
+     */
     public boolean teintable(String id) {
-        return id != null && (teintureIds.contains(id) || id.startsWith("bandeau_"));
+        return id != null && (id.startsWith("bandeau_") || ObjetsReborn.TEINTABLES.contains(id) || teintureIds.contains(id));
     }
 
     /** Table par défaut (objets Nexo du pack de test) — complétée / remplacée par {@code rarete.par-id}. */

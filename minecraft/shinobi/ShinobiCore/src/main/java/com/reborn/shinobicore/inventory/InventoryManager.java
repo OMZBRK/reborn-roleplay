@@ -58,7 +58,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Canal {@code reborn:inventory}. C2S : {@code open}, {@code swap:<A>:<B>} (A/B = {@code H0..H8} barre ou
  * {@code B0..Bn} sac), {@code bag:equip:<ref>} / {@code bag:unequip}, {@code cos:equip:<ref>:<SLOT>} /
- * {@code cos:unequip:<SLOT>}, {@code cos:dye:<SLOT>:<RRGGBB|origine>} (teinture du tissu, 18/10), {@code arme:equip:<ref>} / {@code arme:unequip} / {@code arme:basculer} (dégainer ou
+ * {@code cos:unequip:<SLOT>}, {@code cos:dye:<SLOT>:<RRGGBB|origine>} (teinture : bandeau 18/10, armures et éventail 30/12), {@code arme:equip:<ref>} / {@code arme:unequip} / {@code arme:basculer} (dégainer ou
  * rengainer), {@code armure:equip:<ref>} / {@code armure:unequip[:<ref>]} / {@code armure:jeter} (29/12),
  * {@code placement:defaut:<modele>:<json>} / {@code placement:oublier:<modele>} (staff, {@link PlacementsServeur}),
  * {@code drop:<ref>}, {@code del:<ref>}, {@code use:<ref>}, {@code pick:<uuid de l'objet au sol>}. S2C :
@@ -483,7 +483,7 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
     // ─────────── Teinture (18/10) ───────────
     /**
      * Ajoute la couleur du composant {@code minecraft:dyed_color} ({@code "dye":"RRGGBB"}) et, si {@code teintable},
-     * {@code "teinte":true} pour les objets dont le tissu se teint (bandeaux : {@code inventaire.teinture.ids}).
+     * {@code "teinte":true} pour les objets qui se teignent ({@link InventaireConfig#teintable}).
      */
     private void appendTeinture(StringBuilder b, ItemStack s, boolean teintable) {
         int rgb = couleur(s);
@@ -494,46 +494,20 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
     /** Couleur RGB du composant dyed_color, ou −1. */
     private static int couleur(ItemStack s) {
         try {
-            if (s == null || !s.hasData(io.papermc.paper.datacomponent.DataComponentTypes.DYED_COLOR)) return -1;
-            io.papermc.paper.datacomponent.item.DyedItemColor d =
-                    s.getData(io.papermc.paper.datacomponent.DataComponentTypes.DYED_COLOR);
-            return d == null ? -1 : d.color().asRGB() & 0xFFFFFF;
+            return Teinture.COMPOSANT.lire(s);
         } catch (Throwable t) {
             return -1;
         }
     }
 
-    /**
-     * Teint le cosmétique porté dans {@code cs} : {@code valeur} = {@code RRGGBB}, ou {@code origine} (retire la teinte :
-     * le modèle reprend sa couleur par défaut). Libre (aucun coût, aucune teinture à posséder). Renvoie la ligne de
-     * journal, ou null si rien n'a changé (objet absent, non teintable, valeur invalide, même couleur).
-     */
-    private String teindre(Player p, RpBag b, CosmeticSlot cs, String valeur) {
-        ItemStack it = b.equipped().get(cs);
-        if (isEmpty(it) || !InventaireConfig.get(plugin).teintable(RareteItems.itemId(it))) return null;
-        int avant = couleur(it);
-        String apres;
+    /** Voir {@link Teinture#teindre}. Libre : aucun coût, aucune teinture à posséder. */
+    private String teindre(RpBag b, CosmeticSlot cs, String valeur) {
         try {
-            if ("origine".equalsIgnoreCase(valeur)) {
-                if (avant < 0) return null;
-                it.resetData(io.papermc.paper.datacomponent.DataComponentTypes.DYED_COLOR);
-                apres = "couleur d'origine";
-            } else {
-                String h = valeur.startsWith("#") ? valeur.substring(1) : valeur;
-                if (!h.matches("[0-9A-Fa-f]{6}")) return null;
-                int rgb = Integer.parseInt(h, 16);
-                if (rgb == avant) return null;
-                it.setData(io.papermc.paper.datacomponent.DataComponentTypes.DYED_COLOR,
-                        io.papermc.paper.datacomponent.item.DyedItemColor.dyedItemColor(org.bukkit.Color.fromRGB(rgb)));
-                apres = "#" + h.toUpperCase(Locale.ROOT);
-            }
+            return Teinture.teindre(b.equipped(), cs, valeur, InventaireConfig.get(plugin)::teintable, Teinture.COMPOSANT);
         } catch (Throwable t) {
             plugin.getLogger().warning("Teinture impossible (" + cs + ") : " + t);
             return null;
         }
-        b.equipped().put(cs, it);
-        return RareteItems.nom(it) + " (" + cs.name().toLowerCase(Locale.ROOT) + ") : "
-                + (avant >= 0 ? String.format(Locale.ROOT, "#%06X", avant) : "couleur d'origine") + " → " + apres;
     }
 
     // ─────────── Diffusion des cosmétiques (S2C, visibles entre joueurs) ───────────
@@ -745,7 +719,7 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
                     else if (cs != null) changed = unequipCos(p, b, cs);
                 } else if (parts.length >= 4 && parts[1].equals("dye")) {
                     CosmeticSlot cs = CosmeticSlot.fromName(parts[2]);
-                    if (cs != null) teinture = teindre(p, b, cs, parts[3]);
+                    if (cs != null) teinture = teindre(b, cs, parts[3]);
                     changed = teinture != null;
                 }
                 // Un cosmétique a changé → rediffuse à tous pour une MAJ live
