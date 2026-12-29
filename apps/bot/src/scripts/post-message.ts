@@ -12,7 +12,8 @@
  *    { "cle": "devupdate-2026-10-14", "salon": "dev-updates", "couleur": "#A0182B",
  *      "blocs": [ { "texte": "## Titre\n…" }, { "images": ["img/a.jpg", "img/b.jpg"] },
  *                 { "separateur": true }, { "liens": [ { "libelle": "Télécharger", "url": "https://…", "emoji": "⬇️" } ] } ] }
- *  Les chemins d'images sont relatifs au fichier JSON. Aucune mention ne notifie (allowedMentions vide).
+ *  Les chemins d'images sont relatifs au fichier JSON. Une mention écrite dans un bloc ne notifie personne (allowedMentions vide).
+ *  Option `"mention": "everyone"` (ou le nom exact d'un rôle, `"Staff"`) : posée au-dessus du cadre, elle notifie.
  *  Option `"banniere": "img/x.png"` : bannière posée AU-DESSUS du cadre, hors barre de couleur (façon Ketto
  *  `informations` / `tuto-whitelist`, Discord joueurs : docs/operations/DISCORD_JOUEURS.md §4).
  *
@@ -35,6 +36,7 @@ import {
   MediaGalleryItemBuilder,
   PermissionFlagsBits,
   type ForumChannel,
+  type Guild,
   type PollData,
   type TextBasedChannel,
 } from "discord.js";
@@ -68,6 +70,8 @@ interface Spec extends CadreSpec {
   titreForum?: string;
   /** Bannière au-dessus du cadre (hors barre de couleur), chemin relatif au fichier JSON. */
   banniere?: string;
+  /** Qui prévenir : « everyone » ou le nom d'un rôle. Absent : personne. */
+  mention?: string;
   /** Sondage posté à la suite du cadre. */
   sondage?: { question: string; reponses: { texte: string; emoji?: string }[]; heures: number; plusieurs?: boolean };
 }
@@ -108,6 +112,15 @@ function imageDepuisFichier(rel: string): { nom: string; donnees: string } {
   const p = resolve(specDir, rel);
   if (!existsSync(p)) throw new Error(`image introuvable : ${p}`);
   return { nom: basename(p), donnees: p };
+}
+
+/** Seule la cible demandée est notifiée : une autre mention du texte reste muette. */
+function mentionPour(guild: Guild, cible: string): NonNullable<NonNullable<Parameters<typeof payloadCadre>[2]>["ping"]> {
+  if (cible === "everyone") return { texte: "@everyone", mentions: { parse: ["everyone"] } };
+  const roles = guild.roles.cache.filter((x) => x.name === cible);
+  if (roles.size !== 1) throw new Error(`mention : ${roles.size} rôle(s) nommé(s) « ${cible} »`);
+  const role = roles.first()!;
+  return { texte: `<@&${role.id}>`, mentions: { roles: [role.id] } };
 }
 
 /** Ajoute la bannière (galerie d'une image) au-dessus du cadre. */
@@ -160,6 +173,12 @@ client.once(Events.ClientReady, async (ready) => {
       if (!ch.permissionsFor(moi).has(PermissionFlagsBits.SendPolls)) throw new Error(`le bot n'a pas le droit « Créer des sondages » dans « ${ch.name} »`);
       console.log(`  + sondage : « ${sondage.question.text} », ${sondage.answers.length} réponses, ${sondage.duration} h`);
     }
+    const ping = spec.mention ? mentionPour(guild, spec.mention) : undefined;
+    if (ping) {
+      const moi = await guild.members.fetchMe();
+      if (!ch.permissionsFor(moi).has(PermissionFlagsBits.MentionEveryone)) throw new Error(`le bot n'a pas le droit de mentionner dans « ${ch.name} »`);
+      console.log(`  + mention : ${spec.mention}`);
+    }
     if (state[spec.cle] && !refaire) {
       console.log(`  = déjà posté (--refaire pour remplacer)`);
       return;
@@ -178,7 +197,7 @@ client.once(Events.ClientReady, async (ready) => {
         }
       }
     }
-    const base = payloadCadre(container, files);
+    const base = payloadCadre(container, files, { ping });
     const payload = spec.banniere ? avecBanniere(base, spec.banniere) : base;
     if (ch.type === ChannelType.GuildForum) {
       const th = await (ch as ForumChannel).threads.create({ name: spec.titreForum ?? spec.cle, message: payload });
