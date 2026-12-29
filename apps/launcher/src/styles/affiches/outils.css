@@ -87,97 +87,288 @@
 
 /* ---------- Fil de discussion (tickets, candidature) ---------- */
 .out-fil {
+  /* Un cadre plein : aucun message n'est posé sur le décor de la page. */
+  --out-moi: #410d18;   /* bulle du joueur : laque très sombre */
+  --out-staff: #36272d; /* bulle du staff */
   display: flex;
   flex-direction: column;
-  gap: 14px;
   min-height: 0;
+  border: 1px solid var(--af-bord);
+  background: var(--af-nuit);
 }
 .out-fil-intro {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--af-trait);
   color: var(--af-doux);
-  font-size: 15px;
-  line-height: 22px;
-}
-.out-fil-intro .af-lien {
-  color: var(--af-creme);
+  font-size: 14px;
+  line-height: 20px;
 }
 /* Le bloc défile seul : la réponse reste sous la main quand le fil est long. */
 .out-fil-liste {
+  display: flex;
   flex: 0 1 auto;
+  flex-direction: column;
+  gap: 20px;
   min-height: 96px;
   max-height: 440px;
-  overflow-y: auto;
+  padding: 20px;
+  overflow: hidden auto;
+}
+.out-fil-liste:focus-visible {
+  outline-offset: -3px;
+}
+/* Des messages sont passés dessous : ils s'effacent sous le bord au lieu d'y être coupés net.
+   Le dégradé colle en haut du cadre (top : la marge intérieure, à l'envers) et ne prend aucune
+   place (margin : sa hauteur plus l'écart). */
+.out-fil-liste::before {
+  content: "";
+  position: sticky;
+  z-index: 1;
+  top: -22px;
+  flex: none;
+  height: 28px;
+  margin: 0 -28px -48px;
+  background: linear-gradient(var(--af-nuit) 15%, rgba(20, 12, 16, 0));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--af-vif);
+}
+.out-fil-liste--descendu::before {
+  opacity: 1;
+}
+.out-fil > :is(.out-synchro, .out-alerte) {
+  flex: none;
+  margin: 0 20px 12px;
+}
+/* Le jour, au milieu entre deux traits ; les messages ne portent que l'heure. */
+.out-fil-jour {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  color: var(--af-doux);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.out-fil-jour > time::first-letter {
+  text-transform: uppercase;
+}
+.out-fil-jour > time {
+  display: inline-block;
+}
+.out-fil-jour::before,
+.out-fil-jour::after {
+  content: "";
+  flex: 1;
   border-top: 1px solid var(--af-trait);
 }
+/* Les messages qui se suivent du même auteur : un nom, une heure, ses bulles. */
 .out-message {
-  padding: 14px 0 16px;
+  position: relative;
+  display: grid;
+  flex: none;
+  align-self: flex-end;
+  justify-items: end;
+  gap: 6px;
+  max-width: min(80%, 640px);
 }
-.out-message + .out-message {
-  border-top: 1px solid var(--af-trait);
+.out-message--staff {
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 14px;
+  align-self: flex-start;
+  justify-items: start;
+}
+.out-message--staff > * {
+  grid-column: 2;
+}
+.out-message > .out-pave {
+  grid-area: 1 / 1 / span 2;
 }
 .out-message-tete {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
-  font-size: 15px;
+  gap: 2px 10px;
+  color: var(--af-doux);
+  font-size: 13px;
   line-height: 22px;
 }
 .out-message-tete > b {
   color: var(--af-creme);
-  font-weight: 700;
-}
-.out-message--staff > .out-message-tete > b {
-  color: var(--af-erreur);
-}
-.out-message-texte {
-  margin-top: 2px;
-  color: var(--af-texte);
   font-size: 17px;
-  line-height: 26px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.out-message-tete > span {
+  padding: 0 6px;
+  box-shadow: inset 0 0 0 1px var(--af-bord-fort);
+  color: var(--af-creme);
+  font-weight: 600;
+  line-height: 18px;
+}
+.out-message-heure {
+  margin-top: 4px;
+  color: var(--af-doux);
+  font-size: 13px;
+  line-height: 18px;
+}
+.out-message-bulle {
+  position: relative;
+  min-width: 0;
+  padding: 11px 16px 12px;
+  background: var(--out-moi);
+  color: var(--af-creme);
+  font-size: 16px;
+  line-height: 25px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.out-message--staff > .out-message-bulle {
+  background: var(--out-staff);
+}
+/* La pointe de la première bulle, du côté de celui qui parle. */
+.out-message-tete + .out-message-bulle::before {
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 0;
+  width: 9px;
+  height: 13px;
+  background: inherit;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.out-message--staff > .out-message-tete + .out-message-bulle::before {
+  left: auto;
+  right: 100%;
+  transform: scaleX(-1);
+}
 .out-message--systeme {
+  align-self: center;
+  max-width: 92%;
+  padding: 7px 14px;
+  border: 1px solid var(--af-trait);
   color: var(--af-doux);
   font-size: 15px;
   line-height: 22px;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .out-message-pieces {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
-  margin-top: 6px;
+  gap: 8px;
 }
-.out-message-pieces > a {
+.out-message-pieces:not(:first-child) {
+  margin-top: 10px;
+}
+/* Hauteur fixe : une image qui arrive ne fait pas sauter les messages. */
+.out-message-image {
+  display: block;
+  width: 240px;
+  height: 150px;
+  max-width: 100%;
+  background: var(--af-nuit);
+}
+.out-message-image:hover {
+  outline: 2px solid var(--af-creme);
+  outline-offset: 2px;
+}
+.out-message-image > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.out-message-lien {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  max-width: 280px;
-  color: var(--af-creme);
-  font-size: 15px;
+  gap: 8px;
+  max-width: 100%;
 }
-.out-message-pieces > a > span {
+.out-message-lien > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.out-message-pieces .lucide,
+.out-message-lien > .lucide,
 .out-piece > .lucide {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 .out-reponse {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: grid;
+  flex: none;
+  gap: 12px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--af-bord);
+  background: var(--af-nuit-barre);
 }
-.out-reponse > .af-champ {
+.out-reponse-ligne {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.out-reponse-ligne > .af-champ {
+  flex: 1;
+  min-width: 0;
   margin: 0;
 }
-.out-reponse > .af-actions {
-  gap: 24px;
+/* Le nom du champ reste lu ; à l'œil, le texte d'attente suffit. */
+.out-reponse-ligne .af-champ-tete {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* La réponse grandit jusqu'à cinq lignes, puis défile : les messages gardent leur place.
+   !important : <ZoneTexte> écrit sa propre limite dans la page. */
+.out-reponse-ligne .af-saisie {
+  min-height: 48px;
+  max-height: 152px;
+  padding: 10px 14px;
+  border-color: var(--af-bord-fort);
+  font-size: 16px;
+  line-height: 26px;
+  overflow-y: auto !important;
+}
+.out-reponse-image {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--af-bord-fort);
+  color: var(--af-creme);
+  cursor: pointer;
+  transition: background var(--af-vif), color var(--af-vif);
+}
+.out-reponse-image:not(:disabled):hover {
+  border-color: var(--af-creme);
+  background: var(--af-creme);
+  color: var(--af-nuit);
+}
+.out-reponse-image:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.out-reponse-image > .lucide {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.75;
+}
+/* Deux rangées d'images au plus, les suivantes défilent : la réponse ne pousse pas la page. */
+.out-reponse > .out-pieces {
+  max-height: 76px;
+  overflow: hidden auto;
+}
+/* Ticket résolu : rien n'est attendu, « Envoyer » prend sa laque quand un texte est écrit. */
+.out-envoi--trait {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--af-bord-fort);
 }
 .out-pieces {
   display: flex;
@@ -207,132 +398,536 @@
   flex: none;
 }
 
+/* ---------- Cases, pavé et reprise (tickets, candidature) ---------- */
+/* Une information par case, toujours à la même place : son nom en petit, sa valeur dessous. */
+.out-cases {
+  display: grid;
+  flex: none;
+  margin: 0;
+  border-block: 1px solid var(--af-bord);
+  background: var(--af-nuit-haute);
+}
+.out-cases--ticket {
+  grid-template-columns: 22% minmax(0, 1fr) 23% 21%;
+}
+:root[data-font="arcade"] .out-cases--ticket {
+  grid-template-columns: 25% minmax(0, 1fr) 22% 25%;
+}
+.out-cases--candidature {
+  grid-template-columns: minmax(0, 1fr) 26% 26%;
+  border-inline: 1px solid var(--af-bord);
+}
+.out-cases > div {
+  padding: 14px 18px;
+}
+.out-cases > div + div {
+  border-left: 1px solid var(--af-bord);
+}
+.out-cases--ticket > div:first-child {
+  padding-left: 28px;
+}
+.out-cases dt {
+  margin-bottom: 6px;
+  color: var(--af-doux);
+  font-size: 13px;
+  line-height: 18px;
+}
+/* Deux lignes, même quand une suffit : la bande ne bouge pas d'un ticket à l'autre. */
+.out-cases dd {
+  min-height: 44px;
+  margin: 0;
+  color: var(--af-creme);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.out-responsable {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 12px;
+}
+.out-responsable small {
+  display: block;
+  color: var(--af-doux);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+.out-pave {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: var(--af-creme);
+  color: var(--af-nuit);
+  font: 850 26px/1 var(--af-titre);
+}
+.out-ticket-statut {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.out-ticket-statut > .lucide {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+.out-reprise {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--af-trait);
+  background: var(--af-nuit);
+  color: var(--af-doux);
+  font-size: 15px;
+  line-height: 22px;
+}
+/* Sur la page de la candidature, la bande a des bords : la reprise en est la suite. */
+.out-cases--candidature + .out-reprise {
+  border: 1px solid var(--af-bord);
+  border-top: 0;
+}
+/* Reprise demandée : plus personne n'a le dossier, la bande disparaît et la ligne reste seule. */
+.cnd-etat > p + .out-reprise {
+  margin-top: 18px;
+  border: 1px solid var(--af-bord);
+}
+.out-reprise > p {
+  flex: 1;
+}
+.out-reprise > .af-etat {
+  flex-basis: 100%;
+}
+
 /* ---------- Tickets ---------- */
-/* Une conversation tient dans la fenêtre : seuls la liste et le fil défilent. */
-.out-tickets--fil {
+/* Quatre écrans (routes/Tickets.tsx). Tout texte est sur un aplat, à trois tailles : le sujet
+   (30 px et plus), les valeurs, noms et messages (15 à 17 px), les noms de cases et les heures
+   (13 px). « Mes tickets » n'est que le nom de sa colonne : il ne rivalise pas avec le sujet.
+   La laque pleine est réservée à « Nouveau ticket » et « Envoyer ». */
+.out-ticket-titre {
+  color: var(--af-creme);
+  font: 800 24px/32px var(--af-titre);
+}
+/* Il prend le focus quand un écran remplace l'autre, sans anneau : ce n'est pas une commande. */
+.out-tickets-entree > h1:focus-visible,
+.out-ticket-titre:focus-visible {
+  outline: none;
+}
+/* L'entrée : deux grandes cartes, et l'arène au pied de la page. */
+.out-tickets-entree {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding-bottom: 32px;
+  min-height: 640px;
+  padding: 58px var(--af-droite) 0 var(--af-gauche);
+  overflow: hidden;
 }
-.out-tickets--fil > .af-titre {
+.out-tickets-entree > h1 {
+  margin-left: -4px;
+}
+.out-tickets-phrase {
+  margin: 10px 0 28px;
+  color: var(--af-creme);
+  font-size: 18px;
+  line-height: 26px;
+}
+.out-tickets-cartes {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.out-tickets-carte {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 216px;
+  padding: 0 36px;
+  background: var(--af-nuit-haute);
+  box-shadow: inset 0 0 0 1px var(--af-bord);
+  color: var(--af-creme);
+  transition: background var(--af-vif), box-shadow var(--af-vif), transform var(--af-vif);
+}
+.out-tickets-carte strong {
+  display: block;
+  font: 850 44px/46px var(--af-titre);
+}
+.out-tickets-carte > span > span {
+  display: block;
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.out-tickets-carte > .lucide {
   flex: none;
+  width: 112px;
+  height: 112px;
+  stroke-width: 1.25;
 }
-.out-tickets--fil > .af-lecture {
-  flex: 1;
-  min-height: 0;
-  grid-template-rows: minmax(0, 1fr);
+.out-tickets-carte--ouvrir {
+  background: var(--af-laque);
+  box-shadow: inset 0 2px 0 #cf4a57, inset 0 -5px 0 #6b0e1c;
 }
-.out-tickets .af-lecture-liste {
+.out-tickets-carte:hover {
+  background: var(--af-creme);
+  box-shadow: none;
+  color: var(--af-nuit);
+  transform: translateY(-4px);
+}
+.out-tickets-entree > .out-tickets-decor {
+  top: auto;
+  bottom: 0;
+}
+.out-tickets-entree > .reborn-mascotte {
+  position: absolute;
+  right: 40px;
+  bottom: 14px;
+  width: calc(278px * var(--af-echelle));
+}
+
+/* La liste et sa conversation : chacune défile de son côté, la réponse reste en bas. */
+.out-tickets {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(312px, 29%) minmax(0, 1fr);
+  height: 100%;
+}
+.out-tickets-volet {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 20px;
-  max-height: 100%;
-}
-/* Débord à gauche : le tiret rouge du ticket ouvert vit dans la marge. */
-.out-tickets-liste {
-  align-self: stretch;
   min-height: 0;
-  margin-left: calc(-1 * var(--af-gauche));
-  padding: 0 10px 0 var(--af-gauche);
-  overflow-y: auto;
+  border-right: 1px solid var(--af-bord);
+  background: var(--af-nuit-barre);
 }
-.out-tickets-sujet {
+.out-tickets-volet > header {
+  display: grid;
+  flex: none;
+  gap: 18px;
+  padding: 54px 20px 18px;
+}
+.out-tickets-volet > header > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.out-tickets-volet > .out-synchro {
+  flex: none;
+  padding: 0 20px 14px;
+}
+.out-tickets-mot {
+  padding: 0 20px;
+  color: var(--af-doux);
+}
+.out-tickets-liste {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0 14px 20px 20px;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+}
+/* Le nom du groupe reste en vue pendant que ses cartes défilent. */
+.out-tickets-liste h2 {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin-bottom: 6px; /* la place de l'anneau de la première carte */
+  padding: 6px 0 2px;
+  background: var(--af-nuit-barre);
+  color: var(--af-creme);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 22px;
+}
+.out-tickets-liste > section + section {
+  margin-top: 18px;
+}
+.out-tickets-liste [role="tablist"] {
+  display: grid;
+  gap: 8px;
+}
+.out-tickets-liste button {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px 12px 18px;
+  background: var(--af-nuit-haute);
+  box-shadow: inset 0 0 0 1px var(--af-trait);
+  color: var(--af-doux);
+  text-align: left;
+  cursor: pointer;
+  scroll-margin: 44px 0 12px;
+  transition: background var(--af-vif);
+}
+.out-tickets-liste button:hover {
+  background: #33222a;
+}
+.out-tickets-liste strong {
+  color: var(--af-creme);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 22px;
+  text-wrap: balance;
+}
+.out-tickets-liste strong,
+.out-tickets-apercu {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
-.out-tickets .af-lecture-liste > .af-second,
-.out-tickets .af-lecture-liste > .out-synchro {
-  flex: none;
+.out-tickets-apercu {
+  -webkit-line-clamp: 1;
+  font-size: 15px;
+  line-height: 22px;
+}
+.out-tickets-apercu > b {
+  font-weight: 700;
+}
+/* Une réponse à lire : le carré du menu, et la ligne en clair. */
+.out-tickets-apercu--nouveau {
+  color: var(--af-creme);
+}
+.out-tickets-apercu--nouveau::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  background: var(--af-laque-vive);
+}
+.out-tickets-pied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.out-tickets-pied > .out-ticket-statut {
+  gap: 6px;
+  color: var(--af-creme);
+  font-weight: 650;
+}
+.out-tickets-pied > time > span:last-child {
+  display: inline-block;
+}
+.out-tickets-pied > time > span:last-child::first-letter {
+  text-transform: uppercase;
+}
+/* Un ticket terminé s'efface derrière ceux qui restent à suivre. */
+.out-tickets-finis button :is(strong, .out-ticket-statut) {
+  color: var(--af-doux);
+}
+.out-tickets-liste button[aria-selected="true"] {
+  background: var(--af-creme);
+  box-shadow: inset 6px 0 0 var(--af-laque);
+  color: rgba(20, 12, 16, 0.8);
+}
+.out-tickets-liste button[aria-selected="true"] :is(strong, .out-ticket-statut) {
+  color: var(--af-nuit);
+}
+.out-tickets-fil {
+  min-width: 0;
+  min-height: 0;
+}
+/* Attente, erreur, aucun ticket : au milieu. */
+.out-tickets-fil:has(> :is(.af-message, .af-etat)) {
+  display: grid;
+  place-content: center;
+  padding: 44px 36px;
 }
 .out-ticket {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-height: 100%;
-}
-/* Le fil va jusqu'à la marge de droite ; seul le texte garde une largeur de lecture,
-   sans toucher la barre de défilement. */
-.out-ticket .out-message-texte {
-  max-width: min(640px, 100% - 12px);
-}
-/* L'introduction du fil suit la ligne de titre, sans l'écart des blocs. */
-.out-ticket > .out-fil {
-  flex: 0 1 auto;
-  margin-top: -14px;
-}
-.out-ticket .out-fil-liste {
-  max-height: none;
+  height: 100%;
 }
 .out-ticket-tete {
   display: flex;
   flex: none;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-  color: var(--af-doux);
-  font-size: 15px;
-  line-height: 22px;
+  gap: 20px;
+  padding: 54px 28px 18px;
 }
-.out-ticket-tete b {
+.out-ticket-sujet {
+  flex: 1;
+  min-width: 0;
   color: var(--af-creme);
-  font-weight: 620;
-}
-.out-ticket-tete > .af-lien {
-  flex: none;
-  margin-top: 10px;
-  color: var(--af-creme);
-}
-.out-ticket-titre {
-  margin: 2px 0 6px;
-  color: var(--af-creme);
-  font: 800 34px/38px var(--af-titre);
+  font: 850 42px/44px var(--af-titre);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
-.out-ferme {
+.out-ticket-sujet--long {
+  font-size: 32px;
+  line-height: 36px;
+}
+.out-ticket-supprimer {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 2px -11px 0 0;
+  color: var(--af-doux);
+  cursor: pointer;
+  transition: background var(--af-vif), color var(--af-vif);
+}
+.out-ticket-supprimer:not(:disabled):hover {
+  background: var(--af-survol);
+  color: var(--af-creme);
+}
+.out-ticket-supprimer > .lucide {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+}
+.out-ticket > .out-reprise {
+  padding-inline: 28px;
+}
+/* Le fil prend toute la hauteur qui reste, sans cadre à lui. */
+.out-ticket > .out-fil {
+  flex: 1;
+  border: 0;
+}
+.out-ticket .out-fil-liste {
+  flex: 1;
+  min-height: 60px;
+  max-height: none;
+  padding: 22px 22px 22px 28px;
+  scrollbar-gutter: stable;
+}
+.out-ticket .out-reponse {
+  padding-inline: 28px;
+}
+.out-ticket > .out-fil > :is(.out-synchro, .out-alerte) {
+  margin-inline: 28px;
+}
+.out-ticket-ferme {
   display: flex;
   align-items: center;
+  gap: 12px;
+}
+.out-ticket-ferme > .lucide {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.out-ticket-ferme > span {
+  flex: 1;
+}
+
+/* Le nouveau ticket. */
+.out-nouveau {
+  min-height: 100%;
+  padding: 54px var(--af-droite) 34px var(--af-gauche);
+}
+.out-nouveau > header {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-bottom: 26px;
+}
+.out-nouveau .out-ticket-titre {
+  font: 850 56px/56px var(--af-titre);
+}
+.out-nouveau-ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 24px;
+}
+/* « obligatoire » se lit à côté du nom du champ, en clair ; ce qui est facultatif reste gris. */
+.out-nouveau .af-champ-tete {
+  justify-content: flex-start;
   gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid var(--af-trait);
-  color: var(--af-doux);
 }
-.out-ferme > .lucide {
-  width: 16px;
-  height: 16px;
+.out-nouveau .af-champ-mot > b {
+  color: var(--af-creme);
+  font-weight: 650;
 }
-.out-nouveau > .out-ticket-titre {
-  margin-bottom: 18px;
+.out-nouveau .af-champ-nom {
+  font-size: 17px;
+  font-weight: 700;
+}
+.out-nouveau :is(.af-saisie, .af-choix) {
+  font-size: 16px;
+}
+.out-nouveau :is(.af-saisie:not([aria-invalid="true"]), .af-choix) {
+  border-color: var(--af-bord-fort);
+}
+.out-nouveau .af-choix {
+  width: 100%;
+  height: 53px;
+  padding-left: 16px;
 }
 .out-nouveau > .out-alerte {
   margin-bottom: 20px;
 }
-.out-nouveau > .af-actions {
-  gap: 24px;
-}
 .out-depot {
-  margin-bottom: 22px;
-  padding: 13px 16px;
-  border: 1px dashed var(--af-bord);
+  border: 1px dashed var(--af-bord-fort);
+  background: var(--af-nuit-haute);
 }
 .out-depot--dessus {
   border-color: var(--af-creme);
+  background: var(--af-laque-nuit);
+}
+.out-depot > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  padding: 14px 16px;
+  color: var(--af-doux);
+  font-size: 16px;
+  line-height: 24px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--af-vif);
+}
+.out-depot > button:not(:disabled):hover {
   background: var(--af-survol);
 }
-.out-depot > p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
+.out-depot > button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
-.out-depot > p > .af-lien {
-  align-items: center;
+.out-depot > button > .lucide {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  color: var(--af-creme);
+  stroke-width: 1.5;
 }
 .out-depot > .out-pieces {
-  margin-top: 12px;
+  padding: 0 16px 16px;
+}
+.out-nouveau-actions {
+  display: flex;
+  gap: 16px;
+}
+.out-nouveau-actions > .af-second {
+  width: 180px;
+  height: 64px;
+  font-size: 16px;
+}
+.out-nouveau-actions > .af-principal {
+  flex: 1;
+  height: 64px;
+  font-size: 32px;
+}
+.out-nouveau-actions > .af-principal > .lucide {
+  width: 24px;
+  height: 24px;
 }
 
 /* ---------- Petites commandes ---------- */
@@ -710,14 +1305,389 @@
 .out-groupe > header > small {
   margin-top: 9px;
 }
-.out-groupe > header > .af-second {
+/* La page : titre et phrase, catégories à gauche, cartes à droite, état du dossier en bas. */
+.out-mods {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+.out-mods-mot {
+  margin: -24px 0 26px;
+  color: var(--af-doux);
+}
+.out-mods-corps {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-bottom: 28px;
+}
+/* Rien ne se cache sous la barre de fenêtre ni sous le pied quand le clavier fait défiler. */
+.out-mods-corps :is(button, h2) {
+  scroll-margin: 62px 0 84px;
+}
+
+/* Catégories : elles restent en vue pendant que les cartes défilent. */
+.out-mods-menu {
+  position: sticky;
+  top: 58px;
+  padding: 5px;
+  border: 1px solid var(--af-bord);
+  background: var(--af-nuit-haute);
+}
+.out-mods-menu :is(.af-mots > button, .out-mods-saut) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 12px;
+  color: var(--af-doux);
+  font: 560 16px/22px var(--af-corps);
+  text-align: left;
+  cursor: pointer;
+}
+.out-mods-menu :is(.af-mots > button, .out-mods-saut):hover {
+  background: var(--af-survol);
+  color: var(--af-creme);
+}
+.out-mods-menu button:focus-visible {
+  outline-offset: -2px;
+}
+.out-mods-menu .af-mots > [aria-selected="true"] {
+  background: var(--af-laque-nuit);
+  color: var(--af-creme);
+  font-weight: 680;
+}
+.out-mods-menu .af-mots > [aria-selected="true"]::before {
+  left: -6px;
+  top: 11px;
+  width: 3px;
+  height: 20px;
+}
+.out-mods-menu small {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.out-mods-menu [aria-selected="true"] > small {
+  color: var(--af-creme);
+}
+.out-mods-saut {
+  margin-top: 5px;
+  border-top: 1px solid var(--af-trait);
+}
+.out-mods-saut > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.out-mods-saut .lucide {
+  width: 14px;
+  height: 14px;
+}
+
+/* Cartes */
+.out-mods-grille {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.out-mods-corps .out-groupe:first-child > header {
+  margin-top: 0;
+}
+.out-mods-grille--suite:not(:first-child) {
+  margin-top: 10px;
+}
+.out-mod {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 14px;
+  align-content: center;
+  min-height: 74px;
+  padding: 11px 14px 11px 12px;
+  border: 1px solid var(--af-bord);
+  background: var(--af-nuit-haute);
+}
+.out-mod:hover {
+  border-color: var(--af-creme);
+}
+.out-mod-pave {
+  display: grid;
+  grid-row: 1 / span 2;
+  place-items: center;
+  align-self: center;
+  width: 48px;
+  height: 48px;
+  background: var(--af-laque-nuit);
+  color: var(--af-creme);
+}
+.out-mod-pave > .lucide {
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.6;
+}
+.out-mod--reborn > .out-mod-pave {
+  background: var(--af-creme);
+  color: var(--af-laque);
+}
+.out-mod-tete {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.out-mod-tete > :is(h3, b) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--af-creme);
+  font: 750 22px/27px var(--af-titre);
+}
+.out-mod-tete > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.out-mod-etiquette {
+  flex: none;
+  align-self: center;
   margin-left: auto;
+  padding: 0 7px;
+  border: 1px solid var(--af-bord);
+  color: var(--af-doux);
+  font: 560 12px/19px var(--af-corps);
 }
-.out-groupe .af-rang-mot > small {
-  display: block;
+.out-mod-ligne {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--af-doux);
+  font-size: 15px;
+  line-height: 21px;
 }
-.af-rang-bout > .out-incompatible {
+.out-mod-ligne > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.out-mod-ligne > small {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+/* Un mod incompatible : le seul rouge vif de la grille. */
+.out-mod--casse {
+  border-color: var(--af-laque-vive);
+  background: var(--af-laque-nuit);
+}
+.out-mod--casse > .out-mod-pave {
+  background: var(--af-laque);
+  color: var(--af-creme);
+}
+.out-mod--casse .out-mod-etiquette {
+  border-color: var(--af-laque);
+  background: var(--af-laque);
+  color: var(--af-creme);
+}
+.out-mod--casse .out-mod-ligne,
+.reborn-app-shell .out-mod--casse small {
+  color: var(--af-creme);
+}
+/* Au choix : le pavé prend toute la hauteur, éteint tant que le mod n'est pas pris. */
+.out-mod--choix {
+  grid-template-columns: 78px minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  align-content: stretch;
+  min-height: 113px;
+  padding: 0 14px 0 0;
+}
+.out-mod--choix > .out-mod-pave {
+  grid-row: 1 / -1;
+  align-self: stretch;
+  width: auto;
+  height: auto;
+  background: var(--af-survol);
+  color: var(--af-doux);
+}
+.out-mod--choix > .out-mod-pave > .lucide {
+  width: 30px;
+  height: 30px;
+}
+.out-mod--actif > .out-mod-pave {
+  background: var(--af-laque-nuit);
+  color: var(--af-creme);
+}
+.out-mod--choix.out-mod--casse > .out-mod-pave {
+  background: var(--af-laque);
+  color: var(--af-creme);
+}
+.out-mod--choix > .out-mod-tete {
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+}
+.out-mod-ligne b {
+  color: var(--af-creme);
+  font-weight: 620;
+}
+.out-mod-etat {
+  align-self: end;
+  padding: 3px 0 11px;
+  font-variant-numeric: tabular-nums;
+}
+/* Résultat de recherche qui ouvre une catégorie. */
+.out-mod--lien {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.out-mod--lien .lucide {
+  flex: none;
+}
+.out-mod--lien > .out-mod-tete {
+  align-items: center;
+  justify-content: space-between;
+}
+.out-mod--lien > .out-mod-tete > .lucide {
+  width: 18px;
+  height: 18px;
+}
+
+/* La police rétro est plus large. */
+:root[data-font="arcade"] .out-mods-menu :is(.af-mots > button, .out-mods-saut) {
+  font-size: 14px;
+}
+:root[data-font="arcade"] .out-mod-tete {
+  gap: 6px;
+}
+:root[data-font="arcade"] .out-mod-etiquette {
+  padding: 0 4px;
+  font-size: 11px;
+}
+:root[data-font="arcade"] .out-mod-ligne {
+  font-size: 14px;
+}
+
+/* Shaders et Pack de textures : une photo de Konoha, le titre derrière les toits, la mascotte. */
+.out-affiche {
+  border: 1px solid var(--af-bord);
+  background: var(--af-nuit-haute);
+}
+.out-affiche-photo {
+  position: relative;
+  height: 250px;
+  overflow: hidden;
+}
+/* Le bord des toits reste au pied du titre quand la page change de largeur. */
+.out-affiche-photo > .af-plan {
+  top: calc(160px - 215px * var(--af-echelle));
+}
+.out-affiche-photo > .out-affiche-toits {
+  top: calc(100px - 225px * var(--af-echelle));
+}
+.out-affiche-photo > .af-voile {
+  background: linear-gradient(rgba(58, 10, 18, 0.7), rgba(58, 10, 18, 0) 80%);
+}
+.out-affiche-photo > .af-grand {
+  position: absolute;
+  left: 22px;
+  top: 14px;
+  font-size: 104px;
+}
+.out-affiche-photo > .reborn-mascotte {
+  position: absolute;
+  right: 14px;
+  bottom: -8px;
+  width: 228px;
+}
+.out-affiche-texte {
+  padding: 18px 22px 22px;
+  color: var(--af-doux);
+}
+.out-affiche-texte > p {
+  margin-top: 4px;
+}
+.out-etapes {
+  margin: 0;
+  padding: 4px 22px;
+  list-style: none;
+}
+.out-etapes > li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 68px;
+  padding: 12px 0;
+}
+.out-etapes > li + li {
+  border-top: 1px solid var(--af-trait);
+}
+.out-etapes p {
+  flex: 1;
+  min-width: 0;
+  color: var(--af-doux);
+  text-wrap: pretty;
+}
+.out-etapes b {
+  color: var(--af-creme);
+  font-weight: 680;
+}
+.out-etapes > li > :is(.af-second, .af-bascule) {
+  flex: none;
+}
+.out-etape-numero {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--af-laque);
+  color: var(--af-creme);
+  font: 800 21px/1 var(--af-titre);
+}
+
+/* L'état du dossier, et la réponse à la dernière commande : au bas de la fenêtre tant que la
+   page défile. */
+.out-mods > .out-mods-pied {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  margin: auto calc(-1 * var(--af-droite)) 0 calc(-1 * var(--af-gauche));
+  padding: 12px var(--af-droite) 12px var(--af-gauche);
+  border-top: 1px solid var(--af-trait);
+  background: var(--af-nuit);
+  color: var(--af-doux);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+/* Le bas de page et son message prennent le focus après une action, sans anneau : ce ne sont pas des commandes. */
+.out-mods-pied:focus-visible,
+.out-mods-pied > .out-journal-mot:focus-visible {
+  outline: none;
+}
+.out-mods-pied > :is(.out-alerte, .out-journal-mot) {
+  margin: 0;
+}
+.out-mods-pied > :is(.out-alerte, .out-journal-mot):not(:last-child) {
+  margin-bottom: 12px;
+}
+.out-mods-etat {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.out-mods-pied b {
+  color: var(--af-creme);
+  font-weight: 620;
+}
+.out-mods-etat > .out-incompatible {
   color: var(--af-erreur);
+}
+.out-mods-etat > .af-second {
+  margin-left: auto;
 }
 
 /* ---------- Paramètres ---------- */

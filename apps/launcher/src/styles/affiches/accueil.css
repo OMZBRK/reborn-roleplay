@@ -22,6 +22,30 @@
   animation-delay: 0.08s;
 }
 
+/* REBORN grandit quand la barre latérale se réduit, et descend sous le bandeau hors ligne :
+   le village descend d'autant, sinon son toit cache la barre du E. Le ciel s'agrandit alors
+   pour rester derrière lui. */
+.acc-page {
+  --acc-descente: calc(var(--acc-mot, 0px) + var(--acc-bandeau, 0px));
+}
+:root[data-menu="reduit"] .acc-page {
+  --acc-mot: 72px;
+}
+.af-contenu:has(> .af-bandeau) .acc-page {
+  --acc-bandeau: 44px;
+}
+.acc-page > .acc-plan {
+  left: calc(-1.7 * var(--acc-descente));
+  width: calc(1280px + 3.4 * var(--acc-descente));
+}
+.acc-page > .af-plan:not(.acc-plan) {
+  top: var(--acc-descente);
+}
+/* La mascotte se tient alors sur le muret, au-dessus de la nouvelle. */
+:root[data-menu="reduit"] .acc-mascotte {
+  top: 381px;
+}
+
 /* ---------- Le grand REBORN ---------- */
 /* Il tient dans la largeur de la page, barre dépliée ou réduite. */
 .acc-geant {

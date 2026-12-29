@@ -712,8 +712,9 @@
 .cnd-dossier {
   max-width: 696px;
 }
+/* Une même largeur pour les cases, les étapes et la conversation : celle de .cnd-suivi. */
 .cnd-etat {
-  max-width: 696px;
+  max-width: 760px;
 }
 .cnd-etat > h2 {
   color: var(--af-creme);
@@ -726,7 +727,7 @@
   font-size: 17px;
   line-height: 26px;
 }
-.cnd-etat > :is(.cnd-note, .cnd-mot, .cnd-fiche, .af-etat) {
+.cnd-etat > :is(.cnd-note, .cnd-mot, .cnd-fiche, .af-etat, .out-cases) {
   margin-top: 18px;
 }
 .cnd-etat > .af-actions {
@@ -807,8 +808,11 @@
   font: 400 14px/20px var(--af-corps);
 }
 .cnd-fil {
-  max-width: 640px;
+  max-width: 760px;
   margin-top: 40px;
+}
+.cnd-fil > .cnd-sous-titre {
+  margin-bottom: 14px;
 }
 .cnd-pied {
   gap: 26px;
