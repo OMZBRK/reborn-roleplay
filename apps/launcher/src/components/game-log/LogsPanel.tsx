@@ -352,8 +352,10 @@ function Journal({ enPage = false }: { enPage?: boolean }) {
           aria-label="Lignes du journal"
           className="af-defile"
         >
-          <div style={{ height: filtered.length * ROW_H, minWidth: `${widthCh}ch` }}>
-            <div style={{ transform: `translateY(${start * ROW_H}px)` }}>
+          {/* Sans transition : animations de Windows coupées, globals.css en met une de 1 ms partout. La hauteur arriverait
+              une image après le saut à la fin, qui s’arrêterait en haut du journal. */}
+          <div style={{ height: filtered.length * ROW_H, minWidth: `${widthCh}ch`, transitionProperty: "none" }}>
+            <div style={{ transform: `translateY(${start * ROW_H}px)`, transitionProperty: "none" }}>
               {windowLines.map((l) => (
                 <LogRow key={l.id} line={l} query={q} />
               ))}
