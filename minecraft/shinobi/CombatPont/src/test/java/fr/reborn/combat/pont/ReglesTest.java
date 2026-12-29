@@ -134,6 +134,15 @@ class ReglesTest {
     }
 
     @Test
+    void uneLongueDescriptionSArreteEntreDeuxPhrases() {
+        String phrase = "a".repeat(140) + ".", longue = String.join(" ", phrase, phrase, phrase);
+        assertEquals(phrase + " " + phrase, Regles.resume(longue));
+        assertEquals("Courte.", Regles.resume("Courte."));
+        assertEquals("b".repeat(400), Regles.resume("b".repeat(400)), "sans phrase finie, rien à couper ici");
+        assertNull(Regles.resume(null));
+    }
+
+    @Test
     void jaugeEnPartDeLaReserve() {
         assertEquals(50f, Regles.pourcent(8000, 16000));
         assertEquals(100f, Regles.pourcent(20000, 16000));

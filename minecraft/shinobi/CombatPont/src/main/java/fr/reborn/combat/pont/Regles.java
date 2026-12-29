@@ -25,6 +25,8 @@ public final class Regles {
      * montre plus. Loin des numéros du développeur (1 à 17, 40 à 43) ; un mod qui ne le connaît pas l'ignore.
      */
     public static final int STYLES_FERMES = 60;
+    /** Longueur, en signes, que l'écran des emplacements affiche d'une description. */
+    private static final int RESUME = 300;
 
     private static final Set<String> NATURES = Set.of("katon", "suiton", "futon", "doton", "raiton");
     /** La foudre noire est du Raiton : même affinité, mêmes dégâts. */
@@ -152,6 +154,13 @@ public final class Regles {
      */
     public static boolean modAccepte(float jauge, int coutPourcent) {
         return Math.round(Math.max(0f, Math.min(100f, jauge)) * 2f) >= 2 * coutPourcent;
+    }
+
+    /** Une description coupée entre deux phrases : l'écran des emplacements coupe à 300 signes, au milieu d'un mot. */
+    public static String resume(String texte) {
+        if (texte == null || texte.length() <= RESUME) return texte;
+        int fin = texte.lastIndexOf(". ", RESUME - 1);
+        return fin < 0 ? texte : texte.substring(0, fin + 1);
     }
 
     /** Un nom de clan ou de style sans casse ni accents, comme dans le créateur de personnage. */

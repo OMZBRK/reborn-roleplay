@@ -223,7 +223,7 @@ final class MoteurReborn {
         Map<String, TechniqueCombat> l = new LinkedHashMap<>();
         Techniques.PAR_STYLE.forEach((s, techs) -> {
             String style = s >= 0 && s < Weapon.NOMS.length ? Weapon.NOMS[s] : null;
-            for (Techniques.Tech t : techs) Catalogue.ajouter(l, t.id(), t.nom(), style, t.ligne(), t.cout(), t.desc());
+            for (Techniques.Tech t : techs) Catalogue.ajouter(l, t.id(), t.nom(), style, t.ligne(), t.cout(), Regles.resume(t.desc()));
         });
         return List.copyOf(l.values());
     }
