@@ -106,6 +106,10 @@ final class MoteurReborn {
      * d'origine reviennent aussi : il les recalcule juste après, et {@link #forces} les multiplie de nouveau.
      */
     static void defauts(RebornCombat plugin) {
+        if (TechniquesReservees.ouvrirKaminari(plugin.getConfig())) {
+            plugin.saveConfig();
+            plugin.getLogger().info("Kaminari ouverte aux personnages Raiton : config.yml mis à jour, une seule fois.");
+        }
         completer(plugin.getConfig());
         ContenuTiers.rouvrir();
         FORCES.forEach((id, force) -> { if (Move.ALL.get(id) != null) Move.ALL.get(id).mult = force; });

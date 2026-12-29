@@ -457,6 +457,39 @@ class MoteurRebornGestesTest {
         RebornCombat.unique.config.set("familles-fermees", List.of());
         reserver();
         assertTrue(demander(a, "kaminari_sphere"));
+        assertEquals("kaminari_sphere", MoteurReborn.copiable("kaminari_sphere", b), "ouverte, elle se copie comme les autres Raiton");
+    }
+
+    /** Kaminari était livrée fermée jusqu'au 29/12/2026. Ouverte une fois, seul le staff la referme. */
+    @Test
+    void kaminariSOuvreUneSeuleFoisParServeur() throws Exception {
+        YamlConfiguration livres = new YamlConfiguration();
+        livres.loadFromString("# livrée\nfamilles-fermees: []\n# repère\nversion-reglages: 2\n");
+
+        YamlConfiguration ancien = new YamlConfiguration();
+        ancien.loadFromString("degats-base: 7\n# en attente\nfamilles-fermees: [\"kaminari\", \"hyoton\"]\n");
+        ancien.setDefaults(livres);
+        assertTrue(TechniquesReservees.ouvrirKaminari(ancien));
+        YamlConfiguration relu = new YamlConfiguration();
+        relu.loadFromString(ancien.saveToString());
+        assertEquals(List.of("hyoton"), relu.getStringList("familles-fermees"), "le reste de la liste ne bouge pas");
+        assertEquals(List.of("livrée"), relu.getComments("familles-fermees").stream().map(String::strip).toList());
+        assertEquals(7, relu.getInt("degats-base"));
+
+        relu.setDefaults(livres);
+        relu.set("familles-fermees", List.of("kaminari"));   // le staff la referme plus tard
+        assertFalse(TechniquesReservees.ouvrirKaminari(relu));
+        assertEquals(List.of("kaminari"), relu.getStringList("familles-fermees"));
+
+        YamlConfiguration plusAncien = new YamlConfiguration();
+        plusAncien.loadFromString("degats-base: 7\n");
+        plusAncien.setDefaults(livres);
+        assertTrue(TechniquesReservees.ouvrirKaminari(plusAncien), "le repère se pose aussi : refermer plus tard doit tenir");
+        assertEquals(Set.of("degats-base", "version-reglages"), plusAncien.getKeys(false));
+
+        YamlConfiguration illisible = new YamlConfiguration();   // Bukkit rend un fichier abîmé comme un fichier vide
+        illisible.setDefaults(livres);
+        assertFalse(TechniquesReservees.ouvrirKaminari(illisible), "l'enregistrer effacerait celui du staff");
     }
 
     @Test

@@ -17,9 +17,9 @@ final class Noms {
     /**
      * Révision Reborn, ajoutée au numéro du développeur. À monter à chaque fois que des jars déjà publiés changent sans
      * nouvelle livraison : sinon deux contenus différents portent le même numéro. La première publication (24/12) n'en a pas.
-     * Elle repart de 1 avec la livraison 1.209 / 2.248.
+     * Elle repart de 1 avec la livraison 1.209 / 2.248 ; la 2 (Kaminari ouverte) ne change que le plugin, le mod reste en r1.
      */
-    static final int REVISION = 1;
+    static final int REVISION = 2;
 
     private Noms() { }
 

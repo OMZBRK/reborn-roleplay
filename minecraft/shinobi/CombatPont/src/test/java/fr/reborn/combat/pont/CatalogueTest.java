@@ -23,6 +23,8 @@ class CatalogueTest {
     void uneNatureNAppartientAAucunStyle() {
         ajouter("katon_boule", "Boule de feu", "Poings", 1, 0, "Une boule.");
         assertEquals(new TechniqueCombat("katon_boule", "Boule de feu", "katon", null, 1, 0, "Une boule."), l.get("katon_boule"));
+        ajouter("kaminari_sphere", "La Sphère noire", "Poings", 3, 0, "");
+        assertEquals("raiton", l.get("kaminari_sphere").nature(), "ShinobiCore la range, l'apprend et la refuse comme du Raiton");
     }
 
     @Test

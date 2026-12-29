@@ -52,7 +52,7 @@ class ReglagesTest {
                 Map.entry("energie.cout.clan_uchiha_royaume", 15000), Map.entry("garde.jutsu-reduction", 0.3), Map.entry("garde.jutsu-usure", 18),
                 Map.entry("degats-techniques-style", 2.0), Map.entry("esquive.cooldown-secondes", 2.0), Map.entry("styles-reserves.juken", List.of("Hyūga")),
                 Map.entry("techniques-reservees.clan_uchiha", List.of("Uchiha")), Map.entry("techniques-fermees", List.of("clan_uchiha_royaume")),
-                Map.entry("familles-fermees", List.of("kaminari")));
+                Map.entry("familles-fermees", List.of()), Map.entry("version-reglages", 2));
         attendus.forEach((cle, valeur) -> assertEquals(valeur, lire(config, cle), cle));
         assertFalse(jar.texte("config.yml").contains("div"), "les techniques divergentes sont sorties du jeu : leurs réglages ne feraient rien");
     }
