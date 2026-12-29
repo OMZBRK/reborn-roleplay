@@ -107,6 +107,24 @@ impl AuthError {
         Self::reborn_api(e)
     }
 
+    /// Une panne (réseau coupé, serveur en travaux, trop de demandes) et non un
+    /// refus : le compte reste valable, il suffit de réessayer. Tout le reste
+    /// demande au joueur de se reconnecter ou de corriger quelque chose.
+    pub(crate) fn est_une_panne(&self) -> bool {
+        let passager = |status: u16| matches!(status, 408 | 425 | 429 | 500..=599);
+        match self {
+            Self::Http(e) => !e.is_builder(),
+            Self::Timeout(_) => true,
+            // Sans code : la requête n'a pas abouti.
+            Self::Api { status, .. } => status.is_none_or(passager),
+            // Sans code : refus rendu par la page de Microsoft elle-même.
+            Self::MicrosoftResponse { status, .. } => status.is_some_and(passager),
+            Self::MinecraftServices { status, .. } => passager(*status),
+            Self::Xbox { code, .. } => code.parse().is_ok_and(passager),
+            _ => false,
+        }
+    }
+
     /// Vrai si Microsoft a explicitement révoqué / expiré le refresh token
     /// (et pas une panne passagère) : seul cas où l'on peut effacer les
     /// jetons stockés d'un compte.
@@ -207,6 +225,8 @@ pub struct AuthErrorPayload {
     pub kind: &'static str,
     pub message: String,
     pub code: Option<String>,
+    /// L'écran d'ouverture propose alors « Réessayer » au lieu de la connexion.
+    pub panne: bool,
 }
 
 impl From<&AuthError> for AuthErrorPayload {
@@ -215,6 +235,7 @@ impl From<&AuthError> for AuthErrorPayload {
             kind: err.kind(),
             message: err.to_string(),
             code: err.code(),
+            panne: err.est_une_panne(),
         }
     }
 }
@@ -299,6 +320,47 @@ mod tests {
             brut.to_string(),
             "Xbox Live a refusé l'authentification (HTTP 400) : Bad token. Réessaie dans quelques minutes ou vérifie ton compte sur xbox.com."
         );
+    }
+
+    #[test]
+    fn une_panne_n_est_pas_un_refus() {
+        let api = |status| AuthError::Api {
+            status,
+            message: String::new(),
+        };
+        let microsoft = |status| AuthError::MicrosoftResponse {
+            status,
+            error_code: None,
+            message: String::new(),
+        };
+        let xbox = |code: &str| AuthError::Xbox {
+            code: code.into(),
+            message: String::new(),
+        };
+        for panne in [
+            api(None),
+            api(Some(502)),
+            api(Some(429)),
+            microsoft(Some(503)),
+            xbox("500"),
+            AuthError::Timeout(String::new()),
+        ] {
+            assert!(panne.est_une_panne(), "{panne:?}");
+        }
+        for refus in [
+            api(Some(401)),
+            api(Some(403)),
+            microsoft(Some(400)),
+            microsoft(None),
+            xbox("401"),
+            AuthError::NoMinecraftLicense,
+            AuthError::StoredCredentialsExpired,
+            AuthError::Config(String::new()),
+        ] {
+            assert!(!refus.est_une_panne(), "{refus:?}");
+        }
+        let json = serde_json::to_value(api(Some(502))).unwrap();
+        assert_eq!(json["panne"], true);
     }
 
     #[test]

@@ -122,6 +122,7 @@ const SCENARIOS = {
   "mise-a-jour": "accueil : mise à jour des mods à télécharger (52 Mo, une dizaine de secondes)",
   "serveur-ferme": "accueil : le serveur ne répond pas",
   connexion: "écran de connexion : comptes enregistrés, puis Discord à relier",
+  "ouverture-panne": "écran d'ouverture : serveur muet (phrase à 4 s, cause à 7 s), « Réessayer » aboutit",
   parametres: "Paramètres, onglet Jeu",
   candidature: "candidat : candidature en cours (brouillon serveur, voix déposée), « Jouer » refusé",
   "candidature-complete": "candidat : candidature complète, prête à partir (onglet Envoi)",
@@ -267,6 +268,8 @@ const ipcError = (kind: string, message: string) => ({ kind, message });
 
 /** Scénario « hors-ligne » : ce que répond le Rust quand l'API ne répond pas. */
 const INJOIGNABLE = () => ipcError("network", "Impossible de joindre le serveur Reborn : délai dépassé.");
+/** Scénario « ouverture-panne » : la première reprise a déjà échoué. */
+let repriseRatee = false;
 
 const str = (a: Args, key: string): string => (typeof a[key] === "string" ? (a[key] as string) : "");
 
@@ -2666,7 +2669,12 @@ function createHandlers(scenario: Scenario): Handlers {
   Object.assign(window, { __rebornDemo: { brouillonAilleurs: cand.brouillonAilleurs } });
   return {
     // ── Compte ──
-    auth_resume_session: () => {
+    auth_resume_session: async () => {
+      if (scenario === "ouverture-panne" && !repriseRatee) {
+        await wait(7000);
+        repriseRatee = true;
+        throw Object.assign(INJOIGNABLE(), { panne: true });
+      }
       if (scenario === "connexion") throw ipcError("no_stored_credentials", "Aucune session enregistrée.");
       return session();
     },

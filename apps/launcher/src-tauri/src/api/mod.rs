@@ -21,6 +21,12 @@ use serde_json::Value as Json;
 
 const FALLBACK_API_URL: &str = "http://localhost:3000/v1";
 
+/// Réponse complète d'une requête, corps compris.
+const DELAI_REPONSE: std::time::Duration = std::time::Duration::from_secs(15);
+/// Connexion seule (DNS, TCP, TLS) : un serveur éteint ou un Wi-Fi à portail se
+/// voit tout de suite, inutile d'attendre le délai de réponse.
+const DELAI_CONNEXION: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// Longueur max d'un message d'erreur repris d'un corps de réponse : au-delà
 /// c'est presque toujours une trace ou une page complète, illisible en toast.
 const MAX_DETAIL_CHARS: usize = 300;
@@ -45,7 +51,8 @@ impl ApiClient {
         let base_url = default_api_url();
         let http = reqwest::Client::builder()
             .user_agent(format!("RebornLauncher/{}", env!("CARGO_PKG_VERSION")))
-            .timeout(std::time::Duration::from_secs(15))
+            .timeout(DELAI_REPONSE)
+            .connect_timeout(DELAI_CONNEXION)
             .build()
             .expect("reqwest client doit pouvoir s'initialiser");
         Self { base_url, http }
