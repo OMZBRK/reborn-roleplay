@@ -95,7 +95,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
         if (slot == null) return CosmeticTransform.Anchor.HEAD;
         return switch (slot) {
             case CHAPEAU, BANDEAU, MASQUE, BOUCLE -> CosmeticTransform.Anchor.HEAD;
-            case HAUT, TENUE, MANTEAU, DOS -> CosmeticTransform.Anchor.TORSO;
+            case HAUT, TENUE, MANTEAU, DOS, ARMURE -> CosmeticTransform.Anchor.TORSO;
             case CEINTURE, BAS, ARME -> CosmeticTransform.Anchor.PELVIS;
         };
     }
@@ -125,7 +125,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
         if (chemin.equals("oreillette") || chemin.equals("item/oreillette")) {
             return new CosmeticTransform(CosmeticTransform.Anchor.HEAD, -0.27f, -0.05f, 0.0f, 180f, 180f, 0f, 0.625f);
         }
-        return null;
+        return fr.reborn.hud.modele.Modeles.placementPorte(id);   // objets du pack réglés pour le dos ou l'étui
     }
 
     /** Transform live d'un cosmétique, avec le défaut propre à son modèle puis à son emplacement (étui, tête). */
@@ -210,7 +210,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
                                 AvatarRenderState state, PlayerModel model, ItemModelResolver resolver,
                                 LivingEntity living, CosmeticSlot slot, SlotItem item,
                                 CosmeticTransform override) {
-        if (slot == null || item == null) return;
+        if (slot == null || item == null || slot == CosmeticSlot.ARMURE) return;   // l'armure a sa couche (ArmureCouche)
         ItemStack stack = item.toStack();
         if (stack == null || stack.isEmpty()) return;
 
@@ -226,6 +226,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
 
         poseStack.pushPose();
         anchorPose(model, state, t.anchor, poseStack);
+        fr.reborn.hud.modele.Armures.ecarter(state, slot, t, poseStack);
         poseStack.translate(t.posX, t.posY, t.posZ);
         if (t.rotX != 0f) poseStack.rotate(Axis.XP.rotationDegrees(t.rotX));
         if (t.rotY != 0f) poseStack.rotate(Axis.YP.rotationDegrees(t.rotY));

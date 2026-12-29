@@ -27,7 +27,9 @@ public enum CosmeticSlot {
     DOS("Dos", "slot_dos", 1),
     // ── Onglet ÉQUIPEMENT (pas un cosmétique) : l'ÉTUI. L'arme rangée ici se voit à la ceinture (diffusée comme un
     //    cosmétique sur reborn:cosmetics), on la dégaine dans la barre (touche Z) et on la rengaine (13/10). ──
-    ARME("Arme", "cadre_reborn_none", 2);
+    ARME("Arme", "cadre_reborn_none", 2),
+    // L'ARMURE suit le corps os par os (fr.reborn.hud.modele) : elle ne se replace pas.
+    ARMURE("Armure", "cadre_reborn_none", 2);
 
     public final String label;
     public final String icon;

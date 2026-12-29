@@ -4,6 +4,9 @@
   "package": "fr.reborn.hud.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "modele.AvatarRendererModeleMixin",
+    "modele.ItemStackRenderStateAccessor",
+    "modele.ModelManagerModeleMixin",
     "ChatHudMixin",
     "ChatHudAddMessageMixin",
     "ChatComponentAccessor",

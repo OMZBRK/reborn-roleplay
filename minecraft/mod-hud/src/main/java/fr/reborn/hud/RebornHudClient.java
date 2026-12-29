@@ -856,6 +856,7 @@ public final class RebornHudClient implements ClientModInitializer {
         // deux modèles). Les placements persistés sont rechargés paresseusement au
         // premier rendu (CosmeticFeatureRenderer.live → CosmeticPresets.loadApplied).
         fr.reborn.hud.cosmetic.CosmeticModelLayers.register();
+        fr.reborn.hud.modele.ModelesClient.init();   // modèles et armures du pack (MOD_HUD.md, « Modèles et armures »)
         fr.reborn.hud.cosmetic.CosmeticPresets.ensureLoaded();
         net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback.EVENT.register(
             (entityType, entityRenderer, registrationHelper, context) -> {
@@ -869,6 +870,7 @@ public final class RebornHudClient implements ClientModInitializer {
                             net.minecraft.client.model.player.PlayerModel>) entityRenderer;
                     registrationHelper.register(
                         new fr.reborn.hud.cosmetic.CosmeticFeatureRenderer(parent, context.getModelSet()));
+                    registrationHelper.register(new fr.reborn.hud.modele.ArmureCouche(parent));
                 }
                 // Byakugan : réseau de chakra sur la silhouette des joueurs et des mobs humanoïdes
                 // (même disposition de texture que le skin joueur) ; veines des tempes d'un porteur, vues de près.
