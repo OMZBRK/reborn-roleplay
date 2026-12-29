@@ -917,16 +917,27 @@ function Jauge({ mot, part }: { mot: string; part: number }) {
   );
 }
 
+/** Écart entre deux annonces (launcher/musiques.rs) : une plus récente vaut la réponse. */
+const ANNONCE_MUSIQUES_MS = 1000;
+
 /** Les musiques qui arrivent encore, au bout de la ligne. Son propre état : le
  *  bouton n'est pas redessiné à chaque annonce. Reste monté, même caché, pour
  *  ne pas manquer la dernière. */
 function Musiques({ depart, visible }: { depart: MusiquesProgress | null; visible: boolean }) {
   const [p, setP] = useState(depart);
-  useEffect(() => setP(depart), [depart]);
+  // La réponse de la vérification et les annonces ne prennent pas le même chemin : arrivée
+  // juste après la dernière annonce, elle laisserait « Musiques 99 % » affiché pour de bon.
+  const annonceA = useRef(Number.NEGATIVE_INFINITY);
+  useEffect(() => {
+    if (performance.now() - annonceA.current > ANNONCE_MUSIQUES_MS) setP(depart);
+  }, [depart]);
   useEffect(() => {
     let off: (() => void) | null = null;
     let mort = false;
-    void onMusiquesProgress(setP).then((u) => {
+    void onMusiquesProgress((m) => {
+      annonceA.current = performance.now();
+      setP(m);
+    }).then((u) => {
       if (mort) u();
       else off = u;
     });
