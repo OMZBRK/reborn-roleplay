@@ -57,6 +57,9 @@ clans, pris dans 1.74 / 2.90 ─────────────┘
 
 - **Un numéro était pris deux fois** : le style 9 est le Kenjutsu lourd chez l'un, le Jūken chez l'autre. **9 = Kenjutsu lourd,
   10 = Jūken.** Les styles 1 à 8 ne bougent pas. Aucun numéro de message ni format ne change.
+- **Le Jūken d'un joueur le suit.** Le mod écrit chez lui (`config/reborn-combat_vue.json`) le numéro de son dernier style et une barre par
+  numéro : à la première lecture, 9 devient 10, une seule fois (repère `jukenDeplace`). Le serveur, lui, n'enregistre aucun numéro
+  de style : arbre et emplacements sont rangés par identifiant de technique.
 - `reborn-hud` trouve le Jūken par son **nom** dans la liste des styles du mod, jamais par son numéro (`ArmesLien.juken`).
 - Un appel de l'ancien moteur vers les clans qui n'a plus sa place dans le nouveau **arrête l'outil** : rien ne se perd en silence.
 - **La greffe est une solution d'attente.** Le mieux : que les deux partent de la même base et livrent ensemble (§6).
@@ -633,17 +636,21 @@ l'outil.
 
 ## 9. Vérifié, et pas vérifié
 
-**Vérifié le 29/12, plugin 1.209.0 et mod 2.248.0, hors jeu seulement**
-- Tests automatiques sans échec : 95 (pont), 71 (outil).
-- Outil sur les deux jars greffés : aucun `XX`. Jar complet et plugin sans alerte ; jar sans tiers, quatre `!!` (les sons de clan).
-- 54 261 références vérifiées dans le mod et 26 389 dans le plugin, aucune cassée. Jar sans tiers : 1 392 fichiers, aucun en commun
-  avec les 1 542 empreintes des deux archives.
-- Toutes les classes du mod et du plugin adaptés sont acceptées par la machine Java (une seule écartée du contrôle, faute de sa bibliothèque).
+**Vérifié le 29/12, plugin 1.209.0 et mod 2.248.0, hors jeu seulement**, sur les jars sortis des quatre jars reçus
+- Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiAbilities), 95 (pont), 94 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
+- Outil, greffe comprise : aucun `XX`. Jar complet et plugin sans alerte ; jar sans tiers, quatre `!!` (les sons de clan).
+- 54 275 références vérifiées dans le mod et 26 389 dans le plugin, aucune cassée. Jar sans tiers : aucun fichier en commun avec les
+  1 542 empreintes des deux archives.
+- Toutes les classes chargées avec contrôle strict (`-Xverify:all`), aucune refusée : 112 (plugin), 330 (mod), 313 (mod sans tiers).
+- **Clans comparés méthode par méthode aux jars publiés le 25/12** : seuls les numéros changent (style, famille, modes du shader), plus
+  l'épée lourde et Kaminari à reconnaître ; les 87 appels au pont sont tous là. Ce contrôle a trouvé une faute, corrigée :
+  l'outil mettait des accents dans cinq identifiants, dont le rythme sous le Sharingan ne suivait plus.
+- Messages : mêmes numéros des deux côtés, 1 à 21, 40 à 43 et 60 (6, 7 et 8 : envoyés par le mod, ignorés par le moteur lui-même). Le
+  message 18 passe par les clans avant le rapport de diagnostic.
+- Les 30 accroches de `reborn-hud` sur le mod trouvent leur cible, et tous les noms qu'il y lit existent.
 - Descriptions des techniques relues une par une ; aucune écriture asiatique dans les textes, icônes et effets nouveaux.
-- Plugins et `reborn-hud` 0.5.9 construits avec leurs tests, sans échec.
 - Identifiants comparés entre 1.74 et 1.209 : 28 ajoutés, 5 retirés, aucun autre changement. Les 28 ont leurs deux icônes.
-- `techniques.yml` relu par un vrai analyseur YAML : 51 rangs, tous présents dans la livraison ou dans la greffe des clans.
-- Toutes les méthodes visées par les nouveaux mixins existent dans le mod reçu.
+- `plugin.yml`, `config.yml` et `techniques.yml` relus par un vrai analyseur YAML, clés en double refusées : 51 rangs, tous dans le plugin fini.
 
 **Pas vérifié** : rien n'a été lancé en jeu. À essayer d'abord : l'endurance qui baisse en frappant et en courant, les deux auras, le
 Harpon et la Prison sur un joueur qui tombe, le Rempart, le Tsunami sur un petit PC, le sabre au fourreau, la roue à dix styles.
