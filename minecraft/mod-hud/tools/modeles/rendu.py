@@ -18,9 +18,18 @@ CORPS = [("tete", [4, 16, 4], [12, 24, 12]), ("buste", [4, 4, 6], [12, 16, 10]),
          ("bras", [12, 4, 6], [16, 16, 10]), ("jambe", [4, -8, 6], [8, 4, 10]), ("jambe", [8, -8, 6], [12, 4, 10])]
 
 
-def quads_forme(assets, forme, texture, image=0):
+def lire_texture(assets, nom):
+    return np.asarray(Image.open(assets / "textures" / "modeles" / f"{nom.split('/')[-1]}.png").convert("RGBA"))
+
+
+def quads_forme(assets, forme, texture, image=0, libre=None):
+    """libre : (texture grise, (r, g, b)) = couleur libre, posée par-dessus l'origine comme le fait le mod."""
     d = json.loads((assets / "modeles" / f"{forme}.json").read_text(encoding="utf-8"))
-    tex = np.asarray(Image.open(assets / "textures" / "modeles" / f"{texture}.png").convert("RGBA"))
+    tex = lire_texture(assets, texture)
+    if libre:
+        gris, tex = lire_texture(assets, libre[0]), tex.copy()
+        m = gris[..., 3] > 0
+        tex[m, :3] = np.round(gris[m, :3] * np.array(libre[1]) / 255)
     h = d["uv"][1]
     tex = tex[image * h:(image + 1) * h]
     q = []
@@ -188,7 +197,41 @@ def pose_tete(t):
     return R @ M, R @ tr + np.array([0, 12.0, 0])
 
 
+LIBRES = [("blanc", "FFFFFF"), ("noir", "202024"), ("rose", "FF7FB8"), ("vert vif", "35E03A"), ("rouge", "D01818"), ("jaune", "FFD21F"),
+          ("bleu nuit", "1C2A78"), ("turquoise", "17C9C0")]
+
+
+def planches_teinture(sortie, dossier):
+    """Objets teintables : toutes les couleurs livrées (teinture_<objet>.png), puis huit couleurs libres (teinture_libre.png)."""
+    assets = Path(sortie) / "pack" / "assets" / "reborn"
+    corps = quads_corps()
+    libre = []
+    for p in sorted((assets / "modeles" / "objets").glob("*.json")):
+        m = json.loads(p.read_text(encoding="utf-8"))
+        if "teintes" not in m:
+            continue
+        forme = m["forme"].split(":")[1]
+        rgb = [(nom, tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))) for nom, h in LIBRES]
+        if "dos" in m:  # ouvert, puis plié dans le dos
+            dos = m["dos"].split(":")[1]
+            pose = pose_tete(quads_forme(assets, dos, m["dos_texture"])[2]["affichage"]["head"])
+            vues = [(lambda x, l: [(*quads_forme(assets, forme, x["texture"], libre=l and (m["libre"]["texture"], l))[:2], *ID)], (-25, 15), None),
+                    (lambda x, l: [(corps, None, *ID), (*quads_forme(assets, dos, x["dos_texture"], libre=l and (m["libre"]["dos_texture"], l))[:2], *pose)],
+                     (200, 8), ((0, 0, 0), 22))]
+        else:
+            lots = lambda x, l: [(corps, None, *ID), (*quads_forme(assets, forme, x["texture"], libre=l and (m["libre"]["texture"], l))[:2], *ID)]
+            vues = [(lots, (-30, 10), ((0, 2, 0), 17)), (lots, (150, 10), ((0, 2, 0), 17))]
+        v = [(x["nom"] if i == 0 else "", dessiner(f(x, None), vue, (190, 260), cadre)) for x in m["teintes"] for i, (f, vue, cadre) in enumerate(vues)]
+        assembler(v, 14, Path(dossier) / f"teinture_{p.stem}.png", f"{p.stem} : couleurs proposées")
+        for f, vue, cadre in vues:
+            libre.append((f"{p.stem}, origine", dessiner(f(m, None), vue, (230, 320), cadre)))
+            libre += [(nom, dessiner(f(m, c), vue, (230, 320), cadre)) for nom, c in rgb]
+    if libre:
+        assembler(libre, 9, Path(dossier) / "teinture_libre.png", "Couleurs libres : origine, puis huit couleurs au choix")
+
+
 def planches(sortie, dossier, bilan):
+    planches_teinture(sortie, dossier)
     assets = Path(sortie) / "pack" / "assets" / "reborn"
     fam = {}
     for id_, f in bilan["objets"].items():
@@ -197,19 +240,11 @@ def planches(sortie, dossier, bilan):
     for f, ids in fam.items():
         if f == "armures":
             vues = [("face", 0), ("trois quarts", -35), ("dos", 180), ("côté", 90)]
-            uniques = [i for i in ids if i.endswith(("_v1", "_noire", "_tenue", "_gilet"))] or ids[:4]
-            for id_ in uniques:
+            for id_ in ids:
                 q, t, aff, _ = lire_objet(assets, id_)
                 v = [(f"{id_}, {nom}", dessiner([(corps, None, *ID), (q, t, *ID)], (a, 12), (360, 520), ((0, 0, 0), 18.5))) for nom, a in vues]
                 v += [(f"rôles, {nom}", dessiner([(corps, None, *ID), (q, t, *ID)], (a, 12), (360, 520), ((0, 0, 0), 18.5), roles=True)) for nom, a in vues]
-                assembler(v, 4, Path(dossier) / f"armure_{id_.removeprefix('armure_')}.png", id_)
-            autres = [i for i in ids if i not in uniques]
-            v = []
-            for id_ in autres:
-                q, t, _, _ = lire_objet(assets, id_)
-                v.append((id_.removeprefix("armure_"), dessiner([(corps, None, *ID), (q, t, *ID)], (-30, 10), (170, 230), ((0, 2, 0), 17))))
-            if v:
-                assembler(v, 12, Path(dossier) / "armures_couleurs.png", "Armures : toutes les couleurs")
+                assembler(v, 4, Path(dossier) / f"{id_}.png", id_)
             continue
         v = []
         for id_ in ids:

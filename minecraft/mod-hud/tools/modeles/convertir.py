@@ -19,6 +19,7 @@ from PIL import Image
 import armures
 import catalogue
 import nexo_yml
+import teinture
 import textures
 from bbmodel import FACES, Modele, coins, matrice
 
@@ -290,6 +291,10 @@ def convertir(recu, sortie, seul=None):
         if o.get("dos"):
             o.setdefault("dos_texture", (o["dos"], catalogue.FORMES[o["dos"]]["source"]))
             besoin[o["dos"]][o["dos_texture"][0]] = o["dos_texture"][1]
+        for _, t, dos in o.get("teintes", ()):
+            besoin[o["forme"]][t[0]] = t[1]
+            if dos:
+                besoin[o["dos"]][dos[0]] = dos[1]
     proprietaire = {}
     for f, ts in besoin.items():
         for t in ts:
@@ -306,12 +311,16 @@ def convertir(recu, sortie, seul=None):
         plan, neuf = r if r else (None, f.m.taille)
         f.plan, f.neuf = plan, neuf
         f.durees = {}
+        f.teinture = None
         for t, src in ts.items():
             m = f.m if src == f.regle["source"] else Modele(recu / src)
             if m is not f.m and not meme_geometrie(f.m, m):
                 raise ValueError(f"{t} : {src} n'a pas la même forme que {f.regle['source']}")
             img = textures.recopier(m.image, m.images, m.taille, plan, neuf) if plan else np.asarray(m.image)
             controler_pixels(m.image, m.taille, img, neuf, m.images, faces, plan)
+            if f.regle.get("teinture") and len(ts) > 1:  # la première texture est l'origine
+                f.teinture = f.teinture or teinture.Teinture(nom, f.regle["teinture"], img, masque_piece(f, plan, neuf))
+                f.teinture.ajouter(t, img)
             dossier = assets / "textures" / ("item" if atlas else "modeles")
             dossier.mkdir(parents=True, exist_ok=True)
             im = Image.fromarray(img)
@@ -324,12 +333,19 @@ def convertir(recu, sortie, seul=None):
             bilan["textures"][t] = {"taille": [neuf[0], neuf[1] * m.images], "source": list(m.image.size), "atlas": bool(atlas),
                                     "octets": (dossier / f"{t}.png").stat().st_size}
             bilan["atlas_px" if atlas else "moteur_px"] += px
+        if f.teinture:
+            img = f.teinture.libre()
+            p = assets / "textures" / "modeles" / f"{nom_libre(nom)}.png"
+            Image.fromarray(img).save(p, optimize=True)
+            bilan["textures"][p.stem] = {"taille": list(neuf), "atlas": False, "octets": p.stat().st_size, "teints": f.teinture.pixels}
+            bilan["moteur_px"] += neuf[0] * neuf[1]
         if atlas:
             t = next(iter(ts))
             ecrire(assets / "models" / "item" / f"{t}.json", texte_modele(f, t, neuf, plan))
         else:
             ecrire(assets / "modeles" / f"{nom}.json", texte_forme(f, neuf, plan))
-            ecrire(assets / "models" / "modeles" / f"{nom}.json", modele_de_base(f))
+            if any(o["forme"] == nom for o in objets.values()):  # une forme portée au dos n'est jamais un objet à elle seule
+                ecrire(assets / "models" / "modeles" / f"{nom}.json", modele_de_base(f))
         bilan["formes"][nom] = {"cubes": len(f.m.cubes), "faces": f.m.nb_faces, "source": f.regle["source"]}
         f.m.image = None  # la mémoire d'abord : 2048 × 2048 × 26
 
@@ -344,8 +360,26 @@ def convertir(recu, sortie, seul=None):
             o["boite"] = f"0,0,0 {n(cote, 2)},{n(max(haut, 0.1), 2)}"
         bilan["objets"][id_] = o["famille"]
     nexo_yml.ecrire(sortie / "items", objets)
-    relire(sortie, objets, formes, bilan)
+    relire(sortie, objets, formes, bilan, not seul)
     return bilan, formes
+
+
+def nom_libre(forme):
+    """armure_madara_v2 → armure_madara_libre ; eventail_temari_plie → eventail_temari_libre_plie."""
+    return f"{forme[:-5]}_libre_plie" if forme.endswith("_plie") else f"{forme.removesuffix('_v2')}_libre"
+
+
+def masque_piece(f, plan, neuf):
+    """Les pixels de la pièce témoin (« piece » : nom de groupe) dans la texture rangée."""
+    piece = f.regle["teinture"].get("piece")
+    if not piece:
+        return None
+    m = np.zeros((neuf[1], neuf[0]), bool)
+    for c in next(g for g in f.groupes if g["nom"] == piece)["cubes"]:
+        for u in c["faces"].values():
+            x0, y0, x1, y1 = textures.rect(*(textures.deplacer(u, f.m.taille, plan) if plan else u)[:4], *neuf)
+            m[y0:y1, x0:x1] = True
+    return m
 
 
 def definition_nexo(o, f):
@@ -376,13 +410,23 @@ def objet_reborn(o, f, dos):
         m["dos_texture"] = f"reborn:modeles/{o['dos_texture'][0]}"
     if f.m.images > 1:
         m["anim"] = OrderedDict(images=f.m.images, ticks=f.durees[o["texture"][0]], fondu=f.fondu)
+    if o.get("teintes"):
+        m["teintes"] = []
+        for fr, (t, _), t_dos in o["teintes"]:
+            couleur, accent = f.teinture.couleurs[t]
+            m["teintes"].append(OrderedDict(nom=fr, couleur=couleur, accent=accent, texture=f"reborn:modeles/{t}"))
+            if t_dos:
+                m["teintes"][-1]["dos_texture"] = f"reborn:modeles/{t_dos[0]}"
+        m["libre"] = OrderedDict(texture=f"reborn:modeles/{nom_libre(f.nom)}")
+        if dos:
+            m["libre"]["dos_texture"] = f"reborn:modeles/{nom_libre(dos.nom)}"
     return m
 
 
 CJC = re.compile(r"[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]")
 
 
-def relire(sortie, objets, formes, bilan):
+def relire(sortie, objets, formes, bilan, tout=True):
     """Relit le résultat comme le ferait le jeu : JSON valides, renvois existants, comptes justes, noms uniques."""
     assets = sortie / "pack" / "assets" / "reborn"
     for p in sortie.rglob("*"):
@@ -403,6 +447,7 @@ def relire(sortie, objets, formes, bilan):
             for u in c["faces"].values():
                 if min(u[:4]) < 0 or max(u[0], u[2]) > l or max(u[1], u[3]) > h:
                     raise ValueError(f"{nom} : UV {u} hors de {l}×{h}")
+    cites = set()
     for id_, o in objets.items():
         d = json.loads((assets / "items" / f"{id_}.json").read_text(encoding="utf-8"))["model"]
         renvois = [assets / "models" / (d["model"].split(":")[1] + ".json")]
@@ -418,11 +463,20 @@ def relire(sortie, objets, formes, bilan):
                 if t in m:
                     renvois += [assets / "textures" / (m[t].split(":")[1] + ".png"), assets / "modeles" / (m[g].split(":")[1] + ".json")]
                     uv = json.loads(renvois[-1].read_text(encoding="utf-8"))
-                    if Image.open(renvois[-2]).size != (uv["uv"][0], uv["uv"][1] * uv.get("images", 1)):
-                        raise ValueError(f"{id_} : {t} n'a pas la taille attendue par la forme")
+                    for x in [m, *m.get("teintes", ()), *([m["libre"]] if "libre" in m else ())]:
+                        renvois.append(assets / "textures" / (x[t].split(":")[1] + ".png"))
+                        if Image.open(renvois[-1]).size != (uv["uv"][0], uv["uv"][1] * uv.get("images", 1)):
+                            raise ValueError(f"{id_} : {x[t]} n'a pas la taille attendue par la forme")
+            if "teintes" in m:
+                relire_teintes(id_, m)
         for r in renvois:
             if not r.is_file():
                 raise ValueError(f"{id_} : fichier manquant {r}")
+        cites.update(renvois)
+    orphelins = [p.name for d in ("textures", "models", "modeles") for p in (assets / d).rglob("*") if p.is_file() and p not in cites
+                 and p.parent.name != "objets"]
+    if orphelins and tout:
+        raise ValueError(f"fichiers que rien n'utilise : {orphelins}")
     nexo_yml.relire(sortie / "items", objets)
     for p in (sortie / "items").glob("*.yml"):
         if CJC.search(p.read_text(encoding="utf-8")):
@@ -430,6 +484,19 @@ def relire(sortie, objets, formes, bilan):
     fichiers = [p for p in sortie.rglob("*") if p.is_file()]
     bilan["octets"] = sum(p.stat().st_size for p in fichiers)
     bilan["fichiers"] = len(fichiers)
+
+
+def relire_teintes(id_, m):
+    """Couleurs proposées : la première est l'origine ; noms, couleurs et textures tous différents."""
+    t = m["teintes"]
+    if t[0]["texture"] != m["texture"]:
+        raise ValueError(f"{id_} : la première teinte n'est pas l'origine")
+    for champ in ("nom", "couleur", "texture", "dos_texture"):
+        v = [x[champ] for x in t if champ in x]
+        if len(v) != len(set(v)):
+            raise ValueError(f"{id_} : « {champ} » en double dans les teintes")
+    if any(not re.fullmatch("#[0-9A-F]{6}", x[c]) for x in t for c in ("couleur", "accent")) or any(" " in x["nom"] or CJC.search(x["nom"]) for x in t):
+        raise ValueError(f"{id_} : teinte mal écrite")
 
 
 def collisions(sortie, existant, objets):

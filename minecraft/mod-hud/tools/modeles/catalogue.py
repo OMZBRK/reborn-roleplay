@@ -12,7 +12,11 @@ FORMES : forme → source (chemin du .bbmodel sous le dossier reçu) et options 
   visage    pose « head » écrite ici, le modèle reçu n'en ayant pas : (milieu, hauteur des yeux, largeur, recul), voir pose_visage
   couvre    parties de la seconde couche du skin que l'armure recouvre
   atlas     True = petit objet : modèle Minecraft ordinaire, texture dans l'atlas du jeu
+  teinture  l'objet se teint (teinture.py) : tons d'origine à teindre (« teint »), tons gardés (« reste »), versions claires où lire
+            l'ombrage de la couleur libre (« relief ») ; la couleur d'une version livrée se lit sur un « ton » (de la « piece » témoin,
+            s'il y en a une), son accent sur le ton « accent »
 OBJETS : identifiant → nom, description, rareté, forme, source de la texture, forme portée au dos…
+  teintes   couleurs proposées : (nom affiché, texture, texture au dos ou None) ; la première est l'origine
 """
 A, B, C_, D, E, F, H, P = ("01 - Armes/", "02 - Armures/", "03 - Masques/", "04 - Tenues et bijoux/", "05 - Sceaux/",
                            "06 - Décoration/", "07 - Main et dos/Blockbench/", "09 - Objets médicaux/")
@@ -49,19 +53,31 @@ COULEURS = [
     ("34 - Crépuscule", "crepuscule", "crépuscule"),
 ]
 VESTE, MANCHES, JAMBES = ["veste"], ["manche_droite", "manche_gauche"], ["jambe_droite", "jambe_gauche"]
-for nom_, v1, quoi in (("Hashirama", "cuirasse_erable", "Plates laquées et longs pans de hanche."),
-                       ("Madara", "madara", "Lames laquées, large tablier et hautes épaulières."),
-                       ("Tobirama", "tobirama", "Cuirasse à suspentes et col de fourrure.")):
+# Tons d'origine des trois armures teintables : plaques d'un côté, attaches, soie, métal et fourrure de l'autre.
+CLAIRES = "ivoire porcelaine glacier"
+PLAQUES = {
+    "madara": dict(piece="plastron", ton="A43643", accent="CBA74E", relief=CLAIRES,
+                   teint="471827 5A1828 702135 842537 932C38 A43643 AF3846 BE464D C35256 DD6966",
+                   reste="613B2B 966332 CBA74E DDBA65 F2D896"),
+    "hashirama": dict(ton="963340", accent="B53B44", relief=CLAIRES,
+                      teint="271823 301822 431B2A 4C1C29 631E2F 6D2432 842C3B 963340 9E3740 B44948 BD514B D76A58",
+                      reste="341B26 56212F 802637 B53B44 DF5F50 EC8B64"),
+    "tobirama": dict(piece="cuirasse", ton="354E7E", accent="C9C8DA", relief=CLAIRES,
+                     teint="161F39 151F3E 203257 263961 304572 354E7E 455F90 536F9F 7389AE 8299BD",
+                     reste="494861 777591 A09EB7 C9C8DA DEDDE8 64718D 939FB8 C1CCDF E5E9F2 FAFBFC"),
+}
+for nom_, v1, origine, quoi in (("Hashirama", "cuirasse_erable", "Érable", "Plates laquées et longs pans de hanche."),
+                                ("Madara", "madara", "Garance", "Lames laquées, large tablier et hautes épaulières."),
+                                ("Tobirama", "tobirama", "Indigo", "Cuirasse à suspentes et col de fourrure.")):
     k = nom_.lower()
-    forme(f"armure_{k}_v1", f"{B}{nom_}/V1/{v1}.bbmodel", corps=True, couvre=VESTE)
-    objet(f"armure_{k}_v1", "armures", f"Armure de {nom_}", quoi, "EPIQUE", f"armure_{k}_v1")
     noire = f"{B}{nom_}/V2 - Tunique noire/{k}_v2.bbmodel"
-    forme(f"armure_{k}_v2", noire, corps=True, couvre=VESTE + MANCHES)
-    objet(f"armure_{k}_noire", "armures", f"Armure de {nom_}, tunique noire", quoi, "EPIQUE", f"armure_{k}_v2",
-          (f"armure_{k}_noire", noire))
-    for dossier, c, fr in COULEURS:
-        objet(f"armure_{k}_{c}", "armures", f"Armure de {nom_}, {fr}", quoi, "EPIQUE", f"armure_{k}_v2",
-              (f"armure_{k}_{c}", f"{B}{nom_}/V2 - Recolorations/{dossier}/{k}_v2_{c}.bbmodel"))
+    forme(f"armure_{k}_v2", noire, corps=True, couvre=VESTE + MANCHES, teinture=PLAQUES[k])
+    objet(f"armure_{k}", "armures", f"Armure de {nom_}", quoi, "EPIQUE", f"armure_{k}_v2", (f"armure_{k}_noire", noire),
+          teintes=[(origine, (f"armure_{k}_noire", noire), None)]
+          + [(fr[0].upper() + fr[1:], (f"armure_{k}_{c}", f"{B}{nom_}/V2 - Recolorations/{dossier}/{k}_v2_{c}.bbmodel"), None)
+             for dossier, c, fr in COULEURS])
+    forme(f"armure_{k}_v1", f"{B}{nom_}/V1/{v1}.bbmodel", corps=True, couvre=VESTE)
+    objet(f"armure_{k}_v1", "armures", f"Armure de {nom_}, sans tunique", quoi, "EPIQUE", f"armure_{k}_v1")
 
 for id_, src, nom_, quoi, rar, couvre in (
         ("armure_kakashi_tenue", "Kakashi - Gilet de jonin/V1/kakashi_tenue_v1", "Tenue de Kakashi",
@@ -129,21 +145,25 @@ for f_, src, nom_, quoi in (("raijin", "raijin", "Raijin", "La lame du dieu de l
     arme(f"{f_}_eveil", f"{src}_eveil", f"{nom_}, éveillée", quoi, "LEGENDAIRE", dossier=RJ, forme_id=f_,
          tex=f"{RJ}{src}_eveil/{src}_eveil_main.bbmodel")
 
-# Éventail de Temari : ouvert en main, plié au dos
-TEMARI = [("", "", ""), ("01 - Carmin", "carmin", "carmin"), ("02 - Sakura", "sakura", "sakura"),
-          ("03 - Brasier", "brasier", "brasier"), ("04 - Ambre", "ambre", "ambre"), ("05 - Bambou", "bambou", "bambou"),
-          ("06 - Jade", "jade", "jade"), ("07 - Givre", "givre", "givre"), ("08 - Abysses", "abysses", "abysses"),
-          ("09 - Iris", "iris", "iris"), ("10 - Crépuscule", "crepuscule", "crépuscule"),
-          ("11 - Éclipse", "eclipse", "éclipse"), ("12 - Tempête", "tempete", "tempête")]
+# Éventail de Temari : ouvert en main, plié au dos ; la toile se teint, les lunes et l'armature gardent leur couleur
+TEMARI = [("01 - Carmin", "carmin", "Carmin"), ("02 - Sakura", "sakura", "Sakura"), ("03 - Brasier", "brasier", "Brasier"),
+          ("04 - Ambre", "ambre", "Ambre"), ("05 - Bambou", "bambou", "Bambou"), ("06 - Jade", "jade", "Jade"),
+          ("07 - Givre", "givre", "Givre"), ("08 - Abysses", "abysses", "Abysses"), ("09 - Iris", "iris", "Iris"),
+          ("10 - Crépuscule", "crepuscule", "Crépuscule"), ("11 - Éclipse", "eclipse", "Éclipse"), ("12 - Tempête", "tempete", "Tempête")]
 T0 = f"{W}eventail_temari/"
-forme("eventail_temari", f"{T0}eventail_temari_main.bbmodel", dos=f"{T0}eventail_temari_dos.bbmodel")
-forme("eventail_temari_plie", f"{T0}eventail_temari_dos.bbmodel")
-for dossier, c, fr in TEMARI:
-    id_ = f"eventail_temari_{c}" if c else "eventail_temari"
-    d_ = f"{T0}Recolors/{dossier}/" if c else T0
-    objet(id_, "armes", f"Éventail de Temari, {fr}" if c else "Éventail de Temari", "Grand éventail de fer à trois lunes.",
-          "EPIQUE", "eventail_temari", (id_, f"{d_}{id_}_main.bbmodel"), dos="eventail_temari_plie",
-          dos_texture=(f"{id_}_plie", f"{d_}{id_}_dos.bbmodel"))
+ARMATURE = "1E1D29 282735 333241 38374A 414050 4B4A5F 545367 62607A 6A6A86 878599 A09EB7"
+forme("eventail_temari", f"{T0}eventail_temari_main.bbmodel", dos=f"{T0}eventail_temari_dos.bbmodel",
+      teinture=dict(ton="F2E5CB", accent="795191", relief="givre tempete sakura",
+                    teint="CAAB91 DBC0A3 E5C4A0 DFC8A9 DDC9B3 ECD5B4 F4E3BF F2E5CB FFF3D4",
+                    reste=ARMATURE + " 2A2938 383746 444358 525064 563770 5E357C 795191 8954A4"))
+forme("eventail_temari_plie", f"{T0}eventail_temari_dos.bbmodel",
+      teinture=dict(relief="givre tempete sakura", teint="907B71 AD927F D6B698 EED4AE FFF1CE", reste=ARMATURE + " 73418A"))
+objet("eventail_temari", "armes", "Éventail de Temari", "Grand éventail de fer à trois lunes.", "EPIQUE", "eventail_temari",
+      dos="eventail_temari_plie",
+      teintes=[("Crème", ("eventail_temari", f"{T0}eventail_temari_main.bbmodel"),
+                ("eventail_temari_plie", f"{T0}eventail_temari_dos.bbmodel"))]
+      + [(fr, (f"eventail_temari_{c}", f"{T0}Recolors/{d_}/eventail_temari_{c}_main.bbmodel"),
+          (f"eventail_temari_{c}_plie", f"{T0}Recolors/{d_}/eventail_temari_{c}_dos.bbmodel")) for d_, c, fr in TEMARI])
 
 # ─────────── Masques ───────────
 for animal, fr, quoi in (("sourire", "Sourire", "Masque de porcelaine au sourire figé."), ("rapace", "Rapace", "Masque de porcelaine au bec taillé."),
