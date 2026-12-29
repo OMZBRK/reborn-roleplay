@@ -29,6 +29,11 @@ changent sans nouvelle livraison du développeur.
 sorts. Il lui faut le jar du développeur, pas un jar déjà adapté. Côté serveur, le réglage `contenu-tiers` du plugin (`config.yml`,
 `false` par défaut) refuse ce que ce jar n'a pas ; le mettre à `true` pour essayer le jar complet.
 
+`--clans-client <mod.jar>` et `--clans-plugin <plugin.jar>` donnent la livraison du second développeur : Jūken, techniques Uchiha,
+tomoe, adversaires d'essai. L'outil greffe ses classes et ses ressources dans le jar du moteur avant toute autre étape (paquet
+`fusion`), et pose les accroches que ce moteur n'a pas. Le Jūken y prend le premier numéro de style libre : les deux jars doivent
+venir de la même paire de livraisons. À refaire à chaque nouveau jar de l'un ou de l'autre ; une accroche perdue est un `XX`.
+
 `--client` et `--plugin` marchent aussi séparément. `--monde-*` sert à vérifier que chaque classe, champ et méthode
 appelés existent : facultatif, mais à donner avant de poser un jar sur un serveur.
 

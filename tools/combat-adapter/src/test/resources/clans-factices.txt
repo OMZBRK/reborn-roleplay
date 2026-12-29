@@ -1,0 +1,354 @@
+Deux petits moteurs inventés pour les essais de la greffe : « monde » (bouts de Bukkit), « moteur » (la livraison qui reçoit) et
+« clans » (l'ancienne, qui donne ses classes). Chaque méthode dit son nom dans Dit.L ; Dit.OUI liste celles qui répondent oui.
+---- monde/org/bukkit/World.java
+package org.bukkit;
+import org.bukkit.util.*;
+import java.util.function.Predicate;
+public interface World {
+    default void playSound(Location l, Sound s, SoundCategory c, float v, float h) { fr.shinoda.murasama.Dit.dit("jeu.playSound"); }
+    default RayTraceResult rayTraceBlocks(Location l, Vector v, double d, FluidCollisionMode f, boolean b) { fr.shinoda.murasama.Dit.dit("jeu.rayon"); return null; }
+    default RayTraceResult rayTrace(Location l, Vector v, double d, FluidCollisionMode f, boolean b, double r, Predicate<org.bukkit.entity.Entity> p) { fr.shinoda.murasama.Dit.dit("jeu.visee"); return null; }
+}
+---- monde/org/bukkit/Location.java
+package org.bukkit;
+public class Location { public World monde = new World() { }; public World getWorld() { return monde; } }
+---- monde/org/bukkit/Sound.java
+package org.bukkit;
+public class Sound { }
+---- monde/org/bukkit/SoundCategory.java
+package org.bukkit;
+public enum SoundCategory { PLAYERS }
+---- monde/org/bukkit/FluidCollisionMode.java
+package org.bukkit;
+public enum FluidCollisionMode { NEVER }
+---- monde/org/bukkit/NamespacedKey.java
+package org.bukkit;
+public record NamespacedKey(String a, String b) { }
+---- monde/org/bukkit/util/Vector.java
+package org.bukkit.util;
+public class Vector { }
+---- monde/org/bukkit/util/RayTraceResult.java
+package org.bukkit.util;
+public class RayTraceResult { }
+---- monde/org/bukkit/entity/Entity.java
+package org.bukkit.entity;
+public interface Entity { org.bukkit.Location ICI = new org.bukkit.Location(); default org.bukkit.Location getLocation() { return ICI; } }
+---- monde/org/bukkit/entity/LivingEntity.java
+package org.bukkit.entity;
+public interface LivingEntity extends Entity { }
+---- monde/org/bukkit/entity/Player.java
+package org.bukkit.entity;
+public interface Player extends LivingEntity, org.bukkit.command.CommandSender { }
+---- monde/org/bukkit/command/CommandSender.java
+package org.bukkit.command;
+public interface CommandSender { }
+---- monde/org/bukkit/command/Command.java
+package org.bukkit.command;
+public class Command { }
+---- monde/org/bukkit/inventory/ItemStack.java
+package org.bukkit.inventory;
+public class ItemStack { }
+---- monde/org/bukkit/event/entity/EntityDamageEvent.java
+package org.bukkit.event.entity;
+public class EntityDamageEvent { }
+---- monde/io/papermc/paper/event/entity/EntityKnockbackEvent.java
+package io.papermc.paper.event.entity;
+public class EntityKnockbackEvent {
+    public boolean annule;
+    public org.bukkit.entity.Entity getEntity() { return null; }
+    public void setCancelled(boolean b) { annule = b; }
+}
+---- monde/net/kyori/adventure/key/Key.java
+package net.kyori.adventure.key;
+public interface Key { static Key key(String a, String b) { return new Key() { public String toString() { return a + ":" + b; } }; } }
+---- monde/fr/shinoda/murasama/Dit.java
+package fr.shinoda.murasama;
+import java.util.*;
+public class Dit {
+    public static final List<String> L = new ArrayList<>();
+    public static final Set<String> OUI = new HashSet<>();
+    public static boolean dit(String s) { L.add(s); return OUI.contains(s); }
+}
+---- commun/fr/shinoda/murasama/PState.java
+package fr.shinoda.murasama;
+public class PState { Move move; }
+---- moteur/fr/shinoda/murasama/Move.java
+package fr.shinoda.murasama;
+public class Move { String id; public Move(String id) { this.id = id; } static { Dit.dit("moteur.coups"); } static void rien() { } }
+---- moteur/fr/shinoda/murasama/Techniques.java
+package fr.shinoda.murasama;
+class Techniques {
+    static { String[] l = {"katon_boule", "ken_neuve", "clan_sienne"}; Dit.dit("moteur.techniques"); }
+    static void style(int n) { Dit.dit("style " + n); }
+}
+---- moteur/fr/shinoda/murasama/Chaines.java
+package fr.shinoda.murasama;
+import java.util.Map;
+class Chaines {
+    static Map<String, String> sprintR(Map<String, String> m) { return m; }
+    static Map<String, String> rKind(Map<String, String> m) { return m; }
+    static void son(org.bukkit.World w, org.bukkit.Location l, String s, org.bukkit.SoundCategory c, float v, float h, Move m) { Dit.dit("Chaines.son"); }
+}
+---- moteur/fr/shinoda/murasama/Proto.java
+package fr.shinoda.murasama;
+class Proto { static byte[] suite(String s, float f, Move a, Move b, Move c, boolean d) { Dit.dit("Proto.suite"); return null; } }
+---- moteur/fr/shinoda/murasama/Weapon.java
+package fr.shinoda.murasama;
+import org.bukkit.entity.*;
+import org.bukkit.inventory.ItemStack;
+class Weapon {
+    static final int NB = 10;
+    static final String[] NOMS = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "Kenjutsu lourd"};
+    static void init(ShinodaMurasama p) { Dit.dit("moteur.init"); }
+    static ItemStack modele(int style) { Dit.dit("moteur.modele " + style); return null; }
+    static int styleParNom(String s) { return -1; }
+    static ItemStack createFists() { return new ItemStack(); }
+    static boolean holdingFists(LivingEntity e) { return Dit.dit("Weapon.holdingFists"); }
+    static boolean holdingKen(LivingEntity e) { return Dit.dit("Weapon.holdingKen"); }
+    static boolean holdingLourd(LivingEntity e) { return Dit.dit("Weapon.holdingLourd"); }
+}
+---- moteur/fr/shinoda/murasama/Arts.java
+package fr.shinoda.murasama;
+import org.bukkit.*;
+import org.bukkit.entity.*;
+import org.bukkit.util.Vector;
+class Arts {
+    Combat c;
+    void tick(LivingEntity e, PState s, Move m) { Dit.dit("moteur.arts"); }
+    static boolean coupe(Location a, Vector b) { return Dit.dit("moteur.murs"); }
+    void neuf(LivingEntity e) { e.getLocation().getWorld().rayTraceBlocks(null, null, 1, FluidCollisionMode.NEVER, true); }
+    void neuve(LivingEntity e) { e.getLocation().getWorld().rayTrace(null, null, 1, FluidCollisionMode.NEVER, true, 1, x -> true); }
+    void joue(Runnable r) { r.run(); }
+    void astre(LivingEntity e) { joue(() -> c.etourdit(e, 1)); }
+    void etau(LivingEntity e) { joue(() -> c.etourdit(e, 1)); }
+    void eclats(LivingEntity e) { joue(() -> c.etourdit(e, 1)); }
+    void jugement(LivingEntity e) { joue(() -> c.etourdit(e, 1)); joue(() -> c.etourdit(e, 2)); }
+    void dards(LivingEntity e) { joue(() -> c.etourdit(e, 1)); }
+    void nouvelle(LivingEntity e) { c.etourdit(e, 1); }
+}
+---- moteur/fr/shinoda/murasama/Envol.java
+package fr.shinoda.murasama;
+import org.bukkit.*;
+import org.bukkit.entity.*;
+class Envol {
+    static boolean jutsu(String s) { return s.startsWith("katon_"); }
+    static Location sol(LivingEntity e) { e.getLocation().getWorld().rayTraceBlocks(null, null, 1, FluidCollisionMode.NEVER, true); return null; }
+}
+---- moteur/fr/shinoda/murasama/Os.java
+package fr.shinoda.murasama;
+import org.bukkit.*;
+import org.bukkit.entity.*;
+import org.bukkit.util.Vector;
+import java.util.List;
+class Os {
+    static void part(LivingEntity e, Move m, int n) { Dit.dit("Os.part"); }
+    static List<LivingEntity> cibles(Combat c, LivingEntity e, Location l, Vector v, Move m, int n) { Dit.dit("Os.cibles"); return null; }
+    static void impact(Combat c, LivingEntity e, float a, float b, int n, boolean x, boolean y, boolean z, Move m) { Dit.dit("Os.impact"); }
+    static double sol(Location l, double d) { return 0; }
+    static Location lieu(LivingEntity e, Location l, float f) { return l; }
+}
+---- moteur/fr/shinoda/murasama/ShinodaMurasama.java
+package fr.shinoda.murasama;
+import org.bukkit.command.*;
+import java.util.*;
+public class ShinodaMurasama {
+    void loadSettings() { Dit.dit("moteur.reglages"); }
+    public boolean onCommand(CommandSender s, Command c, String l, String[] a) { Dit.dit("moteur.commande " + String.join(",", a)); return Dit.dit("<shikotsumyaku|aucun>"); }
+    public List<String> onTabComplete(CommandSender s, Command c, String l, String[] a) { return new ArrayList<>(); }
+}
+---- moteur/fr/shinoda/murasama/Combat.java
+package fr.shinoda.murasama;
+import io.papermc.paper.event.entity.EntityKnockbackEvent;
+import org.bukkit.*;
+import org.bukkit.entity.*;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.util.Vector;
+import java.util.*;
+public class Combat {
+    static final Map<String, String> SPRINT_R = Chaines.sprintR(new HashMap<>()), R_KIND = Chaines.rKind(new HashMap<>());
+    private float jutsuRecu;
+    Arts arts = new Arts();
+    public Combat() { arts.c = this; }
+    void onInput(Player p, byte[] b) { int st = b[0]; if (st < 10) setStyle(p, st, true); }
+    void setStyle(Player p, int st, boolean dit) { p.getLocation().getWorld().playSound(null, null, SoundCategory.PLAYERS, 1, 1); }
+    private void clicGauche(LivingEntity p, PState s, int f) { Dit.dit("moteur.clicGauche"); }
+    private void lanceR(LivingEntity p, PState s, int f) { Dit.dit("moteur.lanceR"); }
+    private static String breakerOf(LivingEntity p) { return "moteur"; }
+    private static String blackFlashOf(LivingEntity p) { return "moteur"; }
+    private static boolean taijutsu(LivingEntity p) { return Weapon.holdingFists(p); }
+    void technique(Player p, PState s, String id) { Dit.dit("moteur.technique"); }
+    void start(LivingEntity p, PState s, Move m, String id, float b) { s.move = m; paie(p, s); anim(p, id, 1, 1, 1, true, 1, 1); }
+    private void paie(LivingEntity p, PState s) { Dit.dit("moteur.paie " + s.move.id); }
+    private void anim(LivingEntity p, String a, float b, float c, float d, boolean e, float f, float g) { Dit.dit("moteur.anim8"); }
+    private void anim(LivingEntity p, String a, float b, float c, float d, boolean e) { Dit.dit("moteur.anim6"); }
+    static void vfx(String a, Location l, float b, float c, float d, float e, int f) { Dit.dit("moteur.vfx"); }
+    void tickMove(LivingEntity p, PState s) { Move m = s.move; arts.tick(p, s, m); Dit.dit("moteur.tickMove"); }
+    void tickFighter(LivingEntity p, PState s) { Dit.dit("moteur.tickFighter"); tickMove(p, s); }
+    void annonceSuite(Player p, PState s) { if (Weapon.holdingFists(p)) Proto.suite("", 1, null, null, null, true); }
+    private static boolean ascension(Move m) { return Dit.dit("moteur.ascension"); }
+    private int ascensionSuite(LivingEntity p, PState s) { return 0; }
+    private static Location dosDe(LivingEntity a, LivingEntity b) { return null; }
+    static boolean jutsu(Move m) { return Dit.dit("moteur.jutsu"); }
+    static int finSignes(Move m) { return 0; }
+    void doHits(LivingEntity p, PState s, Move m, int n) {
+        Dit.dit("moteur.doHits");
+        stun(p, 5, true);
+        Chaines.son(null, null, "", SoundCategory.PLAYERS, 1, 1, m);
+        if (m != null) Chaines.son(null, null, "", SoundCategory.PLAYERS, 1, 1, m);
+    }
+    void dodge(LivingEntity p, PState s, int sens, boolean deja) {
+        if (s == null) return;
+        if (deja) { Dit.dit("moteur.retenue"); return; }
+        anim(p, "", 1, 1, 1, true);
+        vfx("esquive_trainee", null, 1, 1, 1, 1, 1);
+    }
+    void guard(LivingEntity p, PState s, boolean on) { Dit.dit("moteur.guard " + on); }
+    void freeze(LivingEntity e, int n) { Dit.dit("moteur.freeze"); }
+    void stun(LivingEntity e, int n, boolean dur) { Dit.dit("moteur.stun"); }
+    void etourdit(LivingEntity e, int n) { Dit.dit("moteur.etourdit"); }
+    boolean stunned(LivingEntity e) { return Dit.dit("moteur.stunned"); }
+    private void release(Player p, PState s) { Dit.dit("moteur.release"); }
+    void cleanup(Player p) { Dit.dit("moteur.cleanup"); }
+    public void onDamage(EntityDamageEvent e) { Dit.dit("moteur.onDamage"); }
+    public void onKnockback(EntityKnockbackEvent e) { Dit.dit("moteur.onKnockback"); }
+    static List<Location> chemin(Location l, Vector v, double d, boolean eau) { l.getWorld().rayTraceBlocks(l, v, d, FluidCollisionMode.NEVER, true); return null; }
+    static boolean degage(Location l, Vector v) { return l.getWorld().rayTraceBlocks(l, v, 1, FluidCollisionMode.NEVER, true) == null && !Arts.coupe(l, v); }
+    void souffleZone(Location l) { l.getWorld().rayTraceBlocks(l, null, 1, FluidCollisionMode.NEVER, true); Arts.coupe(l, null); }
+    void contact(Location l) { l.getWorld().rayTraceBlocks(l, null, 1, FluidCollisionMode.NEVER, true); }
+    void foudroie(LivingEntity e, int n, float f) { etourdit(e, n); }
+    void rayonRaiton(LivingEntity e) { stun(e, 1, false); }
+    void eclateOrbe(LivingEntity e) { arts.joue(() -> stun(e, 1, false)); }
+    void lanceAiguilles(LivingEntity e) { new Runnable() { public void run() { etourdit(e, 1); } }.run(); }
+    void lanceColosse(LivingEntity e) { new Runnable() { public void run() { etourdit(e, 1); } }.run(); }
+    void lanceSteles(LivingEntity e) { new Runnable() { public void run() { etourdit(e, 1); } }.run(); }
+    void lanceMachoire(LivingEntity e) { new Runnable() { public void run() { stun(e, 1, false); } }.run(); }
+    void lanceCloche(LivingEntity e) { new Runnable() { public void run() { stun(e, 1, false); } }.run(); }
+    void lanceNeuve(LivingEntity e) { new Runnable() { public void run() { stun(e, 1, false); } }.run(); }
+}
+---- clans/fr/shinoda/murasama/Techniques.java
+package fr.shinoda.murasama;
+class Techniques { static { String[] l = {"katon_boule", "clan_sienne"}; } static void style(int n) { } }
+---- clans/fr/shinoda/murasama/Move.java
+package fr.shinoda.murasama;
+class Move { String id; }
+---- clans/fr/shinoda/murasama/ShinodaMurasama.java
+package fr.shinoda.murasama;
+public class ShinodaMurasama { }
+---- clans/fr/shinoda/murasama/Combat.java
+package fr.shinoda.murasama;
+class Combat {
+    void stun(org.bukkit.entity.LivingEntity e, int n, boolean b) { }
+    void tickMove(org.bukkit.entity.LivingEntity e, PState s) { }
+    static float pitchJutsu(org.bukkit.entity.LivingEntity e) { return 7; }
+}
+---- clans/fr/shinoda/murasama/Weapon.java
+package fr.shinoda.murasama;
+import org.bukkit.entity.*;
+import org.bukkit.inventory.ItemStack;
+class Weapon {
+    static final net.kyori.adventure.key.Key MODEL_JUKEN = null;
+    static org.bukkit.NamespacedKey TAG_JUKEN;
+    static boolean holdingFists(LivingEntity e) { return true; }
+    static boolean holdingKen(LivingEntity e) { return true; }
+    static ItemStack createFists() { return null; }
+    static boolean isJuken(ItemStack i) { return true; }
+    static boolean holdingJuken(LivingEntity e) { return Dit.dit("Weapon.holdingJuken"); }
+    static ItemStack createJuken() { java.util.function.Consumer<Object> marque = x -> Dit.dit("marque " + TAG_JUKEN + " " + MODEL_JUKEN); marque.accept(null); return createFists(); }
+}
+---- clans/fr/shinoda/murasama/Hakke.java
+package fr.shinoda.murasama;
+import org.bukkit.*;
+import org.bukkit.entity.*;
+import org.bukkit.util.*;
+import java.util.List;
+class Hakke {
+    static void competences() { Techniques.style(9); Dit.dit("Hakke.competences"); }
+    static void couts(ShinodaMurasama p) { Dit.dit("Hakke.couts"); }
+    static void sonStyle(World w, Location l, Sound s, SoundCategory c, float v, float h, int style) { Dit.dit(style == 9 ? "byakugan" : "armure"); }
+    static String charge(LivingEntity e) { return "charge"; }
+    static boolean arrete(Combat c, Player p, PState s, String id) { return Dit.dit("Hakke.arrete"); }
+    static boolean captif(Combat c, LivingEntity e) { return Dit.dit("Hakke.captif"); }
+    static boolean intouchable(Combat c, LivingEntity e) { return Dit.dit("Hakke.intouchable"); }
+    static boolean pare(Combat c, org.bukkit.event.entity.EntityDamageEvent e) { return Dit.dit("Hakke.pare"); }
+    static boolean ancree(Combat c, Entity e) { return Dit.dit("Hakke.ancree"); }
+    static void oublier(LivingEntity e) { Dit.dit("Hakke.oublier"); }
+    static void tick(Combat c, LivingEntity e, PState s) { Dit.dit("Hakke.tick"); }
+    static boolean regle(Combat c, LivingEntity e, Move m) { return Dit.dit("Hakke.regle"); }
+    static List<LivingEntity> cibles(Combat c, LivingEntity e, Move m, int n) { Dit.dit("Hakke.cibles"); return null; }
+    static void part(Location l) { Dit.dit("Hakke.part"); }
+    static boolean coupe(Location l, Vector v) { return Dit.dit("Hakke.coupe"); }
+    static boolean masque(Location l, Vector v) { return Dit.dit("Hakke.masque"); }
+    static RayTraceResult rayon(World w, Location l, Vector v, double d, FluidCollisionMode f, boolean b) { Dit.dit("Hakke.rayon"); return null; }
+    static RayTraceResult rayonMuet(World w, Location l, Vector v, double d, FluidCollisionMode f, boolean b) { Dit.dit("Hakke.rayonMuet"); return null; }
+    static RayTraceResult rayonSol(World w, Location l, Vector v, double d, FluidCollisionMode f, boolean b) { Dit.dit("Hakke.rayonSol"); return null; }
+    static RayTraceResult visee(World w, Location l, Vector v, double d, FluidCollisionMode f, boolean b, double r, java.util.function.Predicate<Entity> p) { Dit.dit("Hakke.visee"); return null; }
+    private static void retient(Combat c, LivingEntity e, PState s) { Dit.dit("nature " + s.move.id); }
+}
+---- clans/fr/shinoda/murasama/Juken.java
+package fr.shinoda.murasama;
+import org.bukkit.*;
+import org.bukkit.entity.*;
+import java.util.*;
+class Juken {
+    static final int STYLE = 9;
+    static org.bukkit.inventory.ItemStack modele() { Dit.dit("Juken.modele"); return null; }
+    static boolean nom(String s) { return s.equals("juken"); }
+    static boolean inputX(Combat c, LivingEntity p, PState s, int f) { return Dit.dit("Juken.inputX"); }
+    static boolean fireY(Combat c, LivingEntity p, PState s) { return Dit.dit("Juken.fireY"); }
+    static Map<String, String> courses(Map<String, String> m) { m.put("course", "juken"); return m; }
+    static Map<String, String> lourds(Map<String, String> m) { m.put("lourd", "juken"); return m; }
+    static void coups() { Dit.dit("Juken.coups"); }
+    static boolean anticipe(LivingEntity e) { return Dit.dit("Juken.anticipe"); }
+    static boolean ascension(Move m) { return Dit.dit("Juken.ascension"); }
+    static boolean est(Move m) { return Dit.dit("Juken.est"); }
+    static void part(LivingEntity e, Move m, int n) { Dit.dit("Juken.part"); }
+    static void impact(Combat c, LivingEntity e, float f, int n, Move m) { Dit.dit("Juken.impact " + f + " " + n); }
+    static void son(World w, Location l, String s, SoundCategory c, float v, float h, Move m) { Dit.dit("Juken.son"); }
+    static String[] args(String[] a) { return new String[] {"traduit"}; }
+    static List<String> completion(List<String> l, String[] a) { l.add("juken"); return l; }
+}
+---- clans/fr/shinoda/murasama/Tomoe.java
+package fr.shinoda.murasama;
+import org.bukkit.*;
+import org.bukkit.entity.*;
+import java.util.*;
+class Tomoe {
+    static Move remplace(Move m, Combat c, LivingEntity p, PState s) { return Dit.dit("Tomoe.remplace") ? new Move() : m; }
+    static void anim(Combat c, LivingEntity p, String a, float b, float d, float e, boolean f, float g, float h) { Dit.dit("Tomoe.anim"); }
+    static void animEsquive(Combat c, LivingEntity p, String a, float b, float d, float e, boolean f) { Dit.dit("Tomoe.animEsquive"); }
+    static void trainee(String a, Location l, float b, float c, float d, float e, int f, LivingEntity p) { Dit.dit("Tomoe.trainee"); }
+    static void avance(Combat c, LivingEntity p, PState s) { Dit.dit("Tomoe.avance"); c.tickMove(p, s); }
+    static byte[] suite(String s, float f, Move a, Move b, Move c, boolean d, Player p) { Dit.dit("Tomoe.suite"); return null; }
+    static boolean bloque(Combat c, LivingEntity p, boolean deja) { return Dit.dit("Tomoe.bloque"); }
+    static void esquive(Combat c, LivingEntity p, PState s) { Dit.dit("Tomoe.esquive"); }
+    static boolean commande(ShinodaMurasama p, org.bukkit.command.CommandSender s, String[] a) { return Dit.dit("Tomoe.commande"); }
+    static List<String> completion(List<String> l, String[] a) { l.add("tomoe"); return l; }
+    private static boolean style(Move m) { return true; }
+}
+---- clans/fr/shinoda/murasama/Uchiha.java
+package fr.shinoda.murasama;
+import org.bukkit.entity.*;
+class Uchiha {
+    static boolean entree(Player p, byte[] b) { return Dit.dit("Uchiha.entree"); }
+    static boolean technique(Combat c, Player p, PState s, String id) { return Dit.dit("Uchiha.technique"); }
+    static void coups() { Dit.dit("Uchiha.coups"); }
+    static void competences() { Dit.dit("Uchiha.competences"); }
+    static void couts(ShinodaMurasama p) { Dit.dit("Uchiha.couts"); }
+    static void pas(Combat c, LivingEntity p, PState s, Move m) { Dit.dit("Uchiha.pas"); }
+    static boolean frappe(Combat c, LivingEntity p, PState s, Move m, int n) { return Dit.dit("Uchiha.frappe"); }
+    static void tick(Combat c, LivingEntity p, PState s) { Dit.dit("Uchiha.tick"); }
+    static boolean captif(LivingEntity e) { return Dit.dit("Uchiha.captif"); }
+    static boolean jutsuEnCours(Combat c) { return Dit.dit("Uchiha.jutsuEnCours"); }
+    static boolean jutsu(Move m) { return Dit.dit("Uchiha.jutsu"); }
+    static int signes(Move m) { return 42; }
+    static void avantDegats(Combat c, org.bukkit.event.entity.EntityDamageEvent e) { Dit.dit("Uchiha.avantDegats"); }
+    static void adieu(LivingEntity e) { Dit.dit("Uchiha.adieu"); }
+    static void sansEtourdir(Combat c, LivingEntity e, int n) { Dit.dit("sans"); }
+    static void sansEtourdir(Combat c, LivingEntity e, int n, boolean b) { Dit.dit("sans"); }
+    static void retient(Combat c, LivingEntity e, int n, boolean b) { Dit.dit("retient"); }
+    private static int style(LivingEntity e) { return Weapon.holdingJuken(e) ? 9 : Weapon.holdingKen(e) ? 8 : 3; }
+}
+---- clans/fr/shinoda/murasama/Pnj.java
+package fr.shinoda.murasama;
+import org.bukkit.entity.LivingEntity;
+class Pnj { static void stun(Combat c, LivingEntity e, int n, boolean b, LivingEntity p, Move m, int i) { Dit.dit("Pnj.stun " + n + " " + i); c.stun(e, n, b); } }
