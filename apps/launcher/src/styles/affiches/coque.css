@@ -1,10 +1,9 @@
 /* ============================================================
-   La coque : menu, profil, tiroir « Plus », barre de fenêtre, avis et fenêtres
+   La coque : barre latérale, compte, barre de fenêtre, avis et fenêtres
    du système. Composants : components/coque, components/shell, components/system.
 
-   Ordre des couches : page (0), barre de la page (30), menu (35), tiroir (36, dans le
-   menu), zone de déplacement (40), commandes de fenêtre et cloche (50), avis (60-70),
-   fenêtres (80 et plus).
+   Ordre des couches : page (0), barre de la page (30), barre latérale (35), zone de
+   déplacement (40), commandes de fenêtre et cloche (50), avis (60-70), fenêtres (80 et plus).
    ============================================================ */
 
 .reborn-app-shell {
@@ -42,26 +41,50 @@
   display: none;
 }
 
-/* ---------- Menu ---------- */
+/* ---------- Barre latérale ---------- */
+/* Dépliée ou réduite, les pictogrammes restent à la même place (centrés à 38 px du bord,
+   42 sur Mac) : seuls les noms partent. Le fond a toujours la même largeur : en se
+   réduisant il glisse et découvre la page, déjà en place ; en se dépliant il est là d'un
+   coup, comme la page, et les mots arrivent. */
 .af-menu {
+  --af-bord-barre: 12px;
+  --af-chasse: 0.58; /* largeur d'une lettre courante, pour une taille de 1 (compte.ts) */
   position: absolute;
   z-index: 35;
   inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
   width: var(--af-menu);
-  padding: 28px 0 0 32px;
-  /* Une scène passe dessous : seuls les mots prennent la souris. */
-  pointer-events: none;
+  padding: 24px 12px 12px var(--af-bord-barre);
+  white-space: nowrap;
 }
-.af-menu > * {
-  pointer-events: auto;
+.af-menu::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 232px;
+  border-right: 1px solid var(--af-trait);
+  background: linear-gradient(rgba(74, 16, 26, 0.55) 0, rgba(74, 16, 26, 0) 190px), var(--af-nuit-barre);
 }
+:root[data-menu="reduit"] .af-menu::before {
+  transform: translateX(calc(var(--af-menu) - 232px));
+  transition: transform 0.2s var(--af-courbe);
+}
+/* L'emblème, aussi sur l'écran de connexion. */
 .af-marque {
   display: inline-flex;
   align-items: center;
   gap: 11px;
   height: 48px;
-  margin-bottom: 46px;
   cursor: pointer;
+}
+.af-menu > .af-marque {
+  align-self: flex-start;
+  flex: none;
+  margin: 0 0 14px 3px;
 }
 .af-marque-embleme {
   position: relative;
@@ -72,10 +95,15 @@
 .af-marque-nom {
   font: 850 31px/1 var(--af-titre);
   letter-spacing: 0.005em;
+  text-align: left;
   text-transform: uppercase;
 }
-.af-marque[data-seule] .af-marque-nom {
-  visibility: hidden;
+.reborn-app-shell .af-marque-nom small {
+  display: block;
+  margin-top: 1px;
+  color: var(--af-doux);
+  font: 650 11px/12px var(--af-corps);
+  letter-spacing: 0.235em;
 }
 /* Mise à jour prête : un carré rouge qui respire sur l'emblème. */
 .af-marque-maj {
@@ -100,69 +128,159 @@
 :root:is([data-game="running"], [data-repos]) .af-marque-maj {
   animation-play-state: paused;
 }
-.af-menu-mots {
+
+/* Rubriques. Réduite : le titre laisse un trait, à la même hauteur. */
+.af-menu-pages {
+  flex: 1;
+  min-height: 0;
+}
+.af-menu ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.af-mot {
+.af-menu-titre {
+  position: relative;
+  height: 28px;
+  padding: 8px 0 0 15px;
+  color: var(--af-doux);
+  font: 650 12px/16px var(--af-corps);
+}
+.af-menu-titre > span {
+  display: block;
+}
+.af-menu section:not(:first-child) > .af-menu-titre {
+  height: 34px;
+  padding-top: 13px;
+}
+
+/* Une page : pictogramme, nom, puis ce qui l'attend. */
+.af-entree {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 12px;
   width: 100%;
-  height: 38px;
+  height: 36px;
+  padding: 0 10px 0 17px;
   color: rgba(243, 230, 207, 0.8);
-  font: 500 16px/38px var(--af-corps);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.af-mot::before {
-  content: "";
-  position: absolute;
-  left: -32px;
-  top: 17.5px;
-  width: 22px;
-  height: 3px;
-  background: var(--af-laque-vive);
-  transform: scaleX(0);
-  transform-origin: 0 0;
-  transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.af-mot:hover,
-.af-mot[aria-expanded="true"] {
-  color: var(--af-creme);
-}
-.af-mot:hover::before {
-  transform: scaleX(0.45);
-}
-.af-mot[aria-current="page"] {
-  color: var(--af-creme);
-  font-weight: 700;
-}
-.af-mot[aria-current="page"]::before {
-  transform: none;
-}
-.af-mot-plus {
-  margin-top: 14px;
-}
-.af-menu-pied {
-  position: absolute;
-  left: 32px;
-  right: 0;
-  bottom: 28px;
-}
-.af-profil {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 111px);
-  align-items: center;
-  gap: 9px;
+  font: 500 15px/36px var(--af-corps);
   text-align: left;
   cursor: pointer;
+  transition: background var(--af-vif), color var(--af-vif);
+}
+.af-entree:hover {
+  background: var(--af-survol);
+  color: var(--af-creme);
+}
+.af-entree:focus-visible {
+  outline-offset: -2px;
+}
+.af-entree[aria-current="page"] {
+  background: rgba(160, 24, 43, 0.34);
+  color: var(--af-creme);
+  font-weight: 650;
+}
+.af-entree[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--af-bord-barre));
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  background: var(--af-laque-vive);
+}
+.af-entree-nom {
+  flex: 1 0 auto;
+}
+/* Ce qui va à droite du nom disparaît d'un bloc quand la place manque (il passe à la ligne,
+   cachée) : le nom, lui, n'est jamais coupé. */
+.af-entree-droite {
+  min-width: 0;
+  margin-left: -6px;
+  height: 36px;
+  overflow: hidden;
+  text-align: right;
+  white-space: normal;
+}
+.af-entree-droite::before {
+  content: "";
+  display: inline-block;
+}
+.reborn-app-shell .af-entree-droite > * {
+  display: inline-block;
+  min-width: max-content;
+  font-size: 12px;
+  line-height: 36px;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.af-entree > .af-entree-suite {
+  width: 14px;
+  height: 14px;
+  opacity: 0.7;
+}
+.reborn-app-shell .af-entree-droite > .af-entree-solde {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--af-or);
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.af-entree-solde > img {
+  image-rendering: pixelated;
+}
+.af-repli {
+  flex: none;
+  color: var(--af-doux);
+  font-size: 14px;
+}
+
+/* Le compte. */
+.af-menu-pied {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-top: 8px;
+  padding-top: 9px;
+  border-top: 1px solid var(--af-trait);
+}
+/* Le tiret rouge des pages qui s'ouvrent d'ici : Paramètres, Journal du jeu. */
+.af-menu-pied[data-ici]::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--af-bord-barre));
+  bottom: 14px;
+  width: 4px;
+  height: 24px;
+  background: var(--af-laque-vive);
+}
+.af-profil {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 2px 6px 6px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--af-vif);
+}
+.af-profil:is(:hover, [aria-expanded="true"]),
+.af-roue:hover {
+  background: var(--af-survol);
+}
+.af-profil:focus-visible,
+.af-roue:focus-visible {
+  outline-offset: -2px;
 }
 .af-initiale {
   display: grid;
   place-items: center;
+  flex: none;
   width: 40px;
   height: 40px;
   background: var(--af-laque-nuit);
@@ -178,20 +296,15 @@
 }
 .af-profil-nom {
   min-width: 0;
-  white-space: nowrap;
 }
+/* Un nom long rapetisse jusqu'à tenir dans ses 114 px (--lettres : sa largeur, compte.ts). */
 .af-profil-nom b {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 15px;
+  font-size: clamp(9px, calc(114px / (var(--lettres) * var(--af-chasse))), 15px);
   font-weight: 680;
   line-height: 19px;
-}
-/* Seize lettres au plus (la limite de Minecraft) tiennent sur la ligne. */
-.af-profil-nom .af-profil-long {
-  font-size: 12.5px;
-  letter-spacing: -0.01em;
 }
 .af-profil-nom i {
   display: flex;
@@ -202,51 +315,134 @@
   font-style: normal;
   line-height: 17px;
 }
-.af-pieces {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 14px;
-  color: var(--af-or);
-  font-size: 14px;
-  line-height: 18px;
-  white-space: nowrap;
+.af-roue {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 52px;
+  color: var(--af-doux);
+  transition: background var(--af-vif), color var(--af-vif);
 }
-.af-pieces b {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.af-roue:is(:hover, [aria-current="page"]) {
+  color: var(--af-creme);
 }
-.af-pieces img {
-  width: 18px;
-  height: 18px;
-  image-rendering: pixelated;
-}
-.af-pieces:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.af-roue[aria-current="page"] {
+  background: rgba(160, 24, 43, 0.34);
 }
 .af-compte-menu {
-  left: -8px;
-  bottom: calc(100% + 12px);
+  left: calc(100% + 20px);
+  bottom: 0;
+  white-space: normal;
 }
-
-/* Dans le tiroir : états et comptes du deuxième jeu. */
-.af-tiroir-etat {
-  padding: 2px 0 8px;
+.af-panneau-ligne > .af-compte-chevron {
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
+}
+[aria-expanded="true"] > .af-compte-chevron {
+  transform: rotate(180deg);
+}
+.af-menu .af-compte-autres {
+  max-height: 220px;
+  margin: 0 0 4px 20px;
+  overflow-y: auto;
+  border-left: 1px solid var(--af-trait);
+}
+.af-compte-etat {
+  padding: 4px 12px 8px;
   font-size: 14px;
   line-height: 20px;
   overflow-wrap: anywhere;
 }
-.af-tiroir-pousse {
-  margin-left: auto;
+.af-compte-serveur {
+  margin-top: 6px;
+  padding: 9px 12px 5px;
+  border-top: 1px solid var(--af-trait);
 }
-.af-tiroir ul.af-tiroir-comptes {
-  margin: 0 0 6px;
-  padding-left: 16px;
-  border-left: 1px solid var(--af-trait);
+
+/* Dépliée : les mots arrivent, chacun depuis son pictogramme. */
+@keyframes af-deplie {
+  from { transform: translateX(-10px); opacity: 0; }
 }
-.af-tiroir-mot > .af-retourne {
-  transform: rotate(180deg);
+:root:not([data-menu]) .af-menu :is(.af-marque-nom, .af-menu-titre > span, .af-entree-nom, .af-profil-nom) {
+  animation: af-deplie 0.2s ease-out backwards;
+}
+:root:not([data-menu]) .af-menu :is(.af-entree-droite, .af-entree-suite, .af-compte, .af-point, .af-roue) {
+  animation: af-apparait 0.2s ease-out backwards;
+}
+
+/* Réduite : le nom devient une bulle, au survol ou au clavier. Une seule à la fois : la
+   souris passe avant le clavier, et le menu du compte avant les deux. Sans fondu au départ,
+   sinon toutes les bulles s'affichent un instant quand la barre se réduit. */
+:root[data-menu="reduit"] .af-menu {
+  padding-right: var(--af-bord-barre);
+}
+:root[data-menu="reduit"] .af-menu :is(.af-marque-nom, .af-menu-titre > span, .af-entree-droite, .af-entree-suite, .af-profil-nom, .af-roue) {
+  display: none;
+}
+:root[data-menu="reduit"] .af-menu section:not(:first-child) > .af-menu-titre::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 17px;
+  height: 1px;
+  background: var(--af-trait);
+}
+:root[data-menu="reduit"] .af-entree {
+  padding-inline: 17px 0;
+}
+:root[data-menu="reduit"] .af-entree-nom {
+  position: absolute;
+  z-index: 1;
+  left: calc(100% + 18px);
+  top: 3px;
+  padding: 0 12px;
+  border: 1px solid var(--af-trait);
+  background: var(--af-nuit-haute);
+  box-shadow: var(--af-ombre);
+  color: var(--af-creme);
+  font: 600 14px/28px var(--af-corps);
+  opacity: 0;
+  pointer-events: none;
+}
+:root[data-menu="reduit"] .af-menu:not(:has(.af-compte-menu)) .af-entree:hover > .af-entree-nom,
+:root[data-menu="reduit"] .af-menu:not(:has(.af-compte-menu, .af-entree:hover)) .af-entree:focus-visible > .af-entree-nom {
+  opacity: 1;
+  transition: opacity var(--af-vif);
+}
+/* Ce qui attend, au coin du pictogramme, sans le couvrir. */
+:root[data-menu="reduit"] .af-entree > .af-compte {
+  position: absolute;
+  left: 34px;
+  top: 0;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  font-size: 11px;
+  line-height: 15px;
+}
+:root[data-menu="reduit"] .af-entree > .af-point {
+  position: absolute;
+  left: 32px;
+  top: 6px;
+  outline: 2px solid var(--af-nuit-barre);
+}
+
+/* Police rétro : elle est plus large, les mots de la barre rapetissent d'autant. */
+:root[data-font="arcade"] .af-menu {
+  --af-chasse: 0.74;
+}
+:root[data-font="arcade"] .af-entree {
+  gap: 8px;
+  font-size: 12.5px;
+}
+:root[data-font="arcade"] .af-menu .af-entree-droite > * {
+  font-size: 10.5px;
+}
+:root[data-font="arcade"] .af-profil-nom i {
+  font-size: 11px;
 }
 
 /* ---------- Barre de fenêtre ---------- */
@@ -352,13 +548,14 @@
 }
 
 /* ---------- Mac : boutons du système en haut à gauche ---------- */
-/* Ils ne sont pas zoomés avec la page : 46 px restent libres jusqu'à un zoom de 0,8. Les
-   mots du menu gardent la même hauteur que sous Windows. */
+/* Ils ne sont pas zoomés avec la page : 46 px restent libres jusqu'à un zoom de 0,8. */
+/* La barre réduite est plus large que sur Windows : tout s'y décale de 4 px, pour rester centré. */
 :root[data-os="mac"] .af-menu {
-  padding-top: 46px;
+  --af-bord-barre: 16px;
+  padding-top: 44px;
 }
-:root[data-os="mac"] .af-marque {
-  margin-bottom: 28px;
+:root[data-os="mac"] .af-menu > .af-marque {
+  margin-bottom: 4px;
 }
 
 /* ---------- Bandeau hors ligne ---------- */
@@ -389,6 +586,11 @@
 /* Une scène est fixée à la fenêtre : seul son grand titre descend. */
 .af-contenu:has(> .af-bandeau) :is(.acc-geant, .cnd-porte-titre) {
   margin-top: 44px;
+}
+/* L'accent de « QUI VA LÀ ? » dépasse des capitales : plus petit, il tient sous le bandeau. */
+.af-contenu:has(> .af-bandeau) .cnd-porte-titre {
+  scale: 0.85;
+  transform-origin: left bottom;
 }
 .af-bandeau--fait {
   background: var(--af-nuit-haute);

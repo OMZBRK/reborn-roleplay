@@ -60,10 +60,10 @@ export const PHOTOS = {
   candidatDevant: f(candidatDevant, candidatDevant2, 1280, 800),
   /** Carte : Konoha vu du ciel. */
   carteVillage: f(carteVillage, carteVillage2, 1280, 800),
-  /** Boutique (1080 de large, à droite du menu). */
+  /** Boutique : dessinée pour 1080 de large, étirée à la page (--af-page). */
   sceneBoutique: f(sceneBoutique, sceneBoutique2, 1080, 800),
   sceneBoutiqueDevant: f(sceneBoutiqueDevant, sceneBoutiqueDevant2, 1080, 210),
-  /** Personnages (1080 de large, à droite du menu). */
+  /** Personnages : dessinée pour 1080 de large, étirée à la page (--af-page). */
   scenePersonnages: f(scenePersonnages, scenePersonnages2, 1080, 800),
   /** Bandes de 200 px des pages à lire : passer par <Bande>. */
   bandeLore: f(bandeLore, bandeLore2, 1080, 200),

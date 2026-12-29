@@ -23,9 +23,9 @@ const ACCESS_REFRESH_MS = 10 * 60_000;
 // Compteurs non-lus (cloche + menu).
 const BADGES_REFRESH_MS = 30_000;
 
-// La coque : le menu de 200 px à gauche, la page à sa droite. Une page « scène »
-// (accueil) passe sous le menu. La zone de déplacement, la cloche et les boutons de
-// fenêtre sont rendus par App.tsx, au-dessus de tout.
+// La coque : la barre latérale à gauche (dépliée ou réduite à ses pictogrammes), la page à
+// sa droite. Une page « scène » (accueil) passe dessous. La zone de déplacement, la cloche
+// et les boutons de fenêtre sont rendus par App.tsx, au-dessus de tout.
 //
 // Modals système et banner offline montés ici car ils n'ont de sens que
 // pour un utilisateur connecté :
@@ -127,7 +127,7 @@ export function AuthenticatedLayout() {
   const auDefilement = (e: UIEvent<HTMLElement>) => {
     const bloc = e.target as HTMLElement;
     const coque = coqueRef.current;
-    if (!coque || bloc.getBoundingClientRect().top > 44 || bloc.closest(".af-tiroir")) return;
+    if (!coque || bloc.getBoundingClientRect().top > 44) return;
     const y = bloc.scrollTop;
     const titre = bloc.querySelector<HTMLElement>("[data-titre-page]");
     if (titre) titre.style.opacity = y > 0 ? String(Math.max(0, 1 - y / 70)) : "";

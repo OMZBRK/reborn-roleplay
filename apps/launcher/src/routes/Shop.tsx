@@ -9,8 +9,9 @@ import tenueLune from "../assets/affiches/tenue_lune.webp";
 // Boutique : rien n'est en vente. Un étal montre l'esprit des tenues ; ni prix, ni bouton
 // tant que l'API n'a pas de catalogue. Le solde est celui du compte (GET /v1/me/badges).
 
-/** Les quatre tenues de l'étal ; x : leur milieu, y : leur haut, en px dans la page. Elles
- *  n'ont pas de nom à l'écran : ce ne sont pas des articles. */
+/** Les quatre tenues de l'étal ; x : leur milieu, y : leur haut, en px dans le décor de
+ *  1080 × 800 (lecture.css les met à l'échelle de la page). Elles n'ont pas de nom à
+ *  l'écran : ce ne sont pas des articles. */
 const TENUES = [
   { image: tenueFete, x: 240, y: 206 },
   { image: tenueLanternes, x: 422, y: 208 },
@@ -33,7 +34,7 @@ export function Shop() {
       <Mascotte pose="boutique" lumiere="couchant" />
       <div aria-hidden className="lec-etal">
         {TENUES.map((t, i) => (
-          <div key={t.x} style={{ left: t.x, top: t.y, "--lec-rang": i } as CSSProperties}>
+          <div key={t.x} style={{ "--lec-x": `${t.x}px`, "--lec-y": `${t.y}px`, "--lec-rang": i } as CSSProperties}>
             <i />
             <img src={t.image} alt="" decoding="async" draggable={false} />
           </div>

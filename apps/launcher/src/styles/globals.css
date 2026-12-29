@@ -213,7 +213,7 @@ body,
 .reborn-skip-link {
   position: fixed;
   top: 8px;
-  left: 236px;
+  left: calc(var(--af-menu) + 8px);
   z-index: 200;
   padding: 8px 14px;
   border-radius: var(--radius-md);

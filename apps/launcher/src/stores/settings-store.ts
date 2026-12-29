@@ -56,6 +56,8 @@ export type FontChoice = "default" | "arcade";
 
 export type UiPrefs = {
   font: FontChoice;
+  /** Barre latérale réduite à ses pictogrammes (absent des anciens réglages : dépliée). */
+  menuReduit: boolean;
 };
 
 type SettingsState = {
@@ -94,6 +96,7 @@ const DEFAULTS: Pick<SettingsState, "perf" | "audio" | "notif" | "ui"> = {
   },
   ui: {
     font: "default",
+    menuReduit: false,
   },
 };
 

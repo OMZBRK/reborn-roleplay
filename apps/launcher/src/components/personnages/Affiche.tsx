@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
 import { couper } from "../../lib/texte";
 import type { PersonnageCompte } from "../../lib/personnages";
+import { useSettingsStore } from "../../stores/settings-store";
 import { Bouton } from "../affiches";
 import { Emblem } from "../whitelist/ui";
 import { FichePersonnage, origine } from "./Fiche";
@@ -17,9 +18,11 @@ import { Numero } from "./Numero";
 const RECIT_MAX = 125;
 const RECIT_COURT_MAX = 80;
 
-/** Le nom, à 114 px ; plus petit s'il ne tient pas dans la page. */
+/** Le nom, à 114 px ; plus petit s'il ne tient pas dans la page, remesuré quand la barre
+ *  latérale en change la largeur. */
 function Nom({ children }: { children: string }) {
   const titre = useRef<HTMLHeadingElement>(null);
+  const menuReduit = useSettingsStore((s) => s.ui.menuReduit);
   useLayoutEffect(() => {
     const el = titre.current;
     if (!el) return;
@@ -31,11 +34,12 @@ function Nom({ children }: { children: string }) {
       if (part < 1) el.style.fontSize = `${Math.floor(114 * part)}px`;
     };
     ajuster();
+    // Aussi juste après : App.tsx ne pose la nouvelle largeur qu'une fois cet effet passé.
     void document.fonts.ready.then(ajuster);
     return () => {
       annule = true;
     };
-  }, [children]);
+  }, [children, menuReduit]);
   return (
     <h1 ref={titre} className="af-grand af-monte cnd-perso-nom" data-titre-page>
       {children}

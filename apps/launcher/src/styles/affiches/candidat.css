@@ -5,20 +5,27 @@
    Accueil du candidat : la Grande Porte, la nuit
    (components/whitelist/AccueilCandidat.tsx, coordonnées dans 1280 × 800)
    ============================================================ */
+/* Barre dépliée : la porte et le Veilleur s'écartent avec le texte (le vide de gauche est sous
+   la barre). Réduite, le décor ne peut pas reculer : il découvrirait le bord droit. */
+.cnd-porte {
+  --cnd-decale: max(0px, var(--af-menu) - 200px);
+}
+.cnd-porte > .af-plan {
+  left: var(--cnd-decale);
+}
 .cnd-porte > .af-voile {
   background:
-    linear-gradient(to right, rgba(10, 8, 16, 0.6) 0, rgba(10, 8, 16, 0.42) 130px, rgba(10, 8, 16, 0) 232px),
     linear-gradient(to top, rgba(12, 9, 14, 0.94) 0, rgba(12, 9, 14, 0.82) 100px, rgba(12, 9, 14, 0.25) 190px, rgba(12, 9, 14, 0) 300px),
-    radial-gradient(520px 220px at 330px 600px, rgba(12, 9, 14, 0.6) 0, rgba(12, 9, 14, 0) 100%);
+    radial-gradient(520px 220px at calc(var(--af-menu) + 130px) 600px, rgba(12, 9, 14, 0.6) 0, rgba(12, 9, 14, 0) 100%);
 }
 .cnd-porte-titre {
   position: absolute;
-  left: 233px;
+  left: calc(var(--af-menu) + 33px);
   top: 46px;
 }
 .cnd-porte-ombre {
   position: absolute;
-  left: 614px;
+  left: calc(614px + var(--cnd-decale));
   top: 634px;
   width: 270px;
   height: 52px;
@@ -26,13 +33,13 @@
 }
 .cnd-porte > .reborn-mascotte {
   position: absolute;
-  left: 612px;
+  left: calc(612px + var(--cnd-decale));
   top: 412px;
   width: 266px;
 }
 .cnd-porte-action {
   position: absolute;
-  left: 236px;
+  left: calc(var(--af-menu) + var(--af-gauche));
   top: 520px;
   width: 372px;
 }
@@ -51,12 +58,12 @@
 }
 .cnd-porte-frise {
   position: absolute;
-  left: 236px;
+  left: calc(var(--af-menu) + var(--af-gauche));
   right: 48px;
   top: 698px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
+  gap: 16px;
 }
 .cnd-porte-frise li {
   padding-top: 12px;
@@ -176,7 +183,8 @@
 /* ---------- Candidature : six étapes à gauche, les champs à droite ---------- */
 .cnd-form {
   display: grid;
-  grid-template-columns: 300px minmax(0, 640px);
+  /* Barre dépliée, la liste se serre : les champs gardent leurs 640 px. */
+  grid-template-columns: min(300px, var(--af-page) - 786px) minmax(0, 640px);
   column-gap: 56px;
 }
 .cnd-etapes {
@@ -876,12 +884,18 @@
 }
 
 /* ============================================================
-   Personnages : une affiche par personnage (page de 1080 × 800)
+   Personnages : une affiche par personnage. Le texte tient à gauche, le décor, l'étoffe et la
+   mascotte à droite.
    ============================================================ */
 .cnd-perso {
   position: relative;
   height: 100%;
   overflow: hidden;
+}
+.cnd-perso > .af-plan {
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
 }
 .cnd-perso > .af-voile {
   background:
@@ -942,7 +956,7 @@
     38% 91%, 38% 94%, 26% 94%, 26% 97%, 14% 97%, 14% 100%, 0 100%
   );
   position: absolute;
-  left: 712px;
+  right: 112px;
   top: 0;
   width: 264px;
   padding-top: 222px;
@@ -1020,6 +1034,17 @@
 .cnd-perso-places small {
   font: 400 14px/18px var(--af-corps);
 }
+/* Hors ligne, le bandeau fait descendre la page : elle se serre pour que la fiche ne touche pas
+   la liste ; à trois personnages, le récit perd une ligne. */
+.af-contenu:has(> .af-bandeau) > .reborn-route-view:has(.cnd-perso) {
+  top: 44px;
+}
+.af-contenu:has(> .af-bandeau) .cnd-perso-places {
+  bottom: 16px;
+}
+.af-contenu:has(> .af-bandeau) .cnd-perso:has(.cnd-perso-places button:nth-of-type(3)) .cnd-perso-recit {
+  -webkit-line-clamp: 2;
+}
 .cnd-perso-alerte {
   position: absolute;
   right: var(--af-droite);
@@ -1027,7 +1052,7 @@
 }
 .cnd-perso > .reborn-mascotte {
   position: absolute;
-  left: 700px;
+  right: 80px;
   top: 380px;
   width: 300px;
 }

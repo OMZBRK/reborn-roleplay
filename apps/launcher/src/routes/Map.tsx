@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { ArrowDown, BookOpen } from "lucide-react";
 import { Bouton, Plan, Voile } from "../components/affiches";
 import { cn } from "../lib/cn";
@@ -10,7 +10,7 @@ import { cn } from "../lib/cn";
 type Lieu = {
   id: string;
   nom: string;
-  /** Place dans la photo, de 0 à 1. */
+  /** Place dans la photo, de 0 à 1 ; lecture.css en fait des px dans la page. */
   x: number;
   y: number;
   phrase: string;
@@ -54,17 +54,12 @@ const LIEUX: readonly Lieu[] = [
   { id: "arene", nom: "Arène", x: 0.3343, y: 0.8518, phrase: "Un grand cercle, au sud du village." },
 ];
 
-/** La photo fait 1280 px de large ; ses 100 premiers passent sous le menu. */
-const LARGEUR = 1280;
-const HAUTEUR = 800;
-const DECALAGE = 100;
-
 export function Map() {
   const [choisi, setChoisi] = useState("tour");
   const lieu = LIEUX.find((l) => l.id === choisi) ?? LIEUX[0];
   return (
     <div className="lec-carte">
-      <Plan photo="carteVillage" alt="Konoha vu du ciel" style={{ left: -DECALAGE, width: LARGEUR }} />
+      <Plan photo="carteVillage" alt="Konoha vu du ciel" />
       <Voile />
       <h1 className="af-grand af-monte" data-titre-page>
         Carte
@@ -76,7 +71,7 @@ export function Map() {
             type="button"
             aria-pressed={l.id === choisi}
             className={cn("lec-lieu", l.id === choisi && "lec-lieu--ici")}
-            style={{ left: l.x * LARGEUR - DECALAGE, top: l.y * HAUTEUR }}
+            style={{ "--lec-x": l.x, "--lec-y": l.y } as CSSProperties}
             onClick={() => setChoisi(l.id)}
           >
             {l.nom}
