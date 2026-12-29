@@ -6,6 +6,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::error::{detail_suffix, AuthError, AuthResult};
+use super::microsoft::echange;
 use crate::api::{decode_json, extract_api_message};
 
 const MC_LOGIN_URL: &str = "https://api.minecraftservices.com/authentication/login_with_xbox";
@@ -30,11 +31,11 @@ impl std::fmt::Debug for MinecraftAuth {
     }
 }
 
-/// Profil Minecraft : UUID (sans tirets) + pseudo actuel.
+/// Profil Minecraft. Mojang rend aussi le pseudo : l'API Reborn le relit
+/// elle-même, et notre journal ne doit pas le porter.
 #[derive(Debug, Deserialize, Clone)]
 pub struct MinecraftProfile {
-    pub id: String,   // UUID en hex sans tirets
-    pub name: String, // pseudo MC actuel
+    pub id: String, // UUID en hex sans tirets
 }
 
 /// Échange (userhash, xsts_token) contre l'access_token Mojang.
@@ -47,8 +48,7 @@ pub async fn login_with_xbox(
         "identityToken": format!("XBL3.0 x={};{}", user_hash, xsts_token),
     });
 
-    let resp = http
-        .post(MC_LOGIN_URL)
+    let resp = echange(http, MC_LOGIN_URL)
         .header("Accept", "application/json")
         .json(&body)
         .send()
@@ -109,36 +109,9 @@ fn services_error(step: &str, status: u16, body: &str) -> AuthError {
     AuthError::MinecraftServices { status, message }
 }
 
-/// Convertit un UUID brut (32 hex chars) en forme avec tirets 8-4-4-4-12.
-pub fn dashed_uuid(id: &str) -> String {
-    if id.len() != 32 || !id.chars().all(|c| c.is_ascii_hexdigit()) {
-        return id.to_string();
-    }
-    format!(
-        "{}-{}-{}-{}-{}",
-        &id[0..8],
-        &id[8..12],
-        &id[12..16],
-        &id[16..20],
-        &id[20..32]
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn dashed_uuid_inserts_hyphens() {
-        let raw = "069a79f444e94726a5befca90e38aaf5";
-        let dashed = dashed_uuid(raw);
-        assert_eq!(dashed, "069a79f4-44e9-4726-a5be-fca90e38aaf5");
-    }
-
-    #[test]
-    fn dashed_uuid_passthrough_when_invalid() {
-        assert_eq!(dashed_uuid("not-a-uuid"), "not-a-uuid");
-    }
 
     #[test]
     fn erreur_minecraft_services_avec_message_mojang() {

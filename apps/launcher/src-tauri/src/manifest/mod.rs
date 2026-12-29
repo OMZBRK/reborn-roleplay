@@ -11,8 +11,10 @@ mod download;
 mod verify;
 
 pub use download::{
-    compute_plan as compute_plan_export, download_plan, purge_orphan_mods, DownloadError, PlanItem,
+    compute_plan as compute_plan_export, download_plan, fichiers_exiges, musiques_actives,
+    purge_orphan_mods, DownloadError, PlanItem,
 };
+pub(crate) use download::{download_one, sha256_file};
 pub use verify::{check_freshness, verify_signature, ManifestVerifyError};
 
 use serde::{Deserialize, Serialize};

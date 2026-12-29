@@ -34,7 +34,7 @@ defaults:
 
 jobs:
   tests:
-    runs-on: macos-15
+    runs-on: macos-15-intel # voir « construire »
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,11 +56,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: mac-m1-et-plus, arch: aarch64, lipo: arm64, machine: macos-15 }
-          - { nom: mac-intel, arch: x86_64, lipo: x86_64, machine: macos-15-intel }
-    # Chacune sur sa famille de Mac : deux files d'attente au lieu d'une (celle de macos-26 est souvent saturée, et
-    # GitHub annule au bout de 15 minutes sans machine). Pas « latest », qui change de version tout seul.
-    runs-on: ${{ matrix.machine }}
+          - { nom: mac-m1-et-plus, arch: aarch64, lipo: arm64 }
+          - { nom: mac-intel, arch: x86_64, lipo: x86_64 }
+    # Les deux sur un Mac Intel, qui sait aussi construire pour M1 : GitHub manque souvent de Mac M1 et annule au bout de
+    # 15 minutes sans machine (six fois de suite pour la 0.5.1, le 29/12/2026). Pas « latest », qui change tout seul.
+    runs-on: macos-15-intel
     timeout-minutes: 45
     env:
       CIBLE: ${{ matrix.arch }}-apple-darwin
@@ -241,7 +241,8 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
-  # Ouvrir la vraie version sur chaque famille de Mac, depuis le .dmg, comme un joueur.
+  # Ouvrir la vraie version sur chaque famille de Mac, depuis le .dmg, comme un joueur. Un Mac M1 introuvable chez GitHub ne
+  # bloque plus la publication : publish-launcher-mac.ps1 demande alors l'essai sur un vrai M1.
   ouvrir:
     name: ouvrir (${{ matrix.machine }})
     needs: construire

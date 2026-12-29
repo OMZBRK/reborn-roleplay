@@ -19,6 +19,10 @@ import { estMac } from "../lib/plateforme";
 // continuera et ramassera l'update quand l'API repond a nouveau.
 const CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
+/** Avancement du telechargement : un affichage par paquet recu en faisait des
+ *  milliers. Meme cadence que manifest/download.rs. */
+const AFFICHAGE_MS = 250;
+
 export type UpdaterState =
   | { kind: "idle" }
   | { kind: "available"; update: Update }
@@ -247,12 +251,17 @@ export function useUpdater(): UseUpdater {
     try {
       let downloaded = 0;
       let total = 0;
+      let affiche = 0;
       await update.downloadAndInstall((event) => {
         if (event.event === "Started") {
           total = event.data.contentLength ?? 0;
           setState({ kind: "downloading", update, progress: 0, downloaded: 0, total });
         } else if (event.event === "Progress") {
           downloaded += event.data.chunkLength;
+          const t = performance.now();
+          // Le dernier paquet s'affiche toujours : la jauge finit pleine.
+          if (t - affiche < AFFICHAGE_MS && (total === 0 || downloaded < total)) return;
+          affiche = t;
           const progress = total > 0 ? downloaded / total : 0;
           setState({ kind: "downloading", update, progress, downloaded, total });
         } else if (event.event === "Finished") {

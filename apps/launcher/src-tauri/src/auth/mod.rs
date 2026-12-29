@@ -18,11 +18,13 @@ mod xbox;
 pub use error::{AuthError, AuthResult};
 
 use serde::Serialize;
-use std::time::Duration;
+use std::future::Future;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::api::{ApiClient, ApiUser};
+use crate::api::{ApiClient, ApiUser, AuthResponse};
+use crate::journal;
 use crate::launcher::clock::Repere;
 use crate::storage::secrets::{SecretKey, StorageError};
 use crate::storage::SecretStore;
@@ -40,6 +42,10 @@ fn warn_on_store_error(result: Result<(), StorageError>) {
 // fichiers : `.timeout()` borne la requete entiere *corps compris*, donc un
 // gros jar (mcef, ReplayMod...) qui depasse 60s avorte systematiquement.
 const DEFAULT_HTTP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+/// Connexion seule à Microsoft, Xbox ou Mojang : au-delà, l'hôte est injoignable.
+const DEFAULT_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+/// Reprise de session par Microsoft, les cinq échanges compris (2 à 5 s d'habitude).
+const REPRISE_MICROSOFT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 // Client de telechargement : PAS de timeout total (un fichier peut
 // legitimement prendre plusieurs minutes sur une connexion lente). On borne
@@ -135,6 +141,7 @@ impl AuthState {
         let http = reqwest::Client::builder()
             .user_agent(format!("RebornLauncher/{}", env!("CARGO_PKG_VERSION")))
             .timeout(DEFAULT_HTTP_TIMEOUT)
+            .connect_timeout(DEFAULT_CONNECT_TIMEOUT)
             .build()
             .expect("reqwest client doit pouvoir s'initialiser");
         let download_http = reqwest::Client::builder()
@@ -154,6 +161,9 @@ impl AuthState {
     }
 
     pub async fn set_user(&self, user: Option<ApiUser>) {
+        if let Some(user) = &user {
+            taire_le_compte(user);
+        }
         let mut lock = self.user.lock().await;
         *lock = user;
     }
@@ -214,18 +224,20 @@ impl AuthState {
         };
         let client_id = ms_client_id()?;
         let ms_tokens = microsoft::refresh_tokens(&self.http, &client_id, &ms_refresh).await?;
-        let xbl_token = xbox::authenticate_xbl(&self.http, &ms_tokens.access_token).await?;
-        let xsts = xbox::authorize_xsts(&self.http, &xbl_token).await?;
-        let mc_auth = minecraft::login_with_xbox(&self.http, &xsts.user_hash, &xsts.token).await?;
 
         // Microsoft fait tourner le refresh token : persiste le nouveau
-        // (slot du compte + slot global de la session courante).
+        // (slot du compte + slot global de la session courante). Tout de
+        // suite : un service Xbox trop lent ensuite ne doit pas le perdre.
         if let Some(new_refresh) = ms_tokens.refresh_token.as_deref() {
             warn_on_store_error(self.store.set(SecretKey::MicrosoftRefresh, new_refresh));
             if !owner.is_empty() {
                 warn_on_store_error(self.store.set_ms_refresh_token_for(&owner, new_refresh));
             }
         }
+
+        let xbl_token = xbox::authenticate_xbl(&self.http, &ms_tokens.access_token).await?;
+        let xsts = xbox::authorize_xsts(&self.http, &xbl_token).await?;
+        let mc_auth = minecraft::login_with_xbox(&self.http, &xsts.user_hash, &xsts.token).await?;
 
         self.cache_mc_token(&mc_auth, &owner).await;
         Ok(Some(mc_auth.access_token))
@@ -248,6 +260,11 @@ impl AuthState {
             .ok_or(AuthError::NoStoredCredentials)?;
         let client_id = ms_client_id()?;
         let ms_tokens = microsoft::refresh_tokens(&self.http, &client_id, &ms_refresh).await?;
+        // Tout de suite, comme dans `ensure_mc_token` : un service Xbox trop
+        // lent ensuite ne doit pas perdre le nouveau jeton.
+        if let Some(new_refresh) = ms_tokens.refresh_token.as_deref() {
+            warn_on_store_error(self.store.set_ms_refresh_token_for(uuid, new_refresh));
+        }
         let xbl_token = xbox::authenticate_xbl(&self.http, &ms_tokens.access_token).await?;
         let xsts = xbox::authorize_xsts(&self.http, &xbl_token).await?;
         let mc_auth = minecraft::login_with_xbox(&self.http, &xsts.user_hash, &xsts.token).await?;
@@ -263,8 +280,15 @@ impl AuthState {
             .await
             .map_err(AuthError::reborn_login)?;
 
+        taire_le_compte(&api_resp.user);
         let acct_uuid = api_resp.user.minecraft_uuid.clone();
-        if let Some(new_refresh) = ms_tokens.refresh_token.as_deref() {
+        // Le sélecteur peut avoir enregistré ce compte sous une autre écriture
+        // de l'UUID (avec ou sans tirets) : le slot de l'API suit aussi.
+        if let Some(new_refresh) = ms_tokens
+            .refresh_token
+            .as_deref()
+            .filter(|_| acct_uuid != uuid)
+        {
             warn_on_store_error(self.store.set_ms_refresh_token_for(&acct_uuid, new_refresh));
         }
         warn_on_store_error(
@@ -277,6 +301,19 @@ impl AuthState {
             reborn_jwt: api_resp.access_token,
             mc_access_token: mc_auth.access_token,
         })
+    }
+}
+
+/// Le journal, que le joueur nous envoie, ne porte pas son nom (les UUID y sont
+/// reconnus à leur forme).
+fn taire_le_compte(user: &ApiUser) {
+    let discord = user.discord.as_ref().map(|d| d.username.as_str());
+    for nom in [
+        Some(user.minecraft_username.as_str()),
+        user.display_name.as_deref(),
+        discord,
+    ] {
+        journal::taire(nom.unwrap_or_default(), "<pseudo>");
     }
 }
 
@@ -359,53 +396,65 @@ async fn run_full_login(
     finalize_login(state, ms_tokens).await
 }
 
+/// Un échange de la connexion : sa durée au journal, ou la cause de son échec.
+async fn chronometrer<T>(
+    etape: &str,
+    echange: impl Future<Output = AuthResult<T>>,
+) -> AuthResult<T> {
+    let debut = Instant::now();
+    let resultat = echange.await;
+    match &resultat {
+        Ok(_) => journal::duree(etape, debut),
+        Err(e) => tracing::warn!(
+            "{etape} : échec après {} ms : {e}",
+            debut.elapsed().as_millis()
+        ),
+    }
+    resultat
+}
+
 /// Reprend la chaine apres un refresh MS deja effectue (boot) ou apres
 /// l'echange du code (login interactif).
 async fn finalize_login(
     state: &AuthState,
     ms: microsoft::MicrosoftTokens,
 ) -> AuthResult<AuthSession> {
-    tracing::info!("etape 1/5 : XBL authenticate");
-    let xbl_token = xbox::authenticate_xbl(&state.http, &ms.access_token)
-        .await
-        .inspect_err(|e| tracing::warn!("XBL authenticate échoué : {e}"))?;
-
-    tracing::info!("etape 2/5 : XSTS authorize");
-    let xsts = xbox::authorize_xsts(&state.http, &xbl_token)
-        .await
-        .inspect_err(|e| tracing::warn!("XSTS échoué : {e}"))?;
-
-    tracing::info!("etape 3/5 : login_with_xbox");
-    let mc_auth = minecraft::login_with_xbox(&state.http, &xsts.user_hash, &xsts.token)
-        .await
-        .inspect_err(|e| tracing::warn!("login_with_xbox échoué : {e}"))?;
-
-    tracing::info!("etape 4/5 : fetch profile");
-    let profile = minecraft::fetch_profile(&state.http, &mc_auth.access_token)
-        .await
-        .inspect_err(|e| tracing::warn!("fetch profile échoué : {e}"))?;
+    let xbl_token = chronometrer(
+        "connexion.xbox",
+        xbox::authenticate_xbl(&state.http, &ms.access_token),
+    )
+    .await?;
+    let xsts = chronometrer(
+        "connexion.xsts",
+        xbox::authorize_xsts(&state.http, &xbl_token),
+    )
+    .await?;
+    let mc_auth = chronometrer(
+        "connexion.minecraft",
+        minecraft::login_with_xbox(&state.http, &xsts.user_hash, &xsts.token),
+    )
+    .await?;
+    let profile = chronometrer(
+        "connexion.profil",
+        minecraft::fetch_profile(&state.http, &mc_auth.access_token),
+    )
+    .await?;
 
     // Cache memoire du MC access token — consomme par launcher::game pour le
     // --accessToken passe a la JVM. Sans ca, le serveur reject avec
     // "Invalid session" car le client se presente avec un token bidon.
     state.cache_mc_token(&mc_auth, &profile.id).await;
-    // Pseudo + UUID Mojang : publics, utiles pour lire un log de support.
-    tracing::info!(
-        "profil Minecraft {} ({})",
-        profile.name,
-        minecraft::dashed_uuid(&profile.id)
-    );
-
-    tracing::info!("etape 5/5 : POST /v1/auth/login");
 
     // Echange contre un JWT Reborn — l'API revalide elle-meme le token
     // contre /minecraft/profile et cree/maj l'utilisateur.
-    let api_resp = state
-        .api
-        .login(&mc_auth.access_token)
-        .await
-        .map_err(AuthError::reborn_login)
-        .inspect_err(|e| tracing::warn!("POST /auth/login échoué : {e}"))?;
+    let api_resp = chronometrer("connexion.reborn", async {
+        state
+            .api
+            .login(&mc_auth.access_token)
+            .await
+            .map_err(AuthError::reborn_login)
+    })
+    .await?;
 
     // Persiste les refresh tokens dans le keyring.
     //
@@ -435,34 +484,90 @@ async fn finalize_login(
     })
 }
 
+/// À l'ouverture, 400 et 403 aussi, par prudence : la connexion complète dira
+/// la vraie raison.
+const REFUS_A_LA_REPRISE: &[u16] = &[400, 401, 403];
+
+/// Prolonge la session auprès de l'API. `None` : l'API refuse ce jeton (un des
+/// codes de `refus`), seul cas où il faut repasser par Microsoft. Une panne
+/// (réseau, 5xx, 429) est une erreur : la session n'est pas en cause, et cinq
+/// échanges avec Microsoft finiraient devant la même API muette.
+async fn prolonger(
+    api: &ApiClient,
+    jeton: &str,
+    refus: &[u16],
+) -> AuthResult<Option<AuthResponse>> {
+    match api.refresh(jeton).await {
+        Ok(reponse) => Ok(Some(reponse)),
+        Err(e) if e.status().is_some_and(|code| refus.contains(&code)) => {
+            tracing::info!("session refusée par l'API : {e}");
+            Ok(None)
+        }
+        Err(e) => Err(AuthError::reborn_api(e)),
+    }
+}
+
+/// Range les jetons d'une session prolongée. L'ancien jeton vient d'être
+/// consommé : le slot du carousel doit suivre, sinon revenir à ce compte le
+/// rejouerait, et l'API fermerait la session.
+async fn garder_session(state: &AuthState, reponse: AuthResponse) -> AuthResult<ApiUser> {
+    let AuthResponse {
+        access_token,
+        refresh_token,
+        user,
+    } = reponse;
+    state
+        .store
+        .set(SecretKey::RebornAccessToken, &access_token)?;
+    state
+        .store
+        .set(SecretKey::RebornRefreshToken, &refresh_token)?;
+    warn_on_store_error(
+        state
+            .store
+            .set_reborn_refresh_token_for(&user.minecraft_uuid, &refresh_token),
+    );
+    state.set_user(Some(user.clone())).await;
+    Ok(user)
+}
+
 /// Tente de reprendre une session existante (boot du launcher).
 /// Strategie :
-/// 1. Si on a un refresh API stocke -> /auth/refresh (chemin rapide).
+/// 1. Si on a un refresh API stocke -> /auth/refresh (chemin rapide). Une API
+///    en panne arrete la tout, sans toucher aux jetons (cf [`prolonger`]).
 /// 2. Sinon, si on a un refresh MS -> rejoue le flow MS sans UI.
 /// 3. Sinon -> retourne `None` (le frontend affiche `/login`).
 async fn try_resume(state: &AuthState) -> AuthResult<Option<AuthSession>> {
-    if let Some(reborn_refresh) = state.store.get(SecretKey::RebornRefreshToken)? {
-        match state.api.refresh(&reborn_refresh).await {
-            Ok(resp) => {
-                state
-                    .store
-                    .set(SecretKey::RebornAccessToken, &resp.access_token)?;
-                state
-                    .store
-                    .set(SecretKey::RebornRefreshToken, &resp.refresh_token)?;
-                state.set_user(Some(resp.user.clone())).await;
-                return Ok(Some(AuthSession { user: resp.user }));
-            }
-            Err(e) => {
-                tracing::warn!("refresh JWT API échoué ({e}), on tente via MS");
-            }
+    if let Some(jeton) = state.store.get(SecretKey::RebornRefreshToken)? {
+        if let Some(reponse) = prolonger(&state.api, &jeton, REFUS_A_LA_REPRISE).await? {
+            let user = garder_session(state, reponse).await?;
+            return Ok(Some(AuthSession { user }));
         }
     }
 
     if let Some(ms_refresh) = state.store.get(SecretKey::MicrosoftRefresh)? {
         let client_id = ms_client_id()?;
-        let ms_tokens = microsoft::refresh_tokens(&state.http, &client_id, &ms_refresh).await?;
-        return finalize_login(state, ms_tokens).await.map(Some);
+        let par_microsoft = async {
+            let ms_tokens = chronometrer(
+                "connexion.microsoft",
+                microsoft::refresh_tokens(&state.http, &client_id, &ms_refresh),
+            )
+            .await?;
+            // Tout de suite : si Xbox ou Mojang ne répond pas, le délai coupe
+            // la suite, et le jeton que Microsoft vient de rendre serait perdu.
+            if let Some(nouveau) = &ms_tokens.refresh_token {
+                warn_on_store_error(state.store.set(SecretKey::MicrosoftRefresh, nouveau));
+            }
+            finalize_login(state, ms_tokens).await
+        };
+        return tokio::time::timeout(REPRISE_MICROSOFT_TIMEOUT, par_microsoft)
+            .await
+            .unwrap_or_else(|_| {
+                Err(AuthError::Timeout(
+                    "la reconnexion par Microsoft prend plus de 30 secondes. Vérifie ta connexion Internet puis réessaie.".into(),
+                ))
+            })
+            .map(Some);
     }
 
     Ok(None)
@@ -482,7 +587,22 @@ pub async fn auth_login_microsoft<R: Runtime>(
 
 #[tauri::command]
 pub async fn auth_resume_session(state: State<'_, AuthState>) -> AuthResult<Option<AuthSession>> {
-    try_resume(state.inner()).await
+    // Premier appel de la page : elle est chargée et s'exécute.
+    static PAGE: std::sync::Once = std::sync::Once::new();
+    PAGE.call_once(|| journal::ouverture("ouverture.page"));
+
+    let _guard = REFRESH_LOCK.lock().await;
+    let debut = Instant::now();
+    let reprise = try_resume(state.inner()).await;
+    match &reprise {
+        Ok(Some(_)) => journal::duree("session", debut),
+        Ok(None) => tracing::info!("aucune session à reprendre"),
+        Err(e) => tracing::warn!(
+            "session non reprise après {} ms : {e}",
+            debut.elapsed().as_millis()
+        ),
+    }
+    reprise
 }
 
 /// Serialise les refresh silencieux : le refresh token API tourne a chaque
@@ -514,23 +634,9 @@ pub async fn auth_refresh_access(state: State<'_, AuthState>) -> AuthResult<ApiU
         .api
         .refresh(&token)
         .await
-        .map_err(AuthError::reborn_api)?;
-
-    inner
-        .store
-        .set(SecretKey::RebornAccessToken, &resp.access_token)?;
-    inner
-        .store
-        .set(SecretKey::RebornRefreshToken, &resp.refresh_token)?;
-    // Garde le slot du carousel aligne : l'ancien refresh vient d'etre
-    // consomme, le laisser en place casserait le switch de compte.
-    warn_on_store_error(
-        inner
-            .store
-            .set_reborn_refresh_token_for(&resp.user.minecraft_uuid, &resp.refresh_token),
-    );
-    inner.set_user(Some(resp.user.clone())).await;
-    Ok(resp.user)
+        .map_err(AuthError::reborn_api)
+        .inspect_err(|e| tracing::warn!("session non prolongée : {e}"))?;
+    garder_session(inner, resp).await
 }
 
 /// Dev-only : login factice tant que MS_CLIENT_ID n'est pas approuvé.
@@ -596,29 +702,11 @@ pub async fn auth_login_with_saved_account(
     let api_refresh = inner.store.get_reborn_refresh_token_for(&uuid)?;
 
     if let Some(token) = api_refresh {
-        match inner.api.refresh(&token).await {
-            Ok(resp) => {
-                // Persiste tokens (legacy + per-uuid) puis retourne la session.
-                let new_uuid = resp.user.minecraft_uuid.as_str();
-                inner
-                    .store
-                    .set(SecretKey::RebornAccessToken, &resp.access_token)?;
-                inner
-                    .store
-                    .set(SecretKey::RebornRefreshToken, &resp.refresh_token)?;
-                inner
-                    .store
-                    .set_reborn_refresh_token_for(new_uuid, &resp.refresh_token)?;
-                inner.set_user(Some(resp.user.clone())).await;
-                return Ok(AuthSession { user: resp.user });
-            }
-            Err(e) if e.status() == Some(401) => {
-                tracing::info!("refresh API per-uuid expiré pour {uuid}, fallback MS");
-                // Fall through au refresh MS.
-            }
-            // Réseau coupé, 5xx, 429… : on affiche l'erreur sans toucher
-            // aux jetons ni rouvrir la fenêtre Microsoft.
-            Err(e) => return Err(AuthError::reborn_api(e)),
+        // Réseau coupé, 5xx, 429… : on affiche l'erreur sans toucher aux
+        // jetons ni rouvrir la fenêtre Microsoft.
+        if let Some(reponse) = prolonger(&inner.api, &token, &[401]).await? {
+            let user = garder_session(inner, reponse).await?;
+            return Ok(AuthSession { user });
         }
     }
 
@@ -632,6 +720,9 @@ pub async fn auth_login_with_saved_account(
     let client_id = ms_client_id()?;
     match microsoft::refresh_tokens(&inner.http, &client_id, &ms_refresh).await {
         Ok(ms_tokens) => {
+            if let Some(nouveau) = &ms_tokens.refresh_token {
+                warn_on_store_error(inner.store.set_ms_refresh_token_for(&uuid, nouveau));
+            }
             // finalize_login s'occupe de la double-ecriture (legacy + per-uuid)
             // a partir de l'UUID renvoye par l'API Reborn.
             finalize_login(inner, ms_tokens).await
@@ -645,7 +736,7 @@ pub async fn auth_login_with_saved_account(
             // prochain clic ira directement en OAuth interactif via le
             // fallback frontend. Une panne Microsoft (5xx, 429) ne passe PAS
             // ici : on déconnecterait sinon des comptes pour rien.
-            tracing::warn!("refresh MS révoqué pour {uuid} : {e}");
+            tracing::warn!("refresh MS révoqué : {e}");
             warn_on_store_error(inner.store.delete_account_tokens(&uuid));
             Err(AuthError::StoredCredentialsExpired)
         }
@@ -713,6 +804,77 @@ mod tests {
         // Jeton très court : jamais moins de la moitié de sa durée.
         let short = CachedMcToken::new("tok".into(), "a", Some(600));
         assert_eq!(short.duree, Duration::from_secs(300));
+    }
+
+    /// API d'un seul appel : lit la requête, rend `reponse` (vide : ne répond
+    /// jamais) et garde la connexion ouverte le temps du test.
+    fn api_locale(reponse: &'static str) -> ApiClient {
+        use std::io::{Read, Write};
+        let ecoute = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = ecoute.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut flux, _) = ecoute.accept().unwrap();
+            let _ = flux.read(&mut [0u8; 4096]);
+            let _ = flux.write_all(reponse.as_bytes());
+            std::thread::sleep(Duration::from_secs(2));
+        });
+        ApiClient {
+            base_url: format!("http://127.0.0.1:{port}"),
+            http: reqwest::Client::builder()
+                .timeout(Duration::from_millis(500))
+                .build()
+                .unwrap(),
+        }
+    }
+
+    fn reprise(api: &ApiClient) -> AuthResult<Option<AuthResponse>> {
+        tauri::async_runtime::block_on(prolonger(api, "jeton", REFUS_A_LA_REPRISE))
+    }
+
+    #[test]
+    fn seul_un_refus_de_l_api_mene_chez_microsoft() {
+        let session = serde_json::json!({
+            "accessToken": "a",
+            "refreshToken": "b",
+            "user": { "id": "1", "minecraftUuid": "2", "minecraftUsername": "Essai", "role": "PLAYER" },
+        })
+        .to_string();
+        let reponse = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{session}",
+            session.len()
+        );
+        let gardee = reprise(&api_locale(reponse.leak())).unwrap().unwrap();
+        assert_eq!(gardee.refresh_token, "b");
+
+        for refus in ["400 Bad Request", "401 Unauthorized", "403 Forbidden"] {
+            let reponse = format!("HTTP/1.1 {refus}\r\nContent-Length: 0\r\n\r\n").leak();
+            assert!(reprise(&api_locale(reponse)).unwrap().is_none(), "{refus}");
+        }
+    }
+
+    #[test]
+    fn une_panne_de_l_api_ne_met_pas_la_session_en_cause() {
+        for panne in [
+            // Serveur en redémarrage, derrière son proxy.
+            "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n",
+            "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\n\r\n",
+            // Wi-Fi à portail : une page à la place de la réponse.
+            "HTTP/1.1 200 OK\r\nContent-Length: 13\r\n\r\n<html></html>",
+            // Muet.
+            "",
+        ] {
+            let erreur = reprise(&api_locale(panne)).unwrap_err();
+            assert!(erreur.est_une_panne(), "{erreur}");
+        }
+        // Personne n'écoute.
+        let mut api = api_locale("");
+        api.base_url = "http://127.0.0.1:1".into();
+        let erreur = reprise(&api).unwrap_err();
+        assert!(erreur.est_une_panne());
+        assert!(
+            erreur.to_string().contains("Impossible de joindre"),
+            "{erreur}"
+        );
     }
 
     #[test]

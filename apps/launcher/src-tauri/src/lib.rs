@@ -167,8 +167,8 @@ pub fn run() {
         single_instance::Startup::Primary(instance) => Some(instance),
         single_instance::Startup::Unprotected => None,
     };
-    #[cfg(target_os = "macos")]
-    journal::repartir_de_zero();
+    journal::demarrer();
+    journal::ouverture("ouverture.programme");
 
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
@@ -185,6 +185,8 @@ pub fn run() {
         .manage(tray::TrayState::new())
         .setup(move |app| {
             use tauri::Manager;
+            // Tauri crée la fenêtre et WebView2 juste avant d'appeler `setup`.
+            journal::ouverture("ouverture.page_creee");
             // « Fermer = cacher » : réglage lu une fois ici, tenu à jour par
             // prefs_set (le gestionnaire de fermeture ne lit pas le disque).
             let user_prefs = tauri::async_runtime::block_on(storage::prefs::load())
@@ -208,6 +210,11 @@ pub fn run() {
                 fit_main_window(&win);
                 if let Err(e) = win.show() {
                     tracing::error!("affichage de la fenêtre principale impossible : {e}");
+                }
+                // Jusqu'ici, le joueur ne voit rien après son double clic.
+                journal::ouverture("ouverture.fenetre");
+                if let Ok(version) = tauri::webview_version() {
+                    tracing::info!("moteur de la page : {version}");
                 }
                 // Après une mise à jour, Tauri relance l'application Mac en
                 // arrière-plan : on la ramène devant.
@@ -247,6 +254,7 @@ pub fn run() {
             launcher::launcher_set_mod_pref,
             launcher::launcher_list_optional_mods,
             launcher::launcher_game_info,
+            launcher::launcher_minecraft_version,
             launcher::launcher_open_install_dir,
             launcher::launcher_reinstall_all,
             launcher::launcher_clean_obsolete,
@@ -306,6 +314,7 @@ pub fn run() {
             content::screenshots_delete,
             content::screenshots_share,
             content::screenshots_process_pending_shares,
+            content::vignettes::screenshots_thumbnail,
             content::shots_feed,
             content::shots_toggle_like,
             hardware::system_specs_get,

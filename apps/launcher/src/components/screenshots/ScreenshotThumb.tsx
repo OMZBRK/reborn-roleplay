@@ -1,7 +1,7 @@
 import { Share2, Star, Trash2 } from "lucide-react";
 import type { ScreenshotRecord } from "../../lib/screenshots-types";
-import { useFondCapture } from "../../hooks/use-fond-capture";
 import { moment, poids } from "../../lib/moment";
+import { Vignette } from "./Vignette";
 
 export type GestesCapture = {
   onOuvrir: (shot: ScreenshotRecord) => void;
@@ -18,18 +18,16 @@ type Props = GestesCapture & {
 
 /** Une capture, en grille ou en ligne. L'image et les gestes sont des boutons frères, tous atteints au clavier. */
 export function ScreenshotThumb({ shot, liste, onOuvrir, onFavori, onPartager, onSupprimer }: Props) {
-  const fond = useFondCapture(shot);
   const quand = moment(new Date(shot.modifiedMs));
 
   const image = (
     <button
       type="button"
-      ref={fond.ref}
       className="out-vignette-image"
-      style={fond.style}
       aria-label={`Ouvrir la capture, ${quand}`}
       onClick={() => onOuvrir(shot)}
     >
+      <Vignette shot={shot} />
       {!liste && <span>{quand}</span>}
     </button>
   );

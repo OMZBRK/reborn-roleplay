@@ -19,8 +19,8 @@ use std::path::{Path, PathBuf};
 use tokio::fs;
 
 use super::mojang::{
-    describe_http_error, download_all, files_present, io_at, read_stamp, write_stamp, MojangError,
-    RemoteFile, Stamp, METADATA_TIMEOUT,
+    describe_http_error, download_all, files_present, io_at, lire_metadonnees, read_stamp,
+    write_stamp, MojangError, RemoteFile, Stamp,
 };
 use crate::plateforme;
 
@@ -86,6 +86,15 @@ impl RuntimeError {
             Self::Files(e) => e.is_network(),
             _ => false,
         }
+    }
+}
+
+/// Erreur de lecture d'un des deux catalogues Java.
+fn catalogue_illisible(e: MojangError) -> RuntimeError {
+    match e {
+        MojangError::Http(source) => RuntimeError::Catalog(source),
+        MojangError::Schema { detail, .. } => RuntimeError::Schema(detail),
+        autre => RuntimeError::Files(autre),
     }
 }
 
@@ -163,9 +172,12 @@ fn current_platform_key() -> Option<&'static str> {
 
 /// Vérifie la présence du JRE et le télécharge / répare sinon. Retourne le
 /// chemin vers l'exécutable `java` (`javaw.exe` sous Windows : pas de console).
+/// `on_progress` : octets acquis sur le total (cf `mojang::download_all`),
+/// jamais appelé quand le témoin est à jour.
 pub async fn ensure_runtime(
     http: &reqwest::Client,
     game_dir: &Path,
+    on_progress: impl Fn(u64, u64),
 ) -> Result<PathBuf, RuntimeError> {
     let runtime_root = game_dir.join("runtime").join(RUNTIME_COMPONENT);
     let java_path = runtime_executable(&runtime_root);
@@ -240,7 +252,7 @@ pub async fn ensure_runtime(
         }
     }
 
-    download_all(http, files, MAX_CONCURRENT_FILE_DOWNLOADS, &|_, _| {}).await?;
+    download_all(http, files, MAX_CONCURRENT_FILE_DOWNLOADS, &on_progress).await?;
     mark_executables(&executables).await?;
 
     if !fs::try_exists(&java_path).await.unwrap_or(false) {
@@ -290,14 +302,11 @@ async fn fetch_runtime_manifest(
     http: &reqwest::Client,
     platform: &str,
 ) -> Result<(String, String, RuntimeManifest), RuntimeError> {
-    let all_json: HashMap<String, serde_json::Value> = http
-        .get(ALL_JSON_URL)
-        .timeout(METADATA_TIMEOUT)
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
+    let catalogue = lire_metadonnees(http, ALL_JSON_URL)
+        .await
+        .map_err(catalogue_illisible)?;
+    let all_json: HashMap<String, serde_json::Value> =
+        serde_json::from_slice(&catalogue).map_err(|e| RuntimeError::Schema(e.to_string()))?;
 
     let missing = || RuntimeError::Component {
         component: RUNTIME_COMPONENT.to_string(),
@@ -319,14 +328,9 @@ async fn fetch_runtime_manifest(
         entry.manifest.sha1.get(..8).unwrap_or(&entry.manifest.sha1)
     );
 
-    let bytes = http
-        .get(&entry.manifest.url)
-        .timeout(METADATA_TIMEOUT)
-        .send()
-        .await?
-        .error_for_status()?
-        .bytes()
-        .await?;
+    let bytes = lire_metadonnees(http, &entry.manifest.url)
+        .await
+        .map_err(catalogue_illisible)?;
     let actual = hex::encode(Sha1::digest(&bytes));
     if !actual.eq_ignore_ascii_case(&entry.manifest.sha1) {
         return Err(MojangError::HashMismatch {

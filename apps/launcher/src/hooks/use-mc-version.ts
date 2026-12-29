@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { getGameInfo } from "../lib/launcher";
+import { getMinecraftVersion } from "../lib/launcher";
 
 // Version Minecraft ciblee par le launcher (REBORN_MC_VERSION cote Rust),
-// lue une seule fois par session via launcher_game_info. Remplace les
-// libelles codes en dur (le footer affichait encore « 1.21.1 »).
+// lue une seule fois par session. Pas par launcher_game_info, qui interroge
+// aussi tous les disques du PC : un disque externe en veille se reveillerait
+// a l'ouverture du launcher.
 // Fallback = defaut de game.rs tant que l'IPC n'a pas repondu.
 const FALLBACK = "26.3";
 let cached: Promise<string> | null = null;
@@ -11,8 +12,8 @@ let cached: Promise<string> | null = null;
 export function useMcVersion(): string {
   const [version, setVersion] = useState(FALLBACK);
   useEffect(() => {
-    cached ??= getGameInfo()
-      .then((g) => g?.mcVersion || FALLBACK)
+    cached ??= getMinecraftVersion()
+      .then((v) => v || FALLBACK)
       .catch(() => {
         cached = null;
         return FALLBACK;

@@ -20,11 +20,12 @@
 
 use serde::Serialize;
 use std::fmt::Display;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc as std_mpsc, Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tokio::process::{Child, Command};
 use tokio::sync::{mpsc, oneshot};
@@ -62,6 +63,9 @@ const DEV_PLACEHOLDER_TOKEN: &str = "0";
 const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 /// Délai laissé aux pumps pour vider stdout/stderr une fois la JVM sortie.
 const PIPELINE_DRAIN_TIMEOUT: Duration = Duration::from_secs(3);
+/// Attente du jeton Minecraft avant de l'annoncer : un jeton encore en cache
+/// répond aussitôt, l'annoncer ferait clignoter la ligne sous le bouton.
+const ANNONCE_JETON: Duration = Duration::from_millis(300);
 /// Lignes de journal jointes à l'event `game:crashed`.
 const CRASH_TAIL_LINES: usize = 100;
 
@@ -297,17 +301,21 @@ pub struct GameCrashPayload {
 
 /// Progression du flux de lancement (étapes [1]..[6]) émise sur l'event
 /// `launch:progress`. Sans ça, l'UI affiche "En jeu" pendant toute la
-/// préparation (notamment le DL des ~3900 assets au premier lancement) et
-/// donne l'impression d'un freeze. `current`/`total` ne sont remplis que
-/// pour l'étape assets (la seule à sous-progression utile).
+/// préparation (notamment le DL des ~5000 assets au premier lancement) et
+/// donne l'impression d'un freeze.
+///
+/// `current`/`total` : octets acquis des étapes qui téléchargent (Java,
+/// bibliothèques, ressources, Fabric). Elles s'annoncent avec `current = 0`
+/// sans total, ce qui compte pour zéro : la barre ne recule pas au premier vrai
+/// relevé. Les deux vides : étape sans mesure.
 #[derive(Debug, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct LaunchProgress {
     pub step: u8,
     pub total_steps: u8,
     pub label: String,
-    pub current: Option<usize>,
-    pub total: Option<usize>,
+    pub current: Option<u64>,
+    pub total: Option<u64>,
 }
 
 const LAUNCH_TOTAL_STEPS: u8 = 6;
@@ -319,8 +327,8 @@ fn emit_steps<R: Runtime>(
     total_steps: u8,
     step: u8,
     label: &str,
-    current: Option<usize>,
-    total: Option<usize>,
+    current: Option<u64>,
+    total: Option<u64>,
 ) {
     let _ = app.emit(
         "launch:progress",
@@ -338,18 +346,58 @@ fn emit_launch<R: Runtime>(
     app: &AppHandle<R>,
     step: u8,
     label: &str,
-    current: Option<usize>,
-    total: Option<usize>,
+    current: Option<u64>,
+    total: Option<u64>,
 ) {
     emit_steps(app, LAUNCH_TOTAL_STEPS, step, label, current, total);
+}
+
+/// Durée d'une étape de « Jouer », pour comparer les PC des joueurs d'après
+/// leur journal.
+fn noter_duree(etape: &'static str, depuis: Instant) {
+    tracing::info!(target: "duree", etape, ms = depuis.elapsed().as_millis() as u64);
+}
+
+/// Attend `travail` et appelle `annonce` s'il n'a pas fini au bout de `delai`.
+async fn annoncer_si_long<T>(
+    travail: impl Future<Output = T>,
+    delai: Duration,
+    annonce: impl FnOnce(),
+) -> T {
+    tokio::pin!(travail);
+    match tokio::time::timeout(delai, travail.as_mut()).await {
+        Ok(fini) => fini,
+        Err(_) => {
+            annonce();
+            travail.await
+        }
+    }
+}
+
+/// Lit le dossier des mods sur le pool bloquant : chaque .jar y est ouvert, et
+/// un disque lent retiendrait sinon un fil partagé avec le reste du launcher.
+async fn lire_les_mods<T: Send + 'static>(
+    travail: impl FnOnce() -> Result<T, mods_inspect::ModsError> + Send + 'static,
+) -> Result<T, GameError> {
+    tokio::task::spawn_blocking(travail)
+        .await
+        .map_err(|e| GameError::Io {
+            message: format!("lecture interrompue ({e})"),
+        })?
+        // Cause seule, elle nomme déjà le dossier : l'appelant ajoute le contexte.
+        .map_err(|e| GameError::Io {
+            message: e.to_string(),
+        })
 }
 
 /// Étape 0 du lancement et de la préparation : retire les mods qui ne ciblent
 /// pas la version MC active. Quand on bouge entre versions (ex: 1.21.4 ->
 /// 1.21.1), des jars Sodium / Iris / etc. d'une autre version restent et
 /// plantent Fabric Loader au boot. Cf launcher/diagnostics.rs::parse_mod_version_mismatch.
-fn purge_before_install<R: Runtime>(app: &AppHandle<R>, dir: &Path, mc_version: &str) {
-    match mods_inspect::purge_incompatible_mods(&dir.join("mods"), mc_version) {
+async fn purge_before_install<R: Runtime>(app: &AppHandle<R>, dir: &Path, mc_version: &str) {
+    let debut = Instant::now();
+    let (mods, version) = (dir.join("mods"), mc_version.to_string());
+    match lire_les_mods(move || mods_inspect::purge_incompatible_mods(&mods, &version)).await {
         Ok(removed) if !removed.is_empty() => {
             tracing::info!(
                 "nettoyage mods : {} jar(s) incompatible(s) supprimé(s) : {removed:?}",
@@ -360,6 +408,7 @@ fn purge_before_install<R: Runtime>(app: &AppHandle<R>, dir: &Path, mc_version: 
         Ok(_) => {}
         Err(e) => tracing::warn!("inspection mods impossible : {e}"),
     }
+    noter_duree("jouer_mods", debut);
 }
 
 /// Retour de `launcher_prepare_game`.
@@ -391,7 +440,7 @@ pub async fn launcher_prepare_game<R: Runtime>(
     let dir = data_dir()?;
     let mc_version = minecraft_version();
 
-    purge_before_install(&app, &dir, &mc_version);
+    purge_before_install(&app, &dir, &mc_version).await;
     let setup = prepare_install(&auth, &dir, &mc_version, |step, label, current, total| {
         emit_steps(&app, PREPARE_TOTAL_STEPS, step, label, current, total)
     })
@@ -413,6 +462,7 @@ pub async fn launcher_launch_game<R: Runtime>(
     game: State<'_, GameState>,
 ) -> Result<LaunchResult, GameError> {
     let _launching = LaunchGuard::acquire(&game)?;
+    let clic = Instant::now();
 
     // Reset du flag d'arrêt volontaire : un lancement frais ne doit pas
     // hériter d'un `stop_requested` laissé par une session précédente.
@@ -458,14 +508,23 @@ pub async fn launcher_launch_game<R: Runtime>(
         acces.phase.as_deref().unwrap_or("?"),
         acces.portee
     );
+    noter_duree("jouer_acces", clic);
 
-    let mc_access_token = resolve_mc_token(&auth).await?;
+    // Premier « Jouer » de la session : quatre échanges à la suite avec
+    // Microsoft, Xbox et Minecraft, avant la première étape de la barre.
+    let debut = Instant::now();
+    let jeton = annoncer_si_long(resolve_mc_token(&auth), ANNONCE_JETON, || {
+        emit_launch(&app, 1, "Connexion à Minecraft", Some(0), None)
+    })
+    .await;
+    noter_duree("jouer_jeton_minecraft", debut);
+    let mc_access_token = jeton?;
     let dir = data_dir()?;
     let user_prefs = prefs::load().await.unwrap_or_default();
     let mc_version = minecraft_version();
 
     // Étape 0 : nettoie les mods qui ne ciblent pas la version MC active.
-    purge_before_install(&app, &dir, &mc_version);
+    purge_before_install(&app, &dir, &mc_version).await;
 
     // Étapes 1..5 : runtime, metadata, libraries, assets, Fabric.
     let setup = prepare_install(&auth, &dir, &mc_version, |step, label, current, total| {
@@ -479,6 +538,7 @@ pub async fn launcher_launch_game<R: Runtime>(
         setup.fabric.loader_version
     );
     emit_launch(&app, 6, "Démarrage du jeu", None, None);
+    let debut = Instant::now();
 
     // Play-token : signé HMAC par l'API, relu par le mod Reborn Integrity à
     // chaque connexion à un serveur et poussé via custom payload
@@ -601,6 +661,8 @@ pub async fn launcher_launch_game<R: Runtime>(
         server_id: tokens.server_id.clone(),
     };
     tracing::info!("Minecraft lancé (pid {pid})");
+    noter_duree("jouer_demarrage", debut);
+    noter_duree("jouer_total", clic);
     let _ = app.emit("game:started", result.clone());
     crate::tray::set_in_game(&app, true);
 
@@ -675,8 +737,7 @@ pub async fn launcher_launch_second_instance<R: Runtime>(
         });
     }
     tracing::info!(
-        "2e instance : compte alt {} (rôle {})",
-        alt.user.minecraft_username,
+        "2e instance : compte alternatif prêt (rôle {})",
         alt.user.role
     );
 
@@ -759,8 +820,7 @@ pub async fn launcher_launch_second_instance<R: Runtime>(
     });
 
     tracing::info!(
-        "2e instance (dev) lancée : {} (pid {}), logs → {}",
-        alt.user.minecraft_username,
+        "2e instance (dev) lancée (pid {}), logs → {}",
         pid,
         alt_log.display()
     );
@@ -875,52 +935,35 @@ async fn prepare_install<F>(
     progress: F,
 ) -> Result<InstallSetup, GameError>
 where
-    F: Fn(u8, &str, Option<usize>, Option<usize>) + Send + Sync,
+    F: Fn(u8, &str, Option<u64>, Option<u64>) + Send + Sync,
 {
     let http = &auth.download_http;
 
-    tracing::info!("launch [1/6] : runtime Java");
-    progress(1, "Runtime Java", None, None);
-    let java_path = runtime::ensure_runtime(http, dir)
-        .await
-        .map_err(|e| GameError::Runtime {
-            message: install_cause(&e, e.is_network()),
-        })?;
+    // Le loader à installer (deux demandes à Fabric Meta) se cherche pendant
+    // les étapes 1 à 4 : son attente ne s'ajoute plus à celle de Mojang. Son
+    // échec n'est lu qu'à l'étape 5 ; le leur arrête tout.
+    let etape = |current, total| progress(5, "Fabric Loader", current, total);
+    let (((java_path, libraries, assets), debut), loader) = tokio::try_join!(
+        async {
+            let vanilla = prepare_vanilla(http, dir, mc_version, &progress).await?;
+            tracing::info!("launch [5/6] : Fabric Loader");
+            etape(Some(0), None);
+            Ok((vanilla, Instant::now()))
+        },
+        async { Ok(fabric::resolve_profile(http, dir, mc_version).await) }
+    )?;
 
-    tracing::info!("launch [2/6] : metadata Minecraft {mc_version}");
-    progress(2, "Métadonnées Minecraft", None, None);
-    let version = mojang::fetch_version_json(http, dir, mc_version)
+    let fabric = async {
+        fabric::ensure_fabric(http, dir, mc_version, loader?, |acquis, total| {
+            etape(Some(acquis), Some(total))
+        })
         .await
-        .map_err(|e| GameError::Mojang {
-            message: install_cause(&e, e.is_network()),
-        })?;
-
-    tracing::info!("launch [3/6] : libraries vanilla + natives");
-    progress(3, "Bibliothèques & natives", None, None);
-    let libraries = libraries::ensure_libraries(http, dir, &version)
-        .await
-        .map_err(|e| GameError::Libraries {
-            message: install_cause(&e, e.is_network()),
-        })?;
-
-    // Long la première fois → sous-progression émise.
-    tracing::info!("launch [4/6] : assets");
-    progress(4, "Téléchargement des ressources", Some(0), None);
-    let assets = assets::ensure_assets(http, dir, &version.asset_index, |done, total| {
-        progress(4, "Téléchargement des ressources", Some(done), Some(total))
-    })
+    }
     .await
-    .map_err(|e| GameError::Assets {
+    .map_err(|e| GameError::Fabric {
         message: install_cause(&e, e.is_network()),
     })?;
-
-    tracing::info!("launch [5/6] : Fabric Loader");
-    progress(5, "Fabric Loader", None, None);
-    let fabric = fabric::ensure_fabric(http, dir, mc_version)
-        .await
-        .map_err(|e| GameError::Fabric {
-            message: install_cause(&e, e.is_network()),
-        })?;
+    noter_duree("jouer_fabric", debut);
 
     Ok(InstallSetup {
         java_path,
@@ -928,6 +971,67 @@ where
         assets,
         fabric,
     })
+}
+
+/// Étapes 1..4 : Java, version, bibliothèques et ressources de Mojang.
+async fn prepare_vanilla<F>(
+    http: &reqwest::Client,
+    dir: &Path,
+    mc_version: &str,
+    progress: &F,
+) -> Result<(PathBuf, libraries::LibrarySetup, assets::AssetSetup), GameError>
+where
+    F: Fn(u8, &str, Option<u64>, Option<u64>) + Send + Sync,
+{
+    tracing::info!("launch [1/6] : runtime Java");
+    let etape = |current, total| progress(1, "Runtime Java", current, total);
+    etape(Some(0), None);
+    let debut = Instant::now();
+    let java_path =
+        runtime::ensure_runtime(http, dir, |acquis, total| etape(Some(acquis), Some(total)))
+            .await
+            .map_err(|e| GameError::Runtime {
+                message: install_cause(&e, e.is_network()),
+            })?;
+    noter_duree("jouer_java", debut);
+
+    tracing::info!("launch [2/6] : metadata Minecraft {mc_version}");
+    progress(2, "Métadonnées Minecraft", None, None);
+    let debut = Instant::now();
+    let version = mojang::fetch_version_json(http, dir, mc_version)
+        .await
+        .map_err(|e| GameError::Mojang {
+            message: install_cause(&e, e.is_network()),
+        })?;
+    noter_duree("jouer_version", debut);
+
+    tracing::info!("launch [3/6] : libraries vanilla + natives");
+    let etape = |current, total| progress(3, "Bibliothèques & natives", current, total);
+    etape(Some(0), None);
+    let debut = Instant::now();
+    let libraries = libraries::ensure_libraries(http, dir, &version, |acquis, total| {
+        etape(Some(acquis), Some(total))
+    })
+    .await
+    .map_err(|e| GameError::Libraries {
+        message: install_cause(&e, e.is_network()),
+    })?;
+    noter_duree("jouer_bibliotheques", debut);
+
+    tracing::info!("launch [4/6] : assets");
+    let etape = |current, total| progress(4, "Téléchargement des ressources", current, total);
+    etape(Some(0), None);
+    let debut = Instant::now();
+    let assets = assets::ensure_assets(http, dir, &version.asset_index, |acquis, total| {
+        etape(Some(acquis), Some(total))
+    })
+    .await
+    .map_err(|e| GameError::Assets {
+        message: install_cause(&e, e.is_network()),
+    })?;
+    noter_duree("jouer_ressources", debut);
+
+    Ok((java_path, libraries, assets))
 }
 
 /// Compte Minecraft qui joue (principal ou alt).
@@ -1327,11 +1431,8 @@ fn maven_dedupe_key(path: &Path) -> Option<String> {
 #[tauri::command]
 pub async fn launcher_mods_list() -> Result<Vec<mods_inspect::ModEntry>, GameError> {
     let mods_dir = data_dir()?.join("mods");
-    // Cause seule (elle nomme déjà le dossier) : l'onglet Mods ajoute le
-    // contexte « Impossible de lire le dossier des mods ».
-    mods_inspect::inspect_mods_folder(&mods_dir, &minecraft_version()).map_err(|e| GameError::Io {
-        message: e.to_string(),
-    })
+    // L'onglet Mods ajoute à l'erreur « Impossible de lire le dossier des mods ».
+    lire_les_mods(move || mods_inspect::inspect_mods_folder(&mods_dir, &minecraft_version())).await
 }
 
 /// Supprime tous les mods marqués incompatibles avec la version MC
@@ -1344,13 +1445,10 @@ pub async fn launcher_mods_purge(game: State<'_, GameState>) -> Result<Vec<Strin
         });
     }
     let mods_dir = data_dir()?.join("mods");
-    // Seule la lecture du dossier peut échouer (un jar verrouillé est
-    // seulement journalisé) : cause seule, l'onglet Mods ajoute le contexte.
-    mods_inspect::purge_incompatible_mods(&mods_dir, &minecraft_version()).map_err(|e| {
-        GameError::Io {
-            message: e.to_string(),
-        }
-    })
+    // Seule la lecture du dossier peut échouer (un jar verrouillé est seulement
+    // journalisé) ; l'onglet Mods ajoute le contexte.
+    lire_les_mods(move || mods_inspect::purge_incompatible_mods(&mods_dir, &minecraft_version()))
+        .await
 }
 
 /// Résout l'adresse du serveur Reborn auquel auto-connect le client.
@@ -1888,6 +1986,24 @@ mod tests {
         let texte = String::from_utf8(memoire.0.lock().unwrap().clone()).unwrap();
         assert_eq!(texte.matches("port 26547").count(), 2, "{texte}");
         assert!(!texte.contains("203.0.113.10"), "{texte}");
+    }
+
+    /// Jeton encore en cache : rien ne s'affiche. Échanges avec Microsoft :
+    /// une seule annonce.
+    #[tokio::test]
+    async fn l_attente_ne_s_annonce_que_si_elle_dure() {
+        let attendre = |ms: u64| async move {
+            let mut annonces = 0;
+            let travail = async {
+                tokio::time::sleep(Duration::from_millis(ms)).await;
+                ms
+            };
+            let fini =
+                annoncer_si_long(travail, Duration::from_millis(100), || annonces += 1).await;
+            (fini, annonces)
+        };
+        assert_eq!(attendre(0).await, (0, 0));
+        assert_eq!(attendre(300).await, (300, 1));
     }
 
     #[test]

@@ -2,10 +2,6 @@ import { invoke } from "./tauri";
 
 export type SystemSpecs = {
   totalRamMb: number;
-  freeRamMb: number;
-  cpuBrand: string;
-  cpuCores: number;
-  osName: string;
   /** RAM JVM recommandée : 4 Go, ramenée à (RAM système − 2 Go) sur les
    *  petites machines, jamais sous 2 Go (hardware/mod.rs). */
   recommendedRamMb: number;

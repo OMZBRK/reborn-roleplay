@@ -25,6 +25,15 @@ const TOKEN_URL: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0
 const REDIRECT_URI: &str = "http://localhost:53682/callback";
 const SCOPES: &str = "XboxLive.signin offline_access";
 const CALLBACK_TIMEOUT: Duration = Duration::from_secs(180);
+/// Délai d'un échange de jetons (Microsoft, Xbox, Minecraft). « Jouer » en
+/// enchaîne quatre : avec les 60 s du client, un seul service muet laissait le
+/// joueur une minute devant une barre à zéro.
+const DELAI_ECHANGE: Duration = Duration::from_secs(15);
+
+/// POST d'un des quatre échanges de la chaîne Microsoft → Minecraft.
+pub(super) fn echange(http: &reqwest::Client, url: &str) -> reqwest::RequestBuilder {
+    http.post(url).timeout(DELAI_ECHANGE)
+}
 
 /// Tokens Microsoft retournés après l'échange du code.
 #[derive(Clone, Deserialize)]
@@ -275,7 +284,7 @@ pub async fn refresh_tokens(
         ("scope", SCOPES),
     ];
 
-    let resp = http.post(TOKEN_URL).form(&params).send().await?;
+    let resp = echange(http, TOKEN_URL).form(&params).send().await?;
     if !resp.status().is_success() {
         let status = resp.status().as_u16();
         let txt = resp.text().await.unwrap_or_default();
@@ -300,6 +309,16 @@ mod tests {
         assert!(msg.contains("(HTTP 400, invalid_grant)"));
         assert!(msg.contains("AADSTS70000"));
         assert!(!msg.contains("Trace ID"));
+    }
+
+    #[test]
+    fn un_echange_attend_quinze_secondes_au_plus() {
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(60))
+            .build()
+            .unwrap();
+        let demande = echange(&http, TOKEN_URL).build().unwrap();
+        assert_eq!(demande.timeout(), Some(&Duration::from_secs(15)));
     }
 
     #[test]

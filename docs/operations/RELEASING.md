@@ -78,7 +78,8 @@ Ensuite seulement : le message Discord depuis le panel, et [`../ETAT_DES_LIEUX.m
 
 | Ce qui se passe | Quoi faire |
 |---|---|
-| Fabrication rouge, « The job was not acquired by Runner » ou tâche annulée au bout de 15 minutes : GitHub n'avait pas de Mac à prêter | Dans les 3 jours, `gh run rerun $id --repo $r --failed` : seul ce qui manque est refait. Plus tard, ou si GitHub refuse, recommencer l'étape 4. `publish-launcher-mac.ps1` redonne la commande avec le bon numéro |
+| Fabrication rouge, et **seules les ouvertures sur M1** (`macos-15`, `macos-26`) sont annulées : GitHub n'avait pas de Mac M1 | Rien à relancer. Étape 5, essayer le `.dmg` M1 sur un vrai Mac M1, puis étape 6 avec `-M1Essaye` |
+| Autre tâche annulée au bout de 15 minutes, « The job was not acquired by Runner » : GitHub n'avait pas de Mac à prêter | Dans les 3 jours, `gh run rerun $id --repo $r --failed` : seul ce qui manque est refait. Plus tard, ou si GitHub refuse, recommencer l'étape 4. `publish-launcher-mac.ps1` redonne la commande avec le bon numéro |
 | Fabrication rouge pour une autre raison | Corriger, pousser sur `main`, recommencer l'étape 4 |
 | Une publication s'arrête (réseau, erreur 401) | Pour une 401, se reconnecter avec Microsoft dans le launcher. Puis **relancer la même commande** : ce qui est en ligne est relu, vérifié et gardé. Windows ne reconstruit pas un `.exe` déjà en ligne |
 | « Un envoi a été coupé » | Coller la commande `gh release delete-asset` affichée, puis relancer |
@@ -256,9 +257,11 @@ dans le launcher, que tout le monde peut télécharger. Si `REBORN_SERVER_HOST` 
 
 ### La fabrication
 
-Étapes 4 à 6 de [la suite de commandes](#la-suite-de-commandes), moins de vingt minutes visées. Chaque version se construit sur sa
-famille de Mac (M1 sur `macos-15`, Intel sur `macos-15-intel`), puis s'ouvre pour de vrai sur ces deux machines et sur `macos-26`.
-Il faut les six tâches Mac vertes, tests compris. Les morceaux déjà construits sont gardés 3 jours, le temps de relancer le reste.
+Étapes 4 à 6 de [la suite de commandes](#la-suite-de-commandes), moins de vingt minutes visées. Les deux versions se construisent sur des
+Mac Intel (`macos-15-intel`), qui savent aussi construire pour M1 : GitHub manque souvent de Mac M1 (six tentatives sans machine
+pour la 0.5.1, le 29/12/2026). Chacune s'ouvre ensuite pour de vrai sur sa famille de Mac : `macos-15-intel`, `macos-15` et
+`macos-26`. Si les deux ouvertures M1 n'ont pas eu de machine, le script de publication accepte la fabrication mais exige
+`-M1Essaye`, donc un essai sur un vrai Mac M1. Les morceaux déjà construits sont gardés 3 jours, le temps de relancer le reste.
 
 Si deux fabrications du même code existent, `publish-launcher-mac.ps1` prend la verte la plus récente, sauf si des fichiers sont déjà
 en ligne : il reprend alors celle dont ils viennent. Après un réglage changé, attendre donc le vert de la nouvelle (il prévient si

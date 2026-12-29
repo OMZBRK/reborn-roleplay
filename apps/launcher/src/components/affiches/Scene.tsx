@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { garderPhoto } from "../../lib/images-gardees";
 import { PHOTOS, type NomPhoto } from "./images";
 
 /** Page affiche : un décor plein cadre qui passe sous le menu. Ses enfants se placent en absolu dans 1280 × 800. */
@@ -29,6 +30,7 @@ export function Plan({ photo, alt = "", className, style }: PropsPlan) {
       decoding="async"
       draggable={false}
       style={style}
+      onLoad={(e) => garderPhoto(e.currentTarget)}
     />
   );
 }
