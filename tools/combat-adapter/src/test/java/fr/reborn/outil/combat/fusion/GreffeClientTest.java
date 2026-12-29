@@ -9,8 +9,11 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.FrameNode;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -18,7 +21,9 @@ import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -123,6 +128,45 @@ class GreffeClientTest implements Opcodes {
         neuf.ranger(styles(10, "neuf "));
         jouer(g -> g.queue("Styles", n -> n));
         erreur("ne sont plus à la fin de l'initialisation");
+    }
+
+    /** Le Juken d'un joueur le suit au numéro 10, une fois : le Kenjutsu lourd choisi ensuite reste au 9. */
+    @Test
+    void leJukenDUnJoueurChangeDeNumeroUneSeuleFois() throws Exception {
+        String nom = K + "Reglages", type = "L" + nom + ";", table = "Ljava/util/Map;";
+        ClassNode c = classe(nom);
+        c.fields.add(new FieldNode(ACC_PUBLIC, "styleCombat", "I", null, null));
+        c.fields.add(new FieldNode(ACC_PUBLIC, "barres", table, null, null));
+        c.fields.add(new FieldNode(ACC_PUBLIC | ACC_STATIC, "lu", type, null, null));
+        LabelNode vide = new LabelNode();
+        methode(c, ACC_PUBLIC | ACC_STATIC, "charger", "()" + type, new FieldInsnNode(GETSTATIC, nom, "lu", type), new JumpInsnNode(IFNULL, vide),
+                new FieldInsnNode(GETSTATIC, nom, "lu", type), new InsnNode(ARETURN), vide, new FrameNode(F_NEW, 0, new Object[0], 0, new Object[0]),
+                new TypeInsnNode(NEW, nom), new InsnNode(DUP), new MethodInsnNode(INVOKESPECIAL, nom, "<init>", "()V", false), new InsnNode(ARETURN));
+        methode(c, ACC_PUBLIC | ACC_STATIC, "get", "()" + type, new FieldInsnNode(GETSTATIC, nom, "lu", type), new InsnNode(ARETURN));
+        methode(c, ACC_PUBLIC | ACC_STATIC, "sauver", "()V", new InsnNode(RETURN));
+        neuf.ranger(c);
+        jouer(GreffeClient::reglages);
+        assertEquals(List.of(), journal.erreurs);
+
+        Class<?> r = charger(nom);
+        Object joueur = r.getConstructor().newInstance();
+        Map<String, List<String>> barres = new HashMap<>(Map.of("8", List.of("ken_lune"), "9", List.of("juken_64")));
+        r.getField("styleCombat").setInt(joueur, 9);
+        r.getField("barres").set(joueur, barres);
+        r.getField("lu").set(null, joueur);
+        r.getMethod("charger").invoke(null);
+        assertEquals(10, r.getField("styleCombat").getInt(joueur));
+        assertEquals(Map.of("8", List.of("ken_lune"), "10", List.of("juken_64")), barres);
+
+        r.getField("styleCombat").setInt(joueur, 9);
+        barres.put("9", List.of("ken_hfaille"));
+        r.getMethod("charger").invoke(null);
+        assertEquals(9, r.getField("styleCombat").getInt(joueur), "le Kenjutsu lourd, choisi depuis");
+        assertEquals(List.of("ken_hfaille"), barres.get("9"));
+
+        r.getField("jukenDeplace").setBoolean(joueur, false);
+        r.getMethod("sauver").invoke(null);
+        assertTrue(r.getField("jukenDeplace").getBoolean(joueur), "un fichier écrit par cette version porte toujours le repère");
     }
 
     /** Un effet que le second développeur n'a jamais vu demande aussi la sphère ; un mixin garde l'appel du jeu. */

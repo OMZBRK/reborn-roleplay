@@ -11,10 +11,12 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.FrameNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -94,6 +96,7 @@ public class GreffeClient extends Greffe {
 
         numeros();
         styles();
+        reglages();
         techniques();
         recharges();
         arbre();
@@ -201,6 +204,48 @@ public class GreffeClient extends Greffe {
         compte("techniques partagées entre tous les styles", n, 1);
         tete(partage, methode(partage, "jutsu", "(Ljava/lang/String;)Z"), commence(Code.objet(0)), Code.suite(new InsnNode(ICONST_1), new InsnNode(IRETURN)));
     }
+
+    /**
+     * Le mod écrit chez le joueur le numéro de son dernier style et une barre par numéro. Qui avait le Juken retrouverait le
+     * Kenjutsu lourd : ses deux réglages passent au nouveau numéro, une seule fois. Tout fichier écrit depuis porte le repère.
+     */
+    void reglages() {
+        ClassNode c = ouvrir(C + "Reglages");
+        String type = "L" + c.name + ";", repere = "jukenDeplace", reprise = "deplacerJuken", table = "Ljava/util/Map;";
+        MethodNode lire = methode(c, "charger", "()" + type), ecrire = methode(c, "sauver", "()V");
+        List<AbstractInsnNode> lus = Code.chercher(lire, i -> i.getOpcode() == ARETURN);
+        boolean champs = c.fields.stream().anyMatch(f -> f.name.equals("styleCombat") && f.desc.equals("I"))
+                && c.fields.stream().anyMatch(f -> f.name.equals("barres") && f.desc.equals(table));
+        if (!compte("réglages du mod : fins de la lecture", lus.size(), 2)) return;
+        if (!champs) {
+            j.erreur("réglages du mod : dernier style ou barres introuvables, le Juken d'un joueur deviendrait le style n° " + STYLE);
+            return;
+        }
+        c.fields.add(new FieldNode(ACC_PUBLIC, repere, "Z", null, null));
+        for (AbstractInsnNode i : lus) lire.instructions.insertBefore(i, Code.statique(c.name, reprise, "(" + type + ")" + type));
+        debut(ecrire, Code.statique(c.name, "get", "()" + type), new InsnNode(ICONST_1), new FieldInsnNode(PUTFIELD, c.name, repere, "Z"));
+
+        MethodNode m = new MethodNode(ACC_STATIC, reprise, "(" + type + ")" + type, null, null);
+        LabelNode barre = new LabelNode(), marque = new LabelNode(), fin = new LabelNode();
+        String vieux = Integer.toString(STYLE), neuf = Integer.toString(juken), map = "java/util/Map", o = "Ljava/lang/Object;";
+        m.instructions.add(Code.suite(Code.objet(0), new FieldInsnNode(GETFIELD, c.name, repere, "Z"), new JumpInsnNode(IFNE, fin),
+                Code.objet(0), new FieldInsnNode(GETFIELD, c.name, "styleCombat", "I"), pousser(STYLE), new JumpInsnNode(IF_ICMPNE, barre),
+                Code.objet(0), pousser(juken), new FieldInsnNode(PUTFIELD, c.name, "styleCombat", "I"),
+                barre, image(c.name),
+                Code.objet(0), new FieldInsnNode(GETFIELD, c.name, "barres", table), new LdcInsnNode(vieux),
+                new MethodInsnNode(INVOKEINTERFACE, map, "containsKey", "(" + o + ")Z", true), new JumpInsnNode(IFEQ, marque),
+                Code.objet(0), new FieldInsnNode(GETFIELD, c.name, "barres", table), new LdcInsnNode(neuf),
+                Code.objet(0), new FieldInsnNode(GETFIELD, c.name, "barres", table), new LdcInsnNode(vieux),
+                new MethodInsnNode(INVOKEINTERFACE, map, "remove", "(" + o + ")" + o, true),
+                new MethodInsnNode(INVOKEINTERFACE, map, "put", "(" + o + o + ")" + o, true), new InsnNode(POP),
+                marque, image(c.name), Code.objet(0), new InsnNode(ICONST_1), new FieldInsnNode(PUTFIELD, c.name, repere, "Z"),
+                fin, image(c.name), Code.objet(0), new InsnNode(ARETURN)));
+        c.methods.add(m);
+        j.fait("réglages du joueur : dernier style et barre du Juken passés du n° " + vieux + " au n° " + neuf + ", une seule fois");
+    }
+
+    /** Un seul paramètre, rien d'empilé : ce que la machine virtuelle attend à l'arrivée de chaque saut de la reprise. */
+    private static FrameNode image(String classe) { return new FrameNode(F_NEW, 1, new Object[] {classe}, 0, new Object[0]); }
 
     private void techniques() {
         queue("Images", n -> n == FAMILLE + 1 ? famille + 1 : n == FAMILLE ? famille : n);
