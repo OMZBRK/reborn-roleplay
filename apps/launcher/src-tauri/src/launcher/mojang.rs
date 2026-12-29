@@ -1012,17 +1012,23 @@ fn poids(file: &RemoteFile) -> u64 {
 /// Tâche arrêtée avec celui qui l'attend. Sans ça, les transferts en cours
 /// survivaient à l'échec d'un autre : « Jouer » de nouveau, et deux tâches
 /// écrivaient le même `.part`.
-struct Transfert(JoinHandle<Result<(), MojangError>>);
+pub(crate) struct Transfert<T>(JoinHandle<T>);
 
-impl Future for Transfert {
-    type Output = Result<Result<(), MojangError>, JoinError>;
+impl<T: Send + 'static> Transfert<T> {
+    pub fn lancer(transfert: impl Future<Output = T> + Send + 'static) -> Self {
+        Self(tokio::spawn(transfert))
+    }
+}
+
+impl<T> Future for Transfert<T> {
+    type Output = Result<T, JoinError>;
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         Pin::new(&mut self.0).poll(cx)
     }
 }
 
-impl Drop for Transfert {
+impl<T> Drop for Transfert<T> {
     fn drop(&mut self) {
         self.0.abort();
     }
@@ -1050,9 +1056,9 @@ pub(crate) async fn download_all(
         .map(|f| {
             let http = http.clone();
             let mut suivi = Suivi::new(acquis.clone(), poids(&f));
-            Transfert(tokio::spawn(async move {
+            Transfert::lancer(async move {
                 download_file_suivi(&http, &f.url, f.sha1.as_deref(), &f.dest, &mut suivi).await
-            }))
+            })
         })
         .buffer_unordered(concurrency.max(1));
 
@@ -1173,7 +1179,7 @@ fn current_os_key() -> &'static str {
 
 /// Petit serveur HTTP local pour les essais de ce dossier.
 #[cfg(test)]
-pub(super) mod serveur_essai {
+pub(crate) mod serveur_essai {
     use std::io::{BufRead, BufReader, Write};
     use std::net::{Ipv4Addr, TcpListener, TcpStream};
     use std::sync::Arc;

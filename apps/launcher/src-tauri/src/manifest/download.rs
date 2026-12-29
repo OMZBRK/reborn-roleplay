@@ -23,7 +23,7 @@ use tokio::fs;
 use tokio::io::AsyncWriteExt;
 
 use super::{ManifestFile, SignedManifest};
-use crate::launcher::mojang::{describe_http_error, describe_io_error, short_hash};
+use crate::launcher::mojang::{describe_http_error, describe_io_error, short_hash, Transfert};
 use crate::plateforme;
 
 /// Concurrence maximale (cf §8.1 étape [4]).
@@ -248,6 +248,19 @@ pub async fn download_plan<R: Runtime>(
     plan: Vec<PlanItem>,
     game_dir: &Path,
 ) -> Result<(), DownloadError> {
+    telecharger(http, plan, game_dir, |p| {
+        let _ = app.emit("manifest:progress", p);
+    })
+    .await
+}
+
+/// [`download_plan`], avancement rendu par `annoncer`.
+async fn telecharger(
+    http: &reqwest::Client,
+    plan: Vec<PlanItem>,
+    game_dir: &Path,
+    annoncer: impl Fn(DownloadProgress),
+) -> Result<(), DownloadError> {
     let total = plan.len();
     let bytes_total: u64 = plan.iter().map(|p| p.file.size).sum();
     let received = Arc::new(AtomicU64::new(0));
@@ -257,7 +270,9 @@ pub async fn download_plan<R: Runtime>(
             let http = http.clone();
             let game_dir = game_dir.to_path_buf();
             let received = received.clone();
-            tokio::spawn(async move { download_one(&http, &item.file, &game_dir, &received).await })
+            Transfert::lancer(
+                async move { download_one(&http, &item.file, &game_dir, &received).await },
+            )
         })
         .buffer_unordered(MAX_CONCURRENT_DOWNLOADS);
 
@@ -286,27 +301,20 @@ pub async fn download_plan<R: Runtime>(
             }
         }
         last_emitted = received.load(Ordering::Relaxed);
-        emit_progress(
-            app,
-            DownloadProgress {
-                completed,
-                total,
-                bytes_downloaded: if completed == total {
-                    bytes_total
-                } else {
-                    last_emitted.min(bytes_total)
-                },
-                bytes_total,
-                current_file: current_file.clone(),
+        annoncer(DownloadProgress {
+            completed,
+            total,
+            bytes_downloaded: if completed == total {
+                bytes_total
+            } else {
+                last_emitted.min(bytes_total)
             },
-        );
+            bytes_total,
+            current_file: current_file.clone(),
+        });
     }
 
     Ok(())
-}
-
-fn emit_progress<R: Runtime>(app: &AppHandle<R>, p: DownloadProgress) {
-    let _ = app.emit("manifest:progress", p);
 }
 
 /// Retry transparent (4 tentatives, backoff 0,5 s / 1 s / 2 s) sur les
@@ -492,6 +500,7 @@ pub async fn purge_orphan_mods(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::launcher::mojang::serveur_essai::{corps, entetes, lancer};
     use crate::storage::mod_prefs::ModPrefs;
 
     fn fichier(path: &str, contenu: &[u8]) -> ManifestFile {
@@ -575,6 +584,51 @@ mod tests {
             .set_modified(date)
             .unwrap();
         assert_eq!(manquants().await, ["mods/a.jar"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Un fichier du plan, servi par `base`.
+    fn a_recevoir(base: &str, path: &str, contenu: &[u8]) -> PlanItem {
+        let mut file = fichier(path, contenu);
+        file.url = format!("{base}/{path}");
+        PlanItem {
+            file,
+            reason: PlanReason::Missing,
+        }
+    }
+
+    /// Un transfert en cours s'arrête avec l'échec d'un autre : « Mettre à
+    /// jour » de nouveau, et deux tâches écriraient le même `.part`.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn un_echec_arrete_les_autres_transferts() {
+        use std::io::Read;
+        use std::sync::atomic::AtomicUsize;
+        let coupes = Arc::new(AtomicUsize::new(0));
+        let base = lancer({
+            let coupes = coupes.clone();
+            move |chemin, _, connexion| {
+                if chemin == "/mods/faux.jar" {
+                    std::thread::sleep(Duration::from_millis(200));
+                    return corps(connexion, b"autre contenu");
+                }
+                entetes(connexion, 10, "");
+                // Rend la main quand le launcher ferme la connexion, ou expire.
+                let _ = connexion.set_read_timeout(Some(Duration::from_secs(10)));
+                let fin = connexion.read(&mut [0u8; 1]);
+                if !matches!(&fin, Err(e) if e.kind() == std::io::ErrorKind::TimedOut) {
+                    coupes.fetch_add(1, Ordering::SeqCst);
+                }
+            }
+        });
+        let dir = std::env::temp_dir().join(format!("reborn-plan-{}", uuid::Uuid::new_v4()));
+        let plan = vec![
+            a_recevoir(&base, "mods/lent.jar", b"0123456789"),
+            a_recevoir(&base, "mods/faux.jar", b"le bon"),
+        ];
+        let erreur = telecharger(&reqwest::Client::new(), plan, &dir, |_| {}).await;
+        assert!(matches!(erreur, Err(DownloadError::HashMismatch { .. })));
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(coupes.load(Ordering::SeqCst), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
