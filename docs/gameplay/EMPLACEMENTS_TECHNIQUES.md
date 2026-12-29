@@ -39,7 +39,8 @@ changer une demande un jeton.
   remplace sans jeton. Le joueur n'y est pour rien.
 - **Les treize techniques des Poings supprimées par le combat 1.74** : leur case se vide seule, une phrase le dit, et un jeton est
   rendu à celui qui avait déjà payé un changement. **Pareil avec le 1.209** pour cinq Suiton : Mille aiguilles, Balles d'eau, Cloche des
-  abysses, Muraille d'eau, Maelstrom. Leur apprentissage n'est pas reporté sur une autre technique (§8).
+  abysses, Muraille d'eau, Maelstrom. Elles ne reviennent pas et rien ne les remplace (décidé le 29/12) : leurs séances et leurs parchemins sont perdus, et une séance commencée
+  quitte la fiche.
 - **Technique d'un autre style** : elle garde sa place, pâle, et ne part pas tant que le bon style n'est pas pris.
 - Les jetons appartiennent au **personnage**, pas au compte.
 - **Se déconnecter ne met pas fin au combat** : au retour, le verrou court toujours.
@@ -67,9 +68,9 @@ changement:
 | Technique | Comment |
 |---|---|
 | **De nature** (Katon, Suiton…) | parchemin, séances, professeur ([`APPRENTISSAGE.md`](./APPRENTISSAGE.md)) ou don du staff ; l'affinité reste exigée |
-| **D'un style** (Katana, Jambes…) | arbre de compétences (F9) ; celles qui coûtent 0 point sont connues d'office, si le style est ouvert au personnage |
+| **Kaminari** (1.209) | c'est du **Raiton** : même affinité, mêmes parchemins, séances et professeurs |
+| **D'un style** (Katana, Jambes…) | arbre de compétences (F9) ; celles qui coûtent 0 point sont connues d'office, si le style est ouvert au personnage. Pas d'apprentissage pour le moment (décidé le 29/12) |
 | **D'un clan** (Uchiha) | être du clan, puis l'arbre. Le Sharingan coûte 1 point et demande un œil éveillé (stade 1 dans la fiche) |
-| **Kaminari** (1.209) | personne : hors de nos cinq natures. Aucun parchemin, jamais dans la fiche ; seulement le staff, qui la nomme dans `/emplacements apprendre` ou passe en essai libre |
 
 Les enchaînements au clic et à R ne demandent aucun emplacement : ce sont les coups du style, pas des techniques posées.
 
@@ -91,7 +92,7 @@ réglé à la main.
 | Nature | D | C | B | A | S |
 |---|---|---|---|---|---|
 | Katon | Souffle de feu, Fleurs du phénix, Traînée ardente | Boule de feu, Couronne ardente, Cendres ardentes | Éruption | Pluie de météores | Astre ardent |
-| Raiton | Chaîne d'éclairs, Dards de foudre, Onde foudroyante | Percée foudroyante, Orbe foudroyant, Rayon foudroyant | Cage de foudre | Foudre céleste | Jugement du tonnerre |
+| Raiton | Chaîne d'éclairs, Dards de foudre, Onde foudroyante | Percée foudroyante, Orbe foudroyant, Rayon foudroyant | Cage de foudre | Foudre céleste ; 1.209 : Percée de la foudre noire, La Sphère noire | Jugement du tonnerre ; 1.209 : La Panthère noire |
 | Fūton | Lame de vent, Paume de vent, Lames croisées | Bourrasque, Souffle du vide, Danse des faux | Trombe | Shuriken du vide | Œil du cyclone |
 | Suiton (en ligne) | Mille aiguilles, Balles d'eau, Fouet d'eau | Ressac, Cloche des abysses, Canon d'eau | Muraille d'eau | Maelstrom | Grande cataracte |
 | **Suiton (1.209)** | Senbon d'eau, Paume aqueuse, Fouet d'eau | Ressac, Serpent aqueux, Canon d'eau | Dôme aqueux, Prison aqueuse | Grande cataracte, Tsunami | Morsure du dragon aqueux |
@@ -105,7 +106,11 @@ réglé à la main.
 | Jūken (Hyūga) | — | — | Tourbillon Divin | Les 64 Poings | Lions Jumeaux |
 | Uchiha | — | Sharingan | Copie de Jutsu | Boule de Feu Suprême | Royaume Cauchemardesque (fermé) |
 
-Le Suiton du 1.209 atteint le barème de l'alpha (3 D, 3 C, 2 B, 2 A, 1 S). Il manque **une technique B et une A** aux quatre autres natures.
+Le Suiton du 1.209 atteint le barème de l'alpha (3 D, 3 C, 2 B, 2 A, 1 S). Il manque **une technique B** aux quatre autres natures,
+et **une A** au Katon, au Fūton et au Doton. Le Raiton, avec Kaminari, a une A et une S de plus que prévu.
+
+**Au tirage**, chaque technique a sa propre chance, celle de son rang : Kaminari n'est ni avantagée ni écartée. Le Raiton passe seulement de
+1 à 3 rouleaux possibles en A et de 1 à 2 en S (réserves seulement), donc un rouleau A du Raiton sort trois fois plus souvent qu'un du Katon.
 
 ---
 
@@ -225,7 +230,5 @@ combat depuis une ancienne case D ; fiche verrouillée tant qu'un style est pris
 |---|---|---|
 | Répartition par rang et délai | aucune limite (décidé le 24/12, « pour le moment ») | à revoir après l'alpha : rien n'empêche huit rangs S |
 | Jetons | 1 au départ, puis donnés par le staff | en vendre, en gagner ? |
-| Suiton supprimées (1.209) | la touche et le jeton reviennent ; les séances d'apprentissage déjà faites, et les parchemins de ces cinq techniques, sont perdus | donner l'équivalent ? Mille aiguilles → Senbon, Balles → Paume, Cloche → Serpent, Muraille → Dôme, Maelstrom → Tsunami (mêmes rangs). En attendant, le staff le fait à la main : `/emplacements apprendre` |
-| Techniques de corps à corps (1.209) | connues d'office, même B et A | les faire apprendre ? |
 | Passifs de clan (rang C) | prévus hors des huit emplacements ; le Sharingan du combat, lui, en prend un | l'en sortir quand il sera sur la touche O ? |
 | Style de départ de chaque voie | pas commencé | à voir avec ceux qui font les styles |

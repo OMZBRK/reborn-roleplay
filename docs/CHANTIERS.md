@@ -104,6 +104,10 @@
   Boule de Feu Suprême (51 PV), rang S à 15 000 de chakra, Royaume
   Cauchemardesque fermé, comment gagner un stade de Sharingan. Points à corriger chez le développeur :
   [`technique/INTEGRATION_COMBAT.md`](./technique/INTEGRATION_COMBAT.md).
+- 🟡 **Kaminari ouverte aux joueurs (29/12)** — tranché : la foudre noire du combat 1.209 est du **Raiton**, même affinité et même
+  apprentissage. Les cinq anciennes Suiton ne reviennent pas, le corps à corps ne s'apprend pas pour le moment. RebornCombat **1.209.0-r2** et
+  ShinobiCore, à poser ensemble ; mod inchangé (2.248.0-r1). **Pas en ligne.** Joué sur un serveur local, joueur simulé. **Reste** : l'essai 50 de
+  [`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §7. Du 1.209, il ne reste à trancher que les prix et l'endurance (§8).
 - 🟢 **Radio, trois défauts corrigés (24/12)** — clic droit pour mettre l'oreillette ; exclure un membre ne coupe plus un
   autre porteur du même numéro ; un exclu voit « aucune escouade » au lieu de « oreillette exclue ». ShinobiRadio seul, publié sur le dev le 24/12 (manifest 3.2.1), à
   essayer à deux ([`gameplay/RADIO.md`](./gameplay/RADIO.md) §3-§4).

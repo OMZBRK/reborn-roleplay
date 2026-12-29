@@ -236,10 +236,9 @@ class ReglagesTechniquesTest {
         assertTrue(EmplacementsService.connue(combat, p, false, sabre), "un style ne s'apprend pas");
         assertTrue(EmplacementsService.connue(combat, p, true, feu));
         assertFalse(EmplacementsService.connue(combat, p, false, feu), "une nature s'apprend");
-        TechniqueCombat foudre = new TechniqueCombat("kaminari_sphere", "Sphère noire", null, null, 3, 0, "");
-        assertFalse(EmplacementsService.connue(combat, p, false, foudre), "nature fermée : gratuite dans l'arbre, mais jamais connue d'office");
-        assertTrue(EmplacementsService.connue(combat, p, true, foudre), "le staff l'a apprise à ce personnage");
-        assertTrue(EmplacementsService.horsArbre(combat, p, foudre));
+        TechniqueCombat foudre = new TechniqueCombat("kaminari_sphere", "Sphère noire", "raiton", null, 3, 0, "");
+        assertFalse(EmplacementsService.connue(combat, p, false, foudre), "le Kaminari s'apprend comme le Raiton");
+        assertTrue(EmplacementsService.connue(combat, p, true, foudre));
         assertTrue(EmplacementsService.connue(combat, null, false, clan), "hors ligne, le combat ne peut pas répondre");
         assertFalse(EmplacementsService.connue(null, p, true, sabre), "aucun moteur de combat");
     }
@@ -302,6 +301,10 @@ class ReglagesTechniquesTest {
         assertEquals(ExecutionType.PHYSICAL, a.execution());
         assertFalse(a.isCastable());
         assertEquals(Mudra.suiteStable("katon_soleil", 6), a.mudras());
+        Ability noire = EmplacementsService.fiche(new TechniqueCombat("kaminari_panthere", "Kaminari : La Panthère noire", "raiton", null, 4, 0,
+                "Trois signes (Tigre, Lapin, Bœuf), la nuit tombe."), Rang.S);
+        assertEquals("ninjutsu/raiton", noire.category(), "parchemin, séance et épreuve du Raiton");
+        assertEquals("La nuit tombe.", noire.description());
         assertEquals("Katon boule", EmplacementsService.nom("katon_boule"));
         assertEquals("Tourbillon Divin", EmplacementsService.nom(new TechniqueCombat("juken_kaiten", "[B] Tourbillon Divin", null, "Juken", 0, 2, "")));
     }

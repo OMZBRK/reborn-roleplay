@@ -133,7 +133,7 @@ final class EmplacementsCommand implements TabExecutor {
         String nature = a.length < 2 || r != null ? null : a[1].toLowerCase(Locale.ROOT);
         if (nature != null && !natures().contains(nature)) { err(s, "/emplacements liste [rang|nature]"); return; }
         List<TechniqueCombat> l = svc.techniques().values().stream()
-                .filter(t -> (r == null || svc.rang(t) == r) && (nature == null || nature.equals(EmplacementsService.nature(t)))).toList();
+                .filter(t -> (r == null || svc.rang(t) == r) && (nature == null || nature.equals(t.nature()))).toList();
         s.sendMessage(TITRE + l.size() + " technique(s)" + (l.isEmpty() && !svc.combatPresent() ? " : aucun moteur de combat." : "."));
         for (Rang x : Rang.values()) {
             List<String> noms = l.stream().filter(t -> svc.rang(t) == x)
@@ -183,10 +183,7 @@ final class EmplacementsCommand implements TabExecutor {
                 : fermee ? " §7(pas débloquée dans son arbre, F9)" : ""));
     }
 
-    /**
-     * {@code apprendre} et {@code oublier} : une technique, une nature ou toutes. Jamais un style, qui se débloque dans l'arbre.
-     * « tout » ne donne jamais une nature fermée : il faut la nommer.
-     */
+    /** {@code apprendre} et {@code oublier} : une technique, une nature ou toutes. Jamais un style, qui se débloque dans l'arbre. */
     private void savoir(CommandSender s, String[] a, boolean apprendre) {
         ShinobiCharacter c = cible(s, a, 3, (apprendre ? "apprendre" : "oublier") + " <joueur> <technique|nature|tout>");
         if (c == null) return;
@@ -194,8 +191,7 @@ final class EmplacementsCommand implements TabExecutor {
         List<TechniqueCombat> l;
         if (quoi.equals(TOUT) || natures().contains(quoi)) {
             l = svc.techniques().values().stream()
-                    .filter(t -> quoi.equals(EmplacementsService.nature(t)) || quoi.equals(TOUT) && EmplacementsService.nature(t) != null
-                            && !(apprendre && EmplacementsRegles.fermee(EmplacementsService.nature(t)))).toList();
+                    .filter(t -> t.nature() != null && (quoi.equals(TOUT) || quoi.equals(t.nature()))).toList();
             if (l.isEmpty()) { err(s, "Aucune technique de nature : le moteur de combat ne s'est pas présenté."); return; }
         } else if (!apprendre && svc.techniques().get(quoi) == null && c.knowsAbility(quoi)) {
             // retirée du jeu depuis : le staff peut encore la faire oublier
@@ -205,7 +201,7 @@ final class EmplacementsCommand implements TabExecutor {
         } else {
             TechniqueCombat t = technique(s, quoi);
             if (t == null) return;
-            if (EmplacementsService.nature(t) == null) {
+            if (t.nature() == null) {
                 err(s, EmplacementsService.nom(t) + " est une technique de style : elle se débloque dans l'arbre de compétences (F9).");
                 return;
             }
@@ -282,7 +278,7 @@ final class EmplacementsCommand implements TabExecutor {
     }
 
     private List<String> natures() {
-        return svc.techniques().values().stream().map(EmplacementsService::nature).filter(Objects::nonNull).distinct().toList();
+        return svc.techniques().values().stream().map(TechniqueCombat::nature).filter(Objects::nonNull).distinct().toList();
     }
 
     private boolean regle(TechniqueCombat t) { return svc.reglages().rangs().containsKey(t.id()); }
@@ -333,7 +329,7 @@ final class EmplacementsCommand implements TabExecutor {
             case "apprendre", "oublier" -> {
                 out.add(TOUT);
                 out.addAll(natures());
-                for (TechniqueCombat t : svc.techniques().values()) if (EmplacementsService.nature(t) != null) out.add(t.id());
+                for (TechniqueCombat t : svc.techniques().values()) if (t.nature() != null) out.add(t.id());
             }
             case "poser" -> { for (int i = 1; i <= EmplacementsRegles.MAX; i++) out.add(String.valueOf(i)); }
             case "jeton", "jetons" -> out.addAll(List.of("+1", "+2", "+3", "+5", "+10", "-1"));
