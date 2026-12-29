@@ -17,7 +17,8 @@
 use futures::stream::{self, StreamExt};
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -44,6 +45,10 @@ const HASH_CHUNK: usize = 256 * 1024;
 
 /// Tampon d'écriture des téléchargements (les chunks reqwest font ~8-16 Ko).
 const WRITE_BUFFER: usize = 64 * 1024;
+
+/// À partir de ce nombre de fichiers attendus dans un dossier, lire le dossier
+/// coûte moins cher que d'interroger chaque fichier.
+const LISTER_DES: usize = 4;
 
 #[derive(Debug, thiserror::Error)]
 pub enum MojangError {
@@ -719,19 +724,55 @@ async fn remove_extracted_natives(game_dir: &Path) {
 }
 
 /// Vrai si chaque fichier existe avec la taille attendue (`None` = taille
-/// inconnue, seule la présence compte). Un seul aller-retour sur le pool
-/// bloquant : ~5000 `stat` prennent quelques dizaines de millisecondes.
+/// inconnue, seule la présence compte).
+///
+/// Les ~5000 ressources tiennent dans 256 dossiers : chacun est lu une fois,
+/// avec les tailles, au lieu d'ouvrir chaque fichier (mesuré sur un SSD, à la
+/// première lecture : environ cinq fois moins long ; sur un disque dur, une
+/// recherche par dossier et non par fichier). Un fichier que cette lecture ne
+/// confirme pas est revérifié seul : la réponse est la même qu'un par un.
 pub(crate) async fn files_present(files: Vec<(PathBuf, Option<u64>)>) -> bool {
     tokio::task::spawn_blocking(move || {
-        files
-            .iter()
-            .all(|(path, size)| match std::fs::metadata(path) {
-                Ok(meta) => meta.is_file() && size.is_none_or(|s| meta.len() == s),
-                Err(_) => false,
+        // Clé en texte brut, bien plus vite comparée qu'un `Path`.
+        let mut dossiers: BTreeMap<&OsStr, Vec<&(PathBuf, Option<u64>)>> = BTreeMap::new();
+        for file in &files {
+            let dossier = file.0.parent().map(Path::as_os_str).unwrap_or_default();
+            dossiers.entry(dossier).or_default().push(file);
+        }
+        dossiers.into_iter().all(|(dossier, attendus)| {
+            let vus = if attendus.len() >= LISTER_DES {
+                tailles_du_dossier(Path::new(dossier))
+            } else {
+                HashMap::new()
+            };
+            attendus.into_iter().all(|(path, size)| {
+                let vu = path.file_name().and_then(|nom| vus.get(nom));
+                vu.is_some_and(|vu| size.is_none_or(|s| *vu == s)) || file_present(path, *size)
             })
+        })
     })
     .await
     .unwrap_or(false)
+}
+
+/// Fichiers d'un dossier avec leur taille, en une lecture (Windows donne les
+/// deux ensemble). Vide si le dossier est illisible. Les liens n'y sont pas :
+/// leur cible se vérifie à part.
+fn tailles_du_dossier(dossier: &Path) -> HashMap<OsString, u64> {
+    let Ok(entrees) = std::fs::read_dir(dossier) else {
+        return HashMap::new();
+    };
+    entrees
+        .flatten()
+        .filter_map(|e| {
+            let meta = e.metadata().ok().filter(|m| m.is_file())?;
+            Some((e.file_name(), meta.len()))
+        })
+        .collect()
+}
+
+fn file_present(path: &Path, size: Option<u64>) -> bool {
+    std::fs::metadata(path).is_ok_and(|meta| meta.is_file() && size.is_none_or(|s| meta.len() == s))
 }
 
 /// Empreinte d'un ensemble : SHA-1 des lignes « chemin|sha1|taille » triées
@@ -775,9 +816,11 @@ pub(crate) async fn ensure_file_set(
     on_progress: impl Fn(usize, usize),
 ) -> Result<(), MojangError> {
     // Deux entrées vers le même fichier (objets d'assets identiques sous deux
-    // noms) se marcheraient dessus sur le même `.part` : on déduplique.
-    files.sort_by(|a, b| a.dest.cmp(&b.dest));
-    files.dedup_by(|a, b| a.dest == b.dest);
+    // noms) se marcheraient dessus sur le même `.part` : on déduplique. Tri sur
+    // le texte brut : comparer des `Path` relit chaque composant du chemin
+    // (0,3 s pour les ~5000 ressources, contre quelques millisecondes).
+    files.sort_by(|a, b| a.dest.as_os_str().cmp(b.dest.as_os_str()));
+    files.dedup_by(|a, b| a.dest.as_os_str() == b.dest.as_os_str());
 
     let total = files.len();
     let fingerprint = fingerprint(game_dir, &files);
@@ -1048,6 +1091,42 @@ mod tests {
         assert!(files_present(vec![(f.clone(), None)]).await);
         assert!(!files_present(vec![(f.clone(), Some(6))]).await);
         assert!(!files_present(vec![(dir.join("absent"), None)]).await);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Au-delà de `LISTER_DES`, le dossier est lu d'une traite : mêmes réponses
+    /// que fichier par fichier.
+    #[tokio::test]
+    async fn files_present_garde_ses_reponses_dossier_par_dossier() {
+        let dir = scratch_dir("dossiers");
+        let mut files = Vec::new();
+        for prefixe in ["3f", "a0"] {
+            std::fs::create_dir_all(dir.join(prefixe)).unwrap();
+            for i in 0..LISTER_DES + 2 {
+                let path = dir.join(prefixe).join(format!("{prefixe}{i}"));
+                std::fs::write(&path, vec![0u8; i]).unwrap();
+                files.push((path, Some(i as u64)));
+            }
+        }
+        files.push((dir.join("a0").join("a01"), None));
+        assert!(files_present(files.clone()).await);
+
+        let avec = |path: PathBuf, size: Option<u64>| {
+            let mut files = files.clone();
+            files.push((path, size));
+            files_present(files)
+        };
+        assert!(!avec(dir.join("a0").join("absent"), None).await);
+        assert!(!avec(dir.join("a0").join("a03"), Some(4)).await);
+        // Un dossier n'est pas un fichier.
+        std::fs::create_dir(dir.join("a0").join("sous")).unwrap();
+        assert!(!avec(dir.join("a0").join("sous"), None).await);
+
+        // Fichier tronqué ou retiré depuis.
+        std::fs::write(&files[5].0, b"").unwrap();
+        assert!(!files_present(files.clone()).await);
+        std::fs::remove_dir_all(dir.join("3f")).unwrap();
+        assert!(!files_present(files).await);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
