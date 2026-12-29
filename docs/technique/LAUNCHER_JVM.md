@@ -170,6 +170,11 @@ le même résultat. `launcher_check_update` a deux formes :
 | `rapide: true` | Retour sur l'accueil, fin d'une partie | Le dernier résultat, s'il est complet, réussi, vieux de **moins de 10 min**, pour le même compte et les mêmes choix de mods, et si rien n'a bougé dans `mods/` (tailles, dates, jar ajouté ou retiré). Sinon, vérification complète |
 | sans `rapide` | Clic sur « Jouer », « Vérifier » dans Paramètres › Jeu | Manifest relu en ligne, tous les mods hachés |
 
+Le disque est relevé (tailles, dates, liste de `mods/`) **avant et après** la lecture. S'il a bougé
+entre les deux (jar mis en quarantaine par l'antivirus, par exemple), les mods sont relus une fois ;
+s'il bouge encore, le résultat ne se réutilise pas. Mise à jour et « Réinstaller » prennent la place
+d'une vérification : celles qu'on demande pendant ce temps attendent leur fin.
+
 Le départ du jeu demande toujours la seconde, sauf si ce même bouton l'a finie il y a moins de
 60 s (`DEPART_FRAIS_MS`, `PlayButton.tsx`). C'est la page qui la demande :
 `launcher_launch_game` ne revérifie pas les mods lui-même.
