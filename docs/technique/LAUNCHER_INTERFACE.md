@@ -165,6 +165,9 @@ après l'ouverture de la page, part de tout le processeur :
   Sinon le navigateur en refait une copie à chaque visite, et la mémoire monte de page en page. Jamais pour les captures du joueur.
 - **Un évènement du Rust ne s'écoute que s'il se voit** : le journal du jeu n'est écouté que lorsqu'une vue du journal est
   ouverte, qui se recale d'abord sur le tampon du Rust (`stores/logs-store.ts`).
+- **Animations de Windows coupées, une taille calculée arrive une image trop tard** : `globals.css` met alors une transition de 1 ms
+  sur tout. Une liste qu'on fait défiler par le code porte `transitionProperty: "none"` (voir le journal). À vérifier avec
+  `prefers-reduced-motion`, réglage courant sur les petits PC.
 - **Rien de lent dans une commande** : lecture de disque et de dossier dans `spawn_blocking`, sinon la fenêtre ou les autres
   commandes attendent.
 - **Une animation dessinée à la main** (`requestAnimationFrame`) se plafonne à 60 images par seconde, 12 quand la fenêtre
