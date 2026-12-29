@@ -406,13 +406,15 @@ export function PlayButton() {
     }
   }
 
-  // Contrôle du départ : tous les mods relus, manifest compris, sauf si ce
-  // bouton vient de le faire. False : il y a quelque chose à installer d'abord.
+  // Contrôle du départ : tous les mods relus, manifest compris ; un simple
+  // relevé si ce bouton vient de le faire. False : il y a quelque chose à installer d'abord.
   async function packPret(): Promise<boolean> {
-    if (performance.now() - verifieA.current < DEPART_FRAIS_MS) return true;
-    const p = await checkUpdate();
+    // Verifie a l'instant : un releve des tailles et des dates suffit, il relit
+    // tout si un mod a bouge depuis (antivirus, fichier retire a la main).
+    const rapide = performance.now() - verifieA.current < DEPART_FRAIS_MS;
+    const p = await checkUpdate({ rapide });
     if (!p) return true;
-    verifieA.current = performance.now();
+    if (p.verifieMaintenant !== false) verifieA.current = performance.now();
     if (mounted.current) setPreview(p);
     if (!p.launcherOutdated && p.plan.length === 0) return true;
     useLaunchStore.getState().setPhase(p.launcherOutdated ? "blocked" : "idle");
