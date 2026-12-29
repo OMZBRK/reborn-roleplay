@@ -113,7 +113,7 @@ export async function toggleShotLike(
 type Fichier = Pick<ScreenshotItem, "fileName" | "modifiedMs" | "sizeBytes">;
 
 /** Désigne une capture et son contenu : un fichier remplacé change de clé. */
-export const cleVignette = (f: Fichier): string => `${f.fileName}|${f.modifiedMs}|${f.sizeBytes}`;
+const cleVignette = (f: Fichier): string => `${f.fileName}|${f.modifiedMs}|${f.sizeBytes}`;
 
 /** Au-dessus de 175 % (Mac, écrans 4K), une vignette de 640 px serait floue dans
  *  une carte de 206 px de haut : on en demande une plus grande. */

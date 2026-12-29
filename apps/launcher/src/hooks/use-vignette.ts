@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { cleVignette, demanderVignette, renoncerVignette, tenirVignette } from "../lib/screenshots";
+import { demanderVignette, renoncerVignette, tenirVignette } from "../lib/screenshots";
 import type { ScreenshotRecord } from "../lib/screenshots-types";
 
 /**
@@ -27,13 +27,12 @@ export function useVignette(shot: ScreenshotRecord): {
     return () => observateur.disconnect();
   }, [element]);
 
-  // La clé, pas l'objet : mettre en favori refait l'objet sans changer l'image.
-  const cle = cleVignette(shot);
+  // L'objet, pas sa clé : « Actualiser » refait la liste, et redonne sa chance à une vignette
+  // ratée même sous les yeux. Déjà connue, l'adresse est la même : rien ne bouge à l'écran.
   useEffect(() => {
     if (!proche) return setSrc(undefined);
     return demanderVignette(shot, setSrc);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proche, cle]);
+  }, [proche, shot]);
 
   return {
     ref: setElement,
