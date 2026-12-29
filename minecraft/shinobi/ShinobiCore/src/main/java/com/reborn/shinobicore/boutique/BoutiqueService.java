@@ -415,7 +415,10 @@ public final class BoutiqueService implements Listener, PluginMessageListener {
                 }
                 String refus = payer(p, c, of.prix(), motif);
                 if (refus != null) return "§c" + refus;
-                if (poser) im.poserCosmetique(p, slot, it);
+                if (poser) {
+                    ItemStack rendu = im.poserCosmetique(p, slot, it);   // emplacement mal réglé dans l'article : à la sacoche
+                    if (rendu != null) im.recevoir(p, rendu);
+                }
                 else if (im != null) im.recevoir(p, it);
                 else p.getInventory().addItem(it);
                 Notifs.objet(p, true, it, 1, "−" + Bourse.fmt(of.prix()) + " ryo");

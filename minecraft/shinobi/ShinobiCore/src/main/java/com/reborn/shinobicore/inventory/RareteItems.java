@@ -53,7 +53,7 @@ public final class RareteItems {
         if (s == null || s.getType().isAir()) return RpRarity.COMMUN;
         String id = itemId(s);
         if (id != null) {
-            RpRarity t = InventaireConfig.get().rareteParId.get(id);
+            RpRarity t = InventaireConfig.get().rareteParId.get(id);   // id exact, ou « armure_* »
             if (t != null) return t;
             if (id.startsWith("parchemin_") && id.length() == "parchemin_".length() + 1) {
                 RpRarity r = RpRarity.fromRang(id.charAt(id.length() - 1));
@@ -108,8 +108,12 @@ public final class RareteItems {
      * ({@code reborn:parchemin_b} → {@code parchemin_b}, {@code nexo:kunai} → {@code kunai}), sinon {@code null}.
      */
     public static String itemId(ItemStack s) {
-        if (s == null || !s.hasItemMeta()) return null;
-        ItemMeta m = s.getItemMeta();
+        return s == null || !s.hasItemMeta() ? null : itemId(s.getItemMeta());
+    }
+
+    /** Même chose quand les données de l'objet sont déjà lues (chaque lecture en fait une copie). */
+    static String itemId(ItemMeta m) {
+        if (m == null) return null;
         try {
             String n = m.getPersistentDataContainer().get(NEXO_ID, PersistentDataType.STRING);
             if (n != null && !n.isBlank()) return n.toLowerCase(Locale.ROOT);
@@ -142,10 +146,22 @@ public final class RareteItems {
         if (s == null || s.getType().isAir()) return false;
         InventaireConfig cfg = InventaireConfig.get();
         String id = itemId(s);
-        if (id != null && cfg.armeIds.contains(id)) return true;
+        if (id != null && (cfg.armeIds.contains(id) || cfg.armesEnPlus.contient(id))) return true;
         if (!cfg.armeVanilla) return false;
         String n = s.getType().name();
         return n.endsWith("_SWORD") || n.endsWith("_AXE") || n.equals("TRIDENT") || n.equals("MACE");
+    }
+
+    /** Armure à enfiler (emplacement Armure, 29/12) : id listé dans {@code inventaire.armure.ids} ({@code armure_*}). */
+    public static boolean armure(ItemStack s) {
+        return s != null && !s.getType().isAir() && InventaireConfig.get().armures.contient(itemId(s));
+    }
+
+    /** Emplacement cosmétique conseillé (masque, cape, collier…), ou null : bouton « Porter » de la sacoche. */
+    public static CosmeticSlot emplacement(ItemStack s) {
+        if (s == null || s.getType().isAir()) return null;
+        CosmeticSlot c = InventaireConfig.get().emplacements.get(itemId(s));
+        return c == null || c.reserve() ? null : c;
     }
 
     /** Nom lisible de l'objet (nom affiché, nom Nexo, sinon matériau en minuscules). */

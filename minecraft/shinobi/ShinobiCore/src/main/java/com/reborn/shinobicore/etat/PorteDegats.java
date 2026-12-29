@@ -195,6 +195,11 @@ public final class PorteDegats implements Listener {
                 }
             }
         }
+        // Armure portée (29/12) : sans effet tant qu'aucune protection n'est réglée ; jamais contre une chute ou un poison.
+        if (plugin.rpInventory() != null && !et.contains(Etiquette.ENVIRONNEMENT) && !et.contains(Etiquette.INTERNE)
+                && !et.contains(Etiquette.MENTAL)) {
+            mult *= 1 - plugin.rpInventory().protectionArmure(cible);
+        }
         if (mult <= 0) ev.setCancelled(true);
         else if (Math.abs(mult - 1) > 1e-6) ev.setDamage(ev.getDamage() * mult);
         contextes.put(ev, new DegatContexte(Set.copyOf(et), technique, attaquant, defense, contourne, mult));

@@ -30,6 +30,8 @@ public final class RpBag {
     private ItemStack[] storage;                 // espace débloqué par le sac
     private ItemStack wornBag;                   // l'objet-sac équipé (à rendre), ou null
     private final EnumMap<CosmeticSlot, ItemStack> equipped = new EnumMap<>(CosmeticSlot.class);
+    /** Emplacements du fichier que cette version ne sait pas lire (texte brut), réécrits tels quels. */
+    private final Map<String, String> illisibles = new java.util.LinkedHashMap<>();
     /**
      * Placement 3D appliqué par cosmétique, indexé par id de MODÈLE Nexo
      * (ex. {@code nexo:masque_x}) → chaîne compacte {@code ANCHOR,px,..,scale}
@@ -55,6 +57,7 @@ public final class RpBag {
     public ItemStack[] storage() { return storage; }
     public Map<CosmeticSlot, ItemStack> equipped() { return equipped; }
     public Map<String, String> cosTransforms() { return cosTransforms; }
+    Map<String, String> illisibles() { return illisibles; }
 
     public ItemStack getStorage(int i) {
         return (i >= 0 && i < storage.length) ? storage[i] : null;
