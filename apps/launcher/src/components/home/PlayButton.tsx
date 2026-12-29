@@ -330,6 +330,8 @@ export function PlayButton() {
     }
     const stashed = takeStashedError();
     if (stashed) setError(stashed);
+    // « Préparer le jeu » a pu finir pour elle : ne pas le proposer une seconde fois.
+    setVersionPreparee(lireJeuPrepare());
     if (!preview) void runCheck({ keepError: !!stashed, rapide: true });
   }, [phase, preview, runCheck]);
 
