@@ -1,0 +1,357 @@
+/* Règlement, Lore et Documentation : trois vues, l'ouverture (.af-ouverture), les cartes
+   (.af-cartes) et la fiche (.af-fiche). Composants : components/affiches/Ouverture.tsx,
+   Cartes.tsx, Fiche.tsx, Accordeon.tsx et Volets.tsx. */
+
+/* ---------- Bouton flèche : descendre, remonter ---------- */
+.af-fleche {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--af-bord-fort);
+  background: rgba(20, 12, 16, 0.82);
+  color: var(--af-creme);
+  cursor: pointer;
+  transition: background var(--af-vif), color var(--af-vif);
+}
+.af-fleche > .lucide {
+  width: 24px;
+  height: 24px;
+}
+.af-fleche:hover {
+  border-color: var(--af-creme);
+  background: var(--af-creme);
+  color: var(--af-nuit);
+}
+
+/* ---------- Ouverture : une affiche plein cadre ---------- */
+/* La photo de 1080 × 800 couvre la page. Titre, phrase et mascotte suivent son échelle.
+   Une page règle son titre avec --af-mot (taille) et --af-sol (bas des lettres). */
+.af-ouverture {
+  --af-mot: 200px;
+  --af-sol: 252px;
+  --af-photo: max(1, var(--af-echelle));
+  position: relative;
+  height: 100%;
+  min-height: 560px;
+  overflow: hidden;
+}
+.af-ouverture > .af-plan {
+  width: calc(1080px * var(--af-photo));
+  animation: af-apparait 0.4s ease-out both;
+}
+.af-ouverture > h1 {
+  position: absolute;
+  left: calc(var(--af-gauche) - 5px);
+  bottom: calc(100% - var(--af-sol) * var(--af-photo));
+  font: 900 calc(var(--af-mot) * var(--af-echelle))/0.72 var(--af-titre);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+/* L'ombre commence sous les lettres : le mot reste crème, la phrase se lit. */
+.af-ouverture > .af-voile {
+  background:
+    linear-gradient(to top, rgba(20, 12, 16, 0.94) 0, rgba(20, 12, 16, 0.6) 120px, rgba(20, 12, 16, 0) 300px),
+    linear-gradient(to right, rgba(20, 12, 16, 0.76) 0, rgba(20, 12, 16, 0.56) 36%, rgba(20, 12, 16, 0) 62%);
+  -webkit-mask-image: linear-gradient(transparent calc(var(--af-sol) * var(--af-photo)), #000 calc((var(--af-sol) + 36px) * var(--af-photo)));
+  mask-image: linear-gradient(transparent calc(var(--af-sol) * var(--af-photo)), #000 calc((var(--af-sol) + 36px) * var(--af-photo)));
+}
+.af-ouverture > .reborn-mascotte {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: calc(490px * var(--af-echelle));
+}
+.af-ouverture > .af-lieu {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+/* Hors ligne, le bandeau couvre le haut de la page : le repère se lit dessous. */
+.af-contenu:has(> .af-bandeau) .af-ouverture > .af-lieu {
+  top: 28px;
+}
+.af-ouverture-texte {
+  position: absolute;
+  left: var(--af-gauche);
+  top: calc((var(--af-sol) + 34px) * var(--af-photo));
+  max-width: 52%;
+}
+.af-ouverture-phrase {
+  font: 750 29px/36px var(--af-titre);
+}
+.af-ouverture-suite {
+  position: absolute;
+  left: calc(50% - 24px);
+  bottom: 24px;
+}
+/* Le bas du mot passe derrière la tour, ou derrière la crête de la montagne : un cinquième
+   d'une lettre au plus, et la moitié au moins de la barre d'un E. */
+.af-ouverture--reglement {
+  --af-mot: 212px;
+  --af-sol: 265px;
+}
+.af-ouverture--lore {
+  --af-mot: 330px;
+  --af-sol: 330px;
+}
+.af-ouverture--documentation {
+  --af-mot: 152px;
+  --af-sol: 232px;
+}
+
+/* ---------- Passage d'une vue à l'autre (Volets.tsx) ---------- */
+/* Coupé au bord : une vue qui glisse n'allonge pas la page, la barre de défilement ne
+   clignote pas. En grille, l'affiche garde la hauteur de la page et une longue fiche la dépasse. */
+.af-volets {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100%;
+  overflow: clip;
+}
+.af-volet,
+.af-arrivee {
+  position: relative;
+  height: 100%;
+}
+/* Le focus vient au titre sans l'encadrer : il n'est pas une commande. */
+.af-volets h1:focus-visible {
+  outline: none;
+}
+/* La place de la barre de défilement est gardée, sauf sous la photo de l'ouverture. */
+.reborn-route-view:has(:is(.af-cartes, .af-fiche)) {
+  scrollbar-gutter: stable;
+}
+
+/* ---------- Cartes ---------- */
+.af-cartes,
+.af-fiche {
+  min-height: 100%;
+  padding: 54px var(--af-droite) 60px var(--af-gauche);
+}
+/* Au clavier, une commande ne s'arrête pas sous la barre de fenêtre. */
+:is(.af-cartes, .af-fiche) :is(a, button, input) {
+  scroll-margin: 60px 0 24px;
+}
+.af-cartes-droite {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.af-cartes-grille {
+  display: grid;
+  gap: 22px;
+}
+.af-cartes-grille--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.af-cartes-grille--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.af-cartes-grille--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.af-carte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 220px;
+  padding: 20px 22px;
+  overflow: hidden;
+  border: 1px solid var(--af-bord);
+  background: var(--af-nuit-haute);
+  color: var(--af-creme);
+  transition: background var(--af-vif), border-color var(--af-vif);
+}
+.af-carte:hover {
+  border-color: var(--af-creme);
+  background: var(--af-laque);
+}
+.af-carte-dessin {
+  position: absolute;
+  right: 18px;
+  top: 28px;
+  opacity: 0.2;
+  transition: opacity var(--af-vif), transform 0.35s var(--af-courbe);
+}
+.af-carte-dessin > * {
+  display: block;
+  width: 140px;
+  height: 140px;
+}
+/* Le trait de lucide a la même graisse que les emblèmes du jeu. */
+.af-carte-dessin > .lucide {
+  stroke-width: 1.8;
+}
+.af-carte:hover > .af-carte-dessin {
+  opacity: 0.42;
+  transform: scale(1.06);
+}
+.af-carte-numero {
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  width: 38px;
+  height: 38px;
+  background: var(--af-laque);
+  font: 800 22px/37px var(--af-titre);
+  text-align: center;
+  transition: background var(--af-vif), color var(--af-vif);
+}
+.af-carte:hover > .af-carte-numero {
+  background: var(--af-creme);
+  color: var(--af-nuit);
+}
+.af-carte > strong {
+  position: relative;
+  font: 800 34px/36px var(--af-titre);
+}
+.af-carte > small {
+  position: relative;
+  margin-top: 4px;
+  color: var(--af-doux);
+  font-size: 14px;
+  line-height: 20px;
+}
+.af-carte:hover > small {
+  color: var(--af-creme);
+}
+
+/* ---------- Fiche : une carte ouverte ---------- */
+.af-fiche-tete {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  min-height: 76px;
+}
+.af-fiche-tete > div:not(.af-recherche) {
+  flex: 1;
+  min-width: 0;
+}
+.af-fiche-tete h1 {
+  margin-left: -1px;
+  font: 850 56px/56px var(--af-titre);
+}
+.af-fiche-intro {
+  max-width: 760px;
+  margin-top: 22px;
+  color: var(--af-texte);
+  font-size: 18px;
+  line-height: 29px;
+}
+.af-fiche-intro > .af-texte {
+  max-width: none;
+}
+.af-fiche-corps {
+  margin-top: 34px;
+}
+.af-fiche-corps.af-texte,
+.af-fiche-corps .af-texte {
+  max-width: 760px;
+}
+/* Sous-titres d'un long article : le tiret rouge ouvre la ligne. */
+.af-fiche-corps > section + section {
+  margin-top: 44px;
+}
+.af-fiche-corps .af-sous-titre {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 12px;
+  font: 800 36px/40px var(--af-titre);
+}
+.af-fiche-corps .af-sous-titre::before {
+  content: "";
+  flex: none;
+  width: 24px;
+  height: 3px;
+  background: var(--af-laque-vive);
+}
+
+/* ---------- Accordéon ---------- */
+.af-accordeon {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.af-accordeon > li {
+  position: relative;
+  border: 1px solid var(--af-trait);
+  background: var(--af-nuit-haute);
+}
+.af-accordeon > li[data-ouverte] {
+  border-color: var(--af-bord-fort);
+}
+.af-accordeon > li[data-ouverte]::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  bottom: -1px;
+  width: 3px;
+  background: var(--af-laque-vive);
+}
+.af-accordeon button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 20px;
+  color: var(--af-creme);
+  font: 620 17px/24px var(--af-corps);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--af-vif);
+}
+.af-accordeon button:hover {
+  background: var(--af-survol);
+}
+.af-accordeon button:focus-visible {
+  outline-offset: -3px;
+}
+.af-accordeon-numero {
+  flex: none;
+  width: 42px;
+  color: var(--af-doux);
+  font: 750 22px/24px var(--af-titre);
+}
+.af-accordeon-titre {
+  flex: 1;
+  min-width: 0;
+}
+.af-accordeon mark {
+  margin: 0 -2px;
+  padding: 2px;
+  background: #7a1626;
+  color: var(--af-creme);
+}
+.af-accordeon small {
+  margin: 0 18px;
+  color: var(--af-doux);
+  font-size: 14px;
+  font-weight: 400;
+}
+.af-accordeon .lucide {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--af-doux);
+  transition: transform 0.2s var(--af-courbe);
+}
+.af-accordeon [aria-expanded="true"] > .lucide {
+  transform: rotate(180deg);
+}
+.af-accordeon-corps {
+  padding: 4px 64px 22px 62px;
+  animation: af-apparait 0.2s ease-out both;
+}
+.af-accordeon-corps > .af-texte {
+  max-width: 760px;
+  font-size: 17px;
+  line-height: 27px;
+}
+
+/* Recherche : le nombre de lignes trouvées, au-dessus de la liste. */
+.af-trouve {
+  margin-bottom: 14px;
+  color: var(--af-doux);
+  font-size: 15px;
+  line-height: 20px;
+}

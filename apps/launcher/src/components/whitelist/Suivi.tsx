@@ -7,7 +7,7 @@
 // lendemain), refusé (compte à rebours avant une nouvelle candidature complète), accepté.
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Lock } from "lucide-react";
+import { Check, Clock, Lock, PenLine, X, type LucideIcon } from "lucide-react";
 import {
   demanderReprise,
   envoyerMessage,
@@ -24,19 +24,18 @@ import { formatIpcError } from "../../lib/errors";
 import { fetchMesPersonnages, type PersonnageCompte } from "../../lib/personnages";
 import { TOUCHE } from "../../lib/plateforme";
 import { Bouton, Etat, Modale, Onglets } from "../affiches";
+import { Case, CaseResponsable, Cases, LigneReprise, REPRISE_APRES_MS } from "../chat/Cases";
 import { ChatThread, useChatFeed, type ChatMessage } from "../chat/ChatThread";
 import { openDiscordInvite } from "../home/discord";
 import { nomComplet } from "../personnages/identite";
 import { Convocation, NoteStaff, Parcours, type EtapeParcours } from "./blocs";
-import { compteARebours, dateDe, duree, heure, HEURE_MS, jourLong, jourMois, majuscule, quand } from "./format";
+import { compteARebours, dateDe, heure, jourLong, jourMois, majuscule, quand } from "./format";
 import { useMaintenant } from "./horloge";
 import { ONGLETS_FORMULAIRE, partieDe } from "./regles";
 
 export type VueSuivi = "suivi" | "dossier" | "douane";
 
 const PHASES_DOUANE = new Set(["DOUANE_A_RESERVER", "DOUANE_RESERVEE", "DOUANE_A_REVOIR"]);
-/** « Demander une reprise » possible 4 h après la prise en charge. */
-const REPRISE_APRES_MS = 4 * HEURE_MS;
 
 /** Suivi, dossier, douane. La douane fermée reste visible : son panneau dit quand elle s'ouvre ;
  *  après un refus, elle ne s'ouvrira pas pour cette candidature, l'onglet disparaît. */
@@ -147,18 +146,28 @@ function etapes(me: CandidatureMe, douaneEnJeu: boolean, village: string): Etape
   }
 }
 
-const AVIS_PARTIE: Record<StatutDecision, string> = {
-  APPROVED: "validée",
-  NEEDS_REVISION: "à revoir",
-  REJECTED: "refusée",
-  PENDING: "en relecture",
+const AVIS_PARTIE: Record<StatutDecision, { mot: string; icone: LucideIcon }> = {
+  APPROVED: { mot: "Validée", icone: Check },
+  NEEDS_REVISION: { mot: "À revoir", icone: PenLine },
+  REJECTED: { mot: "Refusée", icone: X },
+  PENDING: { mot: "En relecture", icone: Clock },
 };
+
+function AvisPartie({ statut }: { statut: StatutDecision }) {
+  const { mot, icone: Icone } = AVIS_PARTIE[statut];
+  return (
+    <span className="out-ticket-statut">
+      <Icone aria-hidden />
+      {mot}
+    </span>
+  );
+}
 
 // ──────────────────────────────────────────────────────
 //  Le fil avec le staff
 // ──────────────────────────────────────────────────────
 
-function Fil({ ferme, approuve, envoyeLe }: { ferme: boolean; approuve: boolean; envoyeLe: Date | null }) {
+function Fil({ ferme, approuve }: { ferme: boolean; approuve: boolean }) {
   const feed = useChatFeed(() => lireMessages(), { context: "Échanges avec le staff non synchronisés" });
   const messages = useMemo(() => (feed.data ?? []).map(toChatMessage), [feed.data]);
   return (
@@ -174,7 +183,7 @@ function Fil({ ferme, approuve, envoyeLe }: { ferme: boolean; approuve: boolean;
           if (cree) feed.mutate((prev) => [...(prev ?? []), cree]);
           else feed.refresh();
         }}
-        intro={envoyeLe ? `Candidature envoyée ${quand(envoyeLe)}, les réponses arrivent aussi sur Discord.` : "Les réponses arrivent aussi sur Discord."}
+        intro="Les réponses arrivent aussi sur Discord."
         meLabel="Toi"
         placeholder={`Écris au staff… (${TOUCHE}+Entrée pour envoyer)`}
         closedNotice={
@@ -210,11 +219,13 @@ type Props = {
   onCorriger: () => void;
   onRefaire: () => void;
   onDouane: () => void;
+  /** Reprise demandée : relire tout de suite qui s'en occupe. */
+  onRelire: () => void;
   /** Candidature retirée : relire le suivi. */
   onRetire: () => void;
 };
 
-export function SuiviCandidature({ me, douane, options, onCorriger, onRefaire, onDouane, onRetire }: Props) {
+export function SuiviCandidature({ me, douane, options, onCorriger, onRefaire, onDouane, onRelire, onRetire }: Props) {
   const app = me.application;
   const s = me.suivi;
   const douaneEnJeu = douane?.regles.douaneEnJeu ?? s.douaneEnJeu;
@@ -223,22 +234,15 @@ export function SuiviCandidature({ me, douane, options, onCorriger, onRefaire, o
   const now = useMaintenant(30_000, [reapply?.getTime(), reservableDes?.getTime()]);
   const [confirmer, setConfirmer] = useState(false);
   const [retrait, setRetrait] = useState<{ enCours: boolean; erreur: string | null }>({ enCours: false, erreur: null });
-  const [reprise, setReprise] = useState<{ enCours: boolean; texte: string | null; ok: boolean }>({
-    enCours: false,
-    texte: null,
-    ok: true,
-  });
 
-  const envoyeLe = dateDe(app?.submittedAt);
   const ferme = app?.status === "APPROVED" || app?.status === "REJECTED";
   const staff = app?.reviewerName ? `${app.reviewerName}, staff` : "Le staff";
   const nbSeances = douane?.seances.filter((x) => !x.complet).length ?? null;
 
   // Tant qu'aucune des deux parties n'a son avis, le titre dit déjà tout.
   const partieLue = !!app && (app.hrpStatus !== "PENDING" || app.rpStatus !== "PENDING");
-  const assignee = app?.assignee?.username ?? null;
   const assigneLe = dateDe(app?.assignedAt);
-  const depuis = assigneLe ? now.getTime() - assigneLe.getTime() : 0;
+  const depuisMs = assigneLe ? now.getTime() - assigneLe.getTime() : null;
 
   async function retirer() {
     setRetrait({ enCours: true, erreur: null });
@@ -249,16 +253,6 @@ export function SuiviCandidature({ me, douane, options, onCorriger, onRefaire, o
       onRetire();
     } catch (err) {
       setRetrait({ enCours: false, erreur: formatIpcError(err, "Retrait de ta candidature impossible") });
-    }
-  }
-
-  async function reprendre() {
-    setReprise({ enCours: true, texte: null, ok: true });
-    try {
-      await demanderReprise();
-      setReprise({ enCours: false, ok: true, texte: "Demande envoyée, un autre membre du staff peut reprendre ton dossier." });
-    } catch (err) {
-      setReprise({ enCours: false, ok: false, texte: formatIpcError(err, "Demande de reprise impossible") });
     }
   }
 
@@ -292,18 +286,26 @@ export function SuiviCandidature({ me, douane, options, onCorriger, onRefaire, o
           titre="Le staff lit ton dossier"
           texte="Chaque dossier est lu en entier, par une personne : la réponse arrive ici et sur Discord."
         >
-          {app && (assignee || partieLue) && (
-            <p className="cnd-mot">
-              {partieLue && `Partie HRP ${AVIS_PARTIE[app.hrpStatus]}, partie RP ${AVIS_PARTIE[app.rpStatus]}. `}
-              {assignee && `Dossier pris par ${assignee}${assigneLe ? ` depuis ${duree(depuis)}` : ""}.`}{" "}
-              {assignee && depuis >= REPRISE_APRES_MS && (
-                <Bouton variante="lien" occupe={reprise.enCours} onClick={() => void reprendre()}>
-                  Demander une reprise
-                </Bouton>
-              )}
-            </p>
+          {app && (app.assignee || partieLue) && (
+            <Cases className="out-cases--candidature">
+              <CaseResponsable responsable={app.assignee} depuisMs={depuisMs} />
+              <Case nom="Partie HRP">
+                <AvisPartie statut={app.hrpStatus} />
+              </Case>
+              <Case nom="Partie RP">
+                <AvisPartie statut={app.rpStatus} />
+              </Case>
+            </Cases>
           )}
-          {reprise.texte && <Etat ton={reprise.ok ? "fait" : "erreur"}>{reprise.texte}</Etat>}
+          <LigneReprise
+            quoi="ton dossier"
+            priseLe={app?.assignedAt}
+            possible={!!app?.assignee && depuisMs !== null && depuisMs >= REPRISE_APRES_MS}
+            demander={async () => {
+              await demanderReprise();
+              onRelire();
+            }}
+          />
         </Situation>
       )}
 
@@ -426,7 +428,7 @@ export function SuiviCandidature({ me, douane, options, onCorriger, onRefaire, o
 
       {app && <Parcours etapes={parcours} />}
 
-      {app && <Fil ferme={ferme} approuve={app.status === "APPROVED"} envoyeLe={envoyeLe} />}
+      {app && <Fil ferme={ferme} approuve={app.status === "APPROVED"} />}
 
       <div className="af-actions cnd-pied">
         <Bouton variante="lien" onClick={() => void openDiscordInvite().catch(() => {})}>
@@ -487,7 +489,6 @@ export function HistoriqueCandidature({ me, options, onDossier }: { me: Candidat
     };
   }, []);
 
-  const envoyeLe = dateDe(app?.submittedAt);
   const accepteLe = dateDe(app?.oralDecidedAt ?? app?.writtenApprovedAt ?? app?.reviewedAt);
   const note = app?.reviewNotes?.trim();
   const motif = app?.oralReason?.trim();
@@ -542,7 +543,7 @@ export function HistoriqueCandidature({ me, options, onDossier }: { me: Candidat
           </Bouton>
         )}
       </div>
-      {app && filOuvert && <Fil ferme approuve envoyeLe={envoyeLe} />}
+      {app && filOuvert && <Fil ferme approuve />}
     </>
   );
 }

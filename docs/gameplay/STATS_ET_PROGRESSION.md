@@ -121,7 +121,8 @@ plus deux ressources. Genjutsu absent de la beta.
 - **Jetons de réinitialisation**, liés au **compte** (pas au personnage), stockés dans `respec-tokens.yml`.
   1 jeton = 1 réinitialisation. Le staff réinitialise gratuitement.
 - Mode `stats.respec` : `TOKEN` (défaut), `FREE` (test), `STAFF`.
-- ⚠️ **Aucune boutique ne vend encore de jetons** (pistes : boutique du launcher, ou jeton en ryo dans l'échoppe).
+- ⚠️ **Aucune boutique ne vend encore de jetons.** Ils se vendront dans la boutique en jeu : le launcher ne vend que des
+  RBCoins (29/12, [`BOUTIQUES.md`](./BOUTIQUES.md) §6).
 
 ### 1.4 Les natures de chakra : le test de la Feuille
 

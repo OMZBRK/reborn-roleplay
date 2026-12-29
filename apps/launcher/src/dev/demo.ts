@@ -509,7 +509,7 @@ const WHITELIST: WhitelistApplication = {
   submittedAt: ago(12 * DAY),
   reviewedAt: ago(10 * DAY),
   reviewNotes: "Très belle candidature, bienvenue à Konoha !",
-  assignee: { username: "mei.helper" },
+  assignee: { username: "Mei" },
   assignedAt: ago(11 * DAY),
 };
 
@@ -714,7 +714,7 @@ const CANDIDATURE_DOUANE: CandidatureV2 = {
   oralDecidedAt: null,
   oralVia: null,
   oralReason: null,
-  assignee: { username: "mei.helper" },
+  assignee: { username: "Mei" },
   assignedAt: ago(2 * DAY - 3 * HOUR),
 };
 
@@ -988,7 +988,7 @@ let tickets: TicketDetail[] = [
     status: "IN_PROGRESS",
     createdAt: ago(26 * HOUR),
     updatedAt: ago(40 * MIN),
-    assignee: { username: "mei.helper" },
+    assignee: { username: "Mei" },
     assignedAt: ago(3 * HOUR),
     messages: [
       {
@@ -1025,11 +1025,11 @@ let tickets: TicketDetail[] = [
   {
     id: "8e41b0d2-6c5a-4f17-b3e9-2a9d7c4f0b18",
     category: "PURCHASE_ISSUE",
-    subject: "RBCoins non crédités après un achat",
+    subject: "RBCoins du boost Discord non reçus",
     status: "RESOLVED",
     createdAt: ago(6 * DAY),
-    updatedAt: ago(5 * DAY),
-    assignee: { username: "raiden.admin" },
+    updatedAt: ago(20 * HOUR),
+    assignee: { username: "Raiden" },
     assignedAt: ago(6 * DAY - 3 * HOUR),
     messages: [
       {
@@ -1037,7 +1037,7 @@ let tickets: TicketDetail[] = [
         authorId: user.id,
         authorName: "Kazuki",
         isStaff: false,
-        content: "J'ai acheté le pack de 500 RBCoins hier soir mais mon solde n'a pas bougé.",
+        content: "J'ai boosté le Discord hier soir, mais mon solde de RBCoins n'a pas bougé.",
         attachments: [],
         createdAt: ago(6 * DAY),
       },
@@ -1046,9 +1046,9 @@ let tickets: TicketDetail[] = [
         authorId: "staff-raiden",
         authorName: "Raiden",
         isStaff: true,
-        content: "C'est corrigé : les 500 RBCoins sont crédités sur ton compte. Désolé pour l'attente !",
+        content: "C'est corrigé : tes RBCoins sont sur ton compte. Désolé pour l'attente !",
         attachments: [],
-        createdAt: ago(5 * DAY),
+        createdAt: ago(20 * HOUR),
       },
     ],
   },
@@ -1062,7 +1062,7 @@ tickets.splice(1, 0, {
   status: "IN_PROGRESS",
   createdAt: ago(9 * HOUR),
   updatedAt: ago(8 * HOUR),
-  assignee: { username: "raiden.admin" },
+  assignee: { username: "Raiden" },
   assignedAt: ago(8 * HOUR),
   messages: [
     {
@@ -1077,6 +1077,9 @@ tickets.splice(1, 0, {
   ],
 });
 
+/** Dernière lecture des tickets : la réponse de Raiden est arrivée depuis, d'où badges.unreadTickets = 1. */
+let ticketsLusLe = ago(DAY);
+
 function ticketSummary(t: TicketDetail): TicketSummary {
   const last = t.messages[t.messages.length - 1];
   return {
@@ -1087,6 +1090,10 @@ function ticketSummary(t: TicketDetail): TicketSummary {
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,
     lastMessagePreview: last ? last.content.slice(0, 140) : null,
+    lastMessageAt: last?.createdAt ?? null,
+    lastMessageAuthor: last?.authorName ?? null,
+    lastMessageFromStaff: last?.isStaff ?? null,
+    unread: !!last?.isStaff && last.createdAt > ticketsLusLe,
   };
 }
 
@@ -2756,7 +2763,10 @@ function createHandlers(scenario: Scenario): Handlers {
     me_badges: () => ({ ...badges }),
     me_mark_read: (a) => {
       const scope = str(a, "scope");
-      if (scope === "tickets") badges = { ...badges, unreadTickets: 0 };
+      if (scope === "tickets") {
+        badges = { ...badges, unreadTickets: 0 };
+        ticketsLusLe = new Date().toISOString();
+      }
       if (scope === "patchnotes") badges = { ...badges, unreadPatchnotes: 0 };
       return { ...badges };
     },

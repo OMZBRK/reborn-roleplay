@@ -2,8 +2,8 @@ import { useState, type CSSProperties } from "react";
 import { useSearchParams } from "react-router";
 import { Folder } from "lucide-react";
 import {
+  Accordeon,
   Avis,
-  Bande,
   Bascule,
   Bouton,
   Champ,
@@ -11,8 +11,7 @@ import {
   Curseur,
   Etat,
   EtatPrincipal,
-  Lecture,
-  ListeMots,
+  Fiche,
   Mascotte,
   Message,
   Modale,
@@ -40,43 +39,37 @@ export function Socle() {
   return vue === "travail" ? <Travail /> : vue === "scene" ? <Affiche /> : <PageALire />;
 }
 
-const CHAPITRES = ["Le respect", "La voix", "Les scènes", "Les combats", "Les sanctions"].map((label, i) => ({
-  id: `c${i}`,
-  label,
+const REGLES = ["Le respect", "La voix", "Les scènes", "Les combats"].map((titre, i) => ({
+  id: `r${i}`,
+  titre,
+  corps: (
+    <Texte>
+      <p>
+        Un paragraphe d'exemple, avec un mot <mark>trouvé</mark> et un passage <strong>important</strong>, assez long pour
+        prendre plusieurs lignes dans la colonne de lecture du launcher.
+      </p>
+      <ul>
+        <li>Une règle courte.</li>
+        <li>Une règle un peu plus longue, qui passe à la ligne pour montrer l'alignement du tiret rouge.</li>
+      </ul>
+    </Texte>
+  ),
 }));
 
 function PageALire() {
-  const [chapitre, setChapitre] = useState("c0");
   const [cherche, setCherche] = useState("");
   return (
-    <>
-      <Bande titre="Règlement" photo="reglement" mascotte="reglement" />
-      <Lecture
-        longue
-        liste={
-          <>
-            <Recherche etiquette="Rechercher dans l'exemple" valeur={cherche} onChange={setCherche} raccourci />
-            <ListeMots grande etiquette="Chapitres" mots={CHAPITRES} actif={chapitre} onChoisir={setChapitre} />
-          </>
-        }
-      >
-        <Texte>
-          {CHAPITRES.map((c) => (
-            <section key={c.id}>
-              <h2>{c.label}</h2>
-              <p>
-                Un paragraphe d'exemple, avec un mot <mark>trouvé</mark> et un passage <strong>important</strong>, assez long
-                pour prendre plusieurs lignes dans la colonne de lecture du launcher.
-              </p>
-              <ul>
-                <li>Une règle courte.</li>
-                <li>Une règle un peu plus longue, qui passe à la ligne pour montrer l'alignement du tiret rouge.</li>
-              </ul>
-            </section>
-          ))}
-        </Texte>
-      </Lecture>
-    </>
+    <Fiche
+      repere="Règlement, thème 1"
+      titre="Un thème"
+      intro="Une phrase qui dit ce que la page contient."
+      onRetour={() => {}}
+      droite={<Recherche etiquette="Rechercher dans l'exemple" valeur={cherche} onChange={setCherche} raccourci />}
+    >
+      <div className="af-fiche-corps">
+        <Accordeon lignes={REGLES} />
+      </div>
+    </Fiche>
   );
 }
 

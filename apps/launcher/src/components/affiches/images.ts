@@ -7,18 +7,10 @@ import accueilCiel from "../../assets/affiches/accueil_ciel.webp";
 import accueilCiel2 from "../../assets/affiches/accueil_ciel_2x.webp";
 import accueilDevant from "../../assets/affiches/accueil_devant.webp";
 import accueilDevant2 from "../../assets/affiches/accueil_devant_2x.webp";
-import bandeLore from "../../assets/affiches/bande_lore.webp";
-import bandeLore2 from "../../assets/affiches/bande_lore_2x.webp";
-import bandeLoreDevant from "../../assets/affiches/bande_lore_devant.webp";
-import bandeLoreDevant2 from "../../assets/affiches/bande_lore_devant_2x.webp";
 import bandePatch from "../../assets/affiches/bande_patch.webp";
 import bandePatch2 from "../../assets/affiches/bande_patch_2x.webp";
 import bandePatchDevant from "../../assets/affiches/bande_patch_devant.webp";
 import bandePatchDevant2 from "../../assets/affiches/bande_patch_devant_2x.webp";
-import bandeReglement from "../../assets/affiches/bande_reglement.webp";
-import bandeReglement2 from "../../assets/affiches/bande_reglement_2x.webp";
-import bandeReglementDevant from "../../assets/affiches/bande_reglement_devant.webp";
-import bandeReglementDevant2 from "../../assets/affiches/bande_reglement_devant_2x.webp";
 import candidatCiel from "../../assets/affiches/candidat_ciel.webp";
 import candidatCiel2 from "../../assets/affiches/candidat_ciel_2x.webp";
 import candidatDevant from "../../assets/affiches/candidat_devant.webp";
@@ -31,6 +23,18 @@ import fermeCiel from "../../assets/affiches/ferme_ciel.webp";
 import fermeCiel2 from "../../assets/affiches/ferme_ciel_2x.webp";
 import fermeDevant from "../../assets/affiches/ferme_devant.webp";
 import fermeDevant2 from "../../assets/affiches/ferme_devant_2x.webp";
+import ouvertureDocumentation from "../../assets/affiches/ouverture_documentation.webp";
+import ouvertureDocumentation2 from "../../assets/affiches/ouverture_documentation_2x.webp";
+import ouvertureDocumentationDevant from "../../assets/affiches/ouverture_documentation_devant.webp";
+import ouvertureDocumentationDevant2 from "../../assets/affiches/ouverture_documentation_devant_2x.webp";
+import ouvertureLore from "../../assets/affiches/ouverture_lore.webp";
+import ouvertureLore2 from "../../assets/affiches/ouverture_lore_2x.webp";
+import ouvertureLoreDevant from "../../assets/affiches/ouverture_lore_devant.webp";
+import ouvertureLoreDevant2 from "../../assets/affiches/ouverture_lore_devant_2x.webp";
+import ouvertureReglement from "../../assets/affiches/ouverture_reglement.webp";
+import ouvertureReglement2 from "../../assets/affiches/ouverture_reglement_2x.webp";
+import ouvertureReglementDevant from "../../assets/affiches/ouverture_reglement_devant.webp";
+import ouvertureReglementDevant2 from "../../assets/affiches/ouverture_reglement_devant_2x.webp";
 import piedArene from "../../assets/affiches/pied_arene.webp";
 import piedPorte from "../../assets/affiches/pied_porte.webp";
 import piedTour from "../../assets/affiches/pied_tour.webp";
@@ -63,15 +67,19 @@ export const PHOTOS = {
   /** Boutique : dessinée pour 1080 de large, étirée à la page (--af-page). */
   sceneBoutique: f(sceneBoutique, sceneBoutique2, 1080, 800),
   sceneBoutiqueDevant: f(sceneBoutiqueDevant, sceneBoutiqueDevant2, 1080, 210),
+  /** Ouvertures des pages à lire, par <Ouverture> : la Tour de l'Hokage au couchant, la montagne
+   *  la nuit, la montagne à l'aube. « Devant » : la seule bande qui passe devant le titre. */
+  ouvertureReglement: f(ouvertureReglement, ouvertureReglement2, 1080, 800),
+  ouvertureReglementDevant: f(ouvertureReglementDevant, ouvertureReglementDevant2, 1080, 400),
+  ouvertureLore: f(ouvertureLore, ouvertureLore2, 1080, 800),
+  ouvertureLoreDevant: f(ouvertureLoreDevant, ouvertureLoreDevant2, 1080, 420),
+  ouvertureDocumentation: f(ouvertureDocumentation, ouvertureDocumentation2, 1080, 800),
+  ouvertureDocumentationDevant: f(ouvertureDocumentationDevant, ouvertureDocumentationDevant2, 1080, 400),
   /** Personnages : dessinée pour 1080 de large, étirée à la page (--af-page). */
   scenePersonnages: f(scenePersonnages, scenePersonnages2, 1080, 800),
-  /** Bandes de 200 px des pages à lire : passer par <Bande>. */
-  bandeLore: f(bandeLore, bandeLore2, 1080, 200),
-  bandeLoreDevant: f(bandeLoreDevant, bandeLoreDevant2, 1080, 200),
+  /** Bande de 200 px des Patch Notes : passer par <Bande>. */
   bandePatch: f(bandePatch, bandePatch2, 1080, 200),
   bandePatchDevant: f(bandePatchDevant, bandePatchDevant2, 1080, 200),
-  bandeReglement: f(bandeReglement, bandeReglement2, 1080, 200),
-  bandeReglementDevant: f(bandeReglementDevant, bandeReglementDevant2, 1080, 200),
 } as const;
 
 export type NomPhoto = keyof typeof PHOTOS;

@@ -462,35 +462,7 @@
   font-weight: 750;
 }
 
-/* ---------- Lecture : liste à gauche, texte à droite ---------- */
-.af-lecture {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  column-gap: 56px;
-  margin: 0 var(--af-droite) 0 var(--af-gauche);
-  padding-top: 26px;
-}
-.af-travail > .af-lecture {
-  margin: 0;
-  padding: 0;
-}
-.af-lecture--longue {
-  grid-template-columns: 200px minmax(0, 1fr);
-  padding-bottom: 70px;
-}
-.af-lecture-liste {
-  align-self: start;
-}
-.af-lecture-liste > .af-recherche {
-  margin-bottom: 22px;
-}
-.af-lecture--longue > .af-lecture-liste {
-  position: sticky;
-  top: 60px;
-}
-.af-lecture--longue .af-texte {
-  max-width: 680px;
-}
+/* ---------- Texte à lire ---------- */
 .af-texte {
   max-width: 600px;
   color: var(--af-texte);
@@ -502,8 +474,7 @@
   color: var(--af-creme);
   font: 800 44px/46px var(--af-titre);
 }
-.af-texte > h2:not(:first-child),
-.af-texte section + section > h2:first-child {
+.af-texte > h2:not(:first-child) {
   margin-top: 44px;
 }
 .af-texte h3 {
@@ -561,21 +532,13 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-/* Mot trouvé par la recherche. Dans un grand titre, un trait : un fond mordrait la ligne du dessus. */
+/* Mot trouvé par la recherche. */
 .af-marque-mot,
 .af-texte mark {
   margin: 0 -3px;
   padding: 0 3px;
   background: linear-gradient(#7a1626, #7a1626) no-repeat center / 100% 1.3em;
   color: var(--af-creme);
-}
-.af-texte h2 mark {
-  margin: 0;
-  padding: 0;
-  background: none;
-  text-decoration: underline var(--af-laque-vive) 4px;
-  text-underline-offset: 5px;
-  text-decoration-skip-ink: none;
 }
 
 /* ---------- Rang : nom, explication, commande ---------- */

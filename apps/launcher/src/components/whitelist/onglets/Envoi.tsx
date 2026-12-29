@@ -154,7 +154,7 @@ export function OngletEnvoi({
       <div className="cnd-cases" data-champ="rulesAccepted">
         <Case coche={cases.rulesAccepted} onChange={(v) => setCases({ ...cases, rulesAccepted: v })}>
           J’ai lu le{" "}
-          <Bouton variante="lien" to="/rules">
+          <Bouton variante="lien" to="/rules?vue=themes">
             règlement
           </Bouton>{" "}
           et ces réponses sont de moi.

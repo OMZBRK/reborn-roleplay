@@ -275,6 +275,7 @@ export function Whitelist() {
             onCorriger={() => setEdition("revoir")}
             onRefaire={() => setEdition("refaire")}
             onDouane={() => setVue("douane")}
+            onRelire={me.refresh}
             onRetire={() => {
               useWhitelistStore.getState().oublierCopieLocale();
               setVue("suivi");
