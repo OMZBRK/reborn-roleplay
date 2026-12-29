@@ -343,7 +343,8 @@ Sacoche › clic droit sur un objet porté › **Repositionner**. Le personnage 
 - **L'armure** ne se déplace pas : l'écran le dit.
 - **Staff** : « Par défaut pour tous » (deux clics) donne ce placement à tous ceux qui n'ont pas réglé cet objet eux-mêmes ;
   « Oublier » le retire. Ordre : le réglage du joueur, puis celui du serveur, puis celui du modèle, puis celui de l'emplacement.
-- Les placements déjà enregistrés s'ouvrent à l'identique (même fichier, même format).
+- Les placements déjà enregistrés s'ouvrent à l'identique (même fichier, même format). Sur un ordinateur qui n'a pas ce fichier
+  (autre PC, jeu réinstallé), le jeu reprend celui que le serveur garde pour le personnage : on se voit comme les autres nous voient.
 - Banc : `REBORN_PLACEMENT_DEBUG` ([`../technique/MOD_HUD.md`](../technique/MOD_HUD.md) §5, §1 quaterdecies).
 
 ### 10 quater. Placement par défaut pour tous (29/12, codé, non publié)

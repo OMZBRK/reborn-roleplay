@@ -174,13 +174,14 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
         if (avant != null && avant != tete && !RepositionMode.INSTANCE.isActive() && CosmeticPresets.loadApplied(id) == null) LIVE.remove(id);
         return LIVE.computeIfAbsent(id, k -> {
             CosmeticTransform mien = CosmeticPresets.loadApplied(k);
+            if (mien == null) mien = RemoteCosmetics.mien(k);
             return mien != null ? mien : defaut(k, tete, emplacement);
         });
     }
 
-    /** Nouvelle table du serveur : relit ce que le joueur n'a pas réglé lui-même (l'outil ouvert garde ses instances). */
+    /** Nouvelle table du serveur, ou placements du joueur renvoyés par lui : relit ce que le joueur n'a pas réglé lui-même (l'outil ouvert garde ses instances). */
     private static void suivreServeur() {
-        int v = PlacementsServeur.version();
+        int v = PlacementsServeur.version() + RemoteCosmetics.version();
         if (v == serveurVu || RepositionMode.INSTANCE.isActive()) return;
         serveurVu = v;
         DEFAUTS.clear();

@@ -5,6 +5,8 @@ import com.google.gson.JsonParser;
 import fr.reborn.hud.menu.inventory.CosmeticSlot;
 import fr.reborn.hud.menu.inventory.SlotItem;
 
+import net.minecraft.client.Minecraft;
+
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.UUID;
@@ -30,7 +32,25 @@ public final class RemoteCosmetics {
 
     private static final Map<UUID, Map<CosmeticSlot, Remote>> REMOTE = new ConcurrentHashMap<>();
 
+    /** Change quand le serveur renvoie les cosmétiques du joueur local. */
+    private static volatile int version;
+
     private RemoteCosmetics() {}
+
+    /**
+     * Placement du joueur local gardé par le serveur pour ce modèle, ou {@code null}. Sert quand cet ordinateur n'en a
+     * pas de copie (autre PC, jeu réinstallé) : sans lui, le joueur se verrait autrement que les autres ne le voient.
+     */
+    static CosmeticTransform mien(String modele) {
+        var moi = Minecraft.getInstance().player;
+        Map<CosmeticSlot, Remote> m = moi == null ? null : REMOTE.get(moi.getUUID());
+        if (m != null) for (Remote r : m.values()) {
+            if (r.transform() != null && modele.equals(r.item().model)) return r.transform().copy();
+        }
+        return null;
+    }
+
+    static int version() { return version; }
 
     /** Cosmétiques équipés du joueur distant {@code id}, ou {@code null} si aucun. */
     public static Map<CosmeticSlot, Remote> get(UUID id) {
@@ -76,6 +96,8 @@ public final class RemoteCosmetics {
             }
             if (map.isEmpty()) REMOTE.remove(id);
             else REMOTE.put(id, map);
+            var moi = Minecraft.getInstance().player;
+            if (moi != null && moi.getUUID().equals(id)) version++;
         } catch (Exception ignored) {
             // garde l'état précédent
         }
