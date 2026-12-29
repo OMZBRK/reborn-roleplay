@@ -857,6 +857,36 @@ Ces chiffres comparent des réglages entre eux. Un village plein de joueurs desc
   coupé la pause hors focus (F3 + P) garde sa limite.
 - **Jar** : 13 Mo au lieu de 31, l'ancien fond 3D du menu n'y est plus.
 
+## 1 quaterdecies. Placement des objets portés (29/12)
+
+L'écran « Placement » (sacoche › clic droit sur un objet porté › « Repositionner ») refait. Ce que voit le joueur :
+[`../gameplay/INVENTAIRE_ET_COSMETIQUES.md`](../gameplay/INVENTAIRE_ET_COSMETIQUES.md) §10 ter.
+
+- **Un placement** (`cosmetic/CosmeticTransform`, format inchangé depuis le début) : `T(pos) · Rx · Ry · Rz · S` dans le repère
+  d'un os (`Anchor`), où Y descend, −Z va vers l'avant et +X vers la gauche du personnage. L'écran ne montre pas ces valeurs
+  brutes : il règle le **centre visible** de l'objet (pixels vers la droite, le haut, l'avant), qui ne bouge donc pas quand on
+  tourne ou qu'on agrandit.
+- **Qui décide** (`CosmeticFeatureRenderer.defaut` / `live`) : le joueur, puis le serveur (`PlacementsServeur`, « Par défaut pour
+  tous »), puis le modèle (`defautModele`), puis l'emplacement. Un autre joueur sans réglage prend `defaut`, jamais **mon** placement
+  du même objet (corrigé le 29/12). Une nouvelle table du serveur est relue tout de suite, sauf outil ouvert.
+- **`cosmetic/AncrageReel`** : le seul crochet du rendu, à la fin de `renderCosmetic`, outil ouvert seulement. Il garde la matrice de
+  tous les os, la **matrice de dessin de chaque objet** (placement défait : tout écart ajouté entre l'os et l'objet y est) et les
+  sommets du modèle sous chaque `display` (`visitExtents`). Rien n'est estimé : le gizmo suit les animations et la taille du
+  personnage. Les os captés à une image servent à la suivante.
+- **`cosmetic/PlacementCalcul`** : tout le calcul, sans Minecraft, testé (`PlacementCalculTest`) : point d'un axe ou du plan de
+  l'écran sous la souris, angle autour d'un anneau, retour en angles X, Y, Z sans saut (deux écritures possibles, blocage de
+  cardan compris), changement d'os sans bouger, symétrie, accroche douce (0,5 px, 5°, 5 % ; Maj la coupe).
+- **`cosmetic/PlacementsPrets`** : les emplacements tout prêts sont **calculés depuis la forme** (sens de la longueur, courbure,
+  épaisseur), pas écrits en dur : un katana se couche le long du dos, un masque glisse sur le côté de la tête.
+- **`menu/cosmetic/Gizmo`** (poignées) et **`RepositionScreen`** (panneau) : dessin en mode immédiat, chaque bouton note sa zone en
+  se dessinant. `cosmetic/PlacementHistorique` : Annuler / Rétablir, tous objets confondus. `ui/LotTraits` : traits, courbes et
+  disques lissés de l'interface en un seul élément.
+- **Caméra** (`cosmetic/RepositionMode`) : cadre le personnage dans la place laissée libre par le panneau, champ fixe de 50°, vues
+  et allures d'aperçu (l'allure n'est jamais envoyée au serveur). `begin` / `orbit` / `zoom` / `end` servent aussi à la teinture.
+- **Fermeture forcée** (mort, déconnexion, autre écran) : tout est remis, comme avec Échap.
+- **Réseau** : `cos:tf\n<modèle>\n<placement>` à l'enregistrement ; sans placement = « oublie le mien ». Staff :
+  `placement:defaut:<modèle>:<json>` et `placement:oublier:<modèle>`.
+
 ## 2. Touches
 
 **Reborn Combat (23/12)** : table complète dans [`../gameplay/COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §3. Minecraft 26.3 accepte
@@ -944,6 +974,8 @@ place (aucune touche, à lier dans Réglages → Contrôles) plutôt que de déc
   4, corrigé en 0.4.167. Un moteur de mise en page façon flexbox a été proposé et **refusé** (« pas besoin »).
 - Le HUD est réglable dans l'éditeur ; ses positions sont en pixels absolus (décalage possible selon l'échelle,
   accepté).
+- Écran dont tout tient dans un panneau (`MenuScale.Compact`, 29/12) : il annonce sa place minimale et garde une échelle lisible dans
+  une petite fenêtre, au lieu de viser 600×330.
 - Code : `ui/MenuScale.java`, `mixin/menu/MenuScaleMixin.java`, `MenuScaleResizeMixin.java`.
 
 ## 4. Polices
@@ -1020,6 +1052,7 @@ JAVA_HOME=/c/Users/omarb/dev-cache/jdk-25.0.4.1+1 REBORN_FEATURE_PREVIEW=1 \
 | `REBORN_EAU_DEBUG=1` | Marche sur l'eau (15/10, `eau/EauDebug`, permis forcé, allures simulées) : mer ouverte **profonde** cherchée par le serveur intégré (fond à 10 blocs, sinon 3), joueur tenu en l'air tant que l'eau n'est pas arrivée chez le client puis posé dessus ; immobile, marche, trot, sprint (dos), de face, 1ʳᵉ personne (regard vers le bas en avançant, puis à reculons pour voir la traînée de flaques, comme la référence Shinoda), saut et retombée, s'enfoncer (accroupi), remonter (Saut), un mannequin qui traverse (« autre joueur ») ; retour au large avant la 1ʳᵉ personne, le saut et l'autre joueur ; angles tenus à chaque tick et aucun écran (la souris ou une perte de focus ne dérangent pas le banc) ; **films « 60 i/s »** : pendant la marche, le sprint et la vue vers le bas, le monde passe à `/tick rate 1` et chaque image rendue est capturée (fin du rendu du monde, sans HUD, demi-définition) → `eaufilm_*` à remonter en MP4 60 i/s (l'horloge des ondes suit alors le temps du monde) → `run/screenshots/eau_*.png` + images de GIF `eaugif_*` ; coût CPU du rendu dans le log (`[eau-banc]`). Monde **« New World »** (Konoha n'a pas de mer). Flaques : `Maquettes/gameplan/eau_v8/` (v7 : `eau_v7/`, v6 : `eau_v6/`, v5 : `eau_v5/`, v4 : `eau_v4/`, v3 : `eau_v3/`, v1 : `eau_meteo/`) |
 | `REBORN_MEDITATION_DEBUG=1` | Halo de méditation (v2 du 18/10, `meditation/MeditationDebug`, halos allumés localement, sans plugin) : trois sols d'essai construits à 600 blocs à l'est (herbe, pierre, pente en escalier + dalle) passés en jungle clairsemée (l'herbe vive de la vidéo), joueur assis sur un support invisible (comme `MeditationManager`) et mannequin assis plus loin (« autre joueur », aura violette) ; aux angles de la vidéo (dessus ¾, dos ¾, face) : herbe, pierre, nuit, auras rouge / bleue / or (pierre, nuit), pente, disparition, puis l'écran de choix → `run/screenshots/med2_*.png` (fin du rendu du monde, sans HUD) ; **film de 8 s** : 240 images `medfilm_*` à 30 i/s, horloge de l'effet imposée, caméra qui tourne → MP4 ; coût CPU dans le log (`[med-banc]`). Monde « New World ». Captures, MP4 et planche vidéo / Reborn : `Maquettes/gameplan/meditation/v2/` |
 | `REBORN_MEDITATION_DEBUG=pose` (+ `REBORN_MEDITATION_FILM=1`) | Pose de méditation (v4 du 18/10) : même terrain et même siège ; chaque `run/med_essai_<k>.json` (fichier exporté par `tools/emotes/`) est joué sur soi et sur le mannequin, capturé aux **4 angles calés de la vidéo** (face, dessus ¾, dos ¾, profil gauche : caméra de 3ᵉ personne vanilla à 4 blocs, FOV 70, corps tenu au sud) → `medpose_<k>_{face,dessus,dos,cote}.png`, angles réels journalisés (`[med-pose]`) ; avec `FILM=1`, film de 8 s de l'essai 0 (monde à 3 ticks/s, une capture par tick, horloge du halo imposée → `medposefilm_000..159`, MP4 à 20 i/s = temps réel ; 4 s de dos puis 4 s de face : au-delà de ±45° entre regard et corps, Minecraft tourne le corps avec la tête). Avec BendableCuboids + pack Sodium copiés le temps de l'essai. Planche vidéo / jeu et MP4 : `Maquettes/gameplan/meditation/v4/` |
+| `REBORN_PLACEMENT_DEBUG=<fichier>` | Placement des objets portés (29/12, `cosmetic/PlacementDebug`) : scénario texte relu en continu (`porter`, `ouvrir`, `bouton`, `poignee`, `tire`, `ctrl z`, `texte`, `etat`, `staff`, `taille`, `echelle`, `capture`… listés dans la classe), sacoche simulée, dalle dans le ciel rendue par `quitter` ; écrit au journal le placement, le centre de l'objet à l'écran et ce qui partirait au serveur → `run/screenshots/placement_*.png` |
 | `REBORN_TEINTURE_DEBUG=1` | Cosmétiques de tête v3 (18/10, `cosmetic/TeintureDebug`, sacoche simulée ; pack de dev `reborn_boutique_dev` : copies du pack Nexo — bandeau `nexo:bandeau_ninja` teintable, `reborn:masque_hannya`, `reborn:akatsuki_hat`, `reborn:oreillette`) : **aucun placement posé par le banc** (défaut « casque vanilla » vérifié) ; dalle dans le ciel (rendue à la fin), inventaire relevé puis rendu, la séquence attend la fin de tout rechargement des ressources ; sacoche › clic droit › Teinture, écran Teinture (défaut, rouge), puis pour le bandeau sans teinte, le bandeau rouge, le masque, le chapeau et l'oreillette : face, profil, dos, tête tournée, duo avec un mannequin « autre joueur » (diffusion `reborn:cosmetics` sans transform ; sa tête ne tourne pas, le contrôle tête tournée se fait sur soi), ¾ ; contrôle d'un transform diffusé prioritaire → `run/screenshots/tete_*.png` ; validé sous Sodium |
 | Avec **Sodium** | Les bancs de l'eau, de la météo et du halo de méditation ont été validés avec le pack du launcher copié le temps des essais dans `run/mods` (sodium, sodium-extra, lithium, entityculling, ETF, YACL, fabric-language-kotlin ; + BendableCuboids pour la pose de méditation, sans lui les genoux et coudes ne plient pas en dev), puis retiré ; `run/config` et le monde de dev remis à l'identique |
 | `REBORN_AUDIT=1` (+ `REBORN_AUDIT_SCALES`, `REBORN_AUDIT_ONLY`) | Audit responsive : écrans et états du HUD × échelles. Relève aussi le **nombre d'éléments GUI** de chaque capture (DA §6, règle 7 ; `audit/GuiCompte`) dans `run/audit_elements.txt` |
