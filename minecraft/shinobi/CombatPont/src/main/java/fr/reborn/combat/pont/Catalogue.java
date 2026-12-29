@@ -48,7 +48,13 @@ public final class Catalogue implements CatalogueCombat {
     public static void ajouter(Map<String, TechniqueCombat> l, String id, String nom, String style, int ligne, int cout,
                                String description) {
         if (!Regles.idValide(id)) return;
-        l.putIfAbsent(id, new TechniqueCombat(id, nom == null || nom.isBlank() ? id : nom, Regles.nature(id),
-                Regles.sansStyle(id) ? null : style, Math.max(0, ligne), Math.max(0, cout), description == null ? "" : description));
+        l.merge(id, new TechniqueCombat(id, nom == null || nom.isBlank() ? id : nom, Regles.nature(id),
+                Regles.sansStyle(id) ? null : style, Math.max(0, ligne), Math.max(0, cout), description == null ? "" : description), Catalogue::styles);
+    }
+
+    /** La même technique dans un second style (l'aura des deux Kenjutsu) : la fiche du joueur nomme les deux. */
+    private static TechniqueCombat styles(TechniqueCombat t, TechniqueCombat autre) {
+        if (t.style() == null || autre.style() == null || List.of(t.style().split(" ou ")).contains(autre.style())) return t;
+        return new TechniqueCombat(t.id(), t.nom(), t.nature(), t.style() + " ou " + autre.style(), t.palier(), t.points(), t.description());
     }
 }
