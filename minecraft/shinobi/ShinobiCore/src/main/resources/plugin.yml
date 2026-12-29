@@ -353,6 +353,10 @@ commands:
     description: "Staff, essai visuel de la corde : ligote un joueur (haut ou complet) ou le libère (off) ; sans argument, la liste. Aucun effet de jeu, oublié au redémarrage (journalisé)."
     usage: "/<command> [<joueur> <haut|complet|off>]"
     permission: shinobicore.use
+  placements:
+    description: "Staff : placements par défaut des objets portés (réglés dans l'écran de repositionnement) — liste, oublier un modèle, relire placements.yml."
+    usage: "/<command> [liste|oublier <modele>|recharger]"
+    permission: shinobicore.use
   banque:
     description: "Banque — guichetier : sceller, refuser, client ; staff : voir, coffre, palier, geler, degeler, guichet, contrepasser, masse, solde, tresor."
     usage: "/<command> [voir|coffre|palier|geler|degeler|guichet|contrepasser|masse|solde|tresor|sceller|refuser|client] …"

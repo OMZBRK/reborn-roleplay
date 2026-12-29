@@ -28,8 +28,8 @@ Contrat (1 texel = 1 GUI) :
 - cases.png 176×22 : cases 22×22 : 0 sac, 1 sac survol, 2 sac choisie, 3 case absente (sac plus petit),
   4 ceinture, 5 ceinture survol, 6 ceinture choisie, 7 dépôt possible.
 - plaques.png 96×25 : plaques cosmétiques 22×22 (+ombre) : 0 vide, 1 survol, 2 garnie, 3 dépôt possible.
-- kanji.png 208×16 (nom historique) : icônes chapeau, bandeau, masque, boucle, manteau, haut, tenue, ceinture, bas,
-  dos, sac, arme, tête (cellules 16×16, or éteint) posées sur les plaques vides — aucun kanji (15/10, DA §3).
+- kanji.png 224×16 (nom historique) : icônes chapeau, bandeau, masque, boucle, manteau, haut, tenue, ceinture, bas,
+  dos, sac, arme, tête, armure (cellules 16×16, or éteint) posées sur les plaques vides — aucun kanji (15/10, DA §3).
 - socle.png 124×22 : socle laqué sous le personnage, pieds en (62, 3).
 - obi.png 274×34 : obi 270×30 en (0, 0) (+ ombre) ; cases dès (12, 4).
 - champ.png 124×14 : champ de recherche (coupe horizontale, capD 4).
@@ -54,9 +54,9 @@ from ecrans_art import fa, gf, kit, hexc, rect, R_OR, R_LAQUE, R_LAQUE_ROUGE, no
 S = ea.Sortie("sacoche", budget=400_000)
 
 # Icônes simples au trait (15/10, DA §3 : plus aucun kanji décoratif) — même disposition que les anciens kanji.
-# Ordre de kanji.png = ordre de CosmeticSlot (mod) : chapeau … dos, puis sac, arme, tête.
+# Ordre de kanji.png = ordre de CosmeticSlot (mod) : chapeau … dos, puis sac, arme, tête, armure.
 IC_COSM = ["chapeau", "bandeau", "masque", "boucle", "manteau", "haut", "tenue", "ceinture", "bas", "dos", "sac",
-           "arme", "tete"]
+           "arme", "tete", "armure"]
 IC_ETAGES = ["tout", "sac", "divers"]
 IC_ONGLETS = ["arme", "tenue"]      # Équipement (étui, sac), Cosmétique (tenue)
 
@@ -88,6 +88,8 @@ ICONES = {
              "...##.##....", "...###......", "..#.##......", ".#.........."],
     "tete": ["....####....", "...#oooo#...", "...#oooo#...", "...#oooo#...", "....#oo#....", ".....##.....",
              "..########..", ".#oooooooo#."],
+    "armure": ["...##..##...", "####oooo####", "#oo#oooo#oo#", "#oo######oo#", "###oooooo###", "..########..",
+               "..#oooooo#..", ".##########.", ".#oo#oo#oo#.", ".####..####."],
     "tout": ["##.##.##", "##.##.##", "........", "##.##.##", "##.##.##", "........", "##.##.##", "##.##.##"],
     "divers": ["............", ".##..##..##.", ".##..##..##.", "............"],
     "fermer": ["##......##", "###....###", ".###..###.", "..######..", "...####...", "...####...", "..######..",
@@ -388,7 +390,7 @@ def kanji_cosm():
     for i, ic in enumerate(IC_COSM):
         hi = len(ICONES[ic])
         ico_px(im, i * 16 + 8, (16 - hi) // 2, ic, hexc(R_OR[4]))
-    S.sauver("kanji.png", im, (208, 16))
+    S.sauver("kanji.png", im, (16 * len(IC_COSM), 16))
 
 
 def socle():

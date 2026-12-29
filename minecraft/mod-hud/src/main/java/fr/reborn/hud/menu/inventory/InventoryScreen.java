@@ -74,6 +74,16 @@ public class InventoryScreen extends Screen {
         lastTab = equipement ? TAB_EQUIP : TAB_COSM;
     }
 
+    /** Banc d'essai (REBORN_ARMURE_DEBUG) : centre d'une case (« H0 », « B3 »), de la plaque « ARMURE » ou du « bouton0 » du panneau. */
+    public int[] bancPoint(String quoi) {
+        if (quoi.equals("ARMURE")) return new int[] {cosmLeftX + PLATE / 2, armeY() + PLATE / 2};
+        if (quoi.startsWith("bouton")) {
+            int i = Integer.parseInt(quoi.substring(6));
+            return i < panelButtons.size() ? new int[] {panelButtons.get(i).x + panelButtons.get(i).w / 2, panelButtons.get(i).y + 8} : null;
+        }
+        return new int[] {slotRefX(quoi) + CELL / 2, slotRefY(quoi) + CELL / 2};
+    }
+
     /** Banc d'essai (REBORN_TEINTURE_DEBUG) : ouvre le panneau d'actions d'un cosmétique porté, comme un clic droit. */
     public void bancPanneauCosmetique(CosmeticSlot cs) {
         SlotItem it = snap == null || cs == null ? null : snap.equipped().get(cs);
@@ -136,10 +146,13 @@ public class InventoryScreen extends Screen {
     private DaKit.Paragraphe sansSac;
     private float poidsRatio;
     private int jaugeX, jaugeW;
-    private Component nomTete, nomArme, lecture;
+    private Component nomTete, nomArme, nomArmure, lecture;
     private static final Component LIB_TETE = DaKit.arcade("Tete"), LIB_ARME = DaKit.arcade("Arme"),
         DEGAINEE = DaKit.arcade("Degainee");
-    private static final int KJ_ARME = 11, KJ_TETE = 12;
+    private static final Component LIB_ARMURE = DaKit.arcade("Armure");
+    private static final int KJ_ARME = 11, KJ_TETE = 12, KJ_ARMURE = 13, KANJI_W = 14 * 16;
+    /** L'armure portée, prise à la main pour la glisser : sa « case » (comme H0 ou B3 pour un objet du sac). */
+    private static final String REF_ARMURE = "CARMURE";
 
     public InventoryScreen() {
         super(Component.literal("Inventaire"));
@@ -197,6 +210,8 @@ public class InventoryScreen extends Screen {
         SlotItem arme = snap.equipped().get(CosmeticSlot.ARME);
         this.nomArme = arme != null && arme.name != null ? DaKit.arcade(DaKit.ellipse(fo, arme.name, 110))
             : snap.armeDegainee() ? DEGAINEE : DaKit.arcade("-");
+        SlotItem armure = snap.equipped().get(CosmeticSlot.ARMURE);
+        this.nomArmure = armure != null && armure.name != null ? DaKit.arcade(DaKit.ellipse(fo, armure.name, 110)) : DaKit.arcade("-");
         String l = fouille != null && fouille.lecture() ? "fouille consentie" : verrou();
         this.lecture = l == null ? null : DaKit.inter("Lecture seule — " + switch (l) {
             case "mort" -> "scène de mort";
@@ -236,6 +251,7 @@ public class InventoryScreen extends Screen {
     public void refresh() {
         loadSnapshot();
         if (selRef != null && stackAt(selRef) == null) closePanel();
+        if (REF_ARMURE.equals(carriedRef) && stackAt(REF_ARMURE) == null) clearCarried();   // retirée entre-temps
         if (search != null) layout();
     }
 
@@ -296,6 +312,7 @@ public class InventoryScreen extends Screen {
      * Banc de captures, <b>inactif en production</b> : {@code REBORN_SACOCHE_DEBUG} (client de dev, avec
      * {@code REBORN_AUDIT=1 REBORN_AUDIT_ONLY=menu_sacoche}) impose un état : {@code detail} (panneau d'actions
      * ouvert), {@code porte} (objet en main), {@code equip} (onglet équipement), {@code vide} (aucun sac),
+     * {@code arme} et {@code armure} (étui et armure garnis ; {@code REBORN_SACOCHE_PACK} = modèle du pack),
      * {@code lourd} (sac lourd plein, surcharge). Valeurs combinables séparées par des virgules.
      */
     private static final String DEBUG = System.getenv("REBORN_SACOCHE_DEBUG");
@@ -333,9 +350,19 @@ public class InventoryScreen extends Screen {
                 snap.poidsMax(), false, true);
             tab = TAB_EQUIP;
         }
+        if (o.contains("armure")) {   // plaque Armure garnie : onglet Équipement (29/12)
+            java.util.Map<CosmeticSlot, SlotItem> eq = new java.util.EnumMap<>(CosmeticSlot.class);
+            eq.putAll(snap.equipped());
+            eq.put(CosmeticSlot.ARMURE, armureDebug("reborn:armure_madara_v1", "Armure de Madara", 5.0, "EPIQUE",
+                "Lames laquées, large tablier et hautes épaulières."));
+            snap = new InventoryData.Snapshot(snap.bagTier(), snap.baseSlots(), snap.extraSlots(), snap.maxWeight(),
+                snap.curWeight(), snap.bagItem(), snap.bag(), eq, snap.hotbar(), snap.lecture(), snap.palier(),
+                snap.poidsMax(), false, true);
+            tab = TAB_EQUIP;
+        }
         if (o.contains("p119")) snap = snap.avec(38.0, 45.2, null, 2);
         if (o.contains("lecture")) DEBUG_VERROU = "KO";
-        if (o.contains("arme") || o.contains("p119") || o.contains("lecture")) poidsTextes();
+        if (o.contains("arme") || o.contains("armure") || o.contains("p119") || o.contains("lecture")) poidsTextes();
         if (o.contains("equip")) tab = TAB_EQUIP;
         if (o.contains("porte")) { carriedRef = "B0"; carriedStack = stackAt("B0"); }
         if (o.contains("detail")) {
@@ -343,7 +370,20 @@ public class InventoryScreen extends Screen {
                 "Rassembler le chakra dans la poitrine et souffler une grande boule de feu. Se lit à la bibliothèque.",
                 "Rare", "lire", "Lire");
             selRefDebug = m;
+            if (o.contains("armure") && snap.bag().length > 3) {   // clic droit sur une armure du sac : « Enfiler l'armure »
+                snap.bag()[3] = armureDebug("reborn:armure_konoha_gilet", "Gilet de Konoha", 2.5, "PEU_COMMUN", "Gilet matelassé des chūnin.");
+                selRefDebug = snap.bag()[3];
+            }
         }
+    }
+
+    /** Armure d'essai ; le modèle du pack n'est mis que si {@code REBORN_SACOCHE_PACK} est posé (pack chargé). */
+    private static SlotItem armureDebug(String modele, String nom, double poids, String rarete, String desc) {
+        boolean pack = System.getenv("REBORN_SACOCHE_PACK") != null;
+        SlotItem a = new SlotItem(pack ? "minecraft:paper" : "minecraft:iron_chestplate", pack ? modele : null, 1, nom, poids, desc, rarete,
+            null, null);
+        a.armure = true;
+        return a;
     }
 
     private SlotItem selRefDebug;
@@ -553,7 +593,9 @@ public class InventoryScreen extends Screen {
             ctx.itemDecorations(f, carriedStack, mouseX - 8, mouseY - 8);
         }
         if (carriedStack == null && selRef == null) {
-            if (hoverCosm != null) {
+            if (fouille == null && armureSlotAt(mouseX, mouseY)) {
+                ctx.setTooltipForNextFrame(f, bulleArmure(), java.util.Optional.empty(), mouseX, mouseY);
+            } else if (hoverCosm != null) {
                 ctx.setTooltipForNextFrame(f, Component.literal(hoverCosm.label), mouseX, mouseY);
             } else if (hoverRef != null) {
                 ItemStack tip = stackAt(hoverRef);
@@ -651,7 +693,7 @@ public class InventoryScreen extends Screen {
         int etat = droppable ? 3 : hover ? 1 : it != null ? 2 : 0;
         DaKit.blit(ctx, PLAQUES, x, y, etat * 24, 0, 24, 25, 96, 25);
         if (it != null) ctx.item(it.toStack(), x + 3, y + 3);
-        else if (kanji >= 0) DaKit.blit(ctx, KANJI, x + 3, y + 3, kanji * 16, 0, 16, 16, 208, 16,
+        else if (kanji >= 0) DaKit.blit(ctx, KANJI, x + 3, y + 3, kanji * 16, 0, 16, 16, KANJI_W, 16,
             hover || droppable ? DaKit.blanc(1f) : DaKit.blanc(0.75f));
     }
 
@@ -695,6 +737,28 @@ public class InventoryScreen extends Screen {
         DaKit.arcFin(ctx, f, LIB_ARME, xt + PLATE / 2f, ya + PLATE + 5, DaKit.OR_ETIQ, 1, false);
         DaKit.arcFin(ctx, f, nomArme, xt + PLATE / 2f, ya + PLATE + 12, snap.armeDegainee() && arme == null
             ? DaKit.OR_CLAIR : DaKit.CREME_VAL, 1, false);
+        // Armure : sous le sac, en face de l'arme ; portée, elle se voit sur le personnage de l'aperçu
+        SlotItem armure = REF_ARMURE.equals(carriedRef) ? null : snap.equipped().get(CosmeticSlot.ARMURE);
+        plaque(ctx, x, ya, armure, KJ_ARMURE, carriedEstArmure(), mx, my);
+        if (armure != null) pastille(ctx, x, ya, armure.rarity);
+        DaKit.arcFin(ctx, f, LIB_ARMURE, x + PLATE / 2f, ya + PLATE + 5, DaKit.OR_ETIQ, 1, false);
+        DaKit.arcFin(ctx, f, nomArmure, x + PLATE / 2f, ya + PLATE + 12, DaKit.CREME_VAL, 1, false);
+    }
+
+    /** Info-bulle de la plaque Armure : ce qu'on porte et ce qu'on peut faire, ou comment s'en servir. */
+    private java.util.List<Component> bulleArmure() {
+        SlotItem a = snap.equipped().get(CosmeticSlot.ARMURE);
+        if (a == null) {
+            return lectureSeule() ? java.util.List.of(Component.literal("Armure")) : java.util.List.of(Component.literal("Armure"),
+                Component.literal("Glisse une armure ici,").withColor(0xC2B59A),
+                Component.literal("ou clic droit en la tenant en main").withColor(0xC2B59A));
+        }
+        fr.reborn.hud.sol.Rarete r = fr.reborn.hud.sol.Rarete.parseOr(a.rarity, fr.reborn.hud.sol.Rarete.COMMUN);
+        java.util.List<Component> l = new java.util.ArrayList<>();
+        l.add(Component.literal(a.name != null ? a.name : "Armure").withColor(r.argb() & 0xFFFFFF));
+        l.add(Component.literal("Armure · " + r.label + " · " + String.format(Locale.FRANCE, "%.1f kg", a.weight)).withColor(0xC2B59A));
+        if (!lectureSeule()) l.add(Component.literal("Clic droit : retirer").withColor(0x9A8E76));
+        return l;
     }
 
     private int teteY() { return colY0; }
@@ -720,12 +784,38 @@ public class InventoryScreen extends Screen {
 
     private SlotItem metaAtAny(String ref) {
         if (ref == null || ref.length() < 2) return null;
+        if (ref.equals(REF_ARMURE)) return snap.equipped().get(CosmeticSlot.ARMURE);
         if (ref.charAt(0) == 'H') return snap.hotbarMeta(idx(ref));
         return metaAt(ref);
     }
 
     private boolean armeSlotAt(int mx, int my) {
         return tab == TAB_EQUIP && DaKit.dans(mx, my, cosmRightX, armeY(), PLATE, PLATE);
+    }
+
+    private boolean armureSlotAt(int mx, int my) {
+        return tab == TAB_EQUIP && DaKit.dans(mx, my, cosmLeftX, armeY(), PLATE, PLATE);
+    }
+
+    /** L'objet en main s'enfile-t-il ? (décidé par le serveur) */
+    private boolean carriedEstArmure() {
+        SlotItem m = carriedStack != null ? metaAtAny(carriedRef) : null;
+        return m != null && m.armure;
+    }
+
+    /** L'objet en main est lâché sur la plaque Armure : une armure du sac s'enfile, celle qu'on portait y revient. */
+    private void deposerArmure() {
+        boolean remise = REF_ARMURE.equals(carriedRef), ok = !remise && carriedEstArmure();
+        if (ok) send("armure:equip:" + carriedRef);
+        clearCarried();
+        RebornSounds.playReborn(ok || remise ? "sacoche.place" : "sacoche.deny", 1.0f, ok ? 0.6f : 0.4f);
+    }
+
+    /** Lâche au sol l'objet en main (glissé hors de la fenêtre). */
+    private void lacherEnMain() {
+        send(REF_ARMURE.equals(carriedRef) ? "armure:jeter" : "drop:" + carriedRef);
+        clearCarried();
+        RebornSounds.playReborn("sacoche.deny", 1.2f, 0.45f);
     }
 
     private boolean teteSlotAt(int mx, int my) {
@@ -1015,6 +1105,10 @@ public class InventoryScreen extends Screen {
             panelButtons.add(new Btn("Retirer", true, () -> { send("arme:unequip"); closePanel(); }));
             return;
         }
+        if (selRef.equals(REF_ARMURE)) {   // jamais « Repositionner » : elle tient au corps
+            panelButtons.add(new Btn("Retirer", true, () -> { send("armure:unequip"); closePanel(); }));
+            return;
+        }
         if (selRef.charAt(0) == 'C') {
             final CosmeticSlot cs = CosmeticSlot.fromName(selRef.substring(1));
             final SlotItem cosmItem = cs != null ? snap.equipped().get(cs) : null;
@@ -1050,6 +1144,11 @@ public class InventoryScreen extends Screen {
         if (isBagStack(selStack)) panelButtons.add(new Btn("Équiper", false, () -> { send("bag:equip:" + ref); closePanel(); }));
         SlotItem meta = metaAtAny(ref);
         if (meta != null && meta.arme) panelButtons.add(new Btn("À l'étui", false, () -> { send("arme:equip:" + ref); closePanel(); }));
+        if (meta != null && meta.armure) {
+            panelButtons.add(new Btn("Enfiler l'armure", false, () -> { send("armure:equip:" + ref); closePanel(); }));
+        } else if (meta != null && meta.slot != null && meta.slot.cosmetique()) {
+            panelButtons.add(new Btn("Porter", false, () -> { send("cos:equip:" + ref + ":" + meta.slot.name()); closePanel(); }));
+        }
         panelButtons.add(new Btn("Jeter", false, () -> { send("drop:" + ref); closePanel(); }));
         panelButtons.add(new Btn("Détruire", true, () -> { send("del:" + ref); closePanel(); }));
     }
@@ -1143,7 +1242,8 @@ public class InventoryScreen extends Screen {
                 int t = tierAt(mx, my);
                 if (t >= 0) { filter = t; return true; }
             }
-            if (slotAt(mx, my) != null || cosmeticAt(mx, my) != null || armeSlotAt(mx, my) || equipBagSlotAt(mx, my)) {
+            if (slotAt(mx, my) != null || cosmeticAt(mx, my) != null || armeSlotAt(mx, my) || armureSlotAt(mx, my)
+                    || equipBagSlotAt(mx, my)) {
                 RebornSounds.playReborn("sacoche.deny", 1.0f, 0.4f);
             }
             return true;
@@ -1186,6 +1286,18 @@ public class InventoryScreen extends Screen {
                 } else RebornSounds.playReborn("sacoche.pick", 1.0f, 0.4f);
                 return true;
             }
+            if (armureSlotAt(mx, my)) {
+                ItemStack portee = stackAt(REF_ARMURE);
+                if (carriedStack != null) deposerArmure();
+                else if (portee != null) {   // prise à la main : un glisser la range, ou un clic sur une case
+                    closePanel();
+                    carriedRef = REF_ARMURE;
+                    carriedStack = portee.copy();
+                    pressPick = true;
+                    RebornSounds.playReborn("sacoche.pick", 1.0f, 0.5f);
+                } else RebornSounds.playReborn("sacoche.pick", 1.0f, 0.4f);
+                return true;
+            }
             if (teteSlotAt(mx, my)) {   // la tête se règle dans l'onglet Cosmétique
                 tab = TAB_COSM; RebornSounds.playReborn("sacoche.pick", 0.9f, 0.4f);
                 return true;
@@ -1213,7 +1325,7 @@ public class InventoryScreen extends Screen {
                 return true;
             }
             if (carriedStack != null && estBourse(carriedStack)) { poserBourse(carriedStack); return true; }
-            if (carriedStack != null) { send("drop:" + carriedRef); clearCarried(); RebornSounds.playReborn("sacoche.deny", 1.2f, 0.45f); return true; }
+            if (carriedStack != null) { lacherEnMain(); return true; }
             if (search.isFocused()) { search.setFocused(false); setFocused(null); }
             return true;
         }
@@ -1223,7 +1335,7 @@ public class InventoryScreen extends Screen {
             if (ref != null && carriedStack == null) {
                 ItemStack st = stackAt(ref);
                 if (st != null && !st.isEmpty()) {
-                    openPanel(ref, st, metaAt(ref), slotRefX(ref), slotRefY(ref));
+                    openPanel(ref, st, metaAtAny(ref), slotRefX(ref), slotRefY(ref));   // la barre aussi a son poids et sa rareté
                     RebornSounds.playReborn("sacoche.pick", 1.1f, 0.45f);
                 }
                 return true;
@@ -1240,6 +1352,12 @@ public class InventoryScreen extends Screen {
             if (armeSlotAt(mx, my) && snap.equipped().get(CosmeticSlot.ARME) != null) {
                 SlotItem it = snap.equipped().get(CosmeticSlot.ARME);
                 openPanel("CARME", it.toStack(), it, cosmRightX, armeY());
+                RebornSounds.playReborn("sacoche.pick", 1.1f, 0.45f);
+                return true;
+            }
+            if (armureSlotAt(mx, my) && snap.equipped().get(CosmeticSlot.ARMURE) != null) {
+                SlotItem it = snap.equipped().get(CosmeticSlot.ARMURE);
+                openPanel(REF_ARMURE, it.toStack(), it, cosmLeftX, armeY());
                 RebornSounds.playReborn("sacoche.pick", 1.1f, 0.45f);
                 return true;
             }
@@ -1278,6 +1396,10 @@ public class InventoryScreen extends Screen {
                 send("arme:equip:" + carriedRef); clearCarried(); RebornSounds.playReborn("sacoche.place", 1.0f, 0.6f);
                 return true;
             }
+            if (armureSlotAt(mx, my)) {
+                if (!REF_ARMURE.equals(carriedRef)) deposerArmure();
+                return true;
+            }
             CosmeticSlot cs = cosmeticAt(mx, my);
             if (cs != null) {
                 send("cos:equip:" + carriedRef + ":" + cs.name()); clearCarried(); RebornSounds.playReborn("sacoche.place", 1.0f, 0.6f);
@@ -1289,7 +1411,7 @@ public class InventoryScreen extends Screen {
             }
             if (!dansFenetre(mx, my)) {
                 if (estBourse(carriedStack)) { poserBourse(carriedStack); return true; }
-                send("drop:" + carriedRef); clearCarried(); RebornSounds.playReborn("sacoche.deny", 1.2f, 0.45f);
+                lacherEnMain();
                 return true;
             }
             clearCarried(); RebornSounds.playReborn("sacoche.place", 1.1f, 0.4f);   // relâché dans la fenêtre, hors case
@@ -1314,7 +1436,9 @@ public class InventoryScreen extends Screen {
         } else if (ref.equals(carriedRef)) {
             clearCarried(); RebornSounds.playReborn("sacoche.place", 1.1f, 0.4f);
         } else {
-            send("swap:" + carriedRef + ":" + ref); clearCarried();
+            // L'armure portée va dans la case visée, ou s'échange avec l'armure qui s'y trouve.
+            send(REF_ARMURE.equals(carriedRef) ? "armure:unequip:" + ref : "swap:" + carriedRef + ":" + ref);
+            clearCarried();
             RebornSounds.playReborn(belt ? "sacoche.belt" : "sacoche.place", 1.0f, 0.6f);
         }
     }

@@ -139,6 +139,8 @@ public final class InventoryData {
             }
             SlotItem si = new SlotItem(mat, model, count, name, weight, desc, rarity, actionId, actionLabel);
             si.arme = o.has("arme") && o.get("arme").getAsBoolean();
+            si.armure = o.has("armure") && o.get("armure").getAsBoolean();
+            si.slot = CosmeticSlot.fromName(str(o, "slot", null));
             si.unique = o.has("unique") && o.get("unique").getAsBoolean();
             si.ryo = o.has("ryo") ? o.get("ryo").getAsLong() : -1;   // bourse (15/10) : montant
             si.dye = teinte(str(o, "dye", null));                     // teinture (18/10) : dyed_color

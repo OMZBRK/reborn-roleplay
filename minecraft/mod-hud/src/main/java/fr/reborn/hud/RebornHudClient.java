@@ -375,6 +375,7 @@ public final class RebornHudClient implements ClientModInitializer {
                 () -> fr.reborn.hud.cosmetic.RemoteCosmetics.apply(payload.content())));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
             (handler, client) -> fr.reborn.hud.cosmetic.RemoteCosmetics.clearAll());
+        fr.reborn.hud.cosmetic.PlacementsServeur.init();   // placements par défaut réglés par le staff (reborn:placements)
 
         // Voix Reborn (PlasmoVoice) : addon client (radio, réglages Reborn de Plasmo Voice : icônes au-dessus des têtes
         // masquées, cercle de portée aux couleurs du micro) ; qui parle, portée et micro sont relus à chaque tick par

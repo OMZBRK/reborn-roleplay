@@ -7,7 +7,7 @@ import org.bukkit.inventory.ItemStack;
  * Estimation du <b>poids RP</b> d'un vrai {@link ItemStack}. Depuis le passage
  * « base = hotbar vanilla », le contenu du sac n'est plus des objets-données mais
  * de vrais items MC/Nexo — le poids se déduit donc du {@link Material} (barème
- * grossier mais cohérent). À affiner plus tard via un vrai registre par id Nexo.
+ * grossier mais cohérent), sauf pour les objets listés par id dans {@code inventaire.poids.par-id} (29/12).
  */
 public final class RpWeights {
 
@@ -19,8 +19,12 @@ public final class RpWeights {
     /** Poids total d'une pile (unitaire × quantité), 0 si vide. */
     public static double of(ItemStack s) {
         if (s == null || s.getType() == Material.AIR) return 0.0;
-        Double own = s.hasItemMeta() ? s.getItemMeta().getPersistentDataContainer()
-                .get(WEIGHT_KEY, org.bukkit.persistence.PersistentDataType.DOUBLE) : null;
+        Double own = null;
+        if (s.hasItemMeta()) {
+            org.bukkit.inventory.meta.ItemMeta m = s.getItemMeta();
+            own = m.getPersistentDataContainer().get(WEIGHT_KEY, org.bukkit.persistence.PersistentDataType.DOUBLE);
+            if (own == null) own = InventaireConfig.get().poidsParId.get(RareteItems.itemId(m));   // armures, armes… (29/12)
+        }
         return (own != null ? own : unit(s.getType())) * Math.max(1, s.getAmount());
     }
 

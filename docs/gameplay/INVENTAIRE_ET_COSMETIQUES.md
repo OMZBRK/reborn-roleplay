@@ -1,9 +1,11 @@
-# Inventaire (sacoche), ramassage, cosmétiques et arme
+# Inventaire (sacoche), ramassage, cosmétiques, arme et armure
 
 > **Fiche système, à jour au 2026-10-13** (lot « inventaire et ramassage », codé, **non publié** : ShinobiCore,
 > ShinobiAbilities, ShinobiCombat, `reborn-hud`). Elle décrit **ce qui est codé**. Décisions : GAMEPLAN §2-3 et
 > [`../pilotage/DECISIONS.md`](../pilotage/DECISIONS.md) (13/10). Maquettes validées (hors dépôt) :
 > `Maquettes/gameplan/02_inventaire/` (01 sacoche, 02 surpoids, 03 notifications, 04 ramassage).
+> Ajouts du 29/12 (codés, **non publiés**) : l'**armure** (§3 bis), les armes, masques, cape et colliers de la livraison,
+> les **placements par défaut** réglés par le staff (§10 ter).
 >
 > Code : `ShinobiCore/…/inventory/` (serveur), `mod-hud/…/menu/inventory/` (sacoche), `mod-hud/…/sol/`
 > (ramassage, lueur de rareté), `mod-hud/…/notif/` (notifications, indicateur de surcharge), `mod-hud/…/cosmetic/` (rendu porté).
@@ -44,9 +46,9 @@ des objets au sol qu'on vise et qu'on prend (plus de ramassage automatique).
 | Geste | Effet |
 |---|---|
 | Clic | prendre / poser (fusion des piles, échange) |
-| Clic droit | panneau d'actions : utiliser, équiper, **à l'étui**, jeter, détruire |
+| Clic droit | panneau d'actions : utiliser, équiper, **à l'étui**, **enfiler l'armure**, **porter** (masque, cape, collier), jeter, détruire |
 | **Glisser hors de la fenêtre** | lâcher au sol (le clic hors des cases avec un objet en main jette aussi) |
-| Onglet Équipement | **Sac**, **Tête** (rappel), **Arme** (étui) |
+| Onglet Équipement | **Sac**, **Tête** (rappel), **Arme** (étui), **Armure** (§3 bis) |
 | Onglet Cosmétique | les 10 emplacements de cosmétiques portés |
 
 **Lecture seule** : en **KO**, **porté**, **étourdi** (combat : coup final, garde brisée, parade subie) ou pendant la
@@ -62,7 +64,8 @@ toute action, la touche « jeter » (Q) aussi. L'équipement reste en place.
   clic ouvre l'onglet Cosmétique.
 - **Arme = l'étui** :
   - on y range une arme (clic ou glisser sur la plaque, ou « À l'étui » dans le panneau) ; seules les armes entrent
-    (ids `inventaire.arme.ids` — katana, ninjato, tantō, kendo, gunbai… — et épées, haches, trident, masse) ;
+    (ids `inventaire.arme.ids` — katana, ninjato, tantō, kendo, gunbai… —, motifs `inventaire.arme.en-plus` pour les
+    armes livrées le 29/12 — `kusanagi_*`, `raijin*`, `eventail_*`… — et épées, haches, trident, masse) ;
   - l'arme à l'étui **se voit à la ceinture**, hanche gauche, pour tous les joueurs (diffusée comme l'emplacement
     `ARME` de `reborn:cosmetics`, ancrée au bassin, repositionnable comme un cosmétique) ;
   - **dégainer / rengainer : touche Z** (rebindable) ou le panneau : l'arme passe dans la case tenue (ou la première
@@ -70,6 +73,37 @@ toute action, la touche « jeter » (Q) aussi. L'équipement reste en place.
     main peut aussi être rengainée). « Mains pleines » si la barre est pleine ;
   - **techniques d'arme** : l'API `InventoryService.weapon(p)` rend l'arme (étui, dégainée, ou tenue en main). Le
     **Kenjutsu** l'exige (`jutsu.kenjutsu-exige-arme` de ShinobiAbilities, vrai par défaut).
+
+## 3 bis. L'armure (29/12, codé, non publié)
+
+**Une armure = un seul objet**, quelle que soit la place qu'elle prend sur le corps. Elle a son emplacement (`ARMURE`),
+sous le sac dans l'onglet Équipement, et se voit sur le personnage pour tout le monde.
+
+| Geste | Effet |
+|---|---|
+| **Clic droit, armure en main** | l'enfiler ; si on en porte une, les deux s'échangent (une demi-seconde entre deux) |
+| Glisser une armure sur la plaque, ou « Enfiler l'armure » | pareil, depuis le sac ou la barre |
+| Clic droit sur la plaque › « Retirer » | elle revient dans la barre, sinon le sac |
+| Glisser l'armure portée vers une case | elle va dans cette case (échange si une armure s'y trouve ; case déjà prise : ailleurs dans la barre ou le sac) |
+| Glisser l'armure portée hors de la fenêtre | elle tombe au sol |
+
+- **Ce qui est une armure** : les ids de `inventaire.armure.ids` (`armure_*` : clans, gilet et tenue). Une armure n'entre
+  dans aucun autre emplacement, et rien d'autre n'entre dans celui-ci. Une porte ou un coffre visé s'ouvre d'abord
+  (accroupi : on enfile).
+- **Refusé** comme le reste de la sacoche en KO, porté, étourdi, gelé, scène de mort, mode staff. **Sac plein** : « Plus de
+  place », elle reste portée ; l'échange, lui, marche toujours (il ne demande pas de case).
+- **KO et mort** : elle reste portée, comme l'arme à l'étui. **Par personnage** : changer de personnage change d'armure. La
+  **fouille** ne la montre pas (pas plus que l'étui ; elle ne couvre que la barre, le sac et la bourse).
+- **Pas de repositionnement** : elle tient au corps, le rendu est le même pour tous.
+- **Poids** : 5 kg pour une armure de clan, 2,5 kg pour un gilet ou une tenue (`inventaire.poids.par-id`), qu'elle soit
+  portée ou rangée.
+- **Son** : celui de Minecraft (métal, ou cuir pour les gilets : `inventaire.armure.sons`).
+- **Aucune protection** pour l'instant : `inventaire.armure.protection-pourcent` est vide. Une valeur (0 à 80, par id ou
+  motif) retire cette part aux coups et aux techniques ; la chute, la noyade, les dégâts internes et mentaux passent
+  toujours.
+- **Ni perte ni double** : l'armure et l'objet échangé changent de place d'un seul geste, puis la sacoche et le personnage
+  sont écrits ensemble sur le disque ; une action reçue après le départ du joueur est ignorée.
+- Journal : `ARMURE_ENFILEE` (avec « à la place de … »), `ARMURE_RETIREE`, `LACHE`.
 
 ---
 
@@ -221,7 +255,9 @@ Les dons des plugins (bibliothèque, test de la Feuille, soins, carte…) s'anno
 ## 10. Cosmétiques portés
 
 - 10 emplacements (`CosmeticSlot`) : chapeau, bandeau, masque, boucle d'oreille, manteau (colonne gauche) ; haut,
-  tenue, ceinture, bas, dos (colonne droite) ; plus l'**étui** (`ARME`, onglet Équipement).
+  tenue, ceinture, bas, dos (colonne droite) ; plus l'**étui** (`ARME`) et l'**armure** (`ARMURE`), onglet Équipement.
+- **Bouton « Porter »** (29/12) : le serveur connaît l'emplacement des masques, bandeaux, cape et colliers
+  (`inventaire.cosmetiques.emplacement-par-id`) ; un clic droit dans le sac suffit. Le collier va dans **Haut**.
 - Chaque cosmétique est un objet de personnage (échangeable, volable, perdu à la mort RP) rendu **sur le corps** avec
   son vrai modèle Nexo (`item_model`), ancré sur un os, placement réglable (« Repositionner », pelote à épingles) et
   **diffusé à tous** (`reborn:cosmetics`), placement compris.
@@ -286,6 +322,20 @@ Les dons des plugins (bibliothèque, test de la Feuille, soins, carte…) s'anno
   masque, chapeau, oreillette ; face, profil, dos, tête tournée, sur soi et sur un mannequin ; contrôle du transform
   diffusé prioritaire ; sacoche › clic droit › Teinture après rechargement des ressources), captures dans
   `Maquettes/gameplan/bandeau_teinture/v3/` (v2 : `…/v2/`, placement posé à la main par le banc).
+
+### 10 ter. Placement par défaut pour tous (29/12, codé, non publié)
+
+Un objet porté dans le dos ou sur la tête se place d'après son modèle ; quand ce n'est pas joli, le staff règle **une fois**
+la bonne position et tout le monde la voit.
+
+- **Qui** : le staff (opérateur, `shinobicore.staff` ou Modérateur du Poste de garde), depuis l'écran « Repositionner ». Le
+  serveur vérifie le droit, le nom du modèle et les bornes (4 blocs, taille 0,05 à 5) : le mod ne décide de rien.
+- **Ordre** : placement du joueur s'il en a réglé un (« Appliquer ») → placement par défaut du serveur → défaut du mod.
+- **Fichier** `plugins/ShinobiCore/placements.yml`, une entrée par modèle, avec l'auteur et la date ; modifiable à la main
+  puis `/placements recharger`. Une entrée illisible est laissée de côté et le fichier d'origine copié en
+  `placements.yml.a-corriger`.
+- **Commande** `/placements` (liste), `/placements oublier <modèle>`. Journal Staff : `PLACEMENT_DEFAUT`,
+  `PLACEMENT_OUBLIE`.
 
 ---
 

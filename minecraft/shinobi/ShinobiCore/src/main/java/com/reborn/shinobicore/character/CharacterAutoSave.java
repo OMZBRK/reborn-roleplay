@@ -71,6 +71,15 @@ public class CharacterAutoSave {
         for (Player p : Bukkit.getOnlinePlayers()) snapshot(p);
     }
 
+    /** Relève et sauve ce joueur sans attendre son tour (objet passé de la barre à la sacoche, 29/12). */
+    public void maintenant(Player p) {
+        try {
+            snapshot(p);
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Sauvegarde immédiate impossible pour " + (p == null ? "?" : p.getName()) + " : " + ex.getMessage());
+        }
+    }
+
     /* ----------------------------------------------------------- internals */
 
     /** Seconde de l'intervalle, de 0 à {@code tranches} - 1, où ce joueur est sauvé. */
