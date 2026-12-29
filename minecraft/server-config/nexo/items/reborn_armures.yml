@@ -1,0 +1,1125 @@
+# Reborn — Armures et tenues complètes, portées dans l'emplacement Armure
+#
+# Écrit par minecraft/mod-hud/tools/modeles/convertir.py d'après catalogue.py : ne pas retoucher à la main.
+# Recette (ajouter un modèle, une couleur) : docs/design/MODELES_PORTES.md.
+# item_model reborn:<id> = pack/assets/reborn/items/<id>.json. Garder ces identifiants : ils sont dans les sacs.
+
+armure_hashirama_v1:
+  itemname: "<#A97BE0>Armure de Hashirama"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_v1
+    max_stack_size: 1
+
+armure_hashirama_noire:
+  itemname: "<#A97BE0>Armure de Hashirama, tunique noire"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_noire
+    max_stack_size: 1
+
+armure_hashirama_obsidienne:
+  itemname: "<#A97BE0>Armure de Hashirama, obsidienne"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_obsidienne
+    max_stack_size: 1
+
+armure_hashirama_jade:
+  itemname: "<#A97BE0>Armure de Hashirama, jade"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_jade
+    max_stack_size: 1
+
+armure_hashirama_ivoire:
+  itemname: "<#A97BE0>Armure de Hashirama, ivoire"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_ivoire
+    max_stack_size: 1
+
+armure_hashirama_amethyste:
+  itemname: "<#A97BE0>Armure de Hashirama, améthyste"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_amethyste
+    max_stack_size: 1
+
+armure_hashirama_imperial:
+  itemname: "<#A97BE0>Armure de Hashirama, impériale"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_imperial
+    max_stack_size: 1
+
+armure_hashirama_cuivre:
+  itemname: "<#A97BE0>Armure de Hashirama, cuivre"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_cuivre
+    max_stack_size: 1
+
+armure_hashirama_solaire:
+  itemname: "<#A97BE0>Armure de Hashirama, solaire"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_solaire
+    max_stack_size: 1
+
+armure_hashirama_bambou:
+  itemname: "<#A97BE0>Armure de Hashirama, bambou"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_bambou
+    max_stack_size: 1
+
+armure_hashirama_lagon:
+  itemname: "<#A97BE0>Armure de Hashirama, lagon"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_lagon
+    max_stack_size: 1
+
+armure_hashirama_glacier:
+  itemname: "<#A97BE0>Armure de Hashirama, glacier"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_glacier
+    max_stack_size: 1
+
+armure_hashirama_saphir:
+  itemname: "<#A97BE0>Armure de Hashirama, saphir"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_saphir
+    max_stack_size: 1
+
+armure_hashirama_prune:
+  itemname: "<#A97BE0>Armure de Hashirama, prune"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_prune
+    max_stack_size: 1
+
+armure_hashirama_sakura:
+  itemname: "<#A97BE0>Armure de Hashirama, sakura"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_sakura
+    max_stack_size: 1
+
+armure_hashirama_porcelaine:
+  itemname: "<#A97BE0>Armure de Hashirama, porcelaine"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_porcelaine
+    max_stack_size: 1
+
+armure_hashirama_eclipse:
+  itemname: "<#A97BE0>Armure de Hashirama, éclipse"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_eclipse
+    max_stack_size: 1
+
+armure_hashirama_cendre:
+  itemname: "<#A97BE0>Armure de Hashirama, cendre"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_cendre
+    max_stack_size: 1
+
+armure_hashirama_acajou:
+  itemname: "<#A97BE0>Armure de Hashirama, acajou"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_acajou
+    max_stack_size: 1
+
+armure_hashirama_dune:
+  itemname: "<#A97BE0>Armure de Hashirama, dune"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_dune
+    max_stack_size: 1
+
+armure_hashirama_corail:
+  itemname: "<#A97BE0>Armure de Hashirama, corail"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_corail
+    max_stack_size: 1
+
+armure_hashirama_abricot:
+  itemname: "<#A97BE0>Armure de Hashirama, abricot"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_abricot
+    max_stack_size: 1
+
+armure_hashirama_citron:
+  itemname: "<#A97BE0>Armure de Hashirama, citron"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_citron
+    max_stack_size: 1
+
+armure_hashirama_wasabi:
+  itemname: "<#A97BE0>Armure de Hashirama, wasabi"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_wasabi
+    max_stack_size: 1
+
+armure_hashirama_sapin:
+  itemname: "<#A97BE0>Armure de Hashirama, sapin"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_sapin
+    max_stack_size: 1
+
+armure_hashirama_menthe:
+  itemname: "<#A97BE0>Armure de Hashirama, menthe"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_menthe
+    max_stack_size: 1
+
+armure_hashirama_petrole:
+  itemname: "<#A97BE0>Armure de Hashirama, pétrole"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_petrole
+    max_stack_size: 1
+
+armure_hashirama_azur:
+  itemname: "<#A97BE0>Armure de Hashirama, azur"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_azur
+    max_stack_size: 1
+
+armure_hashirama_encre:
+  itemname: "<#A97BE0>Armure de Hashirama, encre"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_encre
+    max_stack_size: 1
+
+armure_hashirama_pervenche:
+  itemname: "<#A97BE0>Armure de Hashirama, pervenche"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_pervenche
+    max_stack_size: 1
+
+armure_hashirama_orchidee:
+  itemname: "<#A97BE0>Armure de Hashirama, orchidée"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_orchidee
+    max_stack_size: 1
+
+armure_hashirama_glycine:
+  itemname: "<#A97BE0>Armure de Hashirama, glycine"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_glycine
+    max_stack_size: 1
+
+armure_hashirama_fuchsia:
+  itemname: "<#A97BE0>Armure de Hashirama, fuchsia"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_fuchsia
+    max_stack_size: 1
+
+armure_hashirama_rubis:
+  itemname: "<#A97BE0>Armure de Hashirama, rubis"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_rubis
+    max_stack_size: 1
+
+armure_hashirama_aurore:
+  itemname: "<#A97BE0>Armure de Hashirama, aurore"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_aurore
+    max_stack_size: 1
+
+armure_hashirama_crepuscule:
+  itemname: "<#A97BE0>Armure de Hashirama, crépuscule"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_crepuscule
+    max_stack_size: 1
+
+armure_madara_v1:
+  itemname: "<#A97BE0>Armure de Madara"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_v1
+    max_stack_size: 1
+
+armure_madara_noire:
+  itemname: "<#A97BE0>Armure de Madara, tunique noire"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_noire
+    max_stack_size: 1
+
+armure_madara_obsidienne:
+  itemname: "<#A97BE0>Armure de Madara, obsidienne"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_obsidienne
+    max_stack_size: 1
+
+armure_madara_jade:
+  itemname: "<#A97BE0>Armure de Madara, jade"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_jade
+    max_stack_size: 1
+
+armure_madara_ivoire:
+  itemname: "<#A97BE0>Armure de Madara, ivoire"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_ivoire
+    max_stack_size: 1
+
+armure_madara_amethyste:
+  itemname: "<#A97BE0>Armure de Madara, améthyste"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_amethyste
+    max_stack_size: 1
+
+armure_madara_imperial:
+  itemname: "<#A97BE0>Armure de Madara, impériale"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_imperial
+    max_stack_size: 1
+
+armure_madara_cuivre:
+  itemname: "<#A97BE0>Armure de Madara, cuivre"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_cuivre
+    max_stack_size: 1
+
+armure_madara_solaire:
+  itemname: "<#A97BE0>Armure de Madara, solaire"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_solaire
+    max_stack_size: 1
+
+armure_madara_bambou:
+  itemname: "<#A97BE0>Armure de Madara, bambou"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_bambou
+    max_stack_size: 1
+
+armure_madara_lagon:
+  itemname: "<#A97BE0>Armure de Madara, lagon"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_lagon
+    max_stack_size: 1
+
+armure_madara_glacier:
+  itemname: "<#A97BE0>Armure de Madara, glacier"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_glacier
+    max_stack_size: 1
+
+armure_madara_saphir:
+  itemname: "<#A97BE0>Armure de Madara, saphir"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_saphir
+    max_stack_size: 1
+
+armure_madara_prune:
+  itemname: "<#A97BE0>Armure de Madara, prune"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_prune
+    max_stack_size: 1
+
+armure_madara_sakura:
+  itemname: "<#A97BE0>Armure de Madara, sakura"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_sakura
+    max_stack_size: 1
+
+armure_madara_porcelaine:
+  itemname: "<#A97BE0>Armure de Madara, porcelaine"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_porcelaine
+    max_stack_size: 1
+
+armure_madara_eclipse:
+  itemname: "<#A97BE0>Armure de Madara, éclipse"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_eclipse
+    max_stack_size: 1
+
+armure_madara_cendre:
+  itemname: "<#A97BE0>Armure de Madara, cendre"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_cendre
+    max_stack_size: 1
+
+armure_madara_acajou:
+  itemname: "<#A97BE0>Armure de Madara, acajou"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_acajou
+    max_stack_size: 1
+
+armure_madara_dune:
+  itemname: "<#A97BE0>Armure de Madara, dune"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_dune
+    max_stack_size: 1
+
+armure_madara_corail:
+  itemname: "<#A97BE0>Armure de Madara, corail"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_corail
+    max_stack_size: 1
+
+armure_madara_abricot:
+  itemname: "<#A97BE0>Armure de Madara, abricot"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_abricot
+    max_stack_size: 1
+
+armure_madara_citron:
+  itemname: "<#A97BE0>Armure de Madara, citron"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_citron
+    max_stack_size: 1
+
+armure_madara_wasabi:
+  itemname: "<#A97BE0>Armure de Madara, wasabi"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_wasabi
+    max_stack_size: 1
+
+armure_madara_sapin:
+  itemname: "<#A97BE0>Armure de Madara, sapin"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_sapin
+    max_stack_size: 1
+
+armure_madara_menthe:
+  itemname: "<#A97BE0>Armure de Madara, menthe"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_menthe
+    max_stack_size: 1
+
+armure_madara_petrole:
+  itemname: "<#A97BE0>Armure de Madara, pétrole"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_petrole
+    max_stack_size: 1
+
+armure_madara_azur:
+  itemname: "<#A97BE0>Armure de Madara, azur"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_azur
+    max_stack_size: 1
+
+armure_madara_encre:
+  itemname: "<#A97BE0>Armure de Madara, encre"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_encre
+    max_stack_size: 1
+
+armure_madara_pervenche:
+  itemname: "<#A97BE0>Armure de Madara, pervenche"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_pervenche
+    max_stack_size: 1
+
+armure_madara_orchidee:
+  itemname: "<#A97BE0>Armure de Madara, orchidée"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_orchidee
+    max_stack_size: 1
+
+armure_madara_glycine:
+  itemname: "<#A97BE0>Armure de Madara, glycine"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_glycine
+    max_stack_size: 1
+
+armure_madara_fuchsia:
+  itemname: "<#A97BE0>Armure de Madara, fuchsia"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_fuchsia
+    max_stack_size: 1
+
+armure_madara_rubis:
+  itemname: "<#A97BE0>Armure de Madara, rubis"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_rubis
+    max_stack_size: 1
+
+armure_madara_aurore:
+  itemname: "<#A97BE0>Armure de Madara, aurore"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_aurore
+    max_stack_size: 1
+
+armure_madara_crepuscule:
+  itemname: "<#A97BE0>Armure de Madara, crépuscule"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_crepuscule
+    max_stack_size: 1
+
+armure_tobirama_v1:
+  itemname: "<#A97BE0>Armure de Tobirama"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_v1
+    max_stack_size: 1
+
+armure_tobirama_noire:
+  itemname: "<#A97BE0>Armure de Tobirama, tunique noire"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_noire
+    max_stack_size: 1
+
+armure_tobirama_obsidienne:
+  itemname: "<#A97BE0>Armure de Tobirama, obsidienne"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_obsidienne
+    max_stack_size: 1
+
+armure_tobirama_jade:
+  itemname: "<#A97BE0>Armure de Tobirama, jade"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_jade
+    max_stack_size: 1
+
+armure_tobirama_ivoire:
+  itemname: "<#A97BE0>Armure de Tobirama, ivoire"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_ivoire
+    max_stack_size: 1
+
+armure_tobirama_amethyste:
+  itemname: "<#A97BE0>Armure de Tobirama, améthyste"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_amethyste
+    max_stack_size: 1
+
+armure_tobirama_imperial:
+  itemname: "<#A97BE0>Armure de Tobirama, impériale"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_imperial
+    max_stack_size: 1
+
+armure_tobirama_cuivre:
+  itemname: "<#A97BE0>Armure de Tobirama, cuivre"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_cuivre
+    max_stack_size: 1
+
+armure_tobirama_solaire:
+  itemname: "<#A97BE0>Armure de Tobirama, solaire"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_solaire
+    max_stack_size: 1
+
+armure_tobirama_bambou:
+  itemname: "<#A97BE0>Armure de Tobirama, bambou"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_bambou
+    max_stack_size: 1
+
+armure_tobirama_lagon:
+  itemname: "<#A97BE0>Armure de Tobirama, lagon"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_lagon
+    max_stack_size: 1
+
+armure_tobirama_glacier:
+  itemname: "<#A97BE0>Armure de Tobirama, glacier"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_glacier
+    max_stack_size: 1
+
+armure_tobirama_saphir:
+  itemname: "<#A97BE0>Armure de Tobirama, saphir"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_saphir
+    max_stack_size: 1
+
+armure_tobirama_prune:
+  itemname: "<#A97BE0>Armure de Tobirama, prune"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_prune
+    max_stack_size: 1
+
+armure_tobirama_sakura:
+  itemname: "<#A97BE0>Armure de Tobirama, sakura"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_sakura
+    max_stack_size: 1
+
+armure_tobirama_porcelaine:
+  itemname: "<#A97BE0>Armure de Tobirama, porcelaine"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_porcelaine
+    max_stack_size: 1
+
+armure_tobirama_eclipse:
+  itemname: "<#A97BE0>Armure de Tobirama, éclipse"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_eclipse
+    max_stack_size: 1
+
+armure_tobirama_cendre:
+  itemname: "<#A97BE0>Armure de Tobirama, cendre"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_cendre
+    max_stack_size: 1
+
+armure_tobirama_acajou:
+  itemname: "<#A97BE0>Armure de Tobirama, acajou"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_acajou
+    max_stack_size: 1
+
+armure_tobirama_dune:
+  itemname: "<#A97BE0>Armure de Tobirama, dune"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_dune
+    max_stack_size: 1
+
+armure_tobirama_corail:
+  itemname: "<#A97BE0>Armure de Tobirama, corail"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_corail
+    max_stack_size: 1
+
+armure_tobirama_abricot:
+  itemname: "<#A97BE0>Armure de Tobirama, abricot"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_abricot
+    max_stack_size: 1
+
+armure_tobirama_citron:
+  itemname: "<#A97BE0>Armure de Tobirama, citron"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_citron
+    max_stack_size: 1
+
+armure_tobirama_wasabi:
+  itemname: "<#A97BE0>Armure de Tobirama, wasabi"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_wasabi
+    max_stack_size: 1
+
+armure_tobirama_sapin:
+  itemname: "<#A97BE0>Armure de Tobirama, sapin"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_sapin
+    max_stack_size: 1
+
+armure_tobirama_menthe:
+  itemname: "<#A97BE0>Armure de Tobirama, menthe"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_menthe
+    max_stack_size: 1
+
+armure_tobirama_petrole:
+  itemname: "<#A97BE0>Armure de Tobirama, pétrole"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_petrole
+    max_stack_size: 1
+
+armure_tobirama_azur:
+  itemname: "<#A97BE0>Armure de Tobirama, azur"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_azur
+    max_stack_size: 1
+
+armure_tobirama_encre:
+  itemname: "<#A97BE0>Armure de Tobirama, encre"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_encre
+    max_stack_size: 1
+
+armure_tobirama_pervenche:
+  itemname: "<#A97BE0>Armure de Tobirama, pervenche"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_pervenche
+    max_stack_size: 1
+
+armure_tobirama_orchidee:
+  itemname: "<#A97BE0>Armure de Tobirama, orchidée"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_orchidee
+    max_stack_size: 1
+
+armure_tobirama_glycine:
+  itemname: "<#A97BE0>Armure de Tobirama, glycine"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_glycine
+    max_stack_size: 1
+
+armure_tobirama_fuchsia:
+  itemname: "<#A97BE0>Armure de Tobirama, fuchsia"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_fuchsia
+    max_stack_size: 1
+
+armure_tobirama_rubis:
+  itemname: "<#A97BE0>Armure de Tobirama, rubis"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_rubis
+    max_stack_size: 1
+
+armure_tobirama_aurore:
+  itemname: "<#A97BE0>Armure de Tobirama, aurore"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_aurore
+    max_stack_size: 1
+
+armure_tobirama_crepuscule:
+  itemname: "<#A97BE0>Armure de Tobirama, crépuscule"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_crepuscule
+    max_stack_size: 1
+
+armure_kakashi_tenue:
+  itemname: "<#A97BE0>Tenue de Kakashi"
+  material: PAPER
+  lore:
+    - "<gray>Gilet de jônin, masque et bandeau de travers."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_kakashi_tenue
+    max_stack_size: 1
+
+armure_kakashi_gilet:
+  itemname: "<#5E95E0>Gilet de Kakashi"
+  material: PAPER
+  lore:
+    - "<gray>Gilet matelassé à porte-rouleaux."
+    - "<dark_gray>Armure · Rare"
+  Components:
+    item_model: reborn:armure_kakashi_gilet
+    max_stack_size: 1
+
+armure_konoha_tenue:
+  itemname: "<#5E95E0>Tenue de Konoha"
+  material: PAPER
+  lore:
+    - "<gray>Gilet de protection, pantalon et bandeau du village."
+    - "<dark_gray>Armure · Rare"
+  Components:
+    item_model: reborn:armure_konoha_tenue
+    max_stack_size: 1
+
+armure_konoha_gilet:
+  itemname: "<#6FBF8E>Gilet de Konoha"
+  material: PAPER
+  lore:
+    - "<gray>Le gilet de protection des ninjas du village."
+    - "<dark_gray>Armure · Peu commun"
+  Components:
+    item_model: reborn:armure_konoha_gilet
+    max_stack_size: 1

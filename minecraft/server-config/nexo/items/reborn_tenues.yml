@@ -1,0 +1,35 @@
+# Reborn — Capes et bijoux
+#
+# Écrit par minecraft/mod-hud/tools/modeles/convertir.py d'après catalogue.py : ne pas retoucher à la main.
+# Recette (ajouter un modèle, une couleur) : docs/design/MODELES_PORTES.md.
+# item_model reborn:<id> = pack/assets/reborn/items/<id>.json. Garder ces identifiants : ils sont dans les sacs.
+
+cape_des_cimes:
+  itemname: "<#5E95E0>Cape des cimes"
+  material: PAPER
+  lore:
+    - "<gray>Cape de voyage à capuche, passementerie dorée."
+    - "<dark_gray>Tenue · Rare"
+  Components:
+    item_model: reborn:cape_des_cimes
+    max_stack_size: 1
+
+collier_de_rosee:
+  itemname: "<#E9BC5C>Collier de rosée de Tsunade"
+  material: PAPER
+  lore:
+    - "<gray>Jade des sources et perles d'argent."
+    - "<dark_gray>Tenue · Légendaire"
+  Components:
+    item_model: reborn:collier_de_rosee
+    max_stack_size: 1
+
+collier_de_rosee_cristal:
+  itemname: "<#A97BE0>Collier de rosée, cristal"
+  material: PAPER
+  lore:
+    - "<gray>Cordon sombre et cristal de rosée."
+    - "<dark_gray>Tenue · Épique"
+  Components:
+    item_model: reborn:collier_de_rosee_cristal
+    max_stack_size: 1

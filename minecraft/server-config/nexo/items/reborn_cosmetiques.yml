@@ -1,13 +1,7 @@
 # Reborn — Cosmétiques RP (items Nexo)
 #
-# Exemples de cosmétiques portables. Même schéma que reborn_sacs.yml.
-# Chaque item a son propre modèle 3D (item_model dédié généré par Nexo),
-# donc masque_anbu et bandeau_konoha coexistent sans conflit — comme
-# n'importe quel nombre d'autres cosmétiques ajoutés plus tard.
-#
-# Chemins de modèles :
-#   reborn:item/masque_anbu     -> plugins/Nexo/pack/assets/reborn/models/item/masque_anbu.json
-#   reborn:item/bandeau_konoha  -> plugins/Nexo/pack/assets/reborn/models/item/bandeau_konoha.json
+# masque_anbu et bandeau_konoha montrent des modèles de la livraison du 29/12 (masque ANBU « Sourire », bandeau de la tenue de
+# Konoha) : pack/assets/reborn/items/<id>.json, produits par minecraft/mod-hud/tools/modeles/convertir.py et gardés hors du dépôt.
 
 masque_anbu:
   itemname: "<aqua>Masque ANBU"
@@ -15,8 +9,8 @@ masque_anbu:
   lore:
     - "<gray>Masque de porcelaine des forces spéciales."
     - "<dark_gray>Cosmétique"
-  Pack:
-    model: reborn:item/masque_anbu
+  Components:
+    item_model: reborn:masque_anbu
 
 bandeau_konoha:
   itemname: "<green>Bandeau de Konoha"
@@ -24,8 +18,8 @@ bandeau_konoha:
   lore:
     - "<gray>Bandeau frontal gravé du symbole du village."
     - "<dark_gray>Cosmétique"
-  Pack:
-    model: reborn:item/bandeau_konoha
+  Components:
+    item_model: reborn:bandeau_konoha
 
 # Radio (ShinobiRadio, 14/10) — à porter dans l'emplacement Boucle d'oreille. Les données (numéro, escouade,
 # propriétaire, coupée) sont posées par ShinobiRadio sur l'objet. Visuel : tools/gen_oreillette_nexo.py (mod-hud).
