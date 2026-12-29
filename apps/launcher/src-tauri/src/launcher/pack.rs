@@ -50,9 +50,9 @@ pub(crate) async fn relever(chemins: Vec<PathBuf>) -> Vec<Option<Releve>> {
     .unwrap_or_else(|_| vec![None; total])
 }
 
-/// Ce que le disque contenait à la fin d'une vérification : les fichiers
-/// exigés par le manifeste, et tout ce qui se trouve dans `mods/` (un jar
-/// ajouté compte autant qu'un jar modifié).
+/// Ce que le disque contenait pendant une vérification : les fichiers exigés
+/// par le manifeste, et tout ce qui se trouve dans `mods/` (un jar ajouté
+/// compte autant qu'un jar modifié).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct EtatPack {
     dir: PathBuf,
@@ -100,6 +100,44 @@ impl EtatPack {
     async fn inchange(&self) -> bool {
         Self::lire(&self.dir, self.exiges.clone()).await.as_ref() == Some(self)
     }
+
+    /// Cet état, relevé après une mise à jour, s'il ne contient que du vérifié :
+    /// tout est là, et seuls les fichiers `recus`, hachés à la réception, ont
+    /// bougé depuis `avant`.
+    pub fn si_verifie(self, avant: &Self, recus: &[String]) -> Option<Self> {
+        let mut attendu = avant.clone();
+        for chemin in recus {
+            let releve = self.releves.get(chemin).copied().flatten();
+            attendu.releves.insert(chemin.clone(), releve);
+        }
+        let present = |c: &String| matches!(self.releves.get(c), Some(Some(_)));
+        (attendu == self && self.exiges.iter().all(present)).then_some(self)
+    }
+}
+
+/// Lit le pack (`lire`) entre deux relevés du disque. Un relevé fait après
+/// coup ne suffirait pas : un jar retiré par l'antivirus juste après sa lecture
+/// passerait pour vérifié. Si quelque chose a bougé, on relit une fois ; si ça
+/// bouge encore, le résultat vaut pour cette fois et ne se réutilise pas.
+pub(crate) async fn lire_au_calme<T, E, Fut>(
+    dir: &Path,
+    exiges: Vec<String>,
+    lire: impl Fn() -> Fut,
+) -> Result<(T, Option<EtatPack>), E>
+where
+    Fut: Future<Output = Result<T, E>>,
+{
+    let avant = EtatPack::lire(dir, exiges.clone()).await;
+    let vu = lire().await?;
+    let apres = EtatPack::lire(dir, exiges.clone()).await;
+    if avant == apres {
+        return Ok((vu, apres));
+    }
+    tracing::info!("mods/ a changé pendant sa lecture : relu");
+    let vu = lire().await?;
+    let fin = EtatPack::lire(dir, exiges).await;
+    let etat = if apres == fin { fin } else { None };
+    Ok((vu, etat))
 }
 
 /// Le dernier résultat, et de quoi savoir s'il vaut encore.
@@ -286,6 +324,75 @@ mod tests {
         assert_eq!(demander("b", MINUTE).await, (6, false));
         registre.perimer();
         assert_eq!(demander("b", MINUTE).await, (7, true), "choix du joueur");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Jar mis en quarantaine juste après sa lecture : la vérification le voit
+    /// manquer, au lieu de rendre « tout est là » pendant dix minutes.
+    #[tokio::test]
+    async fn un_jar_retire_pendant_la_lecture_est_relu() {
+        let dir = dossier("retire");
+        let jar = dir.join("mods/a.jar");
+        let lectures = AtomicUsize::new(0);
+        let (present, etat) = lire_au_calme(&dir, vec!["mods/a.jar".into()], || async {
+            lectures.fetch_add(1, Ordering::SeqCst);
+            let present = jar.is_file();
+            let _ = std::fs::remove_file(&jar);
+            Ok::<_, ()>(present)
+        })
+        .await
+        .unwrap();
+        assert!(!present);
+        assert!(etat.is_some(), "rien n'a bougé pendant la deuxième lecture");
+        assert_eq!(lectures.load(Ordering::SeqCst), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn un_pack_calme_n_est_lu_qu_une_fois_et_un_pack_agite_deux() {
+        let dir = dossier("calme");
+        let lectures = AtomicUsize::new(0);
+        let exiges = || vec!["mods/a.jar".to_string()];
+        let (_, etat) = lire_au_calme(&dir, exiges(), || async {
+            lectures.fetch_add(1, Ordering::SeqCst);
+            Ok::<_, ()>(())
+        })
+        .await
+        .unwrap();
+        assert!(etat.is_some());
+        assert_eq!(lectures.load(Ordering::SeqCst), 1);
+
+        let (_, etat) = lire_au_calme(&dir, exiges(), || async {
+            let n = lectures.fetch_add(1, Ordering::SeqCst);
+            std::fs::write(dir.join(format!("mods/ajout{n}.jar")), b"x").unwrap();
+            Ok::<_, ()>(())
+        })
+        .await
+        .unwrap();
+        assert!(etat.is_none(), "jamais calme : ne se réutilise pas");
+        assert_eq!(lectures.load(Ordering::SeqCst), 3);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn apres_une_mise_a_jour_seuls_les_fichiers_recus_ont_pu_changer() {
+        let dir = dossier("recus");
+        let exiges = || vec!["mods/a.jar".to_string(), "mods/b.jar".to_string()];
+        let recus = ["mods/b.jar".to_string()];
+        let avant = EtatPack::lire(&dir, exiges()).await.unwrap();
+        std::fs::write(dir.join("mods/b.jar"), b"recu").unwrap();
+        let apres = EtatPack::lire(&dir, exiges()).await.unwrap();
+        assert!(apres.clone().si_verifie(&avant, &recus).is_some());
+        assert!(apres.si_verifie(&avant, &[]).is_none(), "b jamais vérifié");
+
+        std::fs::write(dir.join("mods/ajout.jar"), b"x").unwrap();
+        let ajoute = EtatPack::lire(&dir, exiges()).await.unwrap();
+        assert!(ajoute.si_verifie(&avant, &recus).is_none(), "jar en trop");
+
+        std::fs::remove_file(dir.join("mods/ajout.jar")).unwrap();
+        std::fs::remove_file(dir.join("mods/b.jar")).unwrap();
+        let retire = EtatPack::lire(&dir, exiges()).await.unwrap();
+        assert!(retire.si_verifie(&avant, &recus).is_none(), "b reparti");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

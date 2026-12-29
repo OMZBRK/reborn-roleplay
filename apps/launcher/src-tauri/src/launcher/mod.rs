@@ -31,7 +31,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime, State};
 
 use self::musiques::MusiquesProgress;
-use self::pack::{EtatPack, Registre};
+use self::pack::{lire_au_calme, EtatPack, Registre};
 use crate::auth::AuthState;
 use crate::manifest::{
     self, compute_plan_export, download_plan, fichiers_exiges, musiques_actives, purge_orphan_mods,
@@ -359,16 +359,10 @@ async fn compute_plan(
     Ok(plan)
 }
 
-/// État du disque quand tous les fichiers exigés viennent d'être vérifiés.
-async fn etat_verifie(
-    manifest: &SignedManifest,
-    dir: &std::path::Path,
-    mod_prefs: &ModPrefs,
-) -> Option<EtatPack> {
-    let exiges = fichiers_exiges(manifest, mod_prefs)
+fn chemins_exiges(manifest: &SignedManifest, mod_prefs: &ModPrefs) -> Vec<String> {
+    fichiers_exiges(manifest, mod_prefs)
         .map(|f| f.path.clone())
-        .collect();
-    EtatPack::lire(dir, exiges).await
+        .collect()
 }
 
 /// Le compte connecté : une vérification ne sert qu'à celui qui l'a demandée.
@@ -428,7 +422,6 @@ async fn verifier_pack<R: Runtime>(
 
     let dir = data_dir()?;
     let mod_prefs = load_mod_prefs().await?;
-    let plan = compute_plan(&manifest, &dir, &mod_prefs).await?;
 
     // Purge les orphelins dès le check : si l'utilisateur est déjà à jour
     // (plan vide), apply_update ne sera pas appelé et la purge ne
@@ -436,16 +429,23 @@ async fn verifier_pack<R: Runtime>(
     // version antérieure du manifeste sont retirés dès le prochain "Jouer".
     // Pas pendant une partie : les jars sont chargés par la JVM.
     let purge = !game.is_busy();
-    if purge {
-        purge_orphans(app, &manifest, &dir, &mod_prefs, "check_update").await;
-    }
+    let purger = || async {
+        if purge {
+            purge_orphans(app, &manifest, &dir, &mod_prefs, "check_update").await;
+        }
+    };
+    // Avant la lecture, pour que la purge ne passe pas pour un changement ;
+    // après, pour un jar arrivé entre-temps.
+    purger().await;
+    let (plan, etat) = lire_au_calme(&dir, chemins_exiges(&manifest, &mod_prefs), || async {
+        let plan = compute_plan(&manifest, &dir, &mod_prefs).await?;
+        purger().await;
+        Ok::<_, LauncherError>(plan)
+    })
+    .await?;
 
     let a_jour = plan.is_empty() && !outdated;
-    let etat = if a_jour && purge {
-        etat_verifie(&manifest, &dir, &mod_prefs).await
-    } else {
-        None
-    };
+    let etat = etat.filter(|_| a_jour && purge);
     // Les musiques suivent les mods, jamais l'inverse : tant qu'une mise à jour
     // attend le clic du joueur (première installation comprise), rien ne part.
     if a_jour {
@@ -492,8 +492,6 @@ pub async fn launcher_apply_update<R: Runtime>(
 
     let dir = data_dir()?;
     let mod_prefs = load_mod_prefs().await?;
-    let plan = compute_plan(&manifest, &dir, &mod_prefs).await?;
-
     // Purge les .jar de mods/ qui ne sont plus dans le manifeste courant
     // (typique : ancienne version d'un mod laissée orpheline après bump du
     // manifeste, sinon Fabric charge les 2 et c'est la collision).
@@ -512,6 +510,11 @@ pub async fn launcher_apply_update<R: Runtime>(
         }
     }
 
+    let exiges = chemins_exiges(&manifest, &mod_prefs);
+    let avant = EtatPack::lire(&dir, exiges.clone()).await;
+    let plan = compute_plan(&manifest, &dir, &mod_prefs).await?;
+    let recus: Vec<String> = plan.iter().map(|p| p.file.path.clone()).collect();
+
     let count = plan.len();
     if count > 0 {
         download_plan(&app, &state.download_http, plan, &dir)
@@ -520,8 +523,12 @@ pub async fn launcher_apply_update<R: Runtime>(
     }
 
     // Tout vient d'être haché, ici ou à la réception : l'accueil peut s'y fier
-    // sans relire une troisième fois le pack.
-    let etat = etat_verifie(&manifest, &dir, &mod_prefs).await;
+    // sans relire une troisième fois le pack. Sauf si un mod a bougé pendant
+    // le téléchargement, qui dure parfois plusieurs minutes.
+    let etat = match (avant, EtatPack::lire(&dir, exiges).await) {
+        (Some(avant), Some(apres)) => apres.si_verifie(&avant, &recus),
+        _ => None,
+    };
     let apercu = UpdatePreview::nouveau(&manifest, Vec::new());
     place.conclure(&compte(&state).await, Ok(apercu), etat);
     drop(calme);
