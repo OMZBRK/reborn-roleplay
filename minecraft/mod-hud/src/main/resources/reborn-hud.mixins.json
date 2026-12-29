@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "TraductionShadersMixin",
+    "LectureShadersMixin",
     "modele.AvatarRendererModeleMixin",
     "modele.ItemStackRenderStateAccessor",
     "modele.ModelManagerModeleMixin",
@@ -73,6 +74,7 @@
     "MinecraftArmesMixin",
     "MouseArmesMixin",
     "MinecraftMurMixin",
+    "QuitterSansRechargerMixin",
     "EntityIdByakuganAccessor",
     "ModelCreatureMixin",
     "EntityRendererCreatureMixin",
