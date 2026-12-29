@@ -639,7 +639,7 @@ l'outil.
 **Vérifié le 29/12, plugin 1.209.0 et mod 2.248.0, hors jeu seulement**, sur les jars sortis des quatre jars reçus
 - Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiAbilities), 95 (pont), 94 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
 - Outil, greffe comprise : aucun `XX`. Jar complet et plugin sans alerte ; jar sans tiers, quatre `!!` (les sons de clan).
-- 54 275 références vérifiées dans le mod et 26 389 dans le plugin, aucune cassée. Jar sans tiers : aucun fichier en commun avec les
+- 54 275 références vérifiées dans le mod et 26 406 dans le plugin, aucune cassée. Jar sans tiers : aucun fichier en commun avec les
   1 542 empreintes des deux archives.
 - Toutes les classes chargées avec contrôle strict (`-Xverify:all`), aucune refusée : 112 (plugin), 330 (mod), 313 (mod sans tiers).
 - **Clans comparés méthode par méthode aux jars publiés le 25/12** : seuls les numéros changent (style, famille, modes du shader), plus
