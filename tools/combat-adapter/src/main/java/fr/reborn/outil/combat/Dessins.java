@@ -51,6 +51,25 @@ final class Dessins {
         return ecrire(r);
     }
 
+    /** La même chose pour la texture d'un objet : la couleur ne compte que là où il y a de la matière, et le contour reste franc. */
+    static byte[] moitieObjet(byte[] png) throws IOException {
+        BufferedImage im = lire(png), r = new BufferedImage(im.getWidth() / 2, im.getHeight() / 2, BufferedImage.TYPE_4BYTE_ABGR);
+        for (int y = 0; y < r.getHeight(); y++) for (int x = 0; x < r.getWidth(); x++) {
+            int[] s = new int[4];
+            boolean franc = true;
+            for (int k = 0; k < 4; k++) {
+                int c = im.getRGB(2 * x + k % 2, 2 * y + k / 2), a = c >>> 24;
+                franc &= a == 0 || a == 255;
+                s[3] += a;
+                for (int q = 0; q < 3; q++) s[q] += (c >> 8 * q & 255) * a;
+            }
+            int a = franc ? s[3] >= 2 * 255 ? 255 : 0 : (s[3] + 2) / 4, argb = a << 24;
+            if (a > 0) for (int q = 0; q < 3; q++) argb |= (s[q] + s[3] / 2) / s[3] << 8 * q;
+            r.setRGB(x, y, argb);
+        }
+        return ecrire(r);
+    }
+
     /** Largeur lue dans l'en-tête du PNG, sans décoder l'image. */
     static int largeur(byte[] png) { return java.nio.ByteBuffer.wrap(png).getInt(16); }
 

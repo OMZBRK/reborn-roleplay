@@ -101,6 +101,58 @@ class CorrectifsClientTest implements Opcodes {
         assertEquals("poing/repos", a.getMethod("libreName", v, e, float.class).invoke(null, joueur, s, 0F));
     }
 
+    /** Sabre au fourreau : debout, les poses libres du développeur ; sans pose, le sabre ne se dessinerait plus. */
+    @Test
+    void auFourreauLesPosesLibresReviennent() throws Exception {
+        ClassNode vivant = classe(VIVANT), clip = classe(CLIP, "name", "Ljava/lang/String;"), etat = classe(ETAT, "action", "L" + CLIP + ";");
+        methode(vivant, 0, "getId", "()I", new InsnNode(ICONST_5), new InsnNode(IRETURN));
+        ClassNode anim = classe(ANIM, "STATES", "Ljava/util/Map;", "debout", "Z", "range", "Z"), styles = classe(Noms.C + "Styles");
+        methode(anim, ACC_STATIC, "libreOk", "(L" + VIVANT + ";)Z", new FieldInsnNode(GETSTATIC, ANIM, "debout", "Z"), new InsnNode(IRETURN));
+        methode(anim, ACC_STATIC, "libreName", "(L" + VIVANT + ";L" + ETAT + ";F)Ljava/lang/String;", new LdcInsnNode("libre/idle"), new InsnNode(ARETURN));
+        methode(styles, ACC_STATIC, "rangee", "(L" + VIVANT + ";)Z", new FieldInsnNode(GETSTATIC, ANIM, "range", "Z"), new InsnNode(IRETURN));
+        Class<?> a = charger(adapter(vivant, clip, etat, anim, styles), ANIM);
+        Class<?> v = a.getClassLoader().loadClass(VIVANT.replace('/', '.')), e = a.getClassLoader().loadClass(ETAT.replace('/', '.'));
+        Object joueur = v.getConstructor().newInstance();
+        a.getField("STATES").set(null, new HashMap<>());
+        for (Object[] cas : new Object[][] {{true, true, true, "libre/idle"}, {true, false, false, "libre/idle"}, {false, true, false, "poing/repos"}}) {
+            a.getField("range").set(null, cas[0]);
+            a.getField("debout").set(null, cas[1]);
+            assertEquals(cas[2], a.getMethod("libreOk", v).invoke(null, joueur), "rangé : " + cas[0] + ", debout : " + cas[1]);
+            assertEquals(cas[3], a.getMethod("libreName", v, e, float.class).invoke(null, joueur, null, 0F));
+        }
+    }
+
+    @Test
+    void lesEffetsLourdsOntUneLimite() throws Exception {
+        ClassNode vague = classe(Noms.C + "Deferlante"), arret = classe(Noms.C + "ArretMonde");
+        vague.fields.add(new FieldNode(ACC_PUBLIC | ACC_STATIC, "TS", "Ljava/util/List;", null, null));
+        methode(vague, ACC_STATIC, "leve", "(Ljava/lang/Object;)V", new FieldInsnNode(GETSTATIC, vague.name, "TS", "Ljava/util/List;"), Code.objet(0),
+                new MethodInsnNode(INVOKEINTERFACE, "java/util/List", "add", "(Ljava/lang/Object;)Z", true), new InsnNode(org.objectweb.asm.Opcodes.POP), new InsnNode(RETURN));
+        methode(vague, ACC_STATIC, "tsunami", "()I", new org.objectweb.asm.tree.IntInsnNode(BIPUSH, 72), new InsnNode(IRETURN));
+        methode(arret, ACC_STATIC, "pres", "()D", new LdcInsnNode(2304.0), new InsnNode(DRETURN));
+        Jar jar = adapter(vague, arret);
+        Class<?> d = charger(jar, vague.name);
+        List<Object> l = new java.util.ArrayList<>();
+        d.getField("TS").set(null, l);
+        for (int i = 0; i < 5; i++) d.getMethod("leve", Object.class).invoke(null, i);
+        assertEquals(List.of(2, 3, 4), l, "les plus récents restent");
+        assertEquals(40, d.getMethod("tsunami").invoke(null));
+        assertEquals(1024.0, charger(jar, arret.name).getMethod("pres").invoke(null));
+    }
+
+    /** La texture d'une épée : le vide n'assombrit pas la lame, et son contour reste net. */
+    @Test
+    void laMoitieDUnObjetGardeSonContour() throws Exception {
+        BufferedImage im = new BufferedImage(4, 2, BufferedImage.TYPE_4BYTE_ABGR);
+        im.getRaster().setPixels(0, 0, 4, 2, new int[] {200, 100, 0, 255, 0, 0, 0, 0, 9, 9, 9, 255, 0, 0, 0, 0,
+                100, 100, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        ImageIO.write(im, "png", o);
+        BufferedImage r = Dessins.lire(Dessins.moitieObjet(o.toByteArray()));
+        assertArrayEquals(new int[] {150, 100, 0, 255}, r.getRaster().getPixel(0, 0, (int[]) null));
+        assertEquals(0, r.getRaster().getPixel(1, 0, (int[]) null)[3]);
+    }
+
     @Test
     void unSeulByakugan() throws Exception {
         ClassNode b = classe(Noms.C + "Byakugan"), o = classe(Noms.C + "OeilJuken");

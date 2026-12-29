@@ -208,7 +208,7 @@ final class CorrectifsPlugin implements Etape, Opcodes {
         }
         if (m.localVariables != null) m.localVariables.clear();
         jar.entrees.keySet().removeIf(n -> n.equals(util + ".class") || n.startsWith(util + "$"));
-        j.fait("/heal, /keepinventory et la garde de l'inventaire à la mort retirés");
+        j.fait("/heal, /cd, /keepinventory et la garde de l'inventaire à la mort retirés");
     }
 
     /** Un joueur ne meurt presque jamais chez Reborn : sa maîtrise se gagne à la mise à terre (pont), pas à la mort. */

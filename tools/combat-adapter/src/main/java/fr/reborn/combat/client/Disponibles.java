@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -50,6 +51,12 @@ public final class Disponibles {
         if (!m.find()) return phrase;
         String cle = nom.isBlank() ? "" : "(" + (m.group(1) == null ? "" : m.group(1)) + nom + ")";
         return (phrase.substring(0, m.start()) + cle + phrase.substring(m.end())).replace("  ", " ").trim();
+    }
+
+    /** Un effet lourd de plus à l'écran ; au-delà de {@code max}, le plus ancien s'arrête. */
+    public static boolean ajouter(List<Object> effets, Object effet, int max) {
+        while (effets.size() >= max) effets.removeFirst();
+        return effets.add(effet);
     }
 
     /** Faux pour le message des styles fermés, qui s'arrête ici ; vrai pour ceux du moteur. */

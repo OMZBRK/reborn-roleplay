@@ -18,7 +18,7 @@ enum Touches {
     ARBRE("arbre", 66, "Arbre de compétences"),
     VUE("vue", 0, "Réglages de la vue et du viseur"),
     EPAULE("epaule", 0, "Changer d'épaule (caméra)"),
-    FOURREAU("sheath_roar", 0, "Fourreau (katana), rugissement (griffes)"),
+    FOURREAU("sheath_roar", 0, "Ranger ou sortir le sabre, rugissement (griffes)"),
     GESTE("gesture", 0, "Coupe libre à la souris (maintenir)");
 
     final String cle, nom;
