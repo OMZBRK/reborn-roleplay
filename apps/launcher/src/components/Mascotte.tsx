@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
 import boutique from "../assets/mascotte/boutique.webp";
 import documentation from "../assets/mascotte/documentation.webp";
@@ -8,6 +8,8 @@ import oups from "../assets/mascotte/oups.webp";
 import reglement from "../assets/mascotte/reglement.webp";
 import salut from "../assets/mascotte/salut.webp";
 import veilleur from "../assets/mascotte/veilleur.webp";
+import { jouerBoucle, PEINT_LA_LUMIERE } from "../lib/boucle-mascotte";
+import { garderPhoto } from "../lib/images-gardees";
 import { useGameRunning } from "../stores/game-store";
 
 // La mascotte Reborn. Des images carrées de 800 px, toutes au même cadrage
@@ -64,104 +66,42 @@ const OMBRES = import.meta.glob<string>("../assets/mascotte/*-ombre.webp", {
   import: "default",
 });
 
-/**
- * La boucle, dessinée image par image sur une toile. Au premier tour, chaque image est
- * décodée puis gardée à la taille affichée (18 Mo en tout pour 45 images de 315 px) ; aux
- * tours suivants il ne reste qu'à la poser, et le fichier décodé est rendu à la mémoire.
- * Une balise <img> garderait ses 45 images de 800 px (275 Mo mesurés) et ne se met pas en
- * pause. La boucle tourne tant qu'on peut la voir : elle s'arrête fenêtre cachée ou
- * pendant une partie, et reprend là où elle en était.
- */
-function Boucle({ src, pause, onPrete }: { src: string; pause: boolean; onPrete: () => void }) {
+const OUVERTURE: CSSProperties = {
+  position: "absolute",
+  inset: 0,
+  zIndex: 1,
+  overflow: "hidden",
+  visibility: "hidden",
+  ...(!PEINT_LA_LUMIERE && { filter: "var(--mascotte-lumiere, none)" }),
+};
+
+type PropsBoucle = Pick<Parameters<typeof jouerBoucle>[0], "src" | "filtre" | "lumiere" | "accueil" | "onPrete">;
+
+/** La boucle, image par image (lib/boucle-mascotte.ts). Sa lumière est peinte avec elle. */
+function Boucle({ src, filtre, lumiere, accueil, onPrete }: PropsBoucle) {
   const toile = useRef<HTMLCanvasElement>(null);
-  const reprendre = useRef<(() => void) | null>(null);
-  const enPause = useRef(pause);
+  const ouverture = useRef<HTMLDivElement>(null);
   const prete = useRef(onPrete);
 
   useEffect(() => {
-    const suivre = () => {
-      enPause.current = pause || document.hidden;
-      if (!enPause.current) reprendre.current?.();
-    };
-    suivre();
-    document.addEventListener("visibilitychange", suivre);
-    return () => document.removeEventListener("visibilitychange", suivre);
-  }, [pause]);
-
-  useEffect(() => {
-    const dessin = toile.current?.getContext("2d", { willReadFrequently: true });
-    if (!dessin) return;
-    const arret = new AbortController();
-    let images: { image: ImageBitmap; duree: number }[] = [];
-
-    // La toile a la taille affichée : le trait reste net et le dessin coûte moins. Plafond de
-    // 600 px, soit 300 px sur un écran à 200 % (65 Mo gardés au plus).
-    const cote = (c: HTMLCanvasElement) =>
-      Math.min(600, Math.round(c.clientWidth * window.devicePixelRatio)) || 300;
-
-    async function jouer(ctx: CanvasRenderingContext2D) {
-      const { canvas } = ctx;
-      while (!arret.signal.aborted) {
-        const taille = cote(canvas);
-        const garde: typeof images = [];
-        images = garde;
-        const reponse = await fetch(src, { signal: arret.signal });
-        if (!reponse.body) return;
-        const decodeur = new ImageDecoder({ data: reponse.body, type: "image/webp" });
-        let total: number;
-        try {
-          await decodeur.completed;
-          total = decodeur.tracks.selectedTrack?.frameCount ?? 0;
-          for (let i = 0; i < total && !arret.signal.aborted; i++) {
-            const debut = performance.now();
-            const { image } = await decodeur.decode({ frameIndex: i });
-            const duree = (image.duration ?? 66_000) / 1000;
-            const reduite = await createImageBitmap(image, {
-              resizeWidth: taille,
-              resizeHeight: taille,
-              resizeQuality: "high",
-            });
-            image.close();
-            garde.push({ image: reduite, duree });
-            await poser(ctx, reduite, duree, debut);
-          }
-        } finally {
-          decodeur.close();
-        }
-        if (total < 2) return;
-        // Tours suivants : refaits seulement si la taille à l'écran change (autre écran, zoom).
-        while (!arret.signal.aborted && cote(canvas) === taille) {
-          for (const { image, duree } of garde) {
-            if (arret.signal.aborted) break;
-            await poser(ctx, image, duree, performance.now());
-          }
-        }
-        for (const { image } of garde) image.close();
-      }
-    }
-
-    /** Dessine une image, puis attend la fin de sa durée (et de la pause). */
-    async function poser(ctx: CanvasRenderingContext2D, image: ImageBitmap, duree: number, debut: number) {
-      const { canvas } = ctx;
-      if (canvas.width !== image.width) canvas.width = canvas.height = image.width;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(image, 0, 0);
-      prete.current();
-      await new Promise((r) => setTimeout(r, duree - (performance.now() - debut)));
-      if (enPause.current && !arret.signal.aborted) await new Promise<void>((r) => (reprendre.current = r));
-    }
-
-    jouer(dessin).catch((e: unknown) => {
-      if (!arret.signal.aborted) console.warn("[mascotte] boucle illisible, l’image fixe reste :", e);
+    if (!toile.current || !ouverture.current) return;
+    return jouerBoucle({
+      toile: toile.current,
+      ouverture: ouverture.current,
+      src,
+      filtre: PEINT_LA_LUMIERE ? filtre : "none",
+      lumiere,
+      accueil,
+      onPrete: prete.current,
     });
-    return () => {
-      arret.abort();
-      reprendre.current?.();
-      for (const { image } of images) image.close();
-    };
-  }, [src]);
+  }, [src, filtre, lumiere, accueil]);
 
-  return <canvas ref={toile} width={800} height={800} />;
+  return (
+    <>
+      <canvas ref={toile} style={PEINT_LA_LUMIERE ? { filter: "none" } : undefined} />
+      <div ref={ouverture} style={OUVERTURE} />
+    </>
+  );
 }
 
 const SANS_MOUVEMENT = "(prefers-reduced-motion: reduce)";
@@ -188,6 +128,7 @@ export function Mascotte({ pose, taille, lumiere = "jour", vedette = false, clas
   // Le WebKit des Mac anciens ne sait pas décoder image par image : l'image animée
   // ordinaire, et l'image fixe pendant une partie.
   const toile = "ImageDecoder" in window;
+  const source = animee && !toile && !enJeu ? animee : IMAGES[pose];
   const ombre = OMBRES[`../assets/mascotte/${pose}-ombre.webp`];
 
   return (
@@ -221,6 +162,7 @@ export function Mascotte({ pose, taille, lumiere = "jour", vedette = false, clas
           width={800}
           height={800}
           draggable={false}
+          onLoad={(e) => garderPhoto(e.currentTarget)}
         />
       )}
       {/* loading avant src : React pose les attributs dans cet ordre. */}
@@ -228,14 +170,21 @@ export function Mascotte({ pose, taille, lumiere = "jour", vedette = false, clas
         className={animee && enBoucle ? "reborn-mascotte-cachee" : undefined}
         loading={vedette ? "eager" : "lazy"}
         decoding={vedette ? "auto" : "async"}
-        src={animee && !toile && !enJeu ? animee : IMAGES[pose]}
+        src={source}
         alt=""
         width={800}
         height={800}
         draggable={false}
+        onLoad={(e) => source === IMAGES[pose] && garderPhoto(e.currentTarget)}
       />
       {animee && toile && (
-        <Boucle src={animee} pause={enJeu} onPrete={() => setEnBoucle(true)} />
+        <Boucle
+          src={animee}
+          filtre={lumiere === "jour" ? "none" : `url(#${filtre})`}
+          lumiere={lumiere}
+          accueil={vedette}
+          onPrete={() => setEnBoucle(true)}
+        />
       )}
     </motion.div>
   );
