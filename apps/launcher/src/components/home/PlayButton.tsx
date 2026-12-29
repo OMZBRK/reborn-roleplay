@@ -34,6 +34,9 @@ import {
 /** Filet de securite : si `game:started` n'arrive pas apres un lancement
  *  reussi (evenement perdu), le bouton ne reste pas bloque sur « Preparation ». */
 const STARTED_EVENT_GRACE_MS = 5_000;
+/** Un nouveau depart l'annule : le jeu plante aussitot, puis « Relancer », le filet
+ *  de la premiere partie remettait « Jouer » en pleine preparation de la seconde. */
+let filet: number | undefined;
 
 /** « Jouer » refait une verification complete des mods si la derniere faite
  *  par ce bouton est plus vieille. En dessous, elle vient de finir. */
@@ -368,11 +371,17 @@ export function PlayButton() {
     tryPendingRelaunch();
   }, [relaunchNonce, phase, tryPendingRelaunch]);
 
+  /** Le bouton passe à la préparation, à 0 %. */
+  function entrerEnPreparation() {
+    window.clearTimeout(filet);
+    useLaunchStore.getState().setLaunchProgress(null);
+    setPhase("launching");
+  }
+
   // « Préparer le jeu » : étapes 1 à 5 du lancement, sans jeton ni démarrage.
   // Après une mise à jour, la même barre continue avec elles.
   async function preparerJeu(apresMiseAJour = false) {
-    useLaunchStore.getState().setLaunchProgress(null);
-    setPhase("launching");
+    entrerEnPreparation();
     try {
       const fait = await prepareGame();
       const version = fait?.minecraftVersion || mcVersion;
@@ -429,8 +438,7 @@ export function PlayButton() {
     if (preview.plan.length === 0) {
       // Le jeu se prepare (Java, bibliotheques, ressources, Fabric) AVANT de
       // demarrer : phase « launching » avec la progression des etapes.
-      useLaunchStore.getState().setLaunchProgress(null);
-      setPhase("launching");
+      entrerEnPreparation();
       try {
         if (!(await packPret())) return;
         const lance = await launchGame();
@@ -438,7 +446,7 @@ export function PlayButton() {
           porteePartie = lance.scope ?? null;
           setPortee(porteePartie);
         }
-        window.setTimeout(() => {
+        filet = window.setTimeout(() => {
           if (
             useLaunchStore.getState().phase === "launching" &&
             !useGameStore.getState().running
