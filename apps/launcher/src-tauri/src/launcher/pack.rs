@@ -18,6 +18,8 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, MutexGuard};
 
+use super::clock::Repere;
+
 /// Taille et date d'un fichier : de quoi voir qu'il a bougé, sans le lire.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Releve {
@@ -144,11 +146,31 @@ where
 pub(crate) struct Memoire<T> {
     valeur: T,
     fin: Instant,
+    /// La même fin, pour mesurer son âge veille comprise : sur Mac, une
+    /// vérification de la veille au soir passerait sinon pour récente au matin.
+    repere: Repere,
     epoque: u64,
     compte: String,
     /// `None` : ce résultat ne se réutilise pas (échec, mise à jour à faire,
     /// partie en cours).
     etat: Option<EtatPack>,
+}
+
+impl<T> Memoire<T> {
+    fn nouvelle(valeur: T, epoque: u64, compte: &str, etat: Option<EtatPack>) -> Self {
+        Self {
+            valeur,
+            fin: Instant::now(),
+            repere: Repere::maintenant(),
+            epoque,
+            compte: compte.to_string(),
+            etat,
+        }
+    }
+
+    fn recente(&self, age: Duration, maintenant: &Repere) -> bool {
+        self.repere.ecoule_a(maintenant) < age
+    }
 }
 
 /// Une vérification à la fois ; son résultat sert à tous ceux qui attendaient.
@@ -196,19 +218,13 @@ impl<T: Clone> Registre<T> {
                 return (m.valeur.clone(), true);
             }
             if let (Some(age), Some(etat)) = (recente, &m.etat) {
-                if m.fin.elapsed() < age && etat.inchange().await {
+                if m.recente(age, &Repere::maintenant()) && etat.inchange().await {
                     return (m.valeur.clone(), false);
                 }
             }
         }
         let (valeur, etat) = faire().await;
-        *dernier = Some(Memoire {
-            valeur: valeur.clone(),
-            fin: Instant::now(),
-            epoque,
-            compte: compte.to_string(),
-            etat,
-        });
+        *dernier = Some(Memoire::nouvelle(valeur.clone(), epoque, compte, etat));
         (valeur, true)
     }
 
@@ -232,13 +248,7 @@ pub(crate) struct Reservation<'a, T> {
 impl<T> Reservation<'_, T> {
     /// Tout vient d'être vérifié ou reçu : la prochaine demande en profite.
     pub fn conclure(mut self, compte: &str, valeur: T, etat: Option<EtatPack>) {
-        *self.dernier = Some(Memoire {
-            valeur,
-            fin: Instant::now(),
-            epoque: self.epoque,
-            compte: compte.to_string(),
-            etat,
-        });
+        *self.dernier = Some(Memoire::nouvelle(valeur, self.epoque, compte, etat));
     }
 }
 
@@ -325,6 +335,14 @@ mod tests {
         registre.perimer();
         assert_eq!(demander("b", MINUTE).await, (7, true), "choix du joueur");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn une_verification_vieillit_aussi_pendant_la_veille() {
+        let minute = Duration::from_secs(60);
+        let m = Memoire::nouvelle((), 0, "a", None);
+        assert!(m.recente(minute, &m.repere.plus_tard(minute / 2, Duration::ZERO)));
+        assert!(!m.recente(minute, &m.repere.plus_tard(minute / 2, minute * 480)));
     }
 
     /// Jar mis en quarantaine juste après sa lecture : la vérification le voit
