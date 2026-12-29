@@ -1,7 +1,7 @@
 # Ajouter une technique au combat
 
 > **Pour ceux qui font les techniques** (natures, taï, ken, clans, lignées). Une page : ce qu'il faut respecter pour que ta
-> technique marche avec le reste de Reborn sans rien demander à personne. Au 25/12/2026 (combat 1.74 / 2.90).
+> technique marche avec le reste de Reborn sans rien demander à personne. Au 29/12/2026 (combat 1.209 / 2.248).
 > Le détail du moteur : [`INTEGRATION_COMBAT.md`](./INTEGRATION_COMBAT.md). Les huit emplacements :
 > [`EMPLACEMENTS_TECHNIQUES.md`](../gameplay/EMPLACEMENTS_TECHNIQUES.md).
 
@@ -32,22 +32,25 @@ Une technique ajoutée au catalogue du combat (`Techniques`) apparaît d'elle-m�
 6. **Deux icônes**, au nom de l'identifiant : `<id>.png` (128 × 128) et `<id>_p.png` (64 × 64), dans
    `textures/gui/technique/`. Sans elles, le jeu montre deux initiales.
 
-Un nom, une phrase de description sans jargon, en français, sans écriture japonaise, sur l'icône et dans les effets non plus.
+Un nom, une description sans jargon (300 signes au plus), en français avec ses accents, sans écriture japonaise, sur l'icône et dans les effets non plus.
 
 ### Quelle stat la fait frapper fort
 
 | Début de l'identifiant | Dégâts | Stat |
 |---|---|---|
 | une nature | technique : force doublée | Chakra |
+| `kaminari_` | technique de Raiton : force doublée | Chakra |
 | `clan_uchiha_boule`, et le feu des corbeaux | technique de Katon : force doublée | Chakra |
-| `ken_` | coup d'arme | Kenjutsu |
+| `ken_` | coup d'arme, doublé si la technique se paie (`Regles.PAYANTES`) | Kenjutsu |
+| `tai_` | coup à mains nues, doublé de la même façon | Taïjutsu |
 | `juken_` | coup à mains nues | Taïjutsu |
 | un nouveau `clan_…` | coup, selon le style pris | à déclarer dans `Regles.natureDuCoup` (CombatPont) pour en faire une technique |
 
 ### Fermer une technique
 
 `techniques-fermees: ["identifiant"]` dans la configuration du plugin : elle disparaît pour les joueurs, le staff la garde pour
-l'essayer. C'est le cas du Royaume Cauchemardesque.
+l'essayer. C'est le cas du Royaume Cauchemardesque. `familles-fermees: ["kaminari"]` ferme de même toute une famille, d'après le
+début de l'identifiant.
 
 ---
 
@@ -71,8 +74,8 @@ avec ShinobiCore. Les techniques du Kenjutsu, du Jūken et du clan Uchiha y ont 
 | Famille | Objectif | Aujourd'hui | À faire |
 |---|---|---|---|
 | Chaque nature | 3 D, 3 C, 2 B, 2 A, 1 S | 3 D, 3 C, 1 B, 1 A, 1 S | **1 B et 1 A par nature**, dix en tout |
-| Ken | 2 D, 2 C, 1 B, 1 A, 1 S | Kenjutsu : Croissant d'acier (D), Pas de l'ombre (C), Ruée des dix lames (B) | **1 D, 1 C, 1 A, 1 S** |
-| Taï | pareil | Taïjutsu : plus aucune ; celles des Jambes, rangées par l'arbre | choisir les sept |
+| Ken | 2 D, 2 C, 1 B, 1 A, 1 S | Kenjutsu : 2 D, 2 C, 1 B, 1 A et l'aura. Kenjutsu lourd : 2 D, 2 C, 1 B, 2 A et l'aura | **le rang S** |
+| Taï | pareil | Taïjutsu : 2 D, 2 C, 1 B, 1 A et l'aura ; celles des Jambes, rangées par l'arbre | **le rang S** |
 | Uchiha | un passif de rang C, puis B, A, S | Sharingan (C), Copie de Jutsu (B), Boule de Feu Suprême (A), Royaume Cauchemardesque (S, fermé) | décider du rang S |
 | Hyūga | pareil | Tourbillon Divin (B), Les 64 Poings (A), Lions Jumeaux (S) ; le passif est le Byakugan de Reborn (O) | — |
 | Kaguya | pareil | le style Shikotsumyaku, sans technique propre | tout |
