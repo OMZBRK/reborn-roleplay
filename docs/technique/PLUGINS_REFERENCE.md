@@ -2299,7 +2299,7 @@ variables sont câblées : une variable absente de ce fichier n'atteint pas le c
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `REBORN_SERVER_ID` | vide | `aud` des jetons quand le launcher ne précise rien. Vide : pas de `aud` (ancien comportement) |
+| `REBORN_SERVER_ID` | vide | `aud` des jetons quand le launcher ne précise rien. Vide : pas de `aud` (ancien comportement). C'est aussi le serveur dont le launcher affiche l'état (en ligne, joueurs), si son adresse est dans `REBORN_SERVER_ADDRESSES` ; sinon `REBORN_SERVER_HOST` |
 | `REBORN_SERVER_IDS` | vide | Serveurs qu'un launcher peut demander, séparés par des virgules : `POST /v1/play/session` avec le corps `{ "serveur": "dev" }`. Serveur inconnu : 400. Les launchers actuels n'envoient pas de corps |
 | `REBORN_DOUANE_ENABLED` | `false` | Émet la portée `douane`. Vaut pour **tous** les serveurs : une seule API les sert |
 | `DOUANE_RETARD_MAX_MIN` | 30 | Retard maximal après l'heure de convocation H, en minutes, de 5 à 120 (hors bornes : 30). Une seule règle (`douane/douane.regles.ts`) pour le bouton du launcher, le passage en « manquée » et le jeton. L'entrée ouvre toujours à H − 15 min (fixe). Les anciens noms `REBORN_DOUANE_RETARD_MAX_MIN` et `REBORN_DOUANE_AVANCE_MIN` ne sont plus lus |

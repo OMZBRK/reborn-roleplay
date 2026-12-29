@@ -1,15 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
-  offlineStatus,
-  pingServer,
-  ServerStatusDto,
-} from './slp';
+  type AdresseServeur,
+  lireAdressesServeurs,
+} from '../play/play.service';
+import { offlineStatus, pingServer, ServerStatusDto } from './slp';
 
 export type { ServerStatusDto };
 
-// Hôte/port par défaut si les variables d'env ne sont pas définies
-// (cf. CLAUDE.md — REBORN_SERVER_HOST / REBORN_SERVER_PORT).
-const DEFAULT_HOST = 'localhost';
 const DEFAULT_PORT = 25565;
 const PING_TIMEOUT_MS = 3000;
 
@@ -17,6 +14,27 @@ const PING_TIMEOUT_MS = 3000;
 // connectés feraient N pings — inutile de marteler le serveur MC. 10s suffit
 // pour un compteur "joueurs en ligne".
 const CACHE_TTL_MS = 10_000;
+
+/**
+ * Le serveur dont on affiche l'état : celui où « Jouer » envoie les joueurs, soit
+ * REBORN_SERVER_ID avec son adresse dans REBORN_SERVER_ADDRESSES (même règle que
+ * PlayService). Sans l'un des deux : REBORN_SERVER_HOST, l'adresse inscrite dans le
+ * launcher. `null` : aucune adresse connue.
+ */
+export function adresseDuStatut(
+  env: Record<string, string | undefined>,
+): AdresseServeur | null {
+  const id = env.REBORN_SERVER_ID?.trim();
+  const visee =
+    id && lireAdressesServeurs(env.REBORN_SERVER_ADDRESSES).adresses.get(id);
+  if (visee) return visee;
+
+  const host = env.REBORN_SERVER_HOST?.trim();
+  if (!host) return null;
+  const port = Number(env.REBORN_SERVER_PORT?.trim() || DEFAULT_PORT);
+  const valide = Number.isInteger(port) && port > 0 && port < 65536;
+  return { host, port: valide ? port : DEFAULT_PORT };
+}
 
 interface Cached {
   data: ServerStatusDto;
@@ -51,24 +69,15 @@ export class ServerStatusService {
   }
 
   private async fetchFresh(): Promise<ServerStatusDto> {
-    const host = process.env.REBORN_SERVER_HOST?.trim();
-    const portRaw = process.env.REBORN_SERVER_PORT?.trim();
+    const adresse = adresseDuStatut(process.env);
+    // Aucune adresse connue : une réponse hors ligne bien formée, sans pinger au hasard.
+    if (!adresse) return offlineStatus(new Date().toISOString());
 
-    // Hôte non configuré → on renvoie une réponse offline bien formée plutôt
-    // que de pinger localhost à l'aveugle.
-    if (!host) {
-      return offlineStatus(new Date().toISOString());
-    }
-
-    const port = portRaw ? Number(portRaw) : DEFAULT_PORT;
-    const safePort =
-      Number.isInteger(port) && port > 0 && port < 65536
-        ? port
-        : DEFAULT_PORT;
-
-    const dto = await pingServer(host || DEFAULT_HOST, safePort, PING_TIMEOUT_MS);
+    const dto = await pingServer(adresse.host, adresse.port, PING_TIMEOUT_MS);
     if (!dto.online) {
-      this.logger.warn(`MC ping ${host}:${safePort} hors ligne / injoignable`);
+      this.logger.warn(
+        `Serveur de jeu hors ligne ou injoignable (port ${adresse.port})`,
+      );
     }
     return dto;
   }
