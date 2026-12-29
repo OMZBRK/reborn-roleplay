@@ -532,6 +532,10 @@ final class MoteurReborn {
     private static void ranger(Player p, PState s, Suivi v) {
         v.aRanger = false;
         lacher(p, s);
+        if (s.ancre) {   // rangé dans les derniers ticks de la Cataracte : il ne sauterait plus
+            s.ancre = false;
+            RebornCombat.get().combat.cloue(p, false);
+        }
         Uchiha.EMPRUNTS.remove(p.getUniqueId());
         Juken.ONDES.remove(p.getUniqueId());
         fermerOeil(p);

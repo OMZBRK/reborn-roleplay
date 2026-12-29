@@ -607,6 +607,7 @@ class MoteurRebornGestesTest {
         m.combat.setStyle(a, 0, true);
         MoteurReborn.avant(m.combat);
         toutEstOublie(s);
+        assertFalse(s.ancre || m.combat.cloues.contains(a), "planté pour la Cataracte : il saute de nouveau");
     }
 
     @Test
