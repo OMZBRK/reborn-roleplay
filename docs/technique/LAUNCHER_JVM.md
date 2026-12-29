@@ -2,7 +2,7 @@
 
 > Code : `apps/launcher/src-tauri/src/launcher/` (`jvm.rs`, `runtime.rs`, `mojang.rs`,
 > `assets.rs`, `libraries.rs`, `fabric.rs`, `mods.rs`), `hardware/mod.rs`,
-> `manifest/download.rs`. Rédigé le **2026-10-24**.
+> `manifest/download.rs`. Rédigé le **2026-10-24**, préparation des fichiers (§3) revue le **2026-12-29** pour la 0.5.2.
 >
 > Ce document explique *ce que la JVM reçoit* et *comment les fichiers du jeu sont
 > vérifiés* entre le clic sur « Jouer » et l'ouverture de la fenêtre Minecraft.
@@ -85,8 +85,10 @@ complète réussie, écrit un témoin dans `<game_dir>/.reborn-verify/<ensemble>
 ### Chemin rapide
 
 Si le témoin porte la même empreinte que l'ensemble attendu **et** que chaque fichier
-existe avec la bonne taille (`stat`, un seul aller-retour sur le pool bloquant), on
-ne relit rien. Pour le JRE, la liste attendue est celle du témoin : **zéro réseau**.
+existe avec la bonne taille, on ne relit rien. Pour le JRE, la liste attendue est celle
+du témoin : **zéro réseau**. Les ~5000 ressources tiennent dans 256 dossiers : chacun est
+lu **une seule fois**, tailles comprises (`files_present`), et un fichier que cette lecture
+ne confirme pas est revérifié seul.
 
 Sinon, **vérification complète comme avant** : SHA-1 de chaque fichier présent,
 téléchargement de ce qui manque ou diffère, puis réécriture du témoin. Un fichier
@@ -97,6 +99,8 @@ différent **de même taille** n'est détecté que par « Réparer ».
 Mesures (2026-10-24, copie du game dir de dev, cache disque chaud) :
 vérification complète **4,1 s**, chemin rapide **0,42 s** (dont 0,33 s pour les
 5057 assets). Sur un disque froid avec antivirus, l'écart est bien plus grand.
+Depuis la lecture par dossier (2026-12-29, SSD) : 0,13 à 0,32 s pour les 5098 ressources de
+26.3, contre 1,00 à 1,40 s le même jour fichier par fichier. Disque dur : non mesuré.
 
 **Mettre à jour le Java des joueurs** : le chemin rapide n'interroge jamais Mojang, donc un JRE installé ne bouge plus.
 Pour imposer une version plus récente, augmenter `RUNTIME_REVISION` (`runtime.rs`) : le témoin change de nom, et le
@@ -116,14 +120,20 @@ le bouton « Réparer les fichiers du jeu » de Paramètres › Jeu, qui enchaî
 
 ### Caches et repli hors ligne
 
-- **Version json** (`versions/<mc>/<mc>.json`) : si piston-meta est injoignable, on
-  relance avec le cache (vérifié à son écriture).
+- **Service lent ou muet** (`reseau_ou_cache`) : avec un cache valable, on laisse **3 s** au
+  réseau (`ATTENTE_AVEC_CACHE`), puis on lance avec le cache. La réponse tardive finit en
+  tâche de fond et sert au lancement suivant.
+- **Version json** (`versions/<mc>/<mc>.json`) : si piston-meta tarde ou est injoignable, on
+  lance avec le cache (vérifié à son écriture).
 - **Profil Fabric** (`versions/<mc>/fabric-profile.json`) : on prend toujours le
-  dernier loader stable publié, mais en cas de panne de Fabric Meta on relance avec
-  le dernier profil connu.
+  dernier loader stable publié, demandé pendant les étapes 1 à 4, mais si Fabric Meta tarde
+  ou est en panne on lance avec le dernier profil connu.
+- **Catalogues en gzip** : les JSON de Mojang et de Fabric (881 Ko) en font 64 une fois compressés.
 - **JRE** : si le catalogue est injoignable et qu'un `javaw.exe` est déjà installé,
   on l'utilise sans vérification (comportement d'avant les témoins).
-- Délai des requêtes de métadonnées : 15 s (`METADATA_TIMEOUT`).
+- Délai des requêtes de métadonnées sans cache : 15 s (`METADATA_TIMEOUT`).
+- **Jeton Minecraft** : 15 s au plus par échange avec Microsoft, Xbox et Minecraft
+  (`DELAI_ECHANGE`). S'il se fait attendre plus de 0,3 s, l'écran affiche « Connexion à Minecraft ».
 
 Testé hors ligne (proxy injoignable) : avec témoins et caches, la préparation
 aboutit ; sans cache Fabric, l'erreur est explicite (§4).
@@ -135,7 +145,10 @@ aboutit ; sans cache Fabric, l'erreur est explicite (§4).
   sur les erreurs réseau transitoires et disque ; **un hash faux reste fatal**
   (et c'est bien ce mismatch, attendu/obtenu, qui remonte).
 - Concurrence bornée par `buffer_unordered` : 8 (assets, libraries), 6 (JRE),
-  4 (Fabric, manifest Reborn). La progression avance au fil des fichiers terminés.
+  4 (Fabric, manifest Reborn). L'échec d'un fichier arrête les autres transferts.
+- `launch:progress` compte les **octets** des quatre étapes qui téléchargent (Java, bibliothèques,
+  ressources, Fabric), toutes les 250 ms, et ne recule jamais, même quand un fichier repart de
+  zéro après une coupure.
 - Entrées dupliquées (même objet d'asset sous deux noms) dédupliquées : elles se
   marchaient dessus sur le même `.part`.
 - Natives : un fichier déjà extrait à la même taille n'est pas réécrit (une 2e
@@ -144,9 +157,41 @@ aboutit ; sans cache Fabric, l'erreur est explicite (§4).
 ### Manifest Reborn (mods)
 
 Les fichiers du manifest signé sont **toujours** re-hachés en SHA-256 au calcul du
-plan : c'est la surface anti-triche du modpack, pas de témoin taille/date ici. Le
-hachage est parallélisé (4) et fait hors du runtime async. `manifest:progress` est
-émis à chaque fichier terminé **et** toutes les 250 ms (octets reçus).
+plan : c'est la surface anti-triche du modpack, pas de témoin taille/date ici (seule
+exception : les musiques, plus bas). Le hachage lit 2 fichiers à la fois, hors du runtime
+async. `manifest:progress` est émis à chaque fichier terminé **et** toutes les 250 ms
+(octets reçus).
+
+**Une seule vérification à la fois** (`pack.rs`) : qui la demande pendant qu'elle tourne reçoit
+le même résultat. `launcher_check_update` a deux formes :
+
+| Appel | Qui | Ce qui est fait |
+|---|---|---|
+| `rapide: true` | Retour sur l'accueil, fin d'une partie | Le dernier résultat, s'il est complet, réussi, vieux de **moins de 10 min**, pour le même compte et les mêmes choix de mods, et si rien n'a bougé dans `mods/` (tailles, dates, jar ajouté ou retiré). Sinon, vérification complète |
+| sans `rapide` | Clic sur « Jouer », « Vérifier » dans Paramètres › Jeu | Manifest relu en ligne, tous les mods hachés |
+
+Le départ du jeu demande toujours la seconde, sauf si ce même bouton l'a finie il y a moins de
+60 s (`DEPART_FRAIS_MS`, `PlayButton.tsx`). C'est la page qui la demande :
+`launcher_launch_game` ne revérifie pas les mods lui-même.
+
+Après « Mettre à jour », `launcher_prepare_game` suit dans la même barre : Java, Minecraft et
+Fabric sont là quand « Jouer » apparaît.
+
+### Musiques (`reborn/ost/**/*.ogg`)
+
+Environ 800 Mo sur les 900 du pack, et aucune n'est nécessaire pour entrer. Elles ne sont **pas
+dans le plan** qui retient « Jouer » (`musiques.rs`) ; tout le reste y est, y compris un `.jar`
+glissé dans `reborn/ost/`.
+
+- Elles partent une fois les mods à jour : deux à la fois, les plus petites d'abord. Pause dès
+  qu'une partie se prépare ou tourne, et pendant une mise à jour des mods. Un launcher fermé en
+  route reprend où il en était.
+- Témoin `.reborn-verify/musiques.json` : taille et date des pistes vérifiées, pour ne pas les
+  relire à chaque ouverture. Effacé par « Réparer », qui les fait toutes relire en arrière-plan.
+- Avancement : évènement `musiques:progress` (une fois par seconde au plus, `null` à la fin).
+- Une piste introuvable ou différente du manifest est laissée jusqu'à la prochaine ouverture du
+  launcher, sans message. Le mod liste les pistes à son démarrage : une piste reçue pendant une
+  partie ne joue qu'à la suivante.
 
 ---
 

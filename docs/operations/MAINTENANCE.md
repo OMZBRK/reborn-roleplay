@@ -306,9 +306,18 @@ sudo docker compose -f /opt/reborn/infra/docker-compose.prod.yml logs --tail=30 
 
 Sur le panel Minestrator, dans la console (écran principal).
 
-### Launcher (côté staff)
+### Launcher (côté staff ou joueur)
 
-`%APPDATA%\RebornRoleplay\logs\last-stderr.txt` (forensic post-crash).
+Dans `%APPDATA%\RebornRoleplay\logs\` (Mac : `~/Library/Application Support/RebornRoleplay/logs/`) :
+
+| Fichier | Quand le demander |
+|---|---|
+| `launcher.log` (et `launcher.1.log`, le précédent) | Launcher lent, connexion ou téléchargement qui échoue. Sur Windows depuis la 0.5.2. Ni jeton, ni adresse, ni pseudo : le joueur peut l'envoyer tel quel |
+| `last-crash.log`, `last-stderr.txt` | Le jeu a planté. Pas filtrés : à demander en ticket, pas sur un salon public |
+
+**Launcher lent** : chercher les lignes `duree` de `launcher.log`. `ouverture.fenetre` est le temps entre le double clic et la
+fenêtre, `pack_verification` le contrôle des mods, `jouer_total` la préparation du jeu. Le sens de chaque étape est dans
+[`LAUNCHER_INTERFACE.md`](../technique/LAUNCHER_INTERFACE.md), « Le journal du launcher ».
 
 ---
 

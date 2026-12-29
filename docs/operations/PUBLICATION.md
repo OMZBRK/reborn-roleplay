@@ -93,7 +93,8 @@ Prérequis : JDK 25, `secrets/manifest_ed25519_private.pem` + `…_public.pem`, 
 | HTTP 401 « Refresh token replay » / « Session de l'uploader expirée » | Depuis le 15/10, l'uploader a **sa propre famille de sessions** (entrées `fr.reborn-rp.manifest-uploader` du gestionnaire d'identifiants), ouverte depuis le jeton du launcher sans le consommer, et un replay ne coupe plus que sa famille. Si elle a expiré et que le jeton du launcher est mort aussi | Ouvrir le launcher, **reconnexion Microsoft**, puis relancer **une seule fois** l'uploader (`manifest-uploader manifest --file …`) — ne pas réessayer en boucle |
 | Statut HTTP invisible (sortie tronquée) | — | Vérifier avec `manifest-uploader get-manifest`, **ne jamais renvoyer** deux fois |
 | `issuedAt` dans le futur | Horloge / date saisie | Re-signer avec l'heure réelle |
-| Le joueur a encore l'ancienne version | Le launcher a lu le manifest avant la publication | Relancer le launcher ; vérifier la version du jar dans `mods/` |
+| Le joueur a encore l'ancienne version | Le launcher a lu le manifest avant la publication. Depuis la 0.5.2, l'accueil garde sa vérification 10 min | Cliquer sur « Jouer » : le manifest y est toujours relu, et le bouton devient « Mettre à jour ». Vérifier la version du jar dans `mods/` |
+| Une nouvelle musique ne joue pas chez un joueur | Depuis la 0.5.2, les `.ogg` arrivent en arrière-plan après les mods, et le mod ne liste les pistes qu'à son démarrage | Laisser le launcher ouvert jusqu'à la disparition de « Musiques … % », puis relancer le jeu |
 
 Après publication : mettre à jour `docs/ETAT_DES_LIEUX.md` (version + numéro de manifest) dans un **commit
 `docs(etat)` séparé**, puis pousser.
