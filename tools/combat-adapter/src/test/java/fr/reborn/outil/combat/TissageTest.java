@@ -249,6 +249,18 @@ class TissageTest {
                 """));
     }
 
+    /** Le recul se règle sur l'événement : au pont, qui attend une entité, l'appel passait la vérification puis plantait en jeu. */
+    @Test
+    void lElanSeRegleSurLEvenement_laPousseeParLePont() throws Exception {
+        assertEquals(List.of("1"), jouer("""
+                var ev = new org.bukkit.event.player.PlayerVelocityEvent();
+                c.onRecul(ev);
+                recu.add("" + ev.reglee);
+                """));
+        MethodNode gel = tisse().classe(Noms.P + "Combat").methods.stream().filter(m -> m.name.equals("freeze")).findFirst().orElseThrow();
+        assertEquals(1, Code.chercher(gel, i -> Code.appel(i, Noms.P + "MoteurReborn", "pousser")).size());
+    }
+
     @Test
     void leBlocageEnCourantDisparuEstDitCorrige() throws Exception {
         Journal j = tisser(MoteurFactice.moteur(), MoteurFactice.pont());

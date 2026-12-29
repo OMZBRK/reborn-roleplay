@@ -430,7 +430,8 @@ final class TissagePont implements Etape, Opcodes {
                 } else if (a.name.equals("isDead") && a.desc.equals("()Z") && DUREES.matcher(nom).matches() && !VISEES.contains(m.name)) {
                     par = vers("horsCombat", "(Lorg/bukkit/entity/Entity;)Z");
                     fins++;
-                } else if (a.name.equals("setVelocity") && a.desc.equals("(Lorg/bukkit/util/Vector;)V")) {
+                } else if (a.name.equals("setVelocity") && a.desc.equals("(Lorg/bukkit/util/Vector;)V")
+                        && a.owner.startsWith("org/bukkit/entity/")) {   // pas PlayerVelocityEvent : un événement n'est pas une entité
                     par = vers("pousser", "(Lorg/bukkit/entity/Entity;Lorg/bukkit/util/Vector;)V");
                     poussees++;
                 } else if (a.name.equals("getNearbyLivingEntities")) {

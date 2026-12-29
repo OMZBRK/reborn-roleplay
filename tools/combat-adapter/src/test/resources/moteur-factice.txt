@@ -56,6 +56,16 @@ public class EntityDamageEvent {
     public DamageCause getCause() { return cause; }
     public void setCancelled(boolean a) { annule = a; }
 }
+---- org/bukkit/event/player/PlayerVelocityEvent.java
+package org.bukkit.event.player;
+import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
+public class PlayerVelocityEvent {
+    public Player joueur;
+    public int reglee;
+    public Player getPlayer() { return joueur; }
+    public void setVelocity(Vector v) { reglee++; }
+}
 ---- org/bukkit/command/CommandSender.java
 package org.bukkit.command;
 public interface CommandSender { }
@@ -386,4 +396,5 @@ public final class Combat {
         else if (!dealing && ev.getEntity() instanceof Entity x) x.setVelocity(new Vector());
         else if (dealing && imparable) recus++;
     }
+    public void onRecul(org.bukkit.event.player.PlayerVelocityEvent ev) { ev.setVelocity(new Vector()); }
 }

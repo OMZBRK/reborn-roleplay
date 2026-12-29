@@ -316,13 +316,13 @@ avec le combat 2.90 en ligne : ce qui manque dans l'ancien jar est facultatif.
 | Coups au corps, frappes | 1, 2 | 1, 2 |
 | Effets nommés, autres effets | 3, 53 | 3, 62 |
 | Choix de cible | 63 | 95 |
-| Poussées | 115 | 171 |
+| Poussées | 115 | 170 |
 | Déplacements, autres téléportations | 1, 3 | 1, 6 |
 | Recherches de cibles (dont avec tireur) | 57 (5) | 88 (8) |
 | Fins de technique sur qui ne combat plus | — | 90 |
 
 L'écart vient des 28 techniques nouvelles ; les trois téléportations de plus sont le Harpon, la percée de la foudre noire et la
-flèche déviée.
+flèche déviée. Une vitesse réglée sur un événement (`PlayerVelocityEvent`, la percée) n'est pas une poussée : elle reste au moteur.
 
 **Encore à corriger dans les sources**, par ordre d'importance :
 
@@ -637,9 +637,9 @@ l'outil.
 ## 9. Vérifié, et pas vérifié
 
 **Vérifié le 29/12, plugin 1.209.0 et mod 2.248.0, hors jeu seulement**, sur les jars sortis des quatre jars reçus
-- Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiAbilities), 95 (pont), 94 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
+- Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiAbilities), 95 (pont), 95 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
 - Outil, greffe comprise : aucun `XX`. Jar complet et plugin sans alerte ; jar sans tiers, quatre `!!` (les sons de clan).
-- 54 275 références vérifiées dans le mod et 26 406 dans le plugin, aucune cassée. Jar sans tiers : aucun fichier en commun avec les
+- 54 275 références vérifiées dans le mod et 26 411 dans le plugin, aucune cassée. Jar sans tiers : aucun fichier en commun avec les
   1 542 empreintes des deux archives.
 - Toutes les classes chargées avec contrôle strict (`-Xverify:all`), aucune refusée : 112 (plugin), 330 (mod), 313 (mod sans tiers).
 - **Clans comparés méthode par méthode aux jars publiés le 25/12** : seuls les numéros changent (style, famille, modes du shader), plus
