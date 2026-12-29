@@ -478,6 +478,12 @@ pub async fn launcher_apply_update<R: Runtime>(
     // Les vérifications demandées d'ici là attendent la fin, et les musiques
     // laissent leur débit.
     let place = PACK.reserver().await;
+    // L'attente a pu durer toute une vérification : le jeu est peut-être parti.
+    if game.is_busy() {
+        return Err(LauncherError::GameRunning {
+            action: "mettre à jour les fichiers du jeu",
+        });
+    }
     let calme = musiques::mettre_en_pause();
     let debut = Instant::now();
 
@@ -721,8 +727,16 @@ pub async fn launcher_reinstall_all(game: State<'_, GameState>) -> Result<(), La
         });
     }
     let dir = data_dir()?;
+    // Gardée jusqu'au bout : une vérification lancée pendant la suppression
+    // lirait des mods sur le point de disparaître. La libérer sans `conclure`
+    // oublie aussi la dernière vérification.
+    let _place = PACK.reserver().await;
+    if game.is_busy() {
+        return Err(LauncherError::GameRunning {
+            action: "tout réinstaller",
+        });
+    }
     let _musiques = musiques::arreter().await;
-    PACK.perimer();
     // `runtime` (Java) et `.reborn-verify` (témoins) aussi : sans eux, un
     // JRE abîmé à taille égale repasserait par le chemin rapide du témoin.
     for sub in [
