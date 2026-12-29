@@ -3,7 +3,6 @@
 // mod-hud partagent le même dossier de jeu, donc les captures et les favoris
 // (`reborn/screenshots-fav.json`) sont communs à la galerie in-game.
 
-import type { CSSProperties } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { invoke } from "./tauri";
 import type { ScreenshotRecord } from "./screenshots-types";
@@ -18,6 +17,8 @@ export type ScreenshotItem = {
   width: number | null;
   height: number | null;
   favorite: boolean;
+  /** Vignette déjà faite (chemin) ; absente, on la demande. */
+  thumbnail?: string | null;
 };
 
 export type ShotAuthor = {
@@ -43,7 +44,12 @@ export type ShotFeed = { items: ShotView[]; nextCursor: string | null };
 // ── Commandes ────────────────────────────────────────────────────────
 
 export async function listScreenshots(): Promise<ScreenshotItem[]> {
-  return (await invoke<ScreenshotItem[]>("screenshots_list")) ?? [];
+  const items = (await invoke<ScreenshotItem[]>("screenshots_list", { nette: nette() })) ?? [];
+  // Repartir de ce que dit le disque : « Actualiser » redonne sa chance à une
+  // vignette ratée, et oublie celles des captures disparues.
+  vignettes.clear();
+  for (const i of items) if (i.thumbnail) vignettes.set(cleVignette(i), convertFileSrc(i.thumbnail));
+  return items;
 }
 
 export async function openScreenshotsFolder(): Promise<void> {
@@ -100,9 +106,81 @@ export async function toggleShotLike(
   return invoke("shots_toggle_like", { shotId });
 }
 
-/** L'image de la capture en fond d'une vignette. */
-export function shotBackground(shot: ScreenshotRecord): CSSProperties {
-  return { backgroundImage: `url("${shot.src}")` };
+// ── Vignettes ────────────────────────────────────────────────────────
+// Une capture affichée prend 8 à 15 Mo : les cartes montrent une copie de
+// 640 px, fabriquée par le Rust à la première visite puis gardée sur le disque.
+
+type Fichier = Pick<ScreenshotItem, "fileName" | "modifiedMs" | "sizeBytes">;
+
+/** Désigne une capture et son contenu : un fichier remplacé change de clé. */
+export const cleVignette = (f: Fichier): string => `${f.fileName}|${f.modifiedMs}|${f.sizeBytes}`;
+
+/** Au-dessus de 175 % (Mac, écrans 4K), une vignette de 640 px serait floue dans
+ *  une carte de 206 px de haut : on en demande une plus grande. */
+const nette = (): boolean => window.devicePixelRatio > 1.75;
+
+/** Adresse de chaque vignette connue ; null : pas de vignette possible. */
+const vignettes = new Map<string, string | null>();
+const demandes = new Set<{ shot: ScreenshotRecord; recevoir: (src: string) => void }>();
+let atelierOccupe = false;
+
+/**
+ * Donne l'image à montrer dans une carte : la vignette, ou l'original s'il n'y
+ * en a pas. Une seule fabrication à la fois. La fonction rendue annule la
+ * demande : une carte déjà loin ne doit pas faire attendre celles qu'on voit.
+ */
+export function demanderVignette(shot: ScreenshotRecord, recevoir: (src: string) => void): () => void {
+  const connue = vignettes.get(cleVignette(shot));
+  if (connue !== undefined) {
+    recevoir(connue ?? shot.src);
+    return () => {};
+  }
+  const demande = { shot, recevoir };
+  demandes.add(demande);
+  void fabriquer();
+  return () => demandes.delete(demande);
+}
+
+/** Les dernières vignettes montrées. Sans personne pour tenir une image, le
+ *  navigateur en refait une copie en mémoire à chaque retour de la carte à
+ *  l'écran, et la page grossit à chaque défilement. */
+const tenues = new Map<string, HTMLImageElement>();
+const TENUES_MAX = 60;
+
+/** À appeler quand la vignette vient de s'afficher. */
+export function tenirVignette(src: string): void {
+  const image = tenues.get(src) ?? new Image();
+  image.src ||= src;
+  tenues.delete(src);
+  tenues.set(src, image);
+  for (const vieille of tenues.keys()) {
+    if (tenues.size <= TENUES_MAX) break;
+    tenues.delete(vieille);
+  }
+}
+
+/** La vignette ne s'affiche pas (fichier effacé, abîmé) : l'original la remplace. */
+export function renoncerVignette(shot: ScreenshotRecord): string {
+  vignettes.set(cleVignette(shot), null);
+  return shot.src;
+}
+
+async function fabriquer(): Promise<void> {
+  if (atelierOccupe) return;
+  atelierOccupe = true;
+  for (const demande of demandes) {
+    const { shot, recevoir } = demande;
+    const cle = cleVignette(shot);
+    if (!vignettes.has(cle)) {
+      const chemin = await invoke<string | null>("screenshots_thumbnail", { fileName: shot.fileName, nette: nette() }).catch(
+        (e: unknown) => void console.warn("[captures] pas de vignette, l’original la remplace :", e),
+      );
+      vignettes.set(cle, chemin ? convertFileSrc(chemin) : null);
+    }
+    // Absente de la file : annulée pendant la fabrication.
+    if (demandes.delete(demande)) recevoir(vignettes.get(cle) ?? shot.src);
+  }
+  atelierOccupe = false;
 }
 
 /** Fichier du disque → capture affichée. */

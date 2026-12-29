@@ -1,9 +1,9 @@
 import { Share2, Star, Trash2 } from "lucide-react";
 import type { ScreenshotRecord } from "../../lib/screenshots-types";
-import { shotBackground } from "../../lib/screenshots";
 import { moment, poids } from "../../lib/moment";
 import { Bouton } from "../affiches";
 import type { GestesCapture } from "./ScreenshotThumb";
+import { Vignette } from "./Vignette";
 import { Visionneuse } from "./Visionneuse";
 
 type Props = Omit<GestesCapture, "onOuvrir"> & {
@@ -47,11 +47,12 @@ export function ScreenshotLightbox({ shot, shots, onFermer, onAvancer, onChoisir
             <button
               key={s.id}
               type="button"
-              style={shotBackground(s)}
               aria-label={`Capture, ${moment(new Date(s.modifiedMs))}`}
               aria-current={s.id === shot.id ? "true" : undefined}
               onClick={() => onChoisir(s.id)}
-            />
+            >
+              <Vignette shot={s} />
+            </button>
           ))}
         </div>
       )}

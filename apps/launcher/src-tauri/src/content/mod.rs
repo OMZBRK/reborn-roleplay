@@ -3,7 +3,9 @@
 //! keyring et passent par api::ApiClient — le frontend ne fait jamais
 //! d'appel HTTP direct (cf PLAN §3.1).
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
@@ -27,6 +29,9 @@ pub mod candidature;
 
 /// « Mes personnages » : personnages du compte sur le serveur de prod.
 pub mod personnages;
+
+/// Copies réduites des captures, pour la grille de « Mes captures ».
+pub mod vignettes;
 
 /// Erreur des commandes "contenu". Traverse l'IPC sous la forme
 /// `{ kind, message }` (cf `Serialize` plus bas) : `message` est une phrase
@@ -99,6 +104,18 @@ fn game_dir_or_err() -> Result<PathBuf, ContentError> {
     game_dir().map_err(|e| ContentError::Io {
         message: format!("Dossier du jeu introuvable : {e}"),
     })
+}
+
+/// Travail disque bloquant, hors des fils qui portent les autres commandes :
+/// un dossier lent à lire ne doit pas les faire attendre.
+async fn hors_du_fil<T: Send + 'static>(
+    travail: impl FnOnce() -> Result<T, ContentError> + Send + 'static,
+) -> Result<T, ContentError> {
+    tokio::task::spawn_blocking(travail)
+        .await
+        .map_err(|e| ContentError::Io {
+            message: format!("Lecture du disque interrompue : {e}"),
+        })?
 }
 
 /// Refuse tout nom qui tenterait de sortir du dossier des captures.
@@ -730,8 +747,9 @@ pub async fn prefs_set(
 //   • les favoris dans `<game_dir>/reborn/screenshots-fav.json` (tableau
 //     JSON de noms de fichier) — le MÊME fichier que la galerie in-game,
 //     donc les favoris se synchronisent entre le jeu et le launcher.
-// Le rendu des vignettes se fait via `convertFileSrc(path)` côté front
-// (protocole asset activé dans tauri.conf.json).
+// L'affichage passe par `convertFileSrc(path)` côté front (protocole asset
+// activé dans tauri.conf.json) : la capture en grand, sa vignette (vignettes.rs)
+// dans la grille.
 // ──────────────────────────────────────────────────────
 
 #[derive(Debug, Serialize, Clone)]
@@ -747,6 +765,9 @@ pub struct ScreenshotItem {
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub favorite: bool,
+    /// Chemin de la vignette, si elle est déjà faite. Sinon la page la demande
+    /// (`screenshots_thumbnail`) quand la carte approche de l'écran.
+    pub thumbnail: Option<String>,
 }
 
 fn screenshots_dir() -> Result<PathBuf, ContentError> {
@@ -805,21 +826,46 @@ fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     None
 }
 
-/// Liste les captures locales, plus récentes d'abord.
+/// Liste les captures locales, plus récentes d'abord. `nette` : écran où une
+/// vignette ordinaire serait floue (cf [`vignettes::Cadre`]).
 #[tauri::command]
-pub async fn screenshots_list() -> Result<Vec<ScreenshotItem>, ContentError> {
+pub async fn screenshots_list<R: Runtime>(
+    app: AppHandle<R>,
+    nette: bool,
+) -> Result<Vec<ScreenshotItem>, ContentError> {
     let dir = screenshots_dir()?;
-    let favorites = read_favorites();
-    let mut items: Vec<ScreenshotItem> = Vec::new();
+    let cache = vignettes::dossier(&app);
+    let cadre = vignettes::Cadre::pour(nette);
+    hors_du_fil(move || {
+        let debut = Instant::now();
+        let items = lister_captures(&dir, cache.as_deref(), cadre, &read_favorites())?;
+        let ms = debut.elapsed().as_millis();
+        tracing::info!(target: "duree", etape = "captures_liste", nombre = items.len(), ms);
+        Ok(items)
+    })
+    .await
+}
 
-    let entries = match std::fs::read_dir(&dir) {
-        Ok(e) => e,
+/// Lecture du dossier des captures. Efface au passage les vignettes de celles
+/// qui ont disparu, supprimées ici, en jeu ou dans l'explorateur.
+fn lister_captures(
+    dir: &Path,
+    cache: Option<&Path>,
+    cadre: vignettes::Cadre,
+    favorites: &[String],
+) -> Result<Vec<ScreenshotItem>, ContentError> {
+    let mut items: Vec<ScreenshotItem> = Vec::new();
+    let presentes = cache.map(vignettes::presentes).unwrap_or_default();
+    let mut utiles = HashSet::new();
+
+    let entries = match std::fs::read_dir(dir) {
+        Ok(e) => Some(e),
         // Dossier absent = pas encore de capture : liste vide, pas une erreur.
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(items),
-        Err(e) => return Err(ContentError::io("lire le dossier", &dir, &e)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(ContentError::io("lire le dossier", dir, &e)),
     };
 
-    for entry in entries.flatten() {
+    for entry in entries.into_iter().flatten().flatten() {
         let path = entry.path();
         let is_image = path
             .extension()
@@ -837,12 +883,6 @@ pub async fn screenshots_list() -> Result<Vec<ScreenshotItem>, ContentError> {
             continue;
         }
         let file_name = entry.file_name().to_string_lossy().to_string();
-        let modified_ms = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0);
 
         // Lit uniquement les 24 premiers octets pour les dimensions PNG.
         let dims = {
@@ -856,17 +896,25 @@ pub async fn screenshots_list() -> Result<Vec<ScreenshotItem>, ContentError> {
                 .and_then(|h| png_dimensions(&h))
         };
 
+        let vignette = vignettes::nom(&file_name, &meta, cadre);
         items.push(ScreenshotItem {
             favorite: favorites.contains(&file_name),
             path: path.to_string_lossy().to_string(),
             file_name,
-            modified_ms,
+            modified_ms: vignettes::date_ms(&meta),
             size_bytes: meta.len(),
             width: dims.map(|(w, _)| w),
             height: dims.map(|(_, h)| h),
+            thumbnail: cache
+                .filter(|_| presentes.contains(&vignette))
+                .map(|c| c.join(&vignette).to_string_lossy().into_owned()),
         });
+        utiles.insert(vignette);
     }
 
+    if let Some(cache) = cache {
+        vignettes::nettoyer(cache, &presentes, &utiles);
+    }
     items.sort_by_key(|i| std::cmp::Reverse(i.modified_ms));
     Ok(items)
 }
@@ -904,15 +952,22 @@ pub async fn screenshots_toggle_favorite(file_name: String) -> Result<Vec<String
 /// Supprime une capture du disque (+ la retire des favoris si besoin).
 /// Idempotent : une capture déjà absente n'est pas une erreur.
 #[tauri::command]
-pub async fn screenshots_delete(file_name: String) -> Result<(), ContentError> {
+pub async fn screenshots_delete<R: Runtime>(
+    app: AppHandle<R>,
+    file_name: String,
+) -> Result<(), ContentError> {
     if !is_safe_file_name(&file_name) {
         return Err(ContentError::invalid_file_name(&file_name));
     }
     let path = screenshots_dir()?.join(&file_name);
+    let meta = std::fs::metadata(&path);
     match std::fs::remove_file(&path) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(ContentError::io("supprimer", &path, &e)),
+    }
+    if let (Some(cache), Ok(meta)) = (vignettes::dossier(&app), meta) {
+        vignettes::oublier(&cache, &file_name, &meta);
     }
     // Nettoie l'entrée favori éventuelle (best-effort : la capture est déjà
     // supprimée, un échec ici ne doit pas faire croire le contraire).
@@ -1166,5 +1221,47 @@ mod tests {
         assert!(!is_safe_file_name("../secret.png"));
         assert!(!is_safe_file_name("a/b.png"));
         assert!(!is_safe_file_name("a\\b.png"));
+    }
+
+    #[test]
+    fn liste_des_captures_et_leurs_vignettes() {
+        let dir = std::env::temp_dir().join(format!("reborn-captures-{}", uuid::Uuid::new_v4()));
+        let (captures, cache) = (dir.join("screenshots"), dir.join("vignettes"));
+        let cadre = vignettes::Cadre::pour(false);
+
+        // Pas encore de dossier : liste vide, et les vieilles vignettes partent.
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(cache.join("ancienne.png"), b"x").unwrap();
+        assert!(lister_captures(&captures, Some(&cache), cadre, &[])
+            .unwrap()
+            .is_empty());
+        assert!(vignettes::presentes(&cache).is_empty());
+
+        std::fs::create_dir_all(captures.join("sous-dossier.png")).unwrap();
+        for nom in ["a.png", "b.PNG", "photo.jpg", "notes.txt"] {
+            std::fs::write(captures.join(nom), nom).unwrap();
+        }
+        let meta = std::fs::metadata(captures.join("a.png")).unwrap();
+        let vignette = cache.join(vignettes::nom("a.png", &meta, cadre));
+        std::fs::write(&vignette, b"x").unwrap();
+        std::fs::write(cache.join("orpheline.png"), b"x").unwrap();
+
+        let lire = || {
+            let mut l = lister_captures(&captures, Some(&cache), cadre, &["b.PNG".into()]).unwrap();
+            l.sort_by(|x, y| x.file_name.cmp(&y.file_name));
+            l
+        };
+        let liste = lire();
+        let noms: Vec<_> = liste.iter().map(|i| i.file_name.as_str()).collect();
+        assert_eq!(noms, ["a.png", "b.PNG", "photo.jpg"]);
+        assert_eq!(liste[0].thumbnail.as_deref(), vignette.to_str());
+        assert!(liste[1].thumbnail.is_none() && liste[1].favorite && !liste[0].favorite);
+        assert_eq!(vignettes::presentes(&cache).len(), 1);
+
+        // Capture disparue : sa vignette aussi, à la lecture suivante.
+        std::fs::remove_file(captures.join("a.png")).unwrap();
+        assert_eq!(lire().len(), 2);
+        assert!(vignettes::presentes(&cache).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

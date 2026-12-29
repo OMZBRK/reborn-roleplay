@@ -42,6 +42,9 @@ rand = "0.8"
 url = "2"
 hex = "0.4"
 
+# Vignettes des captures (src/content/vignettes.rs). Même version que Tauri.
+png = "0.18"
+
 # Secure local storage for refresh tokens (Windows Credential Manager / Secret Service). Mac : fichier privé,
 # src/storage/session_mac.rs.
 keyring = { version = "3", features = ["windows-native", "linux-native-sync-persistent"] }
