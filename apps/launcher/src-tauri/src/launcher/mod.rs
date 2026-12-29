@@ -17,22 +17,38 @@ pub mod libraries;
 pub mod logs;
 pub mod mods;
 pub mod mojang;
+pub mod musiques;
+pub(crate) mod pack;
 pub mod paths;
 pub mod play_tokens;
 pub mod runtime;
 
 pub use game::GameState;
 
+use std::time::{Duration, Instant};
+
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime, State};
 
+use self::musiques::MusiquesProgress;
+use self::pack::{EtatPack, Registre};
 use crate::auth::AuthState;
 use crate::manifest::{
-    self, compute_plan_export, download_plan, purge_orphan_mods, DownloadError,
-    ManifestVerifyError, PlanItem, SignedManifest,
+    self, compute_plan_export, download_plan, fichiers_exiges, musiques_actives, purge_orphan_mods,
+    DownloadError, ManifestVerifyError, PlanItem, SignedManifest,
 };
 use crate::plateforme;
+use crate::storage::mod_prefs::ModPrefs;
 use crate::storage::secrets::SecretKey;
+
+/// Témoins de vérification, dans le dossier de données (cf `mojang.rs`).
+pub(crate) const DOSSIER_TEMOINS: &str = ".reborn-verify";
+
+/// Au-delà, le retour sur l'accueil refait une vérification complète.
+const VERIFICATION_RECENTE: Duration = Duration::from_secs(10 * 60);
+
+/// Les vérifications du pack, une à la fois.
+static PACK: Registre<Result<UpdatePreview, LauncherError>> = Registre::new();
 
 #[derive(Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -48,16 +64,41 @@ pub enum UpdateStatus {
     LauncherOutdated { current: String, required: String },
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdatePreview {
     pub version: String,
     pub minecraft_version: String,
+    /// Ce qui manque pour jouer. Les musiques n'y sont pas (cf `musiques.rs`).
     pub plan: Vec<PlanItem>,
     pub bytes_total: u64,
     pub min_launcher_version: String,
     pub launcher_version: String,
     pub launcher_outdated: bool,
+    /// Faux si c'est une vérification récente qui répond, sans relecture. Le
+    /// départ du jeu en demande alors une vraie.
+    pub verifie_maintenant: bool,
+    /// Musiques en cours de réception en arrière-plan, s'il y en a.
+    pub musiques: Option<MusiquesProgress>,
+}
+
+impl UpdatePreview {
+    fn nouveau(manifest: &SignedManifest, plan: Vec<PlanItem>) -> Self {
+        Self {
+            version: manifest.version.clone(),
+            minecraft_version: manifest.minecraft_version.clone(),
+            bytes_total: plan.iter().map(|p| p.file.size).sum(),
+            plan,
+            min_launcher_version: manifest.min_launcher_version.clone(),
+            launcher_version: LAUNCHER_VERSION.to_string(),
+            launcher_outdated: launcher_is_outdated(
+                LAUNCHER_VERSION,
+                &manifest.min_launcher_version,
+            ),
+            verifie_maintenant: true,
+            musiques: None,
+        }
+    }
 }
 
 /// Forme IPC commune des erreurs renvoyées au front : `{ kind, message }`
@@ -96,7 +137,8 @@ pub(crate) fn emit_mods_purged<R: Runtime>(
     );
 }
 
-#[derive(Debug, thiserror::Error)]
+// `Clone` : une même vérification répond à plusieurs demandes.
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum LauncherError {
     #[error("Tu n'es pas connecté : reconnecte-toi pour vérifier les mises à jour du jeu.")]
     NotAuthenticated,
@@ -195,7 +237,7 @@ fn data_dir() -> Result<std::path::PathBuf, LauncherError> {
     })
 }
 
-async fn load_mod_prefs() -> Result<crate::storage::mod_prefs::ModPrefs, LauncherError> {
+async fn load_mod_prefs() -> Result<ModPrefs, LauncherError> {
     crate::storage::mod_prefs::load()
         .await
         .map_err(|e| LauncherError::Io {
@@ -275,7 +317,7 @@ async fn purge_orphans<R: Runtime>(
     app: &AppHandle<R>,
     manifest: &SignedManifest,
     dir: &std::path::Path,
-    mod_prefs: &crate::storage::mod_prefs::ModPrefs,
+    mod_prefs: &ModPrefs,
     context: &str,
 ) {
     match purge_orphan_mods(manifest, dir, mod_prefs).await {
@@ -291,9 +333,10 @@ async fn purge_orphans<R: Runtime>(
 async fn compute_plan(
     manifest: &SignedManifest,
     dir: &std::path::Path,
-    mod_prefs: &crate::storage::mod_prefs::ModPrefs,
+    mod_prefs: &ModPrefs,
 ) -> Result<Vec<PlanItem>, LauncherError> {
-    compute_plan_export(manifest, dir, mod_prefs)
+    let debut = Instant::now();
+    let plan = compute_plan_export(manifest, dir, mod_prefs)
         .await
         .map_err(|e| LauncherError::Io {
             message: format!(
@@ -301,19 +344,83 @@ async fn compute_plan(
                 dir.display(),
                 cause(e)
             ),
-        })
+        })?;
+    let exiges: Vec<u64> = fichiers_exiges(manifest, mod_prefs)
+        .map(|f| f.size)
+        .collect();
+    tracing::info!(
+        target: "duree",
+        etape = "pack_lecture",
+        ms = debut.elapsed().as_millis() as u64,
+        fichiers = exiges.len(),
+        mo = exiges.iter().sum::<u64>() / 1_000_000,
+        a_recevoir = plan.len(),
+    );
+    Ok(plan)
+}
+
+/// État du disque quand tous les fichiers exigés viennent d'être vérifiés.
+async fn etat_verifie(
+    manifest: &SignedManifest,
+    dir: &std::path::Path,
+    mod_prefs: &ModPrefs,
+) -> Option<EtatPack> {
+    let exiges = fichiers_exiges(manifest, mod_prefs)
+        .map(|f| f.path.clone())
+        .collect();
+    EtatPack::lire(dir, exiges).await
+}
+
+/// Le compte connecté : une vérification ne sert qu'à celui qui l'a demandée.
+async fn compte(state: &AuthState) -> String {
+    state
+        .current_user()
+        .await
+        .map(|u| u.minecraft_uuid)
+        .unwrap_or_default()
 }
 
 /// Étapes [1]..[3] : récupère le manifeste, le vérifie, calcule le diff,
 /// retourne un preview que l'UI peut afficher avant de déclencher le
 /// download.
+///
+/// `rapide` (retour sur l'accueil) accepte la dernière vérification complète
+/// si elle a réussi il y a moins de dix minutes et que rien n'a bougé dans
+/// `mods/` : le bouton n'attend pas une relecture pour rien. Le départ du jeu
+/// ne s'en contente pas (`verifie_maintenant`, cf PlayButton.tsx).
 #[tauri::command]
 pub async fn launcher_check_update<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, AuthState>,
     game: State<'_, GameState>,
+    rapide: Option<bool>,
 ) -> Result<UpdatePreview, LauncherError> {
-    let manifest = fetch_verified_manifest(&state).await?;
+    let recente = rapide.unwrap_or(false).then_some(VERIFICATION_RECENTE);
+    let compte = compte(&state).await;
+    let (resultat, neuve) = PACK
+        .verifier(&compte, recente, || async {
+            match verifier_pack(&app, &state, &game).await {
+                Ok((apercu, etat)) => (Ok(apercu), etat),
+                Err(e) => (Err(e), None),
+            }
+        })
+        .await;
+    resultat.map(|apercu| UpdatePreview {
+        verifie_maintenant: neuve,
+        musiques: musiques::progres(),
+        ..apercu
+    })
+}
+
+/// La vérification complète : manifeste signé relu en ligne, tous les mods
+/// hachés. L'état rendu permet de la réutiliser ; `None` si elle ne le doit pas.
+async fn verifier_pack<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &AuthState,
+    game: &GameState,
+) -> Result<(UpdatePreview, Option<EtatPack>), LauncherError> {
+    let debut = Instant::now();
+    let manifest = fetch_verified_manifest(state).await?;
     let outdated = launcher_is_outdated(LAUNCHER_VERSION, &manifest.min_launcher_version);
     if !outdated {
         verifier_version_jeu(&manifest.minecraft_version, &game::minecraft_version())?;
@@ -328,21 +435,30 @@ pub async fn launcher_check_update<R: Runtime>(
     // s'exécuterait pas. On la fait ici pour garantir que les jars d'une
     // version antérieure du manifeste sont retirés dès le prochain "Jouer".
     // Pas pendant une partie : les jars sont chargés par la JVM.
-    if !game.is_busy() {
-        purge_orphans(&app, &manifest, &dir, &mod_prefs, "check_update").await;
+    let purge = !game.is_busy();
+    if purge {
+        purge_orphans(app, &manifest, &dir, &mod_prefs, "check_update").await;
     }
 
-    let bytes_total = plan.iter().map(|p| p.file.size).sum();
-
-    Ok(UpdatePreview {
-        version: manifest.version,
-        minecraft_version: manifest.minecraft_version,
-        plan,
-        bytes_total,
-        min_launcher_version: manifest.min_launcher_version,
-        launcher_version: LAUNCHER_VERSION.to_string(),
-        launcher_outdated: outdated,
-    })
+    let a_jour = plan.is_empty() && !outdated;
+    let etat = if a_jour && purge {
+        etat_verifie(&manifest, &dir, &mod_prefs).await
+    } else {
+        None
+    };
+    // Les musiques suivent les mods, jamais l'inverse : tant qu'une mise à jour
+    // attend le clic du joueur (première installation comprise), rien ne part.
+    if a_jour {
+        let musiques = musiques_actives(&manifest, &mod_prefs);
+        musiques::lancer(app, &state.download_http, &dir, musiques);
+    }
+    tracing::info!(
+        target: "duree",
+        etape = "pack_verification",
+        ms = debut.elapsed().as_millis() as u64,
+        a_jour,
+    );
+    Ok((UpdatePreview::nouveau(&manifest, plan), etat))
 }
 
 /// Étape [4] : exécute le plan. Émet `manifest:progress` au fil de l'eau.
@@ -359,6 +475,11 @@ pub async fn launcher_apply_update<R: Runtime>(
             action: "mettre à jour les fichiers du jeu",
         });
     }
+    // Les vérifications demandées d'ici là attendent la fin, et les musiques
+    // laissent leur débit.
+    let place = PACK.reserver().await;
+    let calme = musiques::mettre_en_pause();
+    let debut = Instant::now();
 
     let manifest = fetch_verified_manifest(&state).await?;
     if launcher_is_outdated(LAUNCHER_VERSION, &manifest.min_launcher_version) {
@@ -391,20 +512,37 @@ pub async fn launcher_apply_update<R: Runtime>(
         }
     }
 
-    if plan.is_empty() {
-        return Ok(UpdateStatus::UpToDate {
-            version: manifest.version,
-        });
+    let count = plan.len();
+    if count > 0 {
+        download_plan(&app, &state.download_http, plan, &dir)
+            .await
+            .map_err(download_failure)?;
     }
 
-    let count = plan.len();
-    download_plan(&app, &state.download_http, plan, &dir)
-        .await
-        .map_err(download_failure)?;
+    // Tout vient d'être haché, ici ou à la réception : l'accueil peut s'y fier
+    // sans relire une troisième fois le pack.
+    let etat = etat_verifie(&manifest, &dir, &mod_prefs).await;
+    let apercu = UpdatePreview::nouveau(&manifest, Vec::new());
+    place.conclure(&compte(&state).await, Ok(apercu), etat);
+    drop(calme);
+    let musiques = musiques_actives(&manifest, &mod_prefs);
+    musiques::lancer(&app, &state.download_http, &dir, musiques);
+    tracing::info!(
+        target: "duree",
+        etape = "pack_mise_a_jour",
+        ms = debut.elapsed().as_millis() as u64,
+        fichiers = count,
+    );
 
-    Ok(UpdateStatus::Updated {
-        version: manifest.version,
-        files_downloaded: count,
+    Ok(if count == 0 {
+        UpdateStatus::UpToDate {
+            version: manifest.version,
+        }
+    } else {
+        UpdateStatus::Updated {
+            version: manifest.version,
+            files_downloaded: count,
+        }
     })
 }
 
@@ -476,7 +614,10 @@ pub async fn launcher_set_mod_pref(filename: String, enabled: bool) -> Result<()
                 "Enregistrement de tes choix de mods optionnels impossible : {}.",
                 cause(e)
             ),
-        })
+        })?;
+    // La vérification faite avec les anciens choix ne vaut plus, même en cours.
+    PACK.perimer();
+    Ok(())
 }
 
 /// Comparaison naïve de versions semver "x.y.z". Retourne `true` si `current < min`.
@@ -506,22 +647,36 @@ pub struct GameInfo {
     pub disk_total_gb: f64,
 }
 
+/// Version de Minecraft que lance ce launcher. À part de
+/// [`launcher_game_info`], qui interroge tous les disques du PC : l'accueil n'a
+/// besoin que d'elle, et un disque externe en veille mettrait des secondes à
+/// répondre.
+#[tauri::command]
+pub async fn launcher_minecraft_version() -> String {
+    game::minecraft_version()
+}
+
+/// Libre et total, en octets, du volume qui contient `dir` : le point de
+/// montage le plus long qui préfixe le chemin. Bloquant.
+fn espace_disque(dir: &std::path::Path) -> (u64, u64) {
+    let disks = sysinfo::Disks::new_with_refreshed_list();
+    disks
+        .list()
+        .iter()
+        .filter(|d| dir.starts_with(d.mount_point()))
+        .max_by_key(|d| d.mount_point().as_os_str().len())
+        .map_or((0, 0), |d| (d.available_space(), d.total_space()))
+}
+
 /// Chemin d'installation + version MC + espace disque du volume hôte.
 #[tauri::command]
 pub async fn launcher_game_info() -> Result<GameInfo, LauncherError> {
     let dir = data_dir()?;
-
-    // Volume contenant le game dir : mount point le plus long qui préfixe le chemin.
-    let disks = sysinfo::Disks::new_with_refreshed_list();
-    let (mut free, mut total, mut best) = (0u64, 0u64, 0usize);
-    for d in disks.list() {
-        let mp = d.mount_point();
-        if dir.starts_with(mp) && mp.as_os_str().len() >= best {
-            best = mp.as_os_str().len();
-            free = d.available_space();
-            total = d.total_space();
-        }
-    }
+    let volume = dir.clone();
+    // Hors du runtime async : un disque qui sort de veille fait attendre.
+    let (free, total) = tokio::task::spawn_blocking(move || espace_disque(&volume))
+        .await
+        .unwrap_or_default();
     Ok(GameInfo {
         install_dir: dir.display().to_string(),
         mc_version: game::minecraft_version(),
@@ -559,6 +714,8 @@ pub async fn launcher_reinstall_all(game: State<'_, GameState>) -> Result<(), La
         });
     }
     let dir = data_dir()?;
+    let _musiques = musiques::arreter().await;
+    PACK.perimer();
     // `runtime` (Java) et `.reborn-verify` (témoins) aussi : sans eux, un
     // JRE abîmé à taille égale repasserait par le chemin rapide du témoin.
     for sub in [
@@ -567,7 +724,7 @@ pub async fn launcher_reinstall_all(game: State<'_, GameState>) -> Result<(), La
         "versions",
         "assets",
         "runtime",
-        ".reborn-verify",
+        DOSSIER_TEMOINS,
     ] {
         let p = dir.join(sub);
         if tokio::fs::try_exists(&p).await.unwrap_or(false) {
@@ -693,7 +850,9 @@ pub async fn launcher_clean_obsolete(
 /// vérification (`<game_dir>/.reborn-verify/`) pour que le « Jouer » suivant
 /// revérifie par hash Java, les bibliothèques, les ressources et Fabric, et
 /// retélécharge ce qui est abîmé. Le modpack, lui, est resynchronisé tout de
-/// suite par `launcher_apply_update` (appelé juste après par le front).
+/// suite par `launcher_apply_update` (appelé juste après par le front), et les
+/// musiques, dont le témoin vient aussi de disparaître, toutes relues ensuite
+/// en arrière-plan.
 #[tauri::command]
 pub async fn launcher_repair(game: State<'_, GameState>) -> Result<(), LauncherError> {
     if game.is_busy() {
@@ -702,6 +861,9 @@ pub async fn launcher_repair(game: State<'_, GameState>) -> Result<(), LauncherE
         });
     }
     let dir = data_dir()?;
+    // Sinon la réception en cours réécrirait le témoin qu'on efface.
+    let _musiques = musiques::arreter().await;
+    PACK.perimer();
     mojang::force_full_verify(&dir)
         .await
         .map_err(|e| LauncherError::Io {
@@ -732,6 +894,35 @@ mod tests {
         assert_eq!(v["kind"], "version_mismatch");
         let message = v["message"].as_str().unwrap();
         assert!(message.contains("26.2") && message.contains("26.3"));
+    }
+
+    /// Contrat avec `UpdatePreview` et `MusiquesProgress` (lib/launcher.ts).
+    #[test]
+    fn preview_shape() {
+        let mut apercu = UpdatePreview::nouveau(
+            &SignedManifest {
+                version: "3.2.4".into(),
+                minecraft_version: "26.3".into(),
+                issued_at: String::new(),
+                expires_at: String::new(),
+                min_launcher_version: "0.0.1".into(),
+                files: Vec::new(),
+                signature: String::new(),
+            },
+            Vec::new(),
+        );
+        apercu.musiques = Some(MusiquesProgress {
+            recues: 3,
+            total: 356,
+            octets_recus: 12,
+            octets_total: 814,
+        });
+        let v = serde_json::to_value(&apercu).unwrap();
+        assert_eq!(v["minecraftVersion"], "26.3");
+        assert_eq!(v["launcherOutdated"], false);
+        assert_eq!(v["verifieMaintenant"], true);
+        assert_eq!(v["musiques"]["octetsRecus"], 12);
+        assert_eq!(v["musiques"]["total"], 356);
     }
 
     #[test]

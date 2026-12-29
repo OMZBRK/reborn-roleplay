@@ -247,6 +247,7 @@ pub fn run() {
             launcher::launcher_set_mod_pref,
             launcher::launcher_list_optional_mods,
             launcher::launcher_game_info,
+            launcher::launcher_minecraft_version,
             launcher::launcher_open_install_dir,
             launcher::launcher_reinstall_all,
             launcher::launcher_clean_obsolete,

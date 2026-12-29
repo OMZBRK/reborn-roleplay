@@ -24,14 +24,20 @@ import {
   applyUpdate,
   checkUpdate,
   launchGame,
+  onMusiquesProgress,
   prepareGame,
   stopGame,
+  type MusiquesProgress,
   type UpdatePreview,
 } from "../../lib/launcher";
 
 /** Filet de securite : si `game:started` n'arrive pas apres un lancement
  *  reussi (evenement perdu), le bouton ne reste pas bloque sur « Preparation ». */
 const STARTED_EVENT_GRACE_MS = 5_000;
+
+/** « Jouer » refait une verification complete des mods si la derniere faite
+ *  par ce bouton est plus vieille. En dessous, elle vient de finir. */
+const DEPART_FRAIS_MS = 60_000;
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${Math.round(n)} o`;
@@ -250,24 +256,31 @@ export function PlayButton() {
   // rechargement de la fenetre, quand le store a perdu la partie).
   const isRunning = gameRunning || phase === "running";
 
+  // Fin de la derniere verification complete vue par ce bouton. Reste a zero
+  // apres une reponse rapide : « Jouer » refera la vraie (cf packPret).
+  const verifieA = useRef(Number.NEGATIVE_INFINITY);
+
   // Pre-check : manifest, signature, diff. C'est ce qui distingue « Jouer »
-  // de « Mettre a jour ». Pendant une partie, il tourne en silence (la phase
-  // suit la partie, le backend saute la purge).
-  const runCheck = useCallback(async (keepError = false) => {
-    const seq = ++lastCheckSeq;
+  // de « Mettre a jour ». `rapide` : une verification recente suffit si rien
+  // n'a bouge, le bouton reste disponible. Rien pendant une partie : le disque
+  // est au jeu, et sa fermeture relance une verification.
+  const runCheck = useCallback(async ({ keepError = false, rapide = false } = {}) => {
     const inGame = () => useGameStore.getState().running || useLaunchStore.getState().phase === "running";
+    if (inGame()) return;
+    const seq = ++lastCheckSeq;
     // Bouton demonte : on ne touche a la phase que si elle est encore celle
     // de cette verification (rien d'autre ne l'a reprise entre-temps).
     const conclude = (next: "idle" | "ready" | "blocked") => {
       if (mounted.current || useLaunchStore.getState().phase === "checking") setPhase(next);
     };
-    if (!inGame()) setPhase("checking");
+    setPhase("checking");
     if (!keepError) setError(null);
     setCheckFailed(false);
     try {
-      const p = await checkUpdate();
+      const p = await checkUpdate({ rapide });
       if (seq !== lastCheckSeq) return;
       if (mounted.current) setPreview(p ?? null);
+      verifieA.current = p?.verifieMaintenant === false ? Number.NEGATIVE_INFINITY : performance.now();
       if (inGame()) return;
       if (!p) conclude("idle");
       else if (p.launcherOutdated) conclude("blocked");
@@ -300,7 +313,7 @@ export function PlayButton() {
     if (stashed) setError(stashed);
     const ph = useLaunchStore.getState().phase;
     if (ph === "launching" || ph === "downloading") return;
-    void runCheck(!!stashed);
+    void runCheck({ keepError: !!stashed, rapide: true });
   }, [runCheck]);
 
   // Fin d'une preparation suivie par une instance precedente : on reprend
@@ -314,7 +327,7 @@ export function PlayButton() {
     }
     const stashed = takeStashedError();
     if (stashed) setError(stashed);
-    if (!preview) void runCheck(!!stashed);
+    if (!preview) void runCheck({ keepError: !!stashed, rapide: true });
   }, [phase, preview, runCheck]);
 
   // Debut / fin de partie. La phase elle-meme est tenue par CrashStub (monte
@@ -327,7 +340,7 @@ export function PlayButton() {
     } else if (wasRunning.current) {
       setStopConfirm(false);
       setStopping(false);
-      void runCheck();
+      void runCheck({ rapide: true });
     }
     wasRunning.current = isRunning;
   }, [isRunning, runCheck]);
@@ -356,7 +369,8 @@ export function PlayButton() {
   }, [relaunchNonce, phase, tryPendingRelaunch]);
 
   // « Préparer le jeu » : étapes 1 à 5 du lancement, sans jeton ni démarrage.
-  async function preparerJeu() {
+  // Après une mise à jour, la même barre continue avec elles.
+  async function preparerJeu(apresMiseAJour = false) {
     useLaunchStore.getState().setLaunchProgress(null);
     setPhase("launching");
     try {
@@ -366,11 +380,32 @@ export function PlayButton() {
       if (mounted.current) setVersionPreparee(version);
       useLaunchStore.getState().setPhase("ready");
     } catch (err) {
-      const shown = shownError(err);
+      let shown = shownError(err);
+      if (apresMiseAJour) {
+        // Les mods, eux, sont en place : ne pas laisser croire l'inverse, ni
+        // proposer de « Réparer » ce qui n'est qu'à moitié reçu.
+        shown = {
+          message: `La mise à jour est installée, mais la préparation du jeu s’est arrêtée. ${shown.message} Elle reprendra au prochain clic.`,
+          kind: shown.kind && REPARER_KINDS.has(shown.kind) ? null : shown.kind,
+        };
+      }
       useLaunchStore.getState().setPhase("ready");
       if (mounted.current) setError(shown);
       else stashedError = shown;
     }
+  }
+
+  // Contrôle du départ : tous les mods relus, manifest compris, sauf si ce
+  // bouton vient de le faire. False : il y a quelque chose à installer d'abord.
+  async function packPret(): Promise<boolean> {
+    if (performance.now() - verifieA.current < DEPART_FRAIS_MS) return true;
+    const p = await checkUpdate();
+    if (!p) return true;
+    verifieA.current = performance.now();
+    if (mounted.current) setPreview(p);
+    if (!p.launcherOutdated && p.plan.length === 0) return true;
+    useLaunchStore.getState().setPhase(p.launcherOutdated ? "blocked" : "idle");
+    return false;
   }
 
   async function handleClick() {
@@ -397,6 +432,7 @@ export function PlayButton() {
       useLaunchStore.getState().setLaunchProgress(null);
       setPhase("launching");
       try {
+        if (!(await packPret())) return;
         const lance = await launchGame();
         if (lance) {
           porteePartie = lance.scope ?? null;
@@ -446,18 +482,27 @@ export function PlayButton() {
         else stashedError = outdated;
         return;
       }
-      if (!mounted.current) {
-        // La prochaine instance refera la verification (cf. prevPhase).
-        useLaunchStore.getState().setPhase("idle");
-        return;
-      }
-      await runCheck();
     } catch (err) {
       const shown = shownError(err);
       useLaunchStore.getState().setPhase("idle");
       if (mounted.current) setError(shown);
       else stashedError = shown;
+      return;
     }
+
+    // Mods à jour, tous vérifiés à l'instant : pas de relecture.
+    const apercu = (await checkUpdate({ rapide: true }).catch(() => null)) ?? { ...preview, plan: [], bytesTotal: 0 };
+    verifieA.current = performance.now();
+    if (mounted.current) setPreview(apercu);
+    if (apercu.launcherOutdated || apercu.plan.length > 0) {
+      useLaunchStore.getState().setPhase(apercu.launcherOutdated ? "blocked" : "idle");
+      return;
+    }
+    // Le plus long d'une première installation (Java, Minecraft, ressources)
+    // suit sans attendre un second clic. Pas pour une candidature en cours de
+    // lecture : ce joueur n'entrera pas aujourd'hui.
+    if (!candidat || enDouane || candidat.kind === "avant") await preparerJeu(true);
+    else useLaunchStore.getState().setPhase("ready");
   }
   handleClickRef.current = handleClick;
 
@@ -800,6 +845,8 @@ export function PlayButton() {
       {commande}
       <div className="acc-etat" title={!candidat && phase === "ready" && !isRunning ? caption : undefined}>
         {ligne}
+        {/* Pas pour un candidat : sa phrase prend déjà toute la ligne. */}
+        {!candidat && <Musiques depart={preview?.musiques ?? null} visible={phase === "ready" && !isRunning && demoProgress == null} />}
       </div>
       {suiteCandidat && <div className="acc-suite">{suiteCandidat}</div>}
       <p className="reborn-sr-only" role="status">
@@ -856,6 +903,34 @@ function Jauge({ mot, part }: { mot: string; part: number }) {
       <span>{mot}</span>
       <span>{pourcent} %</span>
     </div>
+  );
+}
+
+/** Les musiques qui arrivent encore, au bout de la ligne. Son propre état : le
+ *  bouton n'est pas redessiné à chaque annonce. Reste monté, même caché, pour
+ *  ne pas manquer la dernière. */
+function Musiques({ depart, visible }: { depart: MusiquesProgress | null; visible: boolean }) {
+  const [p, setP] = useState(depart);
+  useEffect(() => setP(depart), [depart]);
+  useEffect(() => {
+    let off: (() => void) | null = null;
+    let mort = false;
+    void onMusiquesProgress(setP).then((u) => {
+      if (mort) u();
+      else off = u;
+    });
+    return () => {
+      mort = true;
+      off?.();
+    };
+  }, []);
+  if (!visible || !p) return null;
+  // Arrondi vers le bas : jamais « 100 % » tant qu'il en manque.
+  const pourcent = Math.floor((p.octetsRecus / Math.max(p.octetsTotal, 1)) * 100);
+  return (
+    <span className="acc-droite" title="Elles arrivent en arrière-plan : tu peux jouer sans les attendre.">
+      Musiques {pourcent} %
+    </span>
   );
 }
 
