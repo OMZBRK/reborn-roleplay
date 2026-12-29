@@ -326,19 +326,11 @@ let prefs: Preferences = {
 const SPECS: SystemSpecs = MAC
   ? {
       totalRamMb: 8192,
-      freeRamMb: 2_310,
-      cpuBrand: "Apple M1",
-      cpuCores: 8,
-      osName: "macOS 15.6",
       recommendedRamMb: 3072,
       maxRamMb: 4096,
     }
   : {
       totalRamMb: 16_303,
-      freeRamMb: 8_912,
-      cpuBrand: "AMD Ryzen 7 5800X 8-Core Processor",
-      cpuCores: 16,
-      osName: "Windows 11 Pro",
       recommendedRamMb: 4096,
       maxRamMb: 14_255,
     };
