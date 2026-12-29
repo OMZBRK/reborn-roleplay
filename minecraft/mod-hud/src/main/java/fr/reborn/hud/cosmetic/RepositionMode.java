@@ -1,40 +1,47 @@
 package fr.reborn.hud.cosmetic;
 
+import fr.reborn.hud.animation.MovementAnimations;
 import fr.reborn.hud.camera.RebornCamera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * <b>Mode de repositionnement cosmétique in-world</b> — état partagé (singleton,
- * comme {@link fr.reborn.hud.immersion.PhotoMode}) piloté par
- * {@code RepositionScreen}. Le joueur reste debout dans le VRAI monde, rendu en
- * 3e personne : {@code CameraRepositionMixin} lit cet état chaque frame pour
- * placer la caméra en orbite autour du perso ; le cosmétique (rendu par
- * {@link CosmeticFeatureRenderer}) est modifié EN DIRECT via le gizmo.
- *
- * <p>La caméra tourne autour d'un point de focus (centre du corps), à une
- * distance réglable (molette). Le yaw/pitch de l'orbite se règlent en glissant
- * sur le monde. Ce mode ne stocke PAS la transform : il édite l'instance live
- * du cosmétique ciblé, récupérée via {@link CosmeticFeatureRenderer#live} pour
- * l'id passé à {@link #begin} — l'éditeur mute la même instance que le renderer.
+ * Caméra en orbite autour du personnage, dans le vrai monde, le temps d'un écran : {@code CameraRepositionMixin} lit cet
+ * état à chaque image. Deux usages :
+ * <ul>
+ *   <li>{@link #begin} : orbite simple, de face (teinture, bancs) ;</li>
+ *   <li>{@link #placer} : outil de placement ({@code RepositionScreen}). En plus : champ de vision fixe, personnage au
+ *       milieu de la place laissée par le panneau, vues animées, tête droite, aperçu en mouvement.</li>
+ * </ul>
  */
 public final class RepositionMode {
 
     public static final RepositionMode INSTANCE = new RepositionMode();
 
     private static final double DIST_MIN = 1.8, DIST_MAX = 7.0;
+    /** Champ de vision de l'outil de placement (vertical, degrés) : le même réglage chez tout le monde, sans fuite des bords. */
+    public static final float CHAMP = 50f;
+    private static final double TAN = Math.tan(Math.toRadians(CHAMP / 2));
 
-    private boolean active = false;
-    private String cosmeticId = "cosmetic";
-    private String cosmeticLabel = "Cosmétique";
-    /** Transform live du cosmétique ciblé (instance partagée avec le renderer). */
-    private CosmeticTransform liveTransform = new CosmeticTransform();
+    /** Aperçu en mouvement, joué sur place et pour soi seul. */
+    public enum Allure { DEBOUT, MARCHE, ACCROUPI, COURSE }
+
+    private boolean active, placement;
 
     private float camYaw = 0f;
     private float camPitch = 6f;
     private double distance = 3.2;
+
+    /* outil de placement */
+    private Allure allure = Allure.DEBOUT;
+    private double foyer = 1, foyerVise = 1, portee = 3, porteeVisee = 3, zoom = 1, cadreX, cadreY;
+    private float yawVise, pitchVise;
+    private boolean vueAnimee;
+    private long avant;
 
     // Sauvegarde de l'état caméra pour restauration à la sortie.
     private CameraType savedPerspective = CameraType.FIRST_PERSON;
@@ -43,25 +50,16 @@ public final class RepositionMode {
     private RepositionMode() {}
 
     public boolean isActive() { return active; }
-    public String cosmeticId() { return cosmeticId; }
-    public String cosmeticLabel() { return cosmeticLabel; }
 
-    /** Transform live édité par le gizmo (instance partagée avec le renderer pour l'id ciblé). */
-    public CosmeticTransform target() { return liveTransform; }
+    /** L'outil de placement est ouvert : {@link AncrageReel} capte les os et les objets. */
+    public boolean enPlacement() { return placement; }
 
     public float camYaw() { return camYaw; }
     public float camPitch() { return camPitch; }
-    public double distance() { return distance; }
 
-    /** Démarre le mode : force la 3e personne arrière + neutralise la caméra épaule. */
+    /** Démarre l'orbite, de face : force la 3e personne arrière et neutralise la caméra épaule. */
     public void begin(Minecraft mc, String cosmeticId, String cosmeticLabel, CosmeticTransform.Anchor defaultAnchor) {
-        this.cosmeticId = cosmeticId != null ? cosmeticId : "cosmetic";
-        this.cosmeticLabel = cosmeticLabel != null ? cosmeticLabel : "Cosmétique";
-        // Cible la MÊME instance de transform que le renderer pour cet id → édition live.
-        this.liveTransform = CosmeticFeatureRenderer.live(this.cosmeticId,
-            defaultAnchor != null ? defaultAnchor : CosmeticTransform.Anchor.HEAD);
         if (mc.player != null) {
-            // Démarre face au perso (on voit son avant → main droite/katana visibles).
             this.camYaw = mc.player.getYRot() + 180f;
             this.camPitch = 6f;
         }
@@ -79,21 +77,99 @@ public final class RepositionMode {
 
     public void end(Minecraft mc) {
         active = false;
+        if (placement) {
+            placement = false;
+            allure(Allure.DEBOUT);
+            AncrageReel.oublier();
+        }
         if (mc.options != null) mc.options.setCameraType(savedPerspective);
         RebornCamera.INSTANCE.setMode(savedCamMode);
     }
 
     // ─────────────────── Contrôles orbite ───────────────────
     public void orbit(double dx, double dy) {
+        vueAnimee = false;
         camYaw = (float) ((camYaw + dx * 0.5) % 360.0);
         camPitch = (float) clamp(camPitch - dy * 0.5, -85.0, 85.0);
     }
 
     public void zoom(double scrollY) {
-        distance = clamp(distance - scrollY * 0.3, DIST_MIN, DIST_MAX);
+        if (placement) zoom = clamp(zoom * Math.pow(0.88, scrollY), 0.35, 2.2);
+        else distance = clamp(distance - scrollY * 0.3, DIST_MIN, DIST_MAX);
     }
 
-    // ─────────────────── Géométrie caméra / ancre ───────────────────
+    // ─────────────────── Outil de placement ───────────────────
+
+    public void placer(Minecraft mc) {
+        begin(mc, null, null, null);
+        placement = true;
+        zoom = 1;
+        vueAnimee = false;
+        avant = 0;
+        allure(Allure.DEBOUT);
+    }
+
+    /**
+     * Point de vue : {@code angle} en degrés autour du personnage (0 de face, 180 de dos, −90 son côté gauche, 90 son côté
+     * droit), animé ou posé d'un coup.
+     */
+    public void vue(Minecraft mc, float angle, float plongee, boolean anime) {
+        yawVise = (mc.player == null ? 0 : mc.player.yBodyRot) + 180f + angle;
+        pitchVise = plongee;
+        vueAnimee = anime;
+        zoom = 1;
+        if (!anime) {
+            camYaw = yawVise;
+            camPitch = pitchVise;
+        }
+    }
+
+    /** Angle de la vue courante autour du personnage (voir {@link #vue}), entre −180 et 180. */
+    public float angle(Minecraft mc) {
+        return (float) PlacementCalcul.tour((vueAnimee ? yawVise : camYaw) - 180 - (mc.player == null ? 0 : mc.player.yBodyRot));
+    }
+
+    /**
+     * Cadrage, en parts de la hauteur de l'écran : place libre de {@code lx} × {@code ly}, décalée de ({@code dx},
+     * {@code dy}) du milieu de l'écran. {@code tete} : gros plan sur la tête.
+     */
+    public void cadrer(boolean tete, double lx, double ly, double dx, double dy) {
+        foyerVise = tete ? 1.5 : 0.98;
+        porteeVisee = Math.max((tete ? 1.35 : 2.35) / ly, (tete ? 1.1 : 1.5) / lx) / (2 * TAN);
+        cadreX = dx;
+        cadreY = dy;
+        long t = System.nanoTime();
+        double k = avant == 0 ? 1 : 1 - Math.exp(-(t - avant) / 7e7);
+        avant = t;
+        foyer += (foyerVise - foyer) * k;
+        portee += (porteeVisee - portee) * k;
+        if (vueAnimee) {
+            double r = PlacementCalcul.tour(yawVise - camYaw);
+            camYaw += (float) (r * k);
+            camPitch += (float) ((pitchVise - camPitch) * k);
+            if (Math.abs(r) < 0.05 && Math.abs(pitchVise - camPitch) < 0.05) {
+                camYaw = yawVise;
+                vueAnimee = false;
+            }
+        }
+    }
+
+    public Allure allure() { return allure; }
+
+    public void allure(Allure a) {
+        allure = a;
+        MovementAnimations.INSTANCE.apercu(a == Allure.MARCHE ? 1 : a == Allure.COURSE ? 2 : 0);
+    }
+
+    /** Fin de l'extraction d'un avatar ({@code AvatarRendererMurMixin}) : tête droite, aperçu accroupi, joueur local seul. */
+    public void poser(Entity e, AvatarRenderState s) {
+        if (!placement || e != Minecraft.getInstance().player) return;
+        s.yRot = 0;
+        s.xRot = 0;
+        s.isCrouching = allure == Allure.ACCROUPI;
+    }
+
+    // ─────────────────── Géométrie caméra ───────────────────
 
     /** Direction de visée de la caméra (unité) depuis yaw/pitch (repère vanilla). */
     public Vec3 look() {
@@ -101,57 +177,21 @@ public final class RepositionMode {
         return new Vec3(-Math.sin(yr) * Math.cos(pr), -Math.sin(pr), Math.cos(yr) * Math.cos(pr));
     }
 
-    /** Point de focus (centre du corps du joueur). */
+    /** Point autour duquel la caméra tourne. */
     public Vec3 focus(Minecraft mc) {
         Player p = mc.player;
         if (p == null) return Vec3.ZERO;
-        return new Vec3(p.getX(), p.getY() + 1.0, p.getZ());
+        return new Vec3(p.getX(), p.getY() + (placement ? foyer * p.getScale() : 1.0), p.getZ());
     }
 
-    /** Position caméra = focus reculé de {@code distance} le long de la visée. */
+    /** Position caméra = focus reculé le long de la visée, décalé pour que le personnage tombe au milieu de la place libre. */
     public Vec3 cameraPosition(Minecraft mc) {
-        return focus(mc).subtract(look().scale(distance));
-    }
-
-    /** Vecteur « droite » du joueur (monde), depuis son yaw corporel. */
-    public Vec3 playerRight(Minecraft mc) {
-        Player p = mc.player;
-        double yr = Math.toRadians(p != null ? p.getYRot() : 0f);
-        return new Vec3(-Math.cos(yr), 0, -Math.sin(yr));
-    }
-
-    /** Vecteur « avant » horizontal du joueur (monde). */
-    public Vec3 playerForward(Minecraft mc) {
-        Player p = mc.player;
-        double yr = Math.toRadians(p != null ? p.getYRot() : 0f);
-        return new Vec3(-Math.sin(yr), 0, Math.cos(yr));
-    }
-
-    /**
-     * Point MONDE approximatif où le cosmétique se trouve (là où le gizmo est
-     * dessiné), selon l'ancrage. Approximation joueur-relative (v1) : suffisant
-     * pour cadrer le gizmo sur/près du modèle ; l'utilisateur ajuste ensuite.
-     */
-    public Vec3 anchorWorld(Minecraft mc) {
-        Player p = mc.player;
-        if (p == null) return Vec3.ZERO;
-        Vec3 feet = new Vec3(p.getX(), p.getY(), p.getZ());
-        Vec3 right = playerRight(mc);
-        Vec3 fwd = playerForward(mc);
-        double up;
-        double sideR = 0, sideF = 0;
-        switch (target().anchor) {
-            case HEAD      -> up = 1.62;
-            case NECK      -> up = 1.45;
-            case TORSO     -> up = 1.20;
-            case PELVIS    -> up = 0.95;
-            case RIGHT_ARM -> { up = 1.35; sideR = 0.32; }
-            case LEFT_ARM  -> { up = 1.35; sideR = -0.32; }
-            case RIGHT_HAND-> { up = 1.00; sideR = 0.35; sideF = 0.10; }
-            case LEFT_HAND -> { up = 1.00; sideR = -0.35; sideF = 0.10; }
-            default        -> up = 1.20;
-        }
-        return feet.add(0, up, 0).add(right.scale(sideR)).add(fwd.scale(sideF));
+        if (!placement) return focus(mc).subtract(look().scale(distance));
+        double recul = portee * zoom * (mc.player == null ? 1 : mc.player.getScale()), h = 2 * TAN * recul;
+        double yr = Math.toRadians(camYaw), pr = Math.toRadians(camPitch);
+        Vec3 droite = new Vec3(-Math.cos(yr), 0, -Math.sin(yr));
+        Vec3 haut = new Vec3(-Math.sin(yr) * Math.sin(pr), Math.cos(pr), Math.cos(yr) * Math.sin(pr));
+        return focus(mc).subtract(look().scale(recul)).add(droite.scale(-cadreX * h)).add(haut.scale(cadreY * h));
     }
 
     private static double clamp(double v, double lo, double hi) {

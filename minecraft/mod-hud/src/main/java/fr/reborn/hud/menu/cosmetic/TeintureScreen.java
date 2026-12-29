@@ -218,7 +218,7 @@ public class TeintureScreen extends Screen implements SaisieLibre {
     }
 
     /** Panneau laqué (même kit que le sélecteur de couleur) : voile, double filet or, losanges. */
-    private static void panneau(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+    static void panneau(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         LotGui l = LotGui.ouvrir(g);
         l.fill(x - 2, y - 2, x + w + 2, y + h + 2, 0xB0000000);
         l.fill(x, y, x + w, y + h, DaKit.R_OR[3]);
@@ -280,7 +280,7 @@ public class TeintureScreen extends Screen implements SaisieLibre {
     }
 
     /** Bouton laqué : fond, filet or (or vif au survol ; laque rouge pour l'action principale), libellé ArcadePix fin. */
-    private static void bouton(GuiGraphicsExtractor g, Font f, int[] b, String lib, boolean principal, boolean sur,
+    static void bouton(GuiGraphicsExtractor g, Font f, int[] b, String lib, boolean principal, boolean sur,
                                boolean actif) {
         int x = b[0], y = b[1], w = b[2], h = b[3];
         int cadre = !actif ? DaKit.R_OR[2] : sur ? DaKit.R_OR[6] : DaKit.R_OR[4];

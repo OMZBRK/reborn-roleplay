@@ -259,7 +259,7 @@ Les dons des plugins (bibliothèque, test de la Feuille, soins, carte…) s'anno
 - **Bouton « Porter »** (29/12) : le serveur connaît l'emplacement des masques, bandeaux, cape et colliers
   (`inventaire.cosmetiques.emplacement-par-id`) ; un clic droit dans le sac suffit. Le collier va dans **Haut**.
 - Chaque cosmétique est un objet de personnage (échangeable, volable, perdu à la mort RP) rendu **sur le corps** avec
-  son vrai modèle Nexo (`item_model`), ancré sur un os, placement réglable (« Repositionner », pelote à épingles) et
+  son vrai modèle Nexo (`item_model`), ancré sur un os, placement réglable (« Repositionner », §10 ter) et
   **diffusé à tous** (`reborn:cosmetics`), placement compris.
 - **Boucle d'oreille** : l'emplacement de l'**oreillette** de la radio (objet Nexo `oreillette`, 14/10) — portée là, elle
   donne accès à son escouade ([`RADIO.md`](./RADIO.md) §3, §12).
@@ -316,14 +316,37 @@ Les dons des plugins (bibliothèque, test de la Feuille, soins, carte…) s'anno
   (`CosmeticTransform.casque()` : 180° en X et en Y, échelle 0,625, 0,25 bloc au-dessus du cou) : tout modèle réglé
   pour `display.head` tombe pile sur la tête et suit ses mouvements, sans « Repositionner ». Exception par modèle :
   l'**oreillette** radio (centrée dans son bloc) est posée sur l'**oreille droite**. Un placement enregistré par le
-  joueur (« Appliquer » dans « Repositionner ») reste prioritaire, chez lui et chez les autres (transform diffusé) ;
+  joueur (« Enregistrer » dans « Repositionner ») reste prioritaire, chez lui et chez les autres (transform diffusé) ;
   les autres joueurs sans placement enregistré prennent le même défaut. Aucun changement serveur ni pack.
 - Banc : `REBORN_TEINTURE_DEBUG=1` (`cosmetic/TeintureDebug` v3 : aucun placement posé, bandeau sans teinte et teint,
   masque, chapeau, oreillette ; face, profil, dos, tête tournée, sur soi et sur un mannequin ; contrôle du transform
   diffusé prioritaire ; sacoche › clic droit › Teinture après rechargement des ressources), captures dans
   `Maquettes/gameplan/bandeau_teinture/v3/` (v2 : `…/v2/`, placement posé à la main par le banc).
 
-### 10 ter. Placement par défaut pour tous (29/12, codé, non publié)
+### 10 ter. Placer un objet porté (refait le 29/12, codé, non publié)
+
+Sacoche › clic droit sur un objet porté › **Repositionner**. Le personnage reste dans le monde, le panneau est à gauche.
+
+- **Attraper l'objet** à la souris et le glisser : il suit le curseur. Les trois flèches le poussent dans un seul sens (rouge : vers sa
+  droite, vert : vers le haut, bleu : vers l'avant).
+- **Trois outils** (touches 1, 2, 3) : Déplacer, Tourner (trois anneaux), Taille. Les valeurs sont en pixels, en degrés et en %,
+  avec − / +, la molette, ou en cliquant dessus pour écrire (Tab passe à la suivante).
+- **Accroche douce** : demi-pixel, 5°, 5 %. **Maj** la coupe.
+- **Emplacements tout prêts** : dos droit, dos en travers, reins, hanche gauche, hanche droite ; pour la tête : front, côté gauche,
+  côté droit, derrière la tête, à la ceinture ; pour une oreillette : l'autre oreille. **Par défaut** revient au réglage d'origine.
+- **Symétrie gauche-droite**, et **Suit** : la partie du corps que l'objet accompagne (l'objet ne bouge pas quand on en change).
+- **Les miens** : garder un placement sous un nom, le reprendre, le supprimer. Ceux enregistrés avant y sont toujours.
+- **Voir** : Face, Dos, Gauche, Droite ; Debout, Marche, Accroupi, Course ; glisser à côté de l'objet pour tourner autour,
+  molette pour le zoom.
+- **Tout ce qu'on porte** est en haut du panneau : passer d'un objet à l'autre (ou cliquer dessus dans le monde) sans sortir.
+- **Ctrl+Z / Ctrl+Y** annulent et rétablissent. **Entrée** enregistre tout, **Échap** annule tout et le dit en bas à droite.
+- **L'armure** ne se déplace pas : l'écran le dit.
+- **Staff** : « Par défaut pour tous » (deux clics) donne ce placement à tous ceux qui n'ont pas réglé cet objet eux-mêmes ;
+  « Oublier » le retire. Ordre : le réglage du joueur, puis celui du serveur, puis celui du modèle, puis celui de l'emplacement.
+- Les placements déjà enregistrés s'ouvrent à l'identique (même fichier, même format).
+- Banc : `REBORN_PLACEMENT_DEBUG` ([`../technique/MOD_HUD.md`](../technique/MOD_HUD.md) §5, §1 quaterdecies).
+
+### 10 quater. Placement par défaut pour tous (29/12, codé, non publié)
 
 Un objet porté dans le dos ou sur la tête se place d'après son modèle ; quand ce n'est pas joli, le staff règle **une fois**
 la bonne position et tout le monde la voit.

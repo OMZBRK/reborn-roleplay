@@ -770,6 +770,7 @@ public final class RebornHudClient implements ClientModInitializer {
         // (recharge de chakra : RechargeClient.init() à rebrancher à la reprise de l étape 1, hors 0.4.210)
         fr.reborn.hud.audit.InventaireDebug.init();
         fr.reborn.hud.cosmetic.TeintureDebug.init();   // banc de la teinture du bandeau (REBORN_TEINTURE_DEBUG, dev)
+        fr.reborn.hud.cosmetic.PlacementDebug.init();  // banc de l'outil de placement (REBORN_PLACEMENT_DEBUG=<fichier>, dev)
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
             (handler, client) -> fr.reborn.hud.ko.CorpsClient.clear());
         // Concentration du chakra (ShinobiAbilities, canal reborn:parchemin {"t":"conc"}) : plaque au-dessus de la barre d'action.
