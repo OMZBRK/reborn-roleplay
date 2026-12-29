@@ -31,6 +31,9 @@ class TextesTest {
         for (String s : new String[] {"katon_meteores", "energie", "poing/chaine", "energie.cout-par-grade.genin", "tete", "{\"a\":\"tete a tete\"}"}) {
             assertEquals(s, TextesFr.corriger(s));
         }
+        // La liste de techniques posée par la greffe : des identifiants séparés par des espaces.
+        assertEquals(" kaminari_percee suiton_dome tai_meteore ", TextesFr.corriger(" kaminari_percee suiton_dome tai_meteore "));
+        assertEquals("énergie de katon_meteores", TextesFr.corriger("energie de katon_meteores"));
         assertEquals("débloquée", TextesFr.corriger("debloquee"));
         assertEquals("/combat style <chaines|poings>", TextesFr.corriger("/murasama style <chaines|poings>"));
     }

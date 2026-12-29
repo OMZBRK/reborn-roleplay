@@ -31,8 +31,11 @@ final class TextesFr implements Etape {
     private static final Map<String, String> SEULS = Map.of("debloquee", "débloquée", "HF-Murasama", "Katana",
             " (DESACTIVE)", " (DÉSACTIVÉ)", "Murasama", "Éclats");
     private static final List<String[]> PHRASES = new ArrayList<>();
-    /** Un code couleur, ou un mot qui n'est pas un argument de commande ({@code <a|b>}, {@code [x|y]}). */
-    private static final Pattern MOT = Pattern.compile("(?<=§.)\\p{L}+|§.|(?<![|<\\[/{\"\\p{L}])\\p{L}+(?![|>\\]}\"\\p{L}])");
+    /**
+     * Un code couleur, ou un mot qui n'est ni un argument de commande ({@code <a|b>}, {@code [x|y]}) ni un morceau d'identifiant :
+     * la greffe des clans range des techniques dans une seule chaîne ({@code " ken_ciel tai_meteore "}), qui a l'air d'une phrase.
+     */
+    private static final Pattern MOT = Pattern.compile("(?<=§.)\\p{L}+(?![_\\p{L}])|§.|(?<![|<\\[/{\"_\\p{L}])\\p{L}+(?![|>\\]}\"_\\p{L}])");
     /** « a » préposition ; pas le verbe (« il y a », « on a »). */
     private static final Pattern A_SEUL = Pattern.compile("(?<=^|[ (])(?<!\\b(?:y|il|elle|on|qui|en|tout|joueur) )a(?= )");
 
