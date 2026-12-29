@@ -32,7 +32,7 @@ public abstract class TechniquesArmesMixin {
         }
         // la barre d'objets n'est pas à l'écran : le chiffre ne change pas l'objet tenu en cachette
         if (mc.options != null && mc.gui.screen() == null) for (KeyMapping km : mc.options.keyHotbarSlots) while (km.consumeClick()) { }
-        ArmesLien.relacherClan();
+        ArmesLien.relacherTechnique();
         ci.cancel();
     }
 
