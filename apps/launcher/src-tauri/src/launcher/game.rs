@@ -737,8 +737,7 @@ pub async fn launcher_launch_second_instance<R: Runtime>(
         });
     }
     tracing::info!(
-        "2e instance : compte alt {} (rôle {})",
-        alt.user.minecraft_username,
+        "2e instance : compte alternatif prêt (rôle {})",
         alt.user.role
     );
 
@@ -821,8 +820,7 @@ pub async fn launcher_launch_second_instance<R: Runtime>(
     });
 
     tracing::info!(
-        "2e instance (dev) lancée : {} (pid {}), logs → {}",
-        alt.user.minecraft_username,
+        "2e instance (dev) lancée (pid {}), logs → {}",
         pid,
         alt_log.display()
     );

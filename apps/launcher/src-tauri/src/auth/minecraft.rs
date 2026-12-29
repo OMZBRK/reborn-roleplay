@@ -31,11 +31,11 @@ impl std::fmt::Debug for MinecraftAuth {
     }
 }
 
-/// Profil Minecraft : UUID (sans tirets) + pseudo actuel.
+/// Profil Minecraft. Mojang rend aussi le pseudo : l'API Reborn le relit
+/// elle-même, et notre journal ne doit pas le porter.
 #[derive(Debug, Deserialize, Clone)]
 pub struct MinecraftProfile {
-    pub id: String,   // UUID en hex sans tirets
-    pub name: String, // pseudo MC actuel
+    pub id: String, // UUID en hex sans tirets
 }
 
 /// Échange (userhash, xsts_token) contre l'access_token Mojang.

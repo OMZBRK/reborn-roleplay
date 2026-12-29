@@ -260,6 +260,11 @@ impl AuthState {
             .ok_or(AuthError::NoStoredCredentials)?;
         let client_id = ms_client_id()?;
         let ms_tokens = microsoft::refresh_tokens(&self.http, &client_id, &ms_refresh).await?;
+        // Tout de suite, comme dans `ensure_mc_token` : un service Xbox trop
+        // lent ensuite ne doit pas perdre le nouveau jeton.
+        if let Some(new_refresh) = ms_tokens.refresh_token.as_deref() {
+            warn_on_store_error(self.store.set_ms_refresh_token_for(uuid, new_refresh));
+        }
         let xbl_token = xbox::authenticate_xbl(&self.http, &ms_tokens.access_token).await?;
         let xsts = xbox::authorize_xsts(&self.http, &xbl_token).await?;
         let mc_auth = minecraft::login_with_xbox(&self.http, &xsts.user_hash, &xsts.token).await?;
@@ -277,7 +282,13 @@ impl AuthState {
 
         taire_le_compte(&api_resp.user);
         let acct_uuid = api_resp.user.minecraft_uuid.clone();
-        if let Some(new_refresh) = ms_tokens.refresh_token.as_deref() {
+        // Le sélecteur peut avoir enregistré ce compte sous une autre écriture
+        // de l'UUID (avec ou sans tirets) : le slot de l'API suit aussi.
+        if let Some(new_refresh) = ms_tokens
+            .refresh_token
+            .as_deref()
+            .filter(|_| acct_uuid != uuid)
+        {
             warn_on_store_error(self.store.set_ms_refresh_token_for(&acct_uuid, new_refresh));
         }
         warn_on_store_error(
