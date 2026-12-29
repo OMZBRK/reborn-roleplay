@@ -28,6 +28,7 @@ public abstract class AvatarRendererMurMixin {
             at = @At("TAIL"))
     private void reborn$murExtrait(Avatar entity, AvatarRenderState state, float partialTick, CallbackInfo ci) {
         MurRendu.extraire(entity, state, partialTick);
+        fr.reborn.hud.cosmetic.RepositionMode.INSTANCE.poser(entity, state);   // outil de placement : tête droite, aperçu accroupi
     }
 
     @Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V",

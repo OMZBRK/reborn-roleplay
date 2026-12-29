@@ -56,5 +56,6 @@ public abstract class CameraPhotoMixin {
         else if (fr.reborn.hud.boutique.CameraEssayage.INSTANCE.active()) cir.setReturnValue(fr.reborn.hud.boutique.CameraEssayage.FOV);
         else if (fr.reborn.hud.menu.tirage.CameraTirage.INSTANCE.active())
             cir.setReturnValue(fr.reborn.hud.menu.tirage.CameraTirage.INSTANCE.fov(cir.getReturnValue()));
+        else if (fr.reborn.hud.cosmetic.RepositionMode.INSTANCE.enPlacement()) cir.setReturnValue(fr.reborn.hud.cosmetic.RepositionMode.CHAMP);
     }
 }

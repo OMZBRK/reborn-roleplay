@@ -1,869 +1,830 @@
 package fr.reborn.hud.menu.cosmetic;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import fr.reborn.hud.cosmetic.AncrageReel;
+import fr.reborn.hud.cosmetic.CosmeticFeatureRenderer;
 import fr.reborn.hud.cosmetic.CosmeticPresets;
 import fr.reborn.hud.cosmetic.CosmeticTransform;
+import fr.reborn.hud.cosmetic.CosmeticTransform.Anchor;
+import fr.reborn.hud.cosmetic.PlacementCalcul;
+import fr.reborn.hud.cosmetic.PlacementCalcul.Forme;
+import fr.reborn.hud.cosmetic.PlacementDebug;
+import fr.reborn.hud.cosmetic.PlacementHistorique;
+import fr.reborn.hud.cosmetic.PlacementsPrets;
+import fr.reborn.hud.cosmetic.PlacementsServeur;
 import fr.reborn.hud.cosmetic.RepositionMode;
-import fr.reborn.hud.menu.Colors;
-import fr.reborn.hud.menu.DrawHelpers;
-import fr.reborn.hud.menu.RebornFont;
+import fr.reborn.hud.cosmetic.RepositionMode.Allure;
+import fr.reborn.hud.keybind.Entrees;
+import fr.reborn.hud.keybind.SaisieLibre;
 import fr.reborn.hud.menu.RebornSounds;
+import fr.reborn.hud.menu.cosmetic.Gizmo.Outil;
+import fr.reborn.hud.menu.inventory.CosmeticSlot;
+import fr.reborn.hud.menu.inventory.InventoryData;
+import fr.reborn.hud.menu.inventory.InventoryPayload;
+import fr.reborn.hud.menu.inventory.SlotItem;
+import fr.reborn.hud.notif.NotifHud;
+import fr.reborn.hud.ui.DaKit;
+import fr.reborn.hud.ui.LotGui;
+import fr.reborn.hud.ui.LotTraits;
+import fr.reborn.hud.ui.MenuScale;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.resources.Identifier;
-import fr.reborn.hud.ui.DaKit;
-import fr.reborn.hud.ui.LotBlit;
-import com.mojang.blaze3d.platform.InputConstants;
+import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.IntConsumer;
 
 /**
- * <b>Menu de repositionnement cosmétique in-world</b> (façon nanos-world), au niveau de la fiche shinobi (DA §4.1,
- * §6) : signature, la <b>pelote à épingles</b> du tailleur en tête du panneau laqué ({@code textures/gui/cosmetique/*}).
- * Le joueur reste debout dans le VRAI monde, rendu en 3e personne
- * ({@link RepositionMode} + {@code CameraRepositionMixin}) : on orbite autour de
- * lui (glisser sur le monde), on zoome (molette), et on manipule le cosmétique
- * via un <b>gizmo 3D projeté sur le modèle</b> (flèches X/Y/Z en Déplacer, anneaux
- * en Tourner). Le rendu est direct : muter {@link RepositionMode#target()} se voit
- * immédiatement sur le perso.
+ * <b>Placement des objets portés</b> (sacoche › clic sur un objet porté › « Repositionner »). Le personnage reste dans le
+ * vrai monde ; le panneau de gauche règle l'objet choisi, les poignées ({@link Gizmo}) le déplacent, le tournent ou
+ * changent sa taille là où il est dessiné, et on peut l'attraper directement.
  *
- * <p><b>Panneau CONFIGURATION</b> (haut-gauche) : dropdown de preset (charge),
- * champ nom, dropdown d'ancrage, rangée [Sauvegarder][Supprimer], puis [Appliquer]
- * (persiste le placement actif). <b>Barre du bas</b> : [Déplacer] [Tourner]
- * [Masquer le gizmo].
- *
- * <p><b>Gizmo (projection).</b> Le point d'ancrage MONDE du cosmétique est projeté
- * à l'écran (basis caméra + FOV, sans matrices MC), avec l'extrémité de chaque axe
- * (repère du joueur : X=droite, Y=haut, Z=avant). Le drag projette le déplacement
- * souris sur la direction écran de l'axe → delta appliqué au transform (translate
- * ~0.006/px, rotate ~0.5°/px ; Maj = fin, Ctrl/Alt = accroche). Le placement du
- * point d'ancrage est une approximation joueur-relative (v1).
+ * <p>On modifie l'instance que le rendu utilise ({@link CosmeticFeatureRenderer#live}) : tout se voit aussitôt, pour soi
+ * seul. « Enregistrer » garde ({@link CosmeticPresets}) et envoie au serveur ({@code cos:tf}) ; Échap, ou une fermeture
+ * forcée, remet tous les objets comme à l'ouverture.
  */
-public class RepositionScreen extends Screen {
+public class RepositionScreen extends Screen implements SaisieLibre, MenuScale.Compact {
 
-    private static final int ACC = Colors.ACCENT;
-    private static final int ACC_HOVER = Colors.ACCENT_HOVER;
-    private static final int PANEL_FILL = Colors.withAlpha(0xFF17110F, 0.72f);
-    private static final int PANEL_BORDER = Colors.withAlpha(ACC, 0.44f);
-    private static final int INK = Colors.withAlpha(0xFFFFFFFF, 0.88f);
-    private static final int INK_DIM = Colors.withAlpha(0xFFFFFFFF, 0.44f);
+    private static final int PX = 8, PW = 182, M = 10, L = PW - 2 * M, RW = 41;
+    private static final String[][] LIGNES = {{"Droite", "Haut", "Avant"}, {"Angle X", "Angle Y", "Angle Z"}, {"Taille"}};
+    private static final Object[][] VUES = {{"Face", 0f}, {"Dos", 180f}, {"Gauche", -90f}, {"Droite", 90f}};
+    private static final Map<Anchor, String> OS = Map.of(Anchor.HEAD, "Tête", Anchor.NECK, "Cou", Anchor.TORSO, "Torse",
+        Anchor.PELVIS, "Bassin", Anchor.RIGHT_ARM, "Bras droit", Anchor.LEFT_ARM, "Bras gauche",
+        Anchor.RIGHT_HAND, "Main droite", Anchor.LEFT_HAND, "Main gauche");
+    private static final float TAILLE_BAS = 25, TAILLE_HAUT = 250;
 
-    // X rouge, Y vert, Z bleu.
-    private static final int[] AXIS_COLOR = { 0xFFE0453B, 0xFF54D65B, 0xFF4C8DF0 };
-    private static final float AXIS_LEN_3D = 0.45f;   // longueur d'un axe en blocs
+    /** Un objet porté. {@code t} : l'instance du rendu ; {@code avant} : comme à l'ouverture. */
+    private record Objet(CosmeticSlot slot, SlotItem item, String id, String nom, CosmeticTransform t, CosmeticTransform avant) {
+        boolean change() { return !t.serialize().equals(avant.serialize()); }
 
-    private enum GizmoMode { TRANSLATE, ROTATE, SCALE }
+        /** L'armure épouse le corps : elle n'a pas de placement. */
+        boolean fixe() { return slot != null && slot.name().equals("ARMURE"); }
 
-    private CosmeticTransform t;
-    private final String cosmeticId;
-    private final String cosmeticLabel;
-    private final CosmeticTransform.Anchor defaultAnchor;
-
-    private EditBox nameBox;
-    private final long openedAt = System.currentTimeMillis();
-
-    private GizmoMode gizmoMode = GizmoMode.TRANSLATE;
-    private boolean gizmoVisible = true;
-    private int grabbedAxis = -1;
-    private boolean orbiting = false;
-
-    private boolean presetOpen = false, anchorOpen = false;
-    private String selectedPreset = null;
-
-    // ─── Projection caméra (recalculée chaque frame) ───
-    private Vec3 camPos = Vec3.ZERO, camLook = new Vec3(0, 0, 1), camRight = new Vec3(1, 0, 0), camUp = new Vec3(0, 1, 0);
-    private double tanHalf = 0.7, aspect = 1.0;
-
-    // ─── Gizmo écran (recalculé chaque frame) ───
-    private boolean gizOn = false;
-    private float gizCx, gizCy;
-    private final float[] axEndX = new float[3], axEndY = new float[3];
-    private final float[] axDirX = new float[3], axDirY = new float[3];
-    private final boolean[] axVis = new boolean[3];
-    // Base du joueur (mise à jour chaque frame) pour les anneaux de rotation.
-    private Vec3 pRight = new Vec3(1, 0, 0), pUp = new Vec3(0, 1, 0), pFwd = new Vec3(0, 0, 1);
-    // Anneaux de rotation projetés (un par axe), en coords écran. NaN = point derrière caméra.
-    // Rendus en PERLES (1 fill/point) et non en thickLine (des centaines de fills/segment) :
-    // le pipeline retained 26.2 facture chaque ctx.fill, la version filaire tuait le FPS en Tourner.
-    private static final int RING_N = 48;
-    private final float[][] ringX = new float[3][RING_N], ringY = new float[3][RING_N];
-    private final boolean[] ringVis = new boolean[3];
-
-    // Échelles de texte (menu compact) : petites capitales & valeurs réduites.
-    private static final float LBL_SCALE = 0.82f;   // labels de section (PRESET, ANCRAGE, titre)
-    private static final float VAL_SCALE = 0.9f;    // valeurs de dropdown + libellés de bouton
-
-    // ─── Layout panneau (recalculé) — compact + plus d'air entre les sections ───
-    private final int panelX = 14, panelY = 14, panelW = 178, pad = 9, rowH = 14, fieldH = 13;
-    private final int labelH = 10, sectionGap = 12;
-    private int closeX, closeY, closeSize = 13;
-    private int presetY, nameY, anchorY, actionsY, applyY, panelH;
-    private int saveX, saveW, delX, delW;
-    // Barre du bas (boutons resserrés).
-    private int barY, barH = 24;
-    private final int[] barX = new int[4];
-    private final int barBtnW = 92;
-
-    public RepositionScreen(String cosmeticId, String cosmeticLabel, CosmeticTransform.Anchor defaultAnchor) {
-        super(Component.literal("Repositionnement cosmétique"));
-        this.cosmeticId = cosmeticId != null ? cosmeticId : "cosmetic";
-        this.cosmeticLabel = cosmeticLabel != null ? cosmeticLabel : "Cosmétique";
-        this.defaultAnchor = defaultAnchor != null ? defaultAnchor : CosmeticTransform.Anchor.HEAD;
-        CosmeticPresets.ensureLoaded();
+        CosmeticTransform defaut() {
+            return slot == null ? CosmeticTransform.defaultFor(avant.anchor) : CosmeticFeatureRenderer.defaut(id, slot);
+        }
     }
+
+    /** Ce qui se clique, noté pendant le dessin. {@code cle} sert aussi au banc. */
+    private record Zone(String cle, int x, int y, int w, int h, Runnable clic, IntConsumer molette, String aide) {}
+
+    private final String demande, libelle;
+    private final Anchor os;
+    private final List<Objet> objets = new ArrayList<>();
+    private final Gizmo gizmo = new Gizmo();
+    private final PlacementHistorique historique = new PlacementHistorique();
+    private final Set<String> remis = new HashSet<>();
+    private Objet o;
+    private Outil outil = Outil.DEPLACER;
+    private boolean miens, ouvert, fini;
+    /** Vue à choisir selon l'objet dès qu'on sait où il est : 0 non, 1 tout de suite, 2 en tournant. */
+    private int regarder = 1;
+    private int survol = Gizmo.RIEN, defileMiens;
+    private boolean orbite, reglette;
+    private CosmeticTransform avantReglette;
+    private long confirmer;
+    private final Set<PlacementsPrets> dejaLa = new HashSet<>();
+    private String vuA = "";
+
+    /** Champ en cours de saisie ({@code v0}, {@code v1}, {@code v2} ou {@code nom}) ; {@code neuf} : la première touche remplace tout. */
+    private String champ, texte = "";
+    private boolean neuf;
+
+    private List<Zone> zones = new ArrayList<>();
+    private int mx, my, ph, basY;
+
+    public RepositionScreen(String cosmeticId, String cosmeticLabel, Anchor defaultAnchor) {
+        super(Component.literal("Placement"));
+        demande = cosmeticId != null ? cosmeticId : "cosmetic";
+        libelle = cosmeticLabel != null ? cosmeticLabel : "Objet";
+        os = defaultAnchor != null ? defaultAnchor : Anchor.HEAD;
+    }
+
+    @Override public int compactW() { return 340; }
+
+    @Override public int compactH() { return 340; }
+
+    @Override public boolean isPauseScreen() { return false; }
 
     @Override
     protected void init() {
         Minecraft mc = Minecraft.getInstance();
-        if (!RepositionMode.INSTANCE.isActive()) {
-            RepositionMode.INSTANCE.begin(mc, cosmeticId, cosmeticLabel, defaultAnchor);
+        if (!ouvert) {
+            ouvert = true;
+            lister();
+            RepositionMode.INSTANCE.placer(mc);
+            RepositionMode.INSTANCE.vue(mc, 0, 6, false);
         }
-        // Cible la MÊME instance de transform que le renderer (édition live).
-        this.t = RepositionMode.INSTANCE.target();
-        if (mc.gui != null) {
-            ((fr.reborn.hud.mixin.HudAccessor) (Object) mc.gui.hud).reborn$setHidden(true);
+        if (mc.gui != null) ((fr.reborn.hud.mixin.HudAccessor) (Object) mc.gui.hud).reborn$setHidden(true);
+    }
+
+    private void lister() {
+        Set<String> vus = new HashSet<>();
+        Map<CosmeticSlot, SlotItem> portes = InventoryData.get() == null ? null : InventoryData.get().equipped();
+        if (portes != null) for (CosmeticSlot s : CosmeticSlot.values()) {
+            SlotItem it = portes.get(s);
+            if (it == null) continue;
+            String id = CosmeticFeatureRenderer.cosmeticId(s, it);
+            if (!vus.add(id)) continue;
+            CosmeticTransform t = CosmeticFeatureRenderer.live(id, s);
+            objets.add(new Objet(s, it, id, it.name != null ? it.name : s.label, t, t.copy()));
         }
-        layout();
-        nameBox = new EditBox(this.font, panelX + pad, nameY, panelW - pad * 2, 14, Component.literal("preset"));
-        nameBox.setMaxLength(32);
-        nameBox.setHint(Component.literal("Nom du preset…"));
-        nameBox.setBordered(false);
-        this.addRenderableWidget(nameBox);
+        for (Objet x : objets) if (x.id.equals(demande)) o = x;
+        if (o == null) {
+            CosmeticTransform t = CosmeticFeatureRenderer.live(demande, os);
+            objets.add(0, o = new Objet(null, null, demande, libelle, t, t.copy()));
+        }
     }
 
     @Override
     public void removed() {
         Minecraft mc = Minecraft.getInstance();
+        if (!fini) annulerTout();   // mort, déconnexion, autre écran : rien n'a été enregistré
         RepositionMode.INSTANCE.end(mc);
-        if (mc.gui != null) {
-            ((fr.reborn.hud.mixin.HudAccessor) (Object) mc.gui.hud).reborn$setHidden(false);
-        }
+        if (mc.gui != null) ((fr.reborn.hud.mixin.HudAccessor) (Object) mc.gui.hud).reborn$setHidden(false);
         super.removed();
     }
 
-    @Override
-    public boolean isPauseScreen() {
+    /* ================================================================ actions */
+
+    /** À enregistrer : il a bougé, ou on l'a remis par défaut (même sans bouger : il suivra alors le défaut du serveur). */
+    private boolean aGarder(Objet x) {
+        return x.change() || remis.contains(x.id) && CosmeticPresets.loadApplied(x.id) != null && x.t.serialize().equals(x.defaut().serialize());
+    }
+
+    private boolean change() {
+        for (Objet x : objets) if (aGarder(x)) return true;
         return false;
     }
 
-    // ─────────────────── Layout ───────────────────
-    private void layout() {
-        closeSize = 13;
-        closeX = panelX + panelW - pad - closeSize;
-        closeY = panelY + 6;
-
-        // Chaque section : un label (labelH au-dessus) puis son contrôle ; sectionGap
-        // sépare le bas d'un contrôle du label de la section suivante → plus d'air.
-        presetY = panelY + 24 + labelH;
-        nameY = presetY + rowH + sectionGap;                 // champ nom (sans label)
-        anchorY = nameY + fieldH + sectionGap + labelH;
-        actionsY = anchorY + rowH + sectionGap;              // rangée [Sauver][Suppr]
-        applyY = actionsY + rowH + sectionGap - 4;           // [Appliquer]
-        panelH = (applyY + rowH + pad) - panelY;
-
-        int half = (panelW - pad * 2 - 5) / 2;
-        saveX = panelX + pad; saveW = half;
-        delX = saveX + half + 5; delW = panelW - pad - delX;
-        if (nameBox != null) { nameBox.setX(panelX + pad); nameBox.setY(nameY); nameBox.setWidth(panelW - pad * 2); }
-
-        barY = this.height - barH - 14;
-        int totalW = barBtnW * 4 + 7 * 3;
-        int bx = (this.width - totalW) / 2;
-        for (int i = 0; i < 4; i++) { barX[i] = bx; bx += barBtnW + 7; }
+    private boolean annulerTout() {
+        fini = true;
+        boolean c = change();
+        for (Objet x : objets) x.t.copyFrom(x.avant);
+        if (c) NotifHud.message("info", null, "Rien n'est enregistré", "les objets sont remis comme avant");
+        return c;
     }
 
-    // ─────────────────── Projection ───────────────────
-    private void computeCamera(Minecraft mc) {
-        RepositionMode m = RepositionMode.INSTANCE;
-        camPos = m.cameraPosition(mc);
-        camLook = m.look();
-        Vec3 r = camLook.cross(new Vec3(0, 1, 0));
-        camRight = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize();
-        camUp = camRight.cross(camLook).normalize();
-        int fov = 70;
-        try { fov = mc.options.fov().get(); } catch (RuntimeException ignored) { }
-        tanHalf = Math.tan(Math.toRadians(Math.max(30, Math.min(110, fov))) / 2.0);
-        aspect = (double) this.width / Math.max(1, this.height);
-    }
-
-    /** Projette un point monde en coords GUI, ou {@code null} si derrière la caméra. */
-    private float[] project(Vec3 p) {
-        Vec3 rel = p.subtract(camPos);
-        double dl = rel.dot(camLook);
-        if (dl <= 0.05) return null;
-        double drx = rel.dot(camRight);
-        double dup = rel.dot(camUp);
-        double ndcX = (drx / dl) / (tanHalf * aspect);
-        double ndcY = (dup / dl) / tanHalf;
-        return new float[] {
-            (float) ((ndcX * 0.5 + 0.5) * this.width),
-            (float) ((0.5 - ndcY * 0.5) * this.height)
-        };
-    }
-
-    private void computeGizmo(Minecraft mc) {
-        gizOn = false;
-        if (mc.player == null) return;
-        RepositionMode m = RepositionMode.INSTANCE;
-        Vec3 anchor = m.anchorWorld(mc);
-        float[] c = project(anchor);
-        if (c == null) return;
-        gizCx = c[0]; gizCy = c[1];
-        gizOn = true;
-        pRight = m.playerRight(mc);
-        pUp = new Vec3(0, 1, 0);
-        pFwd = m.playerForward(mc);
-        Vec3[] dirs = { pRight, pUp, pFwd };
-        for (int i = 0; i < 3; i++) {
-            float[] tip = project(anchor.add(dirs[i].scale(AXIS_LEN_3D)));
-            if (tip == null) { axVis[i] = false; continue; }
-            float dx = tip[0] - gizCx, dy = tip[1] - gizCy;
-            float len = (float) Math.sqrt(dx * dx + dy * dy);
-            if (len < 4f) { // trop court à l'écran : direction instable
-                axVis[i] = false; continue;
-            }
-            axVis[i] = true;
-            axEndX[i] = tip[0]; axEndY[i] = tip[1];
-            axDirX[i] = dx / len; axDirY[i] = dy / len;
-        }
-
-        // Anneaux de rotation : cercle dans le plan perpendiculaire à chaque axe
-        // (X→plan Y-Z, Y→plan Z-X, Z→plan X-Y), projeté à l'écran → ellipse.
-        if (gizmoMode == GizmoMode.ROTATE) {
-            Vec3[][] plane = { { pUp, pFwd }, { pFwd, pRight }, { pRight, pUp } };
-            for (int i = 0; i < 3; i++) {
-                int seen = 0;
-                for (int s = 0; s < RING_N; s++) {
-                    double a = 2 * Math.PI * s / RING_N;
-                    Vec3 pw = anchor
-                        .add(plane[i][0].scale(Math.cos(a) * AXIS_LEN_3D))
-                        .add(plane[i][1].scale(Math.sin(a) * AXIS_LEN_3D));
-                    float[] pr = project(pw);
-                    if (pr == null) { ringX[i][s] = Float.NaN; continue; }
-                    ringX[i][s] = pr[0]; ringY[i][s] = pr[1]; seen++;
-                }
-                ringVis[i] = seen >= RING_N / 2;
-            }
-        }
-    }
-
-    // ─────────────────── Rendu ───────────────────
-    @Override
-    public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        // Monde NET derrière (pas de flou) — léger vignettage seulement.
-        ctx.fillGradient(0, 0, this.width, this.height,
-            Colors.withAlpha(0xFF0A0709, 0.10f), Colors.withAlpha(0xFF0A0709, 0.22f));
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        layout();
-        Minecraft mc = Minecraft.getInstance();
-        Font f = this.font;
-
-        computeCamera(mc);
-        computeGizmo(mc);
-        if (gizmoVisible) drawGizmo(ctx, mouseX, mouseY);
-
-        drawPanel(ctx, f, mouseX, mouseY);
-        drawBottomBar(ctx, f, mouseX, mouseY);
-
-        // Listes déroulantes AU-DESSUS.
-        if (anchorOpen) drawAnchorList(ctx, f, mouseX, mouseY);
-        else if (presetOpen) drawPresetList(ctx, f, mouseX, mouseY);
-
-        DaKit.aides(ctx, f, fr.reborn.hud.menu.settings.ReglagesArt.PIECES, 0, 0, 120, 40, new String[][]{
-            {"Glisser", "orbiter"}, {"Molette", "zoom"}, {"Gizmo", "glisser un axe"}, {"Maj", "fin"}, {fr.reborn.hud.keybind.Entrees.RACCOURCI, "accroche"}},
-            this.width / 2f + 190, barY - 10, 1f);
-    }
-
-    private void drawGizmo(GuiGraphicsExtractor ctx, int mx, int my) {
-        if (!gizOn) return;
-        int hovered = grabbedAxis >= 0 ? grabbedAxis : hitAxis(mx, my);
-        int cx = Math.round(gizCx), cy = Math.round(gizCy);
-
-        if (gizmoMode == GizmoMode.ROTATE) {
-            // Anneaux (cercles de rotation) en PERLES : on voit directement le plan de
-            // chaque axe. L'anneau survolé est dessiné EN DERNIER (par-dessus) avec des
-            // perles plus grosses + un point de repère de sens de rotation.
-            for (int i = 0; i < 3; i++) {
-                if (!ringVis[i] || hovered == i) continue;
-                drawRing(ctx, i, 1, Colors.withAlpha(AXIS_COLOR[i], 0.85f));
-            }
-            if (hovered >= 0 && ringVis[hovered]) {
-                int col = Colors.lerp(AXIS_COLOR[hovered], 0xFFFFFFFF, 0.5f);
-                drawRing(ctx, hovered, 2, col);
-                drawRotIndicator(ctx, hovered, mx, my);
-            }
-            // Petit repère : les 3 axes en trait fin pour l'orientation.
-            for (int i = 0; i < 3; i++) {
-                if (!axVis[i]) continue;
-                DrawHelpers.line(ctx, cx, cy, Math.round(axEndX[i]), Math.round(axEndY[i]),
-                    Colors.withAlpha(AXIS_COLOR[i], 0.35f));
-            }
-            ctx.fill(cx - 2, cy - 2, cx + 2, cy + 2, Colors.withAlpha(0xFFFFFFFF, 0.8f));
-            return;
-        }
-
-        // TRANSLATE / SCALE : flèches d'axe.
-        Integer[] order = { 0, 1, 2 };
-        java.util.Arrays.sort(order, (a, b) -> Float.compare(axLen(a), axLen(b)));
-        for (int idx : order) {
-            if (!axVis[idx]) continue;
-            int base = AXIS_COLOR[idx];
-            boolean hot = hovered == idx;
-            int col = hot ? Colors.lerp(base, 0xFFFFFFFF, 0.45f) : base;
-            int ex = Math.round(axEndX[idx]), ey = Math.round(axEndY[idx]);
-            DrawHelpers.thickLine(ctx, cx, cy, ex, ey, hot ? 3 : 2, col);
-            if (gizmoMode == GizmoMode.TRANSLATE) {
-                DrawHelpers.disc(ctx, ex, ey, hot ? 5 : 4, col);
-            } else { // SCALE : petit carré plein
-                int s = hot ? 5 : 4;
-                ctx.fill(ex - s, ey - s, ex + s, ey + s, col);
-            }
-        }
-        ctx.fill(cx - 2, cy - 2, cx + 2, cy + 2, Colors.withAlpha(0xFFFFFFFF, 0.8f));
-    }
-
-    /**
-     * Trace l'anneau de rotation de l'axe en <b>perles</b> — 1 {@code ctx.fill} par
-     * point échantillonné (carré {@code (2*half+1)²}). Bien moins coûteux que la version
-     * filaire (thickLine = des centaines de fills par segment), d'où un mode Tourner fluide.
-     */
-    private void drawRing(GuiGraphicsExtractor ctx, int axis, int half, int col) {
-        fr.reborn.hud.ui.LotGui l = fr.reborn.hud.ui.LotGui.ouvrir(ctx);   // 48 perles = un élément GUI
-        for (int s = 0; s < RING_N; s++) {
-            float ax = ringX[axis][s], ay = ringY[axis][s];
-            if (Float.isNaN(ax)) continue;
-            int cx = Math.round(ax), cy = Math.round(ay);
-            l.fill(cx - half, cy - half, cx + half + 1, cy + half + 1, col);
-        }
-        l.fermer();
-    }
-
-    /**
-     * Repère de sens de rotation sur l'anneau survolé : une perle blanche au point le
-     * plus proche du curseur + une courte flèche tangentielle (montre dans quel sens le
-     * drag fera tourner). Rend le geste circulaire explicite.
-     */
-    private void drawRotIndicator(GuiGraphicsExtractor ctx, int axis, int mx, int my) {
-        // Point de l'anneau le plus proche du curseur.
-        int bestS = -1;
-        float bestD = Float.MAX_VALUE;
-        for (int s = 0; s < RING_N; s++) {
-            float ax = ringX[axis][s], ay = ringY[axis][s];
-            if (Float.isNaN(ax)) continue;
-            float dx = mx - ax, dy = my - ay, d = dx * dx + dy * dy;
-            if (d < bestD) { bestD = d; bestS = s; }
-        }
-        if (bestS < 0) return;
-        int px = Math.round(ringX[axis][bestS]), py = Math.round(ringY[axis][bestS]);
-        ctx.fill(px - 2, py - 2, px + 3, py + 3, Colors.WHITE_PURE);
-        float[] tan = ringTangent(axis, px, py);
-        if (tan != null) {
-            int ex = px + Math.round(tan[0] * 12f), ey = py + Math.round(tan[1] * 12f);
-            DrawHelpers.thickLine(ctx, px, py, ex, ey, 2, Colors.WHITE_PURE);
-            DrawHelpers.disc(ctx, ex, ey, 2, Colors.WHITE_PURE);
-        }
-    }
-
-    private float axLen(int i) {
-        if (!axVis[i]) return -1f;
-        float dx = axEndX[i] - gizCx, dy = axEndY[i] - gizCy;
-        return dx * dx + dy * dy;
-    }
-
-    private int hitAxis(int mx, int my) {
-        if (!gizmoVisible || !gizOn) return -1;
-        int best = -1;
-        float bestD = 7f;
-        if (gizmoMode == GizmoMode.ROTATE) {
-            for (int i = 0; i < 3; i++) {
-                if (!ringVis[i]) continue;
-                float d = distToRing(i, mx, my);
-                if (d < bestD) { bestD = d; best = i; }
-            }
-            return best;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (!axVis[i]) continue;
-            float d = distToSegment(mx, my, gizCx, gizCy, axEndX[i], axEndY[i]);
-            if (d < bestD) { bestD = d; best = i; }
-        }
-        return best;
-    }
-
-    /** Distance écran min. du curseur à l'anneau de rotation de l'axe. */
-    private float distToRing(int axis, float mx, float my) {
-        float best = Float.MAX_VALUE;
-        for (int s = 0; s < RING_N; s++) {
-            int n = (s + 1) % RING_N;
-            float ax = ringX[axis][s], ay = ringY[axis][s];
-            float bx = ringX[axis][n], by = ringY[axis][n];
-            if (Float.isNaN(ax) || Float.isNaN(bx)) continue;
-            float d = distToSegment(mx, my, ax, ay, bx, by);
-            if (d < best) best = d;
-        }
-        return best;
-    }
-
-    /** Tangente écran (normalisée) de l'anneau, au point le plus proche du curseur. */
-    private float[] ringTangent(int axis, float mx, float my) {
-        int bestS = -1;
-        float bestD = Float.MAX_VALUE;
-        for (int s = 0; s < RING_N; s++) {
-            float ax = ringX[axis][s], ay = ringY[axis][s];
-            if (Float.isNaN(ax)) continue;
-            float dx = mx - ax, dy = my - ay, d = dx * dx + dy * dy;
-            if (d < bestD) { bestD = d; bestS = s; }
-        }
-        if (bestS < 0) return null;
-        int prev = (bestS - 1 + RING_N) % RING_N, next = (bestS + 1) % RING_N;
-        if (Float.isNaN(ringX[axis][prev])) prev = bestS;
-        if (Float.isNaN(ringX[axis][next])) next = bestS;
-        float tx = ringX[axis][next] - ringX[axis][prev];
-        float ty = ringY[axis][next] - ringY[axis][prev];
-        float len = (float) Math.sqrt(tx * tx + ty * ty);
-        if (len < 1e-3f) return null;
-        return new float[] { tx / len, ty / len };
-    }
-
-    private void applyGizmoDrag(int axis, double mx, double my, double dmx, double dmy) {
-        if (axis < 0 || axis > 2) return;
-        float sens = shiftDown() ? 0.25f : 1f;
-        boolean snap = ctrlOrAltDown();
-        if (gizmoMode == GizmoMode.TRANSLATE) {
-            float proj = (float) dmx * axDirX[axis] + (float) dmy * axDirY[axis];
-            float d = proj * 0.006f * sens;
-            // X (droite/gauche) et Z (avant/arrière) sont inversés par rapport au repère
-            // du modèle → on soustrait ; Y (haut/bas) est correct.
-            switch (axis) {
-                case 0 -> t.posX = clamp(t.posX - d, -4f, 4f);
-                case 1 -> t.posY = clamp(t.posY - d, -4f, 4f);
-                case 2 -> t.posZ = clamp(t.posZ - d, -4f, 4f);
-                default -> { }
-            }
-            if (snap) snapPos(axis);
-        } else if (gizmoMode == GizmoMode.ROTATE) {
-            // Drag TANGENTIEL à l'anneau : on suit le geste circulaire (intuitif).
-            float[] tan = ringTangent(axis, (float) mx, (float) my);
-            float proj = tan != null
-                ? (float) dmx * tan[0] + (float) dmy * tan[1]
-                : (float) dmx * axDirX[axis] + (float) dmy * axDirY[axis];
-            float d = proj * 0.55f * sens;
-            switch (axis) {
-                case 0 -> t.rotX = wrap180(t.rotX + d);
-                case 1 -> t.rotY = wrap180(t.rotY + d);
-                case 2 -> t.rotZ = wrap180(t.rotZ + d);
-                default -> { }
-            }
-            if (snap) snapRot(axis);
-        } else { // SCALE — uniforme, glisser un axe vers l'extérieur agrandit
-            float proj = (float) dmx * axDirX[axis] + (float) dmy * axDirY[axis];
-            float d = proj * 0.004f * sens;
-            t.scale = clamp(t.scale + d, 0.05f, 5f);
-            if (snap) t.scale = Math.round(t.scale / 0.05f) * 0.05f;
-        }
-    }
-
-    private void snapPos(int axis) {
-        switch (axis) {
-            case 0 -> t.posX = Math.round(t.posX / 0.05f) * 0.05f;
-            case 1 -> t.posY = Math.round(t.posY / 0.05f) * 0.05f;
-            case 2 -> t.posZ = Math.round(t.posZ / 0.05f) * 0.05f;
-            default -> { }
-        }
-    }
-
-    private void snapRot(int axis) {
-        switch (axis) {
-            case 0 -> t.rotX = Math.round(t.rotX / 15f) * 15f;
-            case 1 -> t.rotY = Math.round(t.rotY / 15f) * 15f;
-            case 2 -> t.rotZ = Math.round(t.rotZ / 15f) * 15f;
-            default -> { }
-        }
-    }
-
-    // ─────────────────── Texte à l'échelle (menu compact) ───────────────────
-
-    /** Texte (Component) mis à l'échelle, coin haut-gauche à (x, y). */
-    private void drawScaled(GuiGraphicsExtractor ctx, Font f, Component c, float x, float y, int color, float scale) {
-        ctx.pose().pushMatrix();
-        ctx.pose().translate(x, y);
-        ctx.pose().scale(scale, scale);
-        ctx.text(f, c, 0, 0, color, false);
-        ctx.pose().popMatrix();
-    }
-
-    /** Texte (Component) mis à l'échelle, centré horizontalement autour de cx. */
-    private void drawScaledCentered(GuiGraphicsExtractor ctx, Font f, Component c, float cx, float y, int color, float scale) {
-        drawScaled(ctx, f, c, cx - (f.width(c) * scale) / 2f, y, color, scale);
-    }
-
-    /** Label de section (ArcadePix fin, or d'étiquette). */
-    private void sectionLabel(GuiGraphicsExtractor ctx, Font f, String s, int x, int y, int color) {
-        DaKit.arcFin(ctx, f, DaKit.arcade(s), x, y + 1, DaKit.OR_ETIQ, 0, false);
-    }
-
-    /** Ordonnée pour centrer verticalement un texte d'échelle {@code scale} dans une boîte. */
-    private static float centerY(int boxY, int h, float scale) {
-        return boxY + (h - 8f * scale) / 2f;
-    }
-
-    // ─────────────────── Panneau CONFIGURATION (signature : la pelote à épingles) ───────────────────
-    private static Identifier tex(String n) { return DaKit.tex("cosmetique", n); }
-
-    private static final Identifier PANNEAU = tex("panneau"), LISTE = tex("liste"), PIECES = tex("pieces");
-
-    private void drawPanel(GuiGraphicsExtractor ctx, Font f, int mx, int my) {
-        DaKit.coupe(ctx, PANNEAU, panelX - 2, panelY - 2, panelW + 8, panelH + 8, 0, 0, 186, 196, 18, 18, 186, 196);
-
-        // Pelote + titre + cosmétique ciblé + fermer.
-        DaKit.blit(ctx, PIECES, panelX + pad - 2, panelY + 5, 0, 0, 20, 14, 96, 32);
-        DaKit.arcFin(ctx, f, DaKit.arcade("Placement"), panelX + pad + 22, panelY + 9, DaKit.OR_CLAIR, 0, true);
-        Component tgt = DaKit.inter(cosmeticLabel);
-        float tgtW = DaKit.largeur7(f, tgt);
-        DaKit.inter7(ctx, f, tgt, closeX - 5 - tgtW, panelY + 12, DaKit.OR_ETIQ, 0);
-        boolean ch = inside(mx, my, closeX, closeY, closeSize, closeSize);
-        fr.reborn.hud.ui.HudEditChrome.renderIconGlyph(ctx, "close", closeX + closeSize / 2, closeY + closeSize / 2,
-            ch ? DaKit.ROUGE_CLAIR : DaKit.DOUX);
-
-        // Dropdown preset.
-        sectionLabel(ctx, f, "Preset", panelX + pad, presetY - labelH, 0);
-        String presetLbl = selectedPreset != null ? selectedPreset : "Choisir un preset…";
-        drawDropdownBox(ctx, f, panelX + pad, presetY, panelW - pad * 2, rowH, presetLbl,
-            selectedPreset != null, presetOpen, mx, my);
-
-        // Champ nom (champ laqué, texte de l'EditBox).
-        DaKit.coupeH(ctx, DaKit.tex("tablist", "champ"), nameBox.getX() - 4, nameY - 3, nameBox.getWidth() + 6, 0, 0, 260, 18,
-            6, 260, 18);
-        nameBox.extractRenderState(ctx, mx, my, 0f);
-
-        // Dropdown ancrage.
-        sectionLabel(ctx, f, "Ancrage", panelX + pad, anchorY - labelH, 0);
-        drawDropdownBox(ctx, f, panelX + pad, anchorY, panelW - pad * 2, rowH, t.anchor.label,
-            true, anchorOpen, mx, my);
-
-        // Rangée [Sauver] [Supprimer], puis [Appliquer].
-        drawButton(ctx, f, saveX, actionsY, saveW, rowH, "Sauver", 0, mx, my);
-        drawButton(ctx, f, delX, actionsY, delW, rowH, "Supprimer", 1, mx, my);
-        drawButton(ctx, f, panelX + pad, applyY, panelW - pad * 2, rowH, "Appliquer", 2, mx, my);
-    }
-
-    private void drawDropdownBox(GuiGraphicsExtractor ctx, Font f, int x, int y, int w, int h,
-                                 String label, boolean strong, boolean open, int mx, int my) {
-        boolean hov = inside(mx, my, x, y, w, h);
-        fr.reborn.hud.menu.settings.ReglagesArt.segment(ctx, x, y - 1, w, open || hov ? 1 : 0);
-        DaKit.inter8(ctx, f, DaKit.inter(trim(f, label, (int) ((w - 18) / DaKit.S8))), x + 6, y + h / 2f,
-            strong ? DaKit.CREME : DaKit.INACTIF, 0);
-        DaKit.blit(ctx, PIECES, x + w - 12, y + h / 2 - 2, 22, 0, 7, 4, 96, 32);
-    }
-
-    /** kind : 0 neutre, 1 danger (texte rouge), 2 action principale (laque vermillon). */
-    private void drawButton(GuiGraphicsExtractor ctx, Font f, int x, int y, int w, int h,
-                            String label, int kind, int mx, int my) {
-        boolean hov = inside(mx, my, x, y, w, h);
-        fr.reborn.hud.menu.settings.ReglagesArt.segment(ctx, x, y - 1, w, kind == 2 ? 2 : hov ? 1 : 0);
-        int col = kind == 1 ? (hov ? DaKit.ROUGE_CLAIR : 0xFFC86470) : hov || kind == 2 ? DaKit.CREME : DaKit.CREME_VAL;
-        DaKit.inter8(ctx, f, DaKit.inter(label), x + w / 2f, y + h / 2f, col, 1);
-    }
-
-    private static final int ITEM_H = 13;
-
-    private void liste(GuiGraphicsExtractor ctx, int x, int y, int w, int h) {
-        DaKit.coupe(ctx, LISTE, x - 2, y - 2, w + 8, h + 8, 0, 0, 172, 172, 12, 12, 172, 172);
-    }
-
-    private void drawPresetList(GuiGraphicsExtractor ctx, Font f, int mx, int my) {
-        List<String> names = CosmeticPresets.list(cosmeticId);
-        int x = panelX + pad, w = panelW - pad * 2, y = presetY + rowH + 2;
-        int h = Math.max(ITEM_H, names.size() * ITEM_H) + 4;
-        liste(ctx, x, y, w, h);
-        if (names.isEmpty()) {
-            DaKit.inter8(ctx, f, DaKit.inter("Aucun preset enregistré."), x + 6, y + 2 + ITEM_H / 2f, DaKit.INACTIF, 0);
-            return;
-        }
-        int iy = y + 2;
-        for (String name : names) {
-            boolean hov = inside(mx, my, x + 2, iy, w - 4, ITEM_H);
-            if (hov) fr.reborn.hud.ui.GalerieArt.ligne(ctx, x + 3, iy, w - 6);
-            DaKit.inter8(ctx, f, DaKit.inter(trim(f, name, (int) ((w - 12) / DaKit.S8))), x + 7, iy + ITEM_H / 2f,
-                hov ? DaKit.CREME : DaKit.CREME_VAL, 0);
-            iy += ITEM_H;
-        }
-    }
-
-    private void drawAnchorList(GuiGraphicsExtractor ctx, Font f, int mx, int my) {
-        CosmeticTransform.Anchor[] vals = CosmeticTransform.Anchor.values();
-        int x = panelX + pad, w = panelW - pad * 2, y = anchorY + rowH + 2;
-        int h = vals.length * ITEM_H + 4;
-        liste(ctx, x, y, w, h);
-        int iy = y + 2;
-        for (CosmeticTransform.Anchor a : vals) {
-            boolean hov = inside(mx, my, x + 2, iy, w - 4, ITEM_H);
-            boolean sel = a == t.anchor;
-            if (hov) fr.reborn.hud.ui.GalerieArt.ligne(ctx, x + 3, iy, w - 6);
-            DaKit.inter8(ctx, f, DaKit.inter(a.label), x + 7, iy + ITEM_H / 2f,
-                sel ? DaKit.OR_CLAIR : hov ? DaKit.CREME : DaKit.CREME_VAL, 0);
-            iy += ITEM_H;
-        }
-    }
-
-    // ─────────────────── Barre du bas ───────────────────
-    private void drawBottomBar(GuiGraphicsExtractor ctx, Font f, int mx, int my) {
-        String[] labels = { "Déplacer", "Tourner", "Échelle", "Masquer" };
-        LotBlit ic = null;
-        for (int i = 0; i < 4; i++) {
-            int x = barX[i];
-            boolean hov = inside(mx, my, x, barY, barBtnW, barH);
-            boolean sel = (i == 0 && gizmoMode == GizmoMode.TRANSLATE)
-                || (i == 1 && gizmoMode == GizmoMode.ROTATE)
-                || (i == 2 && gizmoMode == GizmoMode.SCALE)
-                || (i == 3 && !gizmoVisible);
-            fr.reborn.hud.menu.settings.ReglagesArt.bouton(ctx, x, barY + 2, barBtnW, sel ? 3 : hov ? 1 : 0);
-            DaKit.inter8(ctx, f, DaKit.inter(labels[i]), x + 26, barY + 12, sel || hov ? DaKit.CREME : DaKit.CREME_VAL, 0);
-        }
-        ic = LotBlit.ouvrir(ctx, PIECES, 96, 32);
-        for (int i = 0; i < 4; i++) {
-            boolean sel = (i == 0 && gizmoMode == GizmoMode.TRANSLATE) || (i == 1 && gizmoMode == GizmoMode.ROTATE)
-                || (i == 2 && gizmoMode == GizmoMode.SCALE) || (i == 3 && !gizmoVisible);
-            ic.blit(barX[i] + 9, barY + 6, 32 + 12 * i, sel ? 14 : 0, 12, 12);
-        }
-        ic.fermer();
-    }
-
-    // ─────────────────── Interactions ───────────────────
-    @Override
-    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent e, boolean dbl) {
-        layout();
-        int mx = (int) e.x(), my = (int) e.y();
-        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(e, dbl);
-
-        // Listes déroulantes ouvertes : priorité absolue.
-        if (anchorOpen) { handleAnchorList(mx, my); return true; }
-        if (presetOpen) { handlePresetList(mx, my); return true; }
-
-        // Croix de fermeture.
-        if (inside(mx, my, closeX, closeY, closeSize, closeSize)) { RebornSounds.uiClick(); onClose(); return true; }
-
-        // Gizmo : attraper un axe (hors panneau/barre).
-        if (gizmoVisible && !overPanel(mx, my) && !overBar(mx, my)) {
-            int axis = hitAxis(mx, my);
-            if (axis >= 0) { grabbedAxis = axis; RebornSounds.uiClick(); return true; }
-        }
-
-        // Dropdown preset / ancrage.
-        if (inside(mx, my, panelX + pad, presetY, panelW - pad * 2, rowH)) {
-            presetOpen = !presetOpen; anchorOpen = false; RebornSounds.uiClick(); return true;
-        }
-        if (inside(mx, my, panelX + pad, anchorY, panelW - pad * 2, rowH)) {
-            anchorOpen = !anchorOpen; presetOpen = false; RebornSounds.uiClick(); return true;
-        }
-        // Boutons.
-        if (inside(mx, my, saveX, actionsY, saveW, rowH)) { doSave(); return true; }
-        if (inside(mx, my, delX, actionsY, delW, rowH)) { doDelete(); return true; }
-        if (inside(mx, my, panelX + pad, applyY, panelW - pad * 2, rowH)) { doApply(); return true; }
-
-        // Champ nom (poser le focus au niveau de l'écran, sinon charTyped ne reçoit rien).
-        if (inside(mx, my, nameBox.getX(), nameBox.getY(), nameBox.getWidth(), fieldH + 2)) {
-            nameBox.mouseClicked(e, dbl);
-            setFocused(nameBox);
-            nameBox.setFocused(true);
-            return true;
-        }
-
-        // Barre du bas.
-        for (int i = 0; i < 4; i++) {
-            if (inside(mx, my, barX[i], barY, barBtnW, barH)) {
-                if (i == 0) gizmoMode = GizmoMode.TRANSLATE;
-                else if (i == 1) gizmoMode = GizmoMode.ROTATE;
-                else if (i == 2) gizmoMode = GizmoMode.SCALE;
-                else gizmoVisible = !gizmoVisible;
-                RebornSounds.charNav();
-                return true;
-            }
-        }
-
-        // Sinon : orbite (glisser sur le monde).
-        if (!overPanel(mx, my) && !overBar(mx, my)) {
-            orbiting = true;
-            if (nameBox.isFocused()) { nameBox.setFocused(false); setFocused(null); }
-            return true;
-        }
-        if (nameBox.isFocused()) nameBox.setFocused(false);
-        return super.mouseClicked(e, dbl);
-    }
-
-    private void handlePresetList(int mx, int my) {
-        List<String> names = CosmeticPresets.list(cosmeticId);
-        int x = panelX + pad, w = panelW - pad * 2, y = presetY + rowH + 2 + 2;
-        for (String name : names) {
-            if (inside(mx, my, x + 2, y, w - 4, ITEM_H)) {
-                CosmeticTransform loaded = CosmeticPresets.load(cosmeticId, name);
-                if (loaded != null) {
-                    t.copyFrom(loaded);
-                    selectedPreset = name;
-                    nameBox.setValue(name);
-                    RebornSounds.confirm();
-                }
-                presetOpen = false;
-                return;
-            }
-            y += ITEM_H;
-        }
-        presetOpen = false;
-    }
-
-    private void handleAnchorList(int mx, int my) {
-        CosmeticTransform.Anchor[] vals = CosmeticTransform.Anchor.values();
-        int x = panelX + pad, w = panelW - pad * 2, y = anchorY + rowH + 2 + 2;
-        for (CosmeticTransform.Anchor a : vals) {
-            if (inside(mx, my, x + 2, y, w - 4, ITEM_H)) {
-                t.anchor = a; RebornSounds.charNav(); anchorOpen = false; return;
-            }
-            y += ITEM_H;
-        }
-        anchorOpen = false;
-    }
-
-    private void doSave() {
-        String name = nameBox.getValue().trim();
-        if (!name.isEmpty()) {
-            CosmeticPresets.save(cosmeticId, name, t.copy());
-            selectedPreset = name;
-            RebornSounds.confirm();
-        } else {
-            RebornSounds.uiClick();
-        }
-    }
-
-    private void doDelete() {
-        String name = selectedPreset != null ? selectedPreset : nameBox.getValue().trim();
-        if (name != null && !name.isEmpty()) {
-            CosmeticPresets.delete(cosmeticId, name);
-            if (name.equals(selectedPreset)) selectedPreset = null;
-            RebornSounds.uiClick();
-        }
-    }
-
-    private void doApply() {
-        CosmeticPresets.saveApplied(cosmeticId, t.copy());
-        // Synchronise le placement au serveur → rediffusé aux AUTRES joueurs sur
-        // reborn:cosmetics (sinon ils voyaient le placement par défaut). Format
-        // \n-délimité : l'id de modèle contient un ':' qui casserait le split ':'
-        // côté serveur.
-        if (net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(
-                fr.reborn.hud.menu.inventory.InventoryPayload.ID)) {
-            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
-                new fr.reborn.hud.menu.inventory.InventoryPayload(
-                    "cos:tf\n" + cosmeticId + "\n" + t.serialize()));
-        }
-        RebornSounds.confirm();
+    private void quitter() {
+        annulerTout();
         onClose();
     }
 
-    @Override
-    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent e, double dragX, double dragY) {
-        if (grabbedAxis >= 0) { applyGizmoDrag(grabbedAxis, e.x(), e.y(), dragX, dragY); return true; }
-        if (orbiting) { RepositionMode.INSTANCE.orbit(dragX, dragY); return true; }
-        return super.mouseDragged(e, dragX, dragY);
+    private void enregistrer() {
+        fini = true;
+        boolean c = change();
+        for (Objet x : objets) {
+            if (!aGarder(x)) continue;
+            // revenu au placement par défaut : on n'en garde pas de copie, il suivra celui du serveur
+            boolean defaut = x.t.serialize().equals(x.defaut().serialize());
+            if (defaut) CosmeticPresets.oublierApplied(x.id);
+            else CosmeticPresets.saveApplied(x.id, x.t);
+            String corps = "cos:tf\n" + x.id + "\n" + (defaut ? "" : x.t.serialize());
+            if (ClientPlayNetworking.canSend(InventoryPayload.ID)) ClientPlayNetworking.send(new InventoryPayload(corps));
+            PlacementDebug.envoi(corps);
+        }
+        if (c) {
+            NotifHud.message("info", null, "Placement enregistré", null);
+            RebornSounds.confirm();
+        }
+        onClose();
+    }
+
+    private void choisir(Objet x) {
+        valider();
+        if (x == o) return;
+        o = x;
+        confirmer = 0;
+        defileMiens = 0;
+        regarder = 2;
+        RebornSounds.uiClick();
+    }
+
+    /** Change l'objet et note le pas pour « Annuler » ; {@code geste} regroupe les crans d'un même bouton. */
+    private void changer(String geste, Runnable r) {
+        if (o.fixe()) return;
+        CosmeticTransform avant = o.t.copy();
+        r.run();
+        historique.noter(o.id, avant, o.t, geste, System.currentTimeMillis());
+    }
+
+    private void pas(PlacementHistorique.Pas p, boolean arriere) {
+        if (p == null) { RebornSounds.deny(); return; }
+        for (Objet x : objets) if (x.id.equals(p.id())) {
+            if (x != o) choisir(x);
+            x.t.copyFrom(arriere ? p.avant() : p.apres());
+        }
+    }
+
+    private void annuler() { valider(); pas(historique.annuler(), true); }
+
+    private void retablir() { valider(); pas(historique.retablir(), false); }
+
+    private Forme forme(Anchor a) { return AncrageReel.forme(o.id, a); }
+
+    /** Un emplacement tout prêt, à la taille choisie ; null tant que l'objet n'a pas été dessiné. */
+    private CosmeticTransform calculer(PlacementsPrets p) {
+        if (p == PlacementsPrets.DEFAUT) return o.defaut();
+        if (forme(Anchor.TORSO) == null) return null;
+        CosmeticTransform t = o.t.copy();
+        p.poser(t, o.defaut(), forme(Anchor.TORSO), forme(Anchor.HEAD), AncrageReel.brute(o.id));
+        return t;
+    }
+
+    /** Les emplacements tout prêts où l'objet se trouve déjà ; recalculé seulement quand il bouge. */
+    private Set<PlacementsPrets> dejaLa(PlacementsPrets[] tous, String ici) {
+        if (!(o.id + ici + (forme(Anchor.TORSO) == null)).equals(vuA)) {
+            vuA = o.id + ici + (forme(Anchor.TORSO) == null);
+            dejaLa.clear();
+            for (PlacementsPrets p : tous) {
+                CosmeticTransform t = p == PlacementsPrets.AUTRE_OREILLE ? null : calculer(p);
+                if (t != null && t.serialize().equals(ici)) dejaLa.add(p);
+            }
+        }
+        return dejaLa;
+    }
+
+    /** Suivre une autre partie du corps, sans que l'objet bouge. */
+    private void changerOs(int sens) {
+        Anchor[] a = Anchor.values();
+        Anchor n = a[(o.t.anchor.ordinal() + sens + a.length) % a.length];
+        org.joml.Matrix4f m = new org.joml.Matrix4f(), k = new org.joml.Matrix4f();
+        org.joml.Vector3d zero = new org.joml.Vector3d();
+        if (forme(n) == null || !AncrageReel.os(o.id, o.t.anchor, zero, m) || !AncrageReel.os(o.id, n, zero, k)) return;
+        changer("os", () -> {
+            PlacementCalcul.changerOs(o.t, m, k, forme(o.t.anchor), forme(n));
+            o.t.anchor = n;
+        });
+    }
+
+    private void regler(int ligne, float v) { gizmo.regler(outil, ligne, v); }
+
+    private void crans(int ligne, int sens, boolean fin) {
+        valider();
+        float v = gizmo.valeur(outil, ligne);
+        changer(outil + "" + ligne, () -> regler(ligne, fin ? v + sens * Gizmo.pasFin(outil) : PlacementCalcul.cran(v, Gizmo.pas(outil), sens)));
+    }
+
+    /* ================================================================ saisie au clavier */
+
+    private void ouvrir(String c, String contenu) {
+        valider();
+        champ = c;
+        texte = contenu;
+        neuf = !contenu.isEmpty();
+    }
+
+    /** Garde ce qui est tapé (une valeur illisible est ignorée) et referme le champ. */
+    private void valider() {
+        String c = champ, s = texte.trim();
+        champ = null;
+        if (c == null || neuf || s.isEmpty()) return;
+        if (c.equals("nom")) {
+            CosmeticPresets.save(o.id, s, o.t);
+            RebornSounds.confirm();
+            return;
+        }
+        try {
+            float v = Float.parseFloat(s.replace(',', '.').replace('−', '-'));
+            if (Float.isFinite(v)) changer(null, () -> regler(c.charAt(1) - '0', v));
+        } catch (NumberFormatException e) {
+            RebornSounds.deny();
+        }
     }
 
     @Override
-    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent e) {
-        boolean consumed = grabbedAxis >= 0 || orbiting;
-        grabbedAxis = -1;
-        orbiting = false;
-        return consumed || super.mouseReleased(e);
+    public boolean charTyped(CharacterEvent e) {
+        if (champ == null || !e.isAllowedChatCharacter()) return false;
+        String c = e.codepointAsString();
+        if (!champ.equals("nom") && !"0123456789.,-−".contains(c)) return true;
+        String s = neuf ? c : texte + c;
+        if (champ.equals("nom") ? font.width(DaKit.inter(s)) * DaKit.S8 < L / 2f - 14 : s.length() <= 7) texte = s;
+        neuf = false;
+        return true;
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        layout();
-        if (!overPanel((int) mouseX, (int) mouseY)) {
-            RepositionMode.INSTANCE.zoom(scrollY);
+    public boolean keyPressed(KeyEvent e) {
+        int k = e.key();
+        boolean entree = k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER;
+        if (e.hasControlDownWithQuirk()) {
+            int l = Entrees.lettre(k);
+            if (l == InputConstants.KEY_Z) { if (e.hasShiftDown()) retablir(); else annuler(); }
+            else if (l == InputConstants.KEY_Y) retablir();
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
-
-    @Override
-    public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
-        if (e.key() == InputConstants.KEY_ESCAPE) {
-            if (anchorOpen || presetOpen) { anchorOpen = false; presetOpen = false; return true; }
-            if (nameBox.isFocused()) { nameBox.setFocused(false); return true; }
-            onClose();
+        if (champ != null) {
+            if (k == InputConstants.KEY_ESCAPE) champ = null;
+            else if (entree) valider();
+            else if (k == InputConstants.KEY_BACKSPACE) {
+                texte = neuf || texte.isEmpty() ? "" : texte.substring(0, texte.length() - 1);
+                neuf = false;
+            } else if (k == InputConstants.KEY_TAB && !champ.equals("nom")) {
+                int n = LIGNES[outil.ordinal()].length, i = (champ.charAt(1) - '0' + (e.hasShiftDown() ? n - 1 : 1)) % n;
+                valider();
+                ouvrir("v" + i, nombre(gizmo.valeur(outil, i), 1));
+            }
             return true;
         }
-        // Saisie dans le champ nom (retour arrière, flèches, entrée…).
-        if (nameBox != null && nameBox.isFocused() && nameBox.keyPressed(e)) return true;
-        return super.keyPressed(e);
+        if (gizmo.enMain()) {
+            if (k == InputConstants.KEY_ESCAPE) o.t.copyFrom(gizmo.lacher());   // lâcher sans rien changer
+            return true;
+        }
+        if (k == InputConstants.KEY_ESCAPE) quitter();
+        else if (entree) enregistrer();
+        else if (k >= InputConstants.KEY_1 && k <= InputConstants.KEY_3 && !o.fixe()) outil = Outil.values()[k - InputConstants.KEY_1];
+        return true;
+    }
+
+    /* ================================================================ souris */
+
+    private static boolean libre() { return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT) || PlacementDebug.maj; }
+
+    private boolean surMonde(double x, double y) { return !DaKit.dans(x, y, PX - 2, PX - 2, PW + 4, ph + 4) && y < basY; }
+
+    private Zone zone(double x, double y) { return zone(x, y, false); }
+
+    private Zone zone(double x, double y, boolean molette) {
+        for (int i = zones.size() - 1; i >= 0; i--) {
+            Zone z = zones.get(i);
+            if ((!molette || z.molette != null) && DaKit.dans(x, y, z.x, z.y, z.w, z.h)) return z;
+        }
+        return null;
+    }
+
+    /** Ce que la souris toucherait : une poignée, l'objet en réglage, ou rien (alors voir {@link #autre}). */
+    private int touche(float x, float y) {
+        int p = o.fixe() ? Gizmo.RIEN : gizmo.survol(outil, x, y);
+        // l'objet en réglage est derrière un autre à cet endroit : c'est l'autre qu'on voit, et qu'on prend
+        if (p == Gizmo.OBJET && gizmo.ecran().distance(x, y) >= Gizmo.POINT) {
+            Objet a = autre(x, y);
+            if (a != null && gizmo.recul(a.id, a.t) < gizmo.recul(o.id, o.t)) return Gizmo.RIEN;
+        }
+        return p;
+    }
+
+    /** Un autre objet porté sous la souris ; le plus petit s'ils se recouvrent. */
+    private Objet autre(float x, float y) {
+        Objet r = null;
+        float mieux = Float.MAX_VALUE;
+        for (Objet p : objets) {
+            if (p == o || p.fixe()) continue;
+            float[] c = gizmo.contour(p.id, p.t);
+            if (PlacementCalcul.dedans(c, x, y, 3) && PlacementCalcul.aire(c) < mieux) {
+                mieux = PlacementCalcul.aire(c);
+                r = p;
+            }
+        }
+        return r;
     }
 
     @Override
-    public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
-        // Sans ce forward, les lettres ne s'écrivaient jamais dans le champ nom.
-        if (nameBox != null && nameBox.isFocused() && nameBox.charTyped(event)) return true;
-        return super.charTyped(event);
-    }
-
-    private boolean overPanel(int mx, int my) {
-        return inside(mx, my, panelX, panelY, panelW, panelH);
-    }
-
-    private boolean overBar(int mx, int my) {
-        return my >= barY && my < barY + barH
-            && mx >= barX[0] && mx < barX[3] + barBtnW;
-    }
-
-    // ─────────────────── Utils ───────────────────
-    private static boolean shiftDown() {
-        com.mojang.blaze3d.platform.Window w = Minecraft.getInstance().getWindow();
-        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
-    }
-
-    private static boolean ctrlOrAltDown() {
-        com.mojang.blaze3d.platform.Window w = Minecraft.getInstance().getWindow();
-        return fr.reborn.hud.keybind.Entrees.raccourciTenu()
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LALT)
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RALT);
-    }
-
-    private static String trim(Font f, String s, int maxW) {
-        if (f.width(s) <= maxW) return s;
-        StringBuilder sb = new StringBuilder();
-        for (char c : s.toCharArray()) {
-            if (f.width(sb.toString() + c + "…") > maxW) break;
-            sb.append(c);
+    public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
+        boolean gauche = e.button() == InputConstants.MOUSE_BUTTON_LEFT;
+        Zone z = zone(e.x(), e.y());
+        if (z != null && gauche) {
+            if (!z.cle.equals(champ)) valider();
+            z.clic.run();
+            return true;
         }
-        return sb + "…";
+        valider();
+        if (!surMonde(e.x(), e.y())) return true;
+        float x = (float) e.x(), y = (float) e.y();
+        int p = touche(x, y);
+        Objet a = gauche && p == Gizmo.RIEN ? autre(x, y) : null;
+        if (gauche && p != Gizmo.RIEN) gizmo.prendre(p, x, y);
+        else if (a != null) choisir(a);
+        else orbite = true;
+        return true;
     }
 
-    private static boolean inside(int mx, int my, int x, int y, int w, int h) {
-        return mx >= x && mx < x + w && my >= y && my < y + h;
+    @Override
+    public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
+        if (gizmo.enMain()) gizmo.tirer((float) e.x(), (float) e.y(), libre());
+        else if (reglette) glisserReglette(e.x());
+        else if (orbite) RepositionMode.INSTANCE.orbit(dx, dy);
+        return true;
     }
 
-    private static float clamp(float v, float min, float max) {
-        return Math.max(min, Math.min(max, v));
+    @Override
+    public boolean mouseReleased(MouseButtonEvent e) {
+        if (gizmo.enMain()) historique.noter(o.id, gizmo.lacher(), o.t, null, 0);
+        if (reglette) historique.noter(o.id, avantReglette, o.t, null, 0);
+        reglette = orbite = false;
+        return true;
     }
 
-    private static float wrap180(float deg) {
-        return ((deg + 180f) % 360f + 360f) % 360f - 180f;
+    @Override
+    public boolean mouseScrolled(double x, double y, double h, double v) {
+        int sens = v > 0 ? 1 : v < 0 ? -1 : 0;
+        Zone z = zone(x, y, true);
+        if (z != null) z.molette.accept(sens);
+        else if (surMonde(x, y) && !gizmo.enMain()) {
+            int p = o.fixe() ? Gizmo.RIEN : gizmo.survol(outil, (float) x, (float) y);
+            if (p != Gizmo.RIEN && p != Gizmo.OBJET) changer("molette" + p, () -> gizmo.affiner(p, sens));
+            else RepositionMode.INSTANCE.zoom(v);
+        }
+        return true;
     }
 
-    private static float distToSegment(float px, float py, float ax, float ay, float bx, float by) {
-        float dx = bx - ax, dy = by - ay;
-        float len2 = dx * dx + dy * dy;
-        if (len2 < 1e-4f) { float ex = px - ax, ey = py - ay; return (float) Math.sqrt(ex * ex + ey * ey); }
-        float tt = ((px - ax) * dx + (py - ay) * dy) / len2;
-        tt = Math.max(0f, Math.min(1f, tt));
-        float cx = ax + tt * dx, cy = ay + tt * dy;
-        float ex = px - cx, ey = py - cy;
-        return (float) Math.sqrt(ex * ex + ey * ey);
+    /** La réglette de taille est plus précise vers le petit : une même distance multiplie par autant. */
+    private void glisserReglette(double x) {
+        float k = Math.max(0, Math.min(1, (float) (x - PX - M - 4) / (L - 8)));
+        float v = (float) (TAILLE_BAS * Math.pow(TAILLE_HAUT / TAILLE_BAS, k));
+        regler(0, libre() ? v : PlacementCalcul.accrocher(v, 5));
+    }
+
+    /* ================================================================ dessin */
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {}
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        Minecraft mc = Minecraft.getInstance();
+        mx = mouseX;
+        my = mouseY;
+        zones = new ArrayList<>();
+        int gx = PX + PW + 8, lx = width - gx - 8;
+        boolean etroit = lx < 360;
+        basY = height - 8 - 16 - (etroit ? 20 : 0);
+        RepositionMode.INSTANCE.cadrer(o.t.anchor == Anchor.HEAD || o.t.anchor == Anchor.NECK, (lx - (etroit ? 24 : 0)) / (double) height, (basY - 16) / (double) height,
+            (gx + lx / 2.0 - width / 2.0) / height, (basY / 2.0 - height / 2.0) / height);
+
+        gizmo.preparer(width, height, o.fixe() ? null : o.id, o.t);
+        if (regarder != 0 && (gizmo.pret() || o.fixe())) {
+            RepositionMode.INSTANCE.vue(mc, o.fixe() ? 25 : angleDe(o.t.anchor, gizmo.centre()), 6, regarder == 2);
+            regarder = 0;
+        }
+        boolean monde = surMonde(mx, my) && zone(mx, my) == null && !orbite && !reglette;
+        survol = monde && !gizmo.enMain() ? touche(mx, my) : Gizmo.RIEN;
+        Objet a = monde && survol == Gizmo.RIEN && !gizmo.enMain() ? autre(mx, my) : null;
+        if (a != null) Gizmo.entourer(ctx, gizmo.contour(a.id, a.t), DaKit.alpha(DaKit.CREME, 0.8f));
+        if (!o.fixe()) gizmo.dessiner(ctx, outil, survol);
+
+        panneau(ctx);
+        bas(ctx, gx, lx, etroit);
+        if (gizmo.enMain() && gizmo.bulle(libre()) != null) bulle(ctx, gizmo.bulle(libre()), mx + 10, my - 16);
+        else if (a != null) bulle(ctx, a.nom, mx + 10, my - 16);
+        Zone z = zone(mx, my);
+        if (z != null && z.aide != null && !gizmo.enMain()) bulle(ctx, z.aide, z.x < PX + PW ? PX + PW + 6 : mx + 10, z.x < PX + PW ? z.y + z.h / 2 - 7 : z.y - 18);
+    }
+
+    /** D'où regarder pour bien voir l'objet et ses trois axes : de trois quarts, de son côté du corps. */
+    private static float angleDe(Anchor a, Vector3f c) {
+        float x = c.x + (a == Anchor.RIGHT_ARM || a == Anchor.RIGHT_HAND ? -0.31f : a == Anchor.LEFT_ARM || a == Anchor.LEFT_HAND ? 0.31f : 0);
+        int cote = Math.hypot(x, c.z) < 0.1 ? 0 : Math.round((float) Math.toDegrees(Math.atan2(-x, -c.z)) / 90);
+        return cote == 0 ? 15 : Math.abs(cote) == 2 ? -165 : cote * 65;
+    }
+
+    private void panneau(GuiGraphicsExtractor ctx) {
+        Font f = font;
+        int x = PX + M, parLigne = L / 22 + 1, rangs = (objets.size() + parLigne - 1) / parLigne;
+        boolean staff = (PlacementsServeur.staff() || PlacementDebug.staff) && !o.fixe();
+        ph = o.fixe() ? 121 + rangs * 22 : 265 + rangs * 22 + (staff ? 20 : 0);
+        TeintureScreen.panneau(ctx, PX, PX, PW, ph);
+        int y = PX + M;
+        DaKit.arcX1(ctx, f, DaKit.arcade("PLACEMENT"), x, y + 4, DaKit.CREME, 0, true);
+        retour(ctx, "annuler", x + L - 2 * RW - 3, y, false, historique.peutAnnuler(), this::annuler, Entrees.RACCOURCI + "+Z");
+        retour(ctx, "retablir", x + L - RW, y, true, historique.peutRetablir(), this::retablir, Entrees.RACCOURCI + "+Y");
+        y += 22;
+
+        // ce qu'on porte
+        for (int i = 0; i < objets.size(); i++) {
+            Objet p = objets.get(i);
+            int cx = x + i % parLigne * 22, cy = y + i / parLigne * 22;
+            boolean sur = DaKit.dans(mx, my, cx, cy, 20, 20);
+            LotGui l = LotGui.ouvrir(ctx);
+            l.fill(cx, cy, cx + 20, cy + 20, p == o ? DaKit.R_OR[6] : sur ? DaKit.R_OR[4] : DaKit.R_OR[2]);
+            l.fill(cx + 1, cy + 1, cx + 19, cy + 19, p == o ? 0xFF33201A : 0xFF150C0E);
+            l.fermer();
+            if (p.item != null) ctx.item(p.item.toStack(), cx + 2, cy + 2);
+            if (p.change()) LotTraits.ouvrir(ctx).disque(cx + 16.5f, cy + 3.5f, 2.6f, 0xFF150C0E).disque(cx + 16.5f, cy + 3.5f, 1.7f, DaKit.OR_CLAIR).fermer();
+            zones.add(new Zone("objet" + i, cx, cy, 20, 20, () -> choisir(p), null, p == o ? null : p.nom));
+        }
+        y += rangs * 22 + 2;
+        DaKit.inter9(ctx, f, DaKit.inter(DaKit.ellipse(f, o.nom, L)), x, y + 5, DaKit.CREME, 0);
+        y += 14;
+        if (o.fixe()) {
+            DaKit.paragraphe(f, "L'armure épouse le corps : elle ne se déplace pas.", L, DaKit.S8, 11, 3).dessiner(ctx, f, x, y + 2, DaKit.DOUX);
+            y += 38;
+            fin(ctx, x, y);
+            return;
+        }
+
+        // outils
+        for (Outil q : Outil.values()) {
+            int w = (L - 4) / 3, bx = x + q.ordinal() * (w + 2);
+            puce(ctx, "outil" + q.ordinal(), bx, y, q == Outil.TAILLE ? x + L - bx : w, (q.ordinal() + 1) + "  " + q.nom, outil == q, true, () -> outil = q, null);
+        }
+        y += 21;
+
+        // valeurs
+        String[] noms = LIGNES[outil.ordinal()];
+        for (int i = 0; i < noms.length; i++) valeur(ctx, x, y + i * 16, i, noms[i]);
+        if (outil == Outil.TAILLE) reglette(ctx, x, y + 20);
+        y += 48;
+        DaKit.inter8(ctx, f, DaKit.inter("Suit"), x, y + 7, DaKit.DOUX, 0);
+        fleche(ctx, "os-", x + 62, y, false, () -> changerOs(-1));
+        fleche(ctx, "os+", x + L - 14, y, true, () -> changerOs(1));
+        DaKit.inter8(ctx, f, DaKit.inter(OS.get(o.t.anchor)), x + 62 + (L - 62) / 2f, y + 7, DaKit.CREME, 1);
+        zones.add(new Zone("os", x + 76, y, L - 90, 14, () -> changerOs(1), s -> changerOs(-s), "La partie du corps que l'objet suit"));
+        y += 19;
+        ctx.fill(x, y, x + L, y + 1, DaKit.SEP);
+        y += 6;
+
+        // emplacements
+        List<String> gardes = CosmeticPresets.list(o.id);
+        float t0 = onglet(ctx, "prets", x, y, "Tout prêts", !miens, () -> miens = false);
+        onglet(ctx, "miens", x + t0 + 12, y, gardes.isEmpty() ? "Les miens" : "Les miens (" + gardes.size() + ")", miens, () -> miens = true);
+        y += 13;
+        int cw = (L - 4) / 2;
+        String ici = o.t.serialize();
+        if (!miens) {
+            PlacementsPrets[] tous = PlacementsPrets.pour(o.slot == null ? CosmeticSlot.CHAPEAU : o.slot);
+            Set<PlacementsPrets> la = dejaLa(tous, ici);
+            for (int i = 0; i < tous.length; i++) {
+                PlacementsPrets p = tous[i];
+                puce(ctx, p.name(), x + i % 2 * (cw + 4), y + i / 2 * 17, cw, p.nom, la.contains(p),
+                    p == PlacementsPrets.DEFAUT || forme(Anchor.TORSO) != null, () -> {
+                    changer(null, () -> o.t.copyFrom(calculer(p)));
+                    if (p == PlacementsPrets.DEFAUT) remis.add(o.id);
+                    regarder = 2;
+                }, null);
+            }
+        } else miens(ctx, x, y, cw, gardes, ici);
+        y += 53;
+        puce(ctx, "symetrie", x, y, L, "Symétrie gauche-droite", false, forme(o.t.anchor) != null, () -> {
+            changer(null, () -> PlacementCalcul.symetrie(o.t, forme(o.t.anchor)));
+            regarder = 2;
+        }, null);
+        y += 20;
+        if (staff) {
+            staff(ctx, x, y);
+            y += 20;
+        }
+        fin(ctx, x, y);
+    }
+
+    private void miens(GuiGraphicsExtractor ctx, int x, int y, int cw, List<String> gardes, String ici) {
+        int max = Math.max(0, (gardes.size() - 4) / 2 * 2);
+        defileMiens = Math.max(0, Math.min(defileMiens, max));
+        zones.add(new Zone("liste", x, y, L, 50, () -> { }, s -> defileMiens -= 2 * s, null));
+        for (int i = 0; i < 6; i++) {
+            int n = i + defileMiens, bx = x + i % 2 * (cw + 4), by = y + i / 2 * 17;
+            if (n > gardes.size()) break;
+            if (n == gardes.size()) {
+                if ("nom".equals(champ)) champ(ctx, "nom", bx, by, cw, 14, texte, 0);
+                else puce(ctx, "garder", bx, by, cw, "+  Garder celui-ci", false, true, () -> ouvrir("nom", ""), "Lui donner un nom pour le reprendre plus tard");
+                break;
+            }
+            String nom = gardes.get(n);
+            CosmeticTransform t = CosmeticPresets.load(o.id, nom);
+            boolean sur = DaKit.dans(mx, my, bx, by, cw, 14);
+            puce(ctx, "mien" + n, bx, by, cw, DaKit.ellipse(font, nom, Math.round((cw - 26) / DaKit.S8)), t != null && ici.equals(t.serialize()), true, () -> {
+                changer(null, () -> { if (t != null) o.t.copyFrom(t); });
+                regarder = 2;
+            }, null);
+            if (sur) {
+                boolean croix = DaKit.dans(mx, my, bx + cw - 13, by, 13, 14);
+                int col = croix ? DaKit.ROUGE_CLAIR : DaKit.DOUX;
+                float cx = bx + cw - 7, cy = by + 7;
+                LotTraits.ouvrir(ctx).trait(cx - 2, cy - 2, cx + 2, cy + 2, 1.2f, col).trait(cx - 2, cy + 2, cx + 2, cy - 2, 1.2f, col).fermer();
+                zones.add(new Zone("oublier" + n, bx + cw - 13, by, 13, 14, () -> CosmeticPresets.delete(o.id, nom), null, "Supprimer « " + nom + " »"));
+            }
+        }
+    }
+
+    private void staff(GuiGraphicsExtractor ctx, int x, int y) {
+        boolean sur = System.currentTimeMillis() - confirmer < 4000, existe = PlacementsServeur.get(o.id) != null;
+        int w = existe ? L - 48 : L;
+        puce(ctx, "tous", x, y, w, sur ? "Cliquer encore : tout le serveur" : "Par défaut pour tous", sur, true, () -> {
+            if (System.currentTimeMillis() - confirmer < 4000) {
+                PlacementsServeur.definir(o.id, o.t);
+                PlacementDebug.envoi("placement:defaut:" + o.id + " " + o.t.serialize());
+                confirmer = 0;
+                RebornSounds.confirm();
+            } else confirmer = System.currentTimeMillis();
+        }, "Staff : pour tous ceux qui n'ont pas réglé cet objet");
+        if (existe) puce(ctx, "tousOublier", x + w + 4, y, 44, "Oublier", false, true, () -> {
+            PlacementsServeur.oublier(o.id);
+            PlacementDebug.envoi("placement:oublier:" + o.id);
+        }, "Staff : le serveur n'impose plus rien pour cet objet");
+    }
+
+    private void fin(GuiGraphicsExtractor ctx, int x, int y) {
+        int w = (L - 4) / 2;
+        boolean c = change();
+        ctx.fill(x, y, x + L, y + 1, DaKit.SEP);
+        y += 7;
+        principal(ctx, "quitter", x, y, w, c ? "Tout annuler" : "Fermer", "Échap", false, this::quitter);
+        principal(ctx, "enregistrer", x + w + 4, y, w, "Enregistrer", "Entrée", c, this::enregistrer);
+    }
+
+    private void bas(GuiGraphicsExtractor ctx, int gx, int lx, boolean etroit) {
+        Minecraft mc = Minecraft.getInstance();
+        String[] vues = new String[4], allures = {"Debout", "Marche", "Accroupi", "Course"};
+        for (int i = 0; i < 4; i++) vues[i] = (String) VUES[i][0];
+        int[] a = largeurs(vues, etroit ? lx : 174), b = largeurs(allures, etroit ? lx : 174);
+        int x = etroit ? gx + (lx - a[4]) / 2 : gx + (lx - a[4] - b[4] - 12) / 2, x2 = etroit ? gx + (lx - b[4]) / 2 : x + a[4] + 12;
+        float ici = RepositionMode.INSTANCE.angle(mc);
+        for (int i = 0; i < 4; i++) {
+            float angle = (float) VUES[i][1];
+            puce(ctx, "vue" + i, x, basY, a[i], vues[i], Math.abs(PlacementCalcul.tour(ici - angle)) < 1, true,
+                () -> RepositionMode.INSTANCE.vue(mc, angle, 0, true), null);
+            x += a[i] + 2;
+        }
+        for (Allure q : Allure.values()) {
+            int i = q.ordinal();
+            puce(ctx, "allure" + i, x2, etroit ? basY + 18 : basY, b[i], allures[i], RepositionMode.INSTANCE.allure() == q, true,
+                () -> RepositionMode.INSTANCE.allure(q), null);
+            x2 += b[i] + 2;
+        }
+        Component aide = DaKit.inter("Glisser : tourner autour   ·   Molette : zoom   ·   Maj : sans accroche");
+        if (DaKit.largeur7(font, aide) < lx) DaKit.inter7o(ctx, font, aide, gx + lx / 2f, basY - 8, DaKit.argb(0xF5E9D0, 0.75f), 1);
+    }
+
+    /** Largeurs de quatre boutons côte à côte, marge partagée, et leur total ({@code place} au plus). */
+    private int[] largeurs(String[] noms, int place) {
+        int[] l = new int[5];
+        for (int i = 0; i < 4; i++) l[4] += l[i] = (int) Math.ceil(DaKit.largeur8(font, DaKit.inter(noms[i])));
+        int marge = Math.max(4, Math.min(14, (place - 6 - l[4]) / 4));
+        for (int i = 0; i < 4; i++) l[i] += marge;
+        l[4] += 4 * marge + 6;
+        return l;
+    }
+
+    /* ================================================================ pièces */
+
+    static String nombre(float v, int decimales) {
+        String s = String.format(Locale.FRANCE, "%." + decimales + "f", v);
+        if (decimales > 0 && s.endsWith(",0")) s = s.substring(0, s.length() - 2);
+        return s.equals("-0") ? "0" : s.replace('-', '−');
+    }
+
+    private void cadre(GuiGraphicsExtractor ctx, int x, int y, int w, int h, boolean actif, boolean sur, boolean choisi) {
+        LotGui l = LotGui.ouvrir(ctx);
+        l.fill(x, y, x + w, y + h, !actif ? DaKit.R_OR[1] : choisi ? DaKit.R_OR[5] : sur ? DaKit.R_OR[4] : DaKit.R_OR[2]);
+        l.fill(x + 1, y + 1, x + w - 1, y + h - 1, choisi ? 0xFF4A1A1E : sur && actif ? 0xFF2A1A1E : 0xFF1E1215);
+        l.fermer();
+    }
+
+    private void puce(GuiGraphicsExtractor ctx, String cle, int x, int y, int w, String nom, boolean choisi, boolean actif, Runnable r, String aide) {
+        boolean sur = DaKit.dans(mx, my, x, y, w, 14);
+        cadre(ctx, x, y, w, 14, actif, sur, choisi);
+        DaKit.inter8(ctx, font, DaKit.inter(nom), x + w / 2f, y + 7, !actif ? DaKit.INACTIF : choisi ? DaKit.CREME : sur ? DaKit.CREME : DaKit.CREME_VAL, 1);
+        zones.add(new Zone(cle, x, y, w, 14, () -> {
+            if (!actif) { RebornSounds.deny(); return; }
+            r.run();
+            RebornSounds.uiClick();
+        }, null, aide));
+    }
+
+    private float onglet(GuiGraphicsExtractor ctx, String cle, float x, int y, String nom, boolean choisi, Runnable r) {
+        Component c = DaKit.inter(nom);
+        float w = DaKit.largeur8(font, c);
+        boolean sur = DaKit.dans(mx, my, (int) x - 2, y - 2, (int) w + 4, 13);
+        DaKit.inter8(ctx, font, c, x, y + 4, choisi ? DaKit.OR_CLAIR : sur ? DaKit.CREME : DaKit.INACTIF, 0);
+        if (choisi) ctx.fill((int) x, y + 10, Math.round(x + w), y + 11, DaKit.R_OR[4]);
+        zones.add(new Zone(cle, (int) x - 2, y - 2, (int) w + 4, 13, () -> { r.run(); RebornSounds.uiClick(); }, null, null));
+        return w;
+    }
+
+    /** Annuler, Rétablir : flèche qui revient, et son raccourci. */
+    private void retour(GuiGraphicsExtractor ctx, String cle, int x, int y, boolean avant, boolean actif, Runnable r, String touches) {
+        boolean sur = DaKit.dans(mx, my, x, y, RW, 14);
+        cadre(ctx, x, y, RW, 14, actif, sur, false);
+        int col = !actif ? DaKit.INACTIF : sur ? DaKit.OR_CLAIR : DaKit.OR;
+        float s = avant ? -1 : 1, cx = x + 9, cy = y + 7.5f;
+        float[] arc = new float[2 * 13];
+        int[] c = new int[13];
+        for (int i = 0; i < 13; i++) {
+            double a = Math.toRadians(-165 + i * 20);
+            arc[2 * i] = cx + s * 3.6f * (float) Math.cos(a);
+            arc[2 * i + 1] = cy + 3.6f * (float) Math.sin(a);
+            c[i] = col;
+        }
+        LotTraits.ouvrir(ctx).courbe(arc, 13, false, 1.3f, c)
+            .polygone(new float[]{cx - s * 6, cy - 2.4f, cx - s * 1.2f, cy - 2.6f, cx - s * 3.9f, cy + 1.6f}, col).fermer();
+        DaKit.inter7(ctx, font, DaKit.inter(touches), x + 27, y + 7, !actif ? DaKit.INACTIF : DaKit.CREME_VAL, 1);
+        zones.add(new Zone(cle, x, y, RW, 14, r, null, avant ? "Rétablir" : "Annuler le dernier geste"));
+    }
+
+    private void valeur(GuiGraphicsExtractor ctx, int x, int y, int i, String nom) {
+        boolean taille = outil == Outil.TAILLE;
+        if (!taille) LotTraits.ouvrir(ctx).disque(x + 3, y + 7, 2.6f, Gizmo.COULEURS[i]).fermer();
+        DaKit.inter8(ctx, font, DaKit.inter(nom), x + (taille ? 0 : 10), y + 7, DaKit.DOUX, 0);
+        int vx = x + 62;
+        plus(ctx, "moins" + i, vx, y, false, () -> crans(i, -1, libre()));
+        plus(ctx, "plus" + i, x + L - 14, y, true, () -> crans(i, 1, libre()));
+        String unite = outil == Outil.DEPLACER ? " px" : taille ? " %" : "°";
+        String cle = "v" + i, val = nombre(gizmo.valeur(outil, i), 1);
+        champ(ctx, cle, vx + 16, y, L - 62 - 32, 14, cle.equals(champ) ? texte : val + unite, 1);
+        zones.add(new Zone(cle, vx + 16, y, L - 62 - 32, 14, () -> { if (!cle.equals(champ)) ouvrir(cle, nombre(gizmo.valeur(outil, i), 1)); },
+            s -> crans(i, s, true), cle.equals(champ) ? null : "Cliquer pour écrire, molette pour affiner"));
+    }
+
+    private void champ(GuiGraphicsExtractor ctx, String cle, int x, int y, int w, int h, String s, int ancre) {
+        boolean ici = cle.equals(champ), sur = DaKit.dans(mx, my, x, y, w, h);
+        LotGui l = LotGui.ouvrir(ctx);
+        l.fill(x, y, x + w, y + h, ici ? DaKit.R_OR[6] : sur ? DaKit.R_OR[4] : DaKit.R_OR[1]);
+        l.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF0F0809);
+        l.fermer();
+        Component c = DaKit.inter(s);
+        float tw = DaKit.largeur8(font, c), tx = ancre == 1 ? x + (w - tw) / 2 : x + 5;
+        if (ici && neuf) ctx.fill(Math.round(tx) - 1, y + 3, Math.round(tx + tw) + 1, y + h - 3, 0xFF6A4E24);
+        DaKit.inter8(ctx, font, c, tx, y + h / 2f, DaKit.CREME, 0);
+        if (ici && System.currentTimeMillis() / 500 % 2 == 0) ctx.fill(Math.round(tx + tw) + 1, y + 3, Math.round(tx + tw) + 2, y + h - 3, DaKit.OR_CLAIR);
+    }
+
+    private void plus(GuiGraphicsExtractor ctx, String cle, int x, int y, boolean plus, Runnable r) {
+        boolean sur = DaKit.dans(mx, my, x, y, 14, 14);
+        cadre(ctx, x, y, 14, 14, true, sur, false);
+        int col = sur ? DaKit.CREME : DaKit.OR;
+        ctx.fill(x + 4, y + 7, x + 10, y + 8, col);
+        if (plus) ctx.fill(x + 7, y + 4, x + 8, y + 10, col);
+        zones.add(new Zone(cle, x, y, 14, 14, r, null, null));
+    }
+
+    private void fleche(GuiGraphicsExtractor ctx, String cle, int x, int y, boolean droite, Runnable r) {
+        boolean sur = DaKit.dans(mx, my, x, y, 14, 14);
+        cadre(ctx, x, y, 14, 14, true, sur, false);
+        int col = sur ? DaKit.CREME : DaKit.OR;
+        float s = droite ? 1 : -1, cx = x + 7, cy = y + 7;
+        LotTraits.ouvrir(ctx).courbe(new float[]{cx - s * 1.5f, cy - 3, cx + s * 1.5f, cy, cx - s * 1.5f, cy + 3}, 3, false, 1.4f, new int[]{col, col, col}).fermer();
+        zones.add(new Zone(cle, x, y, 14, 14, () -> { valider(); r.run(); RebornSounds.uiClick(); }, null, null));
+    }
+
+    private void reglette(GuiGraphicsExtractor ctx, int x, int y) {
+        float k = (float) (Math.log(gizmo.valeur(Outil.TAILLE, 0) / TAILLE_BAS) / Math.log(TAILLE_HAUT / TAILLE_BAS));
+        int cx = x + 4 + Math.round(Math.max(0, Math.min(1, k)) * (L - 8));
+        LotGui l = LotGui.ouvrir(ctx);
+        l.fill(x, y + 8, x + L, y + 11, DaKit.R_OR[1]);
+        l.fill(x, y + 8, cx, y + 11, DaKit.R_OR[4]);
+        l.fermer();
+        LotTraits.ouvrir(ctx).disque(cx, y + 9.5f, 5, 0xFF150C0E).disque(cx, y + 9.5f, 4, reglette ? DaKit.CREME : DaKit.OR).fermer();
+        zones.add(new Zone("reglette", x, y + 2, L, 15, () -> {
+            avantReglette = o.t.copy();
+            reglette = true;
+            glisserReglette(mx);
+        }, s -> crans(0, s, true), null));
+    }
+
+    private void principal(GuiGraphicsExtractor ctx, String cle, int x, int y, int w, String nom, String touche, boolean fort, Runnable r) {
+        boolean sur = DaKit.dans(mx, my, x, y, w, 18);
+        TeintureScreen.bouton(ctx, font, new int[]{x, y, w, 18}, "", fort, sur, true);
+        Component a = DaKit.inter(nom), t = DaKit.inter(touche);   // Inter : même largeur à toutes les échelles (ArcadePix déborde à l'échelle 3)
+        float wa = DaKit.largeur8(font, a), wt = DaKit.largeur7(font, t), x0 = x + (w - wa - 5 - wt) / 2;
+        DaKit.inter8(ctx, font, a, x0, y + 9, sur || fort ? DaKit.CREME : 0xFFD8CCB0, 0);
+        DaKit.inter7(ctx, font, t, x0 + wa + 5, y + 9, DaKit.alpha(DaKit.CREME, 0.55f), 0);
+        zones.add(new Zone(cle, x, y, w, 18, r, null, null));
+    }
+
+    private void bulle(GuiGraphicsExtractor ctx, String s, int x, int y) {
+        Component c = DaKit.inter(s);
+        int w = Math.round(DaKit.largeur8(font, c)) + 10;
+        x = Math.max(2, Math.min(width - w - 2, x));
+        y = Math.max(2, Math.min(height - 16, y));
+        LotGui l = LotGui.ouvrir(ctx);
+        l.fill(x, y, x + w, y + 14, DaKit.R_OR[3]);
+        l.fill(x + 1, y + 1, x + w - 1, y + 13, 0xF0140B0D);
+        l.fermer();
+        DaKit.inter8(ctx, font, c, x + 5, y + 7, DaKit.CREME, 0);
+    }
+
+    /* ================================================================ banc */
+
+    /** Banc : milieu d'une zone cliquable, ou null. */
+    public int[] bancZone(String cle) {
+        for (Zone z : zones) if (z.cle.equals(cle)) return new int[]{z.x + z.w / 2, z.y + z.h / 2};
+        return null;
+    }
+
+    /** Banc : un point d'une poignée, à l'écran ({@link Gizmo}). */
+    public float[] bancPoignee(int p) { return gizmo.milieu(p); }
+
+    /** Banc : le milieu d'un objet porté, à l'écran. */
+    public float[] bancObjet(int i) {
+        float[] c = gizmo.contour(objets.get(i).id, objets.get(i).t);
+        float[] m = new float[2];
+        for (int k = 0; k < c.length; k++) m[k % 2] += c[k] * 2 / c.length;
+        return m;
+    }
+
+    /** Banc : ce que l'écran règle en ce moment. */
+    public String bancEtat() {
+        return o.id + " " + o.t.serialize() + " | centre à l'écran " + nombre(gizmo.ecran().x, 2) + " ; " + nombre(gizmo.ecran().y, 2) + " | survol " + survol;
     }
 }

@@ -18,8 +18,8 @@ import java.util.Map;
 
 /**
  * Presets nommés de {@link CosmeticTransform}, persistés en JSON dans
- * {@code <config_dir>/reborn-cosmetics.json}. Sert l'éditeur visuel
- * ({@code CosmeticEditorScreen}) : sauvegarder / charger / supprimer une position.
+ * {@code <config_dir>/reborn-cosmetics.json}. Sert l'outil de placement
+ * ({@code RepositionScreen}, « Les miens ») : sauvegarder / charger / supprimer une position.
  *
  * <p>Structuré <b>par identifiant de cosmétique</b> pour généraliser au-delà du
  * katana : le fichier est un objet {@code { "<cosmeticId>": { "<nom>": {transform} } }}.
@@ -35,8 +35,8 @@ public final class CosmeticPresets {
     private static final Logger LOG = LoggerFactory.getLogger("reborn-hud/cosmetic-presets");
 
     /**
-     * Nom réservé stockant le placement ACTIF (bouton « Appliquer » du menu de
-     * repositionnement) — masqué de {@link #list(String)}. Persisté comme un preset
+     * Nom réservé stockant le placement ACTIF (bouton « Enregistrer » de l'outil de
+     * placement) — masqué de {@link #list(String)}. Persisté comme un preset
      * normal pour réutiliser toute l'I/O, mais rechargé à la demande dans le
      * transform live via {@link #loadApplied(String)}.
      */
@@ -69,13 +69,16 @@ public final class CosmeticPresets {
         return out;
     }
 
-    /** Persiste le placement ACTIF de {@code id} (bouton « Appliquer »). */
+    /** Persiste le placement ACTIF de {@code id} (bouton « Enregistrer »). */
     public static void saveApplied(String id, CosmeticTransform transform) {
         if (transform == null) return;
         ensureLoaded();
         DATA.computeIfAbsent(key(id), k -> new LinkedHashMap<>()).put(APPLIED, transform.copy());
         persist();
     }
+
+    /** Le joueur revient au placement par défaut de {@code id} : il suivra celui du serveur s'il change. */
+    public static void oublierApplied(String id) { delete(id, APPLIED); }
 
     /** Charge le placement ACTIF persisté de {@code id}, ou {@code null} s'il n'y en a pas. */
     public static CosmeticTransform loadApplied(String id) {

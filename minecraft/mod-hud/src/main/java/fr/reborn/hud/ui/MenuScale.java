@@ -49,6 +49,16 @@ public final class MenuScale {
         int plancherH();
     }
 
+    /**
+     * Écran Reborn dont la mise en page tient dans moins que {@value #MIN_W}×{@value #MIN_H} : il garde une taille de texte
+     * lisible dans une petite fenêtre (1280×720, fenêtre étroite) au lieu de tomber à l'échelle 1.
+     */
+    public interface Compact {
+        int compactW();
+
+        int compactH();
+    }
+
     public static boolean isReborn(Screen s) {
         return s != null && (s.getClass().getName().startsWith("fr.reborn.hud.")
                 || s instanceof PauseScreen || s instanceof TitleScreen || s instanceof OptionsScreen);
@@ -65,6 +75,7 @@ public final class MenuScale {
             return reduite(w, scale, roue ? ROUE_W : MIN_W, roue ? ROUE_H : MIN_H);
         }
         if (!isReborn(s)) return scale;
+        if (s instanceof Compact c) return compacte(w, c.compactW(), c.compactH(), cibleH());
         int minW = MIN_W, minH = MIN_H;
         if (s instanceof Plancher p) {
             minW = Math.max(minW, p.plancherW());
@@ -105,6 +116,14 @@ public final class MenuScale {
             double d = Math.abs(lh - cible);
             if (d < gap) { gap = d; best = k; }
         }
+        return best;
+    }
+
+    /** Hauteur logique la plus proche de {@code cible} ; à égalité, la plus grande échelle (1280×720 → 2, pas 1). */
+    static int compacte(Window w, int minW, int minH, int cible) {
+        int best = 1;
+        for (int k = 2; k <= 8 && w.getWidth() / k >= minW && w.getHeight() / k >= minH; k++)
+            if (Math.abs(w.getHeight() / k - cible) <= Math.abs(w.getHeight() / best - cible)) best = k;
         return best;
     }
 

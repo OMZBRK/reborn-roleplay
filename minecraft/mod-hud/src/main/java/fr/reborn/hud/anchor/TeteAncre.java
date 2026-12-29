@@ -368,7 +368,7 @@ public final class TeteAncre {
     }
 
     /** Compteur d'images (clé de cache de {@link ProjectionMonde}). */
-    static long image() { return image; }
+    public static long image() { return image; }
 
     // ── interne ─────────────────────────────────────────────────
 
