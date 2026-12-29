@@ -52,7 +52,7 @@ final class ModelesPlanches {
             ModelesDebug.photo(n + "_etui");
             tourner(70);
             ModelesDebug.photo(n + "_etui_cote");
-            rang(l, 150, null, (f, id) -> ModelesDebug.porter(f.getUUID(), "DOS", id, "ARMURE", "armure_madara_noire"));
+            rang(l, 150, null, (f, id) -> ModelesDebug.porter(f.getUUID(), "DOS", id, "ARMURE", "armure_madara"));
             ModelesDebug.photo(n + "_dos_armure");
         }
         for (String famille : new String[] {"masques", "existants", "tenues"}) {
@@ -115,7 +115,7 @@ final class ModelesPlanches {
 
     /* ================================================================ images à montrer */
 
-    private static final List<String> CINQ = List.of("armure_madara_noire", "armure_hashirama_noire", "armure_tobirama_noire", "armure_kakashi_tenue", "armure_konoha_tenue");
+    private static final List<String> CINQ = List.of("armure_madara", "armure_hashirama", "armure_tobirama", "armure_kakashi_tenue", "armure_konoha_tenue");
 
     static void vitrine() {
         if (LISTE.isEmpty()) lire();

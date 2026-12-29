@@ -57,7 +57,7 @@ public final class ModelesDebug {
 
     private static final String QUOI = BancMonde.env("REBORN_MODELES_DEBUG", "");
     private static final String[] ARMURES = BancMonde.env("REBORN_MODELES_ARMURES",
-        "armure_madara_noire,armure_hashirama_noire,armure_tobirama_noire,armure_kakashi_tenue,armure_konoha_tenue").split("[ ,]+");
+        "armure_madara,armure_hashirama,armure_tobirama,armure_kakashi_tenue,armure_konoha_tenue").split("[ ,]+");
     private static final boolean MINCE = BancMixins.pose("REBORN_MODELES_MINCE");
     private static final String NOM = BancMonde.env("REBORN_MODELES_NOM", MINCE ? "mince_" : "");
     private static final double PAS = 1.75;
@@ -454,7 +454,7 @@ public final class ModelesDebug {
                         x0 + 2 * i - 4, y0 + 1 + j, z0, TENUS[i][j]);
                 }
                 BancMonde.cmd(mc, "summon item %.1f %.0f %.1f {PickupDelay:32767,Age:-32768,Tags:[\"banc\"],Item:{id:\"minecraft:paper\",count:1,components:{\"minecraft:item_model\":\"reborn:%s\"}}}",
-                    x0 + 2 * i - 3.5, y0, z0 + 2.5, i == 4 ? "armure_madara_noire" : TENUS[i][0]);
+                    x0 + 2 * i - 3.5, y0, z0 + 2.5, i == 4 ? "armure_madara" : TENUS[i][0]);
             }
             // un meuble de Nexo : objet affiché, sans contexte
             BancMonde.cmd(mc, "summon item_display %.1f %.1f %.1f {Tags:[\"banc\"],item_display:\"none\",item:{id:\"minecraft:paper\",count:1,components:{\"minecraft:item_model\":\"reborn:presentoir_kitsune\"}}}",

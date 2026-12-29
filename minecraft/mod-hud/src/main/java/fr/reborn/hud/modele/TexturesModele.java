@@ -50,8 +50,21 @@ final class TexturesModele {
 
     private record Cle(Identifier image, Rangement rangement) {}
 
-    /** Une texture dessinable. */
-    record Prete(Identifier carte) {}
+    /** Une texture dessinable, jusqu'à ce qu'on l'oublie. */
+    static final class Prete {
+        private final Suivi suivi;
+
+        private Prete(Suivi suivi) { this.suivi = suivi; }
+
+        Identifier carte() { return suivi.carte; }
+
+        /** Encore en mémoire ? Si oui, y reste. */
+        boolean garder() {
+            if (suivi.prete != this) return false;
+            suivi.vu = maintenant;
+            return true;
+        }
+    }
 
     private static final class Suivi {
         final Identifier carte;
@@ -92,6 +105,12 @@ final class TexturesModele {
         }
         s.vu = maintenant;
         return s.prete;
+    }
+
+    /** Demandée, et illisible ou absente du pack : elle ne viendra jamais. */
+    static boolean perdue(Identifier image, Rangement rangement) {
+        Suivi s = SUIVIS.get(new Cle(image, rangement));
+        return s != null && s.perdue;
     }
 
     private static void lancer(Cle cle, Suivi s) {
@@ -185,7 +204,7 @@ final class TexturesModele {
                 fermer(s.images);
                 s.images = null;
                 Minecraft.getInstance().getTextureManager().register(s.carte, s.texture);
-                s.prete = new Prete(s.carte);
+                s.prete = new Prete(s);
             }
         }
         return 4 * l * lignes;
