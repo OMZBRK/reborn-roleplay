@@ -17,14 +17,14 @@
 
 - **Cap : bilan du 15 janvier 2027, puis Alpha 1 à Konoha** (nouveau calendrier, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis).
   Où en est chaque système, quatre séances d'essai et les décisions à prendre : [`pilotage/BILAN_ALPHA_1.md`](./pilotage/BILAN_ALPHA_1.md).
-- 🟢 **Ménage du code et petits défauts (28/12)** — **codé, essayé sur un serveur local, à publier.** MagicSpells sort des plugins et du
+- 🟢 **Ménage du code et petits défauts (28/12)** — **en ligne depuis le 29/12** (serveur dev et panel). MagicSpells sort des plugins et du
   panel. Le mode de jeu du serveur est rendu après un KO, `/staff build`, le mode examinateur et la douane (avant : survie ou créatif).
   Plus de vol gardé après un mode staff pris en construction. Moins de travail sur le fil principal : `ko-state.yml` et `ata-state.yml`
   s'écrivent à part, un seul enregistrement du personnage par mise à terre. Un KO sans personnage ne bloque plus l'enregistrement.
   Panel : fichiers jusqu'à 8 Mo, écritures l'une après l'autre, journal en une seule chaîne. **Reste** : l'essai à plusieurs.
 - 🟢 **Discord communautaire en rouge (28/12)** — posé : icône, avatar du bot (commun avec le Discord staff), douze couleurs de rôles, six
-  messages fixes ([`operations/DISCORD_JOUEURS.md`](./operations/DISCORD_JOUEURS.md)). **Reste** : l'image d'arrivée, avec le prochain
-  déploiement du bot.
+  messages fixes ([`operations/DISCORD_JOUEURS.md`](./operations/DISCORD_JOUEURS.md)). L'image d'arrivée est partie avec le
+  déploiement du bot du 29/12.
 - 🟢 **Demandes du staff, lot 1 (27/12)** — **serveur build toujours en créatif** : plugin `RebornBuild` 1.0.0, posé à la main sur le
   build seulement ([`README`](../minecraft/plugin-build/README.md)). **Jetons dans le Poste de garde** : F7 › Outils › Jetons, dès
   Modérateur, chaque don au journal ([`gameplay/EMPLACEMENTS_TECHNIQUES.md`](./gameplay/EMPLACEMENTS_TECHNIQUES.md),
@@ -51,7 +51,7 @@
   30 images par seconde quand le jeu est derrière une autre fenêtre, jar de 13 Mo au lieu de 31. Distant Horizons reste le premier
   coupable des lenteurs ([`technique/MOD_HUD.md`](./technique/MOD_HUD.md) §1 duodecies). **Reste** : mesurer en ville, avec des joueurs.
 - 🟡 **Lumière à quatre niveaux (28/12)** — le mod Reborn Light, livré à tous et **éteint** : « Normale » ou « Améliorée » dans
-  Paramètres › Graphismes. **Prêt, à publier ensemble** (`reborn-light` 1.4.0-r3 et `reborn-hud` 0.5.8) : « Complète » et « Cinéma »,
+  Paramètres › Graphismes. **En ligne depuis le 29/12** (`reborn-light` 1.4.0-r3 et `reborn-hud` 0.5.8, manifest 3.2.8) : « Complète » et « Cinéma »,
   avec nuages en relief, pluie et neige détaillées, sol mouillé, eau vivante et éclairs ramifiés. Le serveur décide toujours de la
   météo, et on voit aussi loin dans toutes les lumières. Sur une puce Intel en 1600 × 900, sans Distant Horizons : 57 à 81 images
   par seconde en Complète selon le moment, 39 à 54 en Cinéma. Rien sur Mac Intel
@@ -63,11 +63,12 @@
 - 🟢 **Panel staff v3 (25/12)** — nouvelle navigation, huit grades de plus, console des serveurs, page « Équipe et grades », téléphone.
   Deux relectures de sécurité, essai avec une vraie base et un vrai serveur. **En ligne** depuis le 25/12
   ([`operations/MAINTENANCE.md`](./operations/MAINTENANCE.md) §11 bis).
-- 🟢 **Launcher, style « Affiches » (28/12)** — 0.5.0 prête, **à publier** : toutes les pages refaites,
-  aucune fonction en moins ([`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md) « Le style Affiches »). Barre latérale du
-  launcher d'origine, avec toutes les pages, rétractable (demande du 29/12). Mods, Règlement, Lore, Patch Notes, Documentation et
-  Boutique reprennent l'agencement d'origine, et la Boutique ne vend que des RBCoins (demandes du 29/12). Vue et parcourue
-  seulement avec des données de démonstration, dans un navigateur. **Reste** : l'essai du vrai launcher, Windows et Mac, puis la publication groupée.
+- 🟢 **Launcher, style « Affiches » (28/12)** — 0.5.0 **publiée le 29/12** (Windows ; Mac encore en 0.4.3) : toutes les pages
+  refaites, aucune fonction en moins ([`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md) « Le style Affiches »),
+  barre latérale du launcher d'origine, rétractable. **0.5.1 prête, à publier** : Mods, Règlement, Lore, Patch Notes, Documentation
+  et Boutique reprennent l'agencement d'origine, la Boutique ne vend que des RBCoins, les tickets se lisent d'un coup d'œil
+  (demandes du 29/12). 6 501 contrôles réussis avec des données de démonstration, dans un navigateur. **Reste** : l'essai du vrai
+  launcher, la publication Windows et Mac, puis les corrections de fluidité (0.5.2).
 - ✅ **Launcher plus léger (27/12)** — 0.4.3 publiée, Windows et Mac. Accueil de 4,7 % à 0,7 % du processeur, de 6,9 % à 0,4 % une fois
   réduit ; la page dort quand la fenêtre est cachée ; Distant Horizons et les shaders sont signalés comme lourds
   ([`technique/LAUNCHER_INTERFACE.md`](./technique/LAUNCHER_INTERFACE.md)). Reste : le retour d'un joueur sur puce intégrée AMD.

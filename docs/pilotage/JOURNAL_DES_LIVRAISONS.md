@@ -12,6 +12,7 @@
 
 | Version | Manifest | Date | Contenu | Commit(s) |
 |---|---|---|---|---|
+| 0.5.8 | 3.2.8 | 29/12 | Page Lumière à quatre choix ; avec `reborn-light` 1.4.0-r3 : nuages en relief, pluie, neige, sable, eau et sols mouillés en « Complète » et « Cinéma » | `c50fcdaa`, `ab6a13e3` |
 | 0.5.7 | 3.2.7 | 28/12 | Jetons donnés depuis le Poste de garde ; une phrase du serveur n’est plus prise pour un dialogue ; `reborn-light` 1.4.0-r2 : les lumières invisibles éclairent aussi en « Améliorée » | `610d6791` |
 | 0.5.6 | 3.2.6 | 27/12 | Affichage des créatures du panel ; réglage de la lumière, avec `reborn-light` 1.4.0-r1 ; épreuve des cinq éléments, avec `reborn-affinites` 0.4.0 ; météo plus légère, qualité « Petit PC », jar de 13 Mo | `8a55896e` |
 | 0.5.5 | 3.2.5 | 26/12 | Raccourcis avec Cmd et souris Retina sur Mac, raccourcis à lettre justes en AZERTY | `c562d232` |
@@ -69,6 +70,7 @@
 
 | Version | Date | Contenu | Commit |
 |---|---|---|---|
+| 0.5.0 | 29/12 | Style « Affiches » : toutes les pages refaites, mascotte animée partout, barre latérale rétractable, premier chargement deux fois plus petit | `2e79c065` |
 | 0.4.3 | 27/12 | Interface bien plus légère, page endormie quand la fenêtre est cachée, mods lourds signalés | `a05ed09d` |
 | 0.4.2 | 26/12 | Version Mac (M1 et plus récent, Intel), connexion gardée sans le trousseau | `688244ac` |
 | 0.4.1 | 25/12 | La mascotte sur Règlement, Lore et les pages d'attente | `3f680793` |
