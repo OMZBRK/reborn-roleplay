@@ -74,7 +74,7 @@ public final class Jar {
     }
 
     /** Classe par nom interne ({@code fr/reborn/combat/Combat}), ou null. */
-    ClassNode classe(String nom) {
+    public ClassNode classe(String nom) {
         byte[] b = entrees.get(nom + ".class");
         if (b == null) return null;
         ClassNode c = new ClassNode();
