@@ -7,6 +7,10 @@
 //! `document.hidden`, ne dessine plus rien et rend ses textures. Les événements
 //! Tauri continuent d'arriver.
 //!
+//! Elle passe aussi au niveau de mémoire « bas » de WebView2, qui rend alors à
+//! Windows ce qu'il peut : sur un PC de 4 Go, le jeu en a besoin. La page n'est
+//! pas suspendue, elle renouvelle la session toutes les 10 min.
+//!
 //! Sur Mac, WebKit suit déjà la visibilité de la fenêtre : rien à faire.
 //!
 //! `REBORN_SANS_VEILLE=1` coupe le mécanisme, pour comparer ou dépanner.
@@ -27,6 +31,40 @@ static TOUR: AtomicU64 = AtomicU64::new(0);
 fn page<R: Runtime>(win: &WebviewWindow<R>) -> &Webview<R> {
     win.as_ref()
 }
+
+/// Niveau de mémoire de WebView2 (`basse` : page endormie). Tauri ne l'expose
+/// pas. Un WebView2 d'avant la version 114 ne connaît pas ce réglage : la page
+/// dort alors comme avant.
+#[cfg(windows)]
+fn memoire<R: Runtime>(win: &WebviewWindow<R>, basse: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows::core::Interface;
+
+    let niveau = if basse {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+    } else {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+    };
+    let demande = win.with_webview(move |vue| {
+        // SAFETY : `with_webview` passe par le fil principal, le seul où
+        // WebView2 accepte d'être appelé, et la page existe encore.
+        let resultat = unsafe { vue.controller().CoreWebView2() }
+            .and_then(|page| page.cast::<ICoreWebView2_19>())
+            .and_then(|page| unsafe { page.SetMemoryUsageTargetLevel(niveau) });
+        if let Err(e) = resultat {
+            tracing::debug!("niveau de mémoire de la page inchangé : {e}");
+        }
+    });
+    if let Err(e) = demande {
+        tracing::debug!("niveau de mémoire de la page non demandé : {e}");
+    }
+}
+
+#[cfg(not(windows))]
+fn memoire<R: Runtime>(_win: &WebviewWindow<R>, _basse: bool) {}
 
 /// Passe au tour voulu ; `None` si on y est déjà.
 fn changer(tour: &AtomicU64, dormir: bool) -> Option<u64> {
@@ -63,7 +101,11 @@ pub fn endormir<R: Runtime>(app: &AppHandle<R>) {
                     return;
                 }
                 match page(&win).hide() {
-                    Ok(()) => tracing::debug!("page endormie"),
+                    // Après `hide` : une page visible reprendrait sa mémoire aussitôt.
+                    Ok(()) => {
+                        memoire(&win, true);
+                        tracing::debug!("page endormie");
+                    }
                     Err(e) => tracing::warn!("page impossible à endormir : {e}"),
                 }
             }
@@ -79,6 +121,7 @@ pub fn reveiller<R: Runtime>(app: &AppHandle<R>) {
     let Some(win) = app.get_webview_window(MAIN_WINDOW) else {
         return;
     };
+    memoire(&win, false);
     if let Err(e) = page(&win).show() {
         tracing::error!("page impossible à réveiller : {e}");
     }

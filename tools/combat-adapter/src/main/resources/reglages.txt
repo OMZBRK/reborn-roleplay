@@ -23,7 +23,7 @@ styles-reserves.juken | ["Hyūga"] | La paume du clan Hyūga.
 techniques-reservees | titre | Techniques de lignée, par début d'identifiant : seulement pour les personnages de ces clans, au lancer, dans l'arbre et pour la Copie. Liste vide ([]) = ouvert à tous. Le staff (reborncombat.admin) passe outre.
 techniques-reservees.clan_uchiha | ["Uchiha"] | Sharingan, Boule de Feu Suprême, Copie de Jutsu et Royaume Cauchemardesque.
 techniques-fermees | ["clan_uchiha_royaume"] | Techniques fermées à tous, par identifiant. Liste vide ([]) = aucune. Le staff passe outre.
-familles-fermees | ["kaminari"] | La même chose pour une famille entière : le début de l'identifiant, avant le premier « _ ». Kaminari, la foudre noire, attend une décision ; la rouvrir : []. Elle demande alors l'affinité Raiton.
+familles-fermees | [] | La même chose pour une famille entière : le début de l'identifiant, avant le premier « _ ». ["kaminari"] fermerait la foudre noire, qui est du Raiton et s'apprend comme lui.
 armure-ignoree | = | Part de l'armure ignorée (0.8 = 80 %).
 endurance | titre | Endurance des coups. Une seule jauge : celle de Reborn, que la course dépense aussi. Sa taille, sa remontée et son affichage sont dans ShinobiCombat.
 endurance.active | = | false = frapper ne coûte plus d'endurance.
@@ -121,3 +121,4 @@ pnj.parade | = | Chance de parer.
 pnj.esquive | = | Chance d'esquiver.
 pnj.feinte | = | Chance de feinter.
 keep-inventory | retirer | l'inventaire à la mort suit les règles de Reborn
+version-reglages | 2 | Repère du plugin, à ne pas changer : sans lui, « kaminari » est retiré une fois de familles-fermees.

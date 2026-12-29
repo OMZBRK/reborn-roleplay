@@ -4,10 +4,8 @@
 //! Référence : PLAN_CONCEPTION_LAUNCHER.md §6.5 (Configurations système) ;
 //! politique RAM détaillée dans docs/technique/LAUNCHER_JVM.md §2.
 //!
-//! On lit RAM totale + CPU brand + cores + OS pour recommander une allocation
-//! mémoire raisonnable au lieu de laisser l'utilisateur deviner. Pas de GPU
-//! pour l'instant : `sysinfo` ne l'expose pas, et WMI/D3D Windows
-//! demanderaient une dépendance supplémentaire pour un gain marginal.
+//! On ne lit que la RAM totale : de quoi recommander une allocation mémoire
+//! raisonnable au lieu de laisser l'utilisateur deviner.
 
 use serde::Serialize;
 use std::sync::OnceLock;
@@ -50,10 +48,6 @@ const UNKNOWN_MAX_RAM_MB: u32 = 16_384;
 #[serde(rename_all = "camelCase")]
 pub struct SystemSpecs {
     pub total_ram_mb: u64,
-    pub free_ram_mb: u64,
-    pub cpu_brand: String,
-    pub cpu_cores: usize,
-    pub os_name: String,
     /// RAM JVM recommandée : 4 Go, ramenée à (RAM système − 2 Go) sur les
     /// petites machines (− 5 Go sur Mac), jamais sous 2 Go.
     pub recommended_ram_mb: u32,
@@ -63,45 +57,15 @@ pub struct SystemSpecs {
     pub max_ram_mb: u32,
 }
 
-/// Détecte les specs système. Synchrone et rapide (< 50 ms typique), donc
-/// pas besoin de spawn_blocking. Appelée quand la page Settings -> Jeu se
-/// charge, pas au boot.
+/// Mémoire de ce poste, pour le curseur de Paramètres > Jeu. Rien sur le
+/// processeur : le lire avec `sysinfo` ouvre les compteurs de performance de
+/// Windows, 1 à 5 s de fenêtre gelée pour un nom que la page n'affiche pas.
+/// `async` : une commande qui ne l'est pas tourne sur le fil de la fenêtre.
 #[tauri::command]
-pub fn system_specs_get() -> SystemSpecs {
-    let mut sys = System::new();
-    sys.refresh_memory();
-    sys.refresh_cpu_all();
-
+pub async fn system_specs_get() -> SystemSpecs {
     let total = total_ram_mb();
-    let free_ram_mb = sys.available_memory() / 1024 / 1024;
-
-    let cpu_brand = sys
-        .cpus()
-        .first()
-        .map(|c| c.brand().trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "Processeur inconnu".to_string());
-    let cpu_cores = sys.cpus().len();
-
-    // Sur Mac, `System::name` donne le nom du noyau (« Darwin »).
-    let os_name = if MAC {
-        "macOS".to_string()
-    } else {
-        System::name().unwrap_or_else(|| "Système inconnu".to_string())
-    };
-    let os_version = System::os_version().unwrap_or_default();
-    let os_label = if os_version.is_empty() {
-        os_name
-    } else {
-        format!("{os_name} {os_version}")
-    };
-
     SystemSpecs {
         total_ram_mb: total.unwrap_or(0),
-        free_ram_mb,
-        cpu_brand,
-        cpu_cores,
-        os_name: os_label,
         recommended_ram_mb: recommended_ram_mb(),
         max_ram_mb: max_ram_mb(total).unwrap_or(UNKNOWN_MAX_RAM_MB),
     }
@@ -163,6 +127,22 @@ pub fn clamp_ram_mb(requested_mb: u32, total_mb: Option<u64>) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Une seconde de trop ici, c'est une seconde de page sans son curseur. Un
+    /// PC chargé reste loin du compte ; les compteurs du processeur, non.
+    #[test]
+    fn les_specs_se_lisent_sans_attendre() {
+        let debut = std::time::Instant::now();
+        let specs = tauri::async_runtime::block_on(system_specs_get());
+        assert!(debut.elapsed() < std::time::Duration::from_millis(500));
+        assert!(specs.total_ram_mb > 0);
+        assert!(specs.max_ram_mb >= MIN_RAM_MB);
+        // Ce que lit src/lib/system.ts, et rien de plus.
+        let json = serde_json::to_value(&specs).unwrap();
+        let mut champs: Vec<_> = json.as_object().unwrap().keys().collect();
+        champs.sort();
+        assert_eq!(champs, ["maxRamMb", "recommendedRamMb", "totalRamMb"]);
+    }
 
     #[test]
     fn recommends_default_when_enough_ram() {

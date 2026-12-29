@@ -2,9 +2,11 @@ package fr.reborn.combat;
 
 import com.reborn.shinobicore.api.CombatService;
 import fr.reborn.combat.pont.Regles;
+import org.bukkit.configuration.Configuration;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -14,18 +16,38 @@ import java.util.Set;
 /**
  * Les techniques de lignée, à côté des styles ({@link StylesReserves}). {@code techniques-reservees} : début d'identifiant →
  * clans ; {@code techniques-fermees} : identifiants que seul le staff lance ; {@code familles-fermees} : la même chose par
- * famille (« kaminari »). Une famille a sa clé à elle : un serveur déjà installé a déjà sa liste de techniques, et une clé
- * qu'il a ne reçoit jamais les nouveautés livrées. Le Sharingan suit la fiche du personnage :
- * clan ou œil greffé, et stade éveillé ({@link CombatService#dojutsu}).
+ * famille (« kaminari »). Le Sharingan suit la fiche du personnage : clan ou œil greffé, et stade éveillé
+ * ({@link CombatService#dojutsu}).
  */
 final class TechniquesReservees {
 
     static final String CLE = "techniques-reservees", FERMEES = "techniques-fermees", FAMILLES = "familles-fermees", SHARINGAN = "clan_uchiha_sharingan";
 
+    /** Repère écrit dans config.yml par {@link #ouvrirKaminari}. */
+    private static final String VERSION = "version-reglages";
+
     private static Map<String, List<String>> clans = Map.of();
     private static Set<String> fermees = Set.of(), familles = Set.of();
 
     private TechniquesReservees() { }
+
+    /**
+     * Une seule fois par serveur : la 1.209.0-r1 livrait Kaminari fermée, elle est ouverte aux joueurs depuis (décision du
+     * 29/12/2026), et une clé déjà écrite dans config.yml ne reçoit jamais la valeur livrée. Ensuite le repère est là : ce que le
+     * staff y remet reste. Vrai s'il faut enregistrer. Un fichier illisible arrive vide : l'enregistrer l'effacerait.
+     */
+    static boolean ouvrirKaminari(Configuration c) {
+        Configuration livres = c.getDefaults();
+        if (livres == null || c.contains(VERSION, true) || c.getKeys(false).isEmpty()) return false;
+        List<String> familles = new ArrayList<>(Regles.clans(c.get(FAMILLES)));
+        if (familles.remove("kaminari")) {
+            c.set(FAMILLES, familles);
+            c.setComments(FAMILLES, livres.getComments(FAMILLES));
+        }
+        c.set(VERSION, 2);
+        c.setComments(VERSION, livres.getComments(VERSION));
+        return true;
+    }
 
     /** Avec les styles, au démarrage puis à chaque {@code /combat reload}. */
     static void charger(RebornCombat plugin) {

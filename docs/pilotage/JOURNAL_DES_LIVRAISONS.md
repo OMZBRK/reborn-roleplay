@@ -12,6 +12,7 @@
 
 | Version | Manifest | Date | Contenu | Commit(s) |
 |---|---|---|---|---|
+| 0.5.9 | 3.2.9 | 29/12 | Combat 1.209 / 2.248, avec `reborn-combat` 2.248.0-r1 : Kenjutsu lourd, 28 techniques, une seule endurance ; Jūken et Uchiha gardés | `1697a8e9` |
 | 0.5.8 | 3.2.8 | 29/12 | Page Lumière à quatre choix ; avec `reborn-light` 1.4.0-r3 : nuages en relief, pluie, neige, sable, eau et sols mouillés en « Complète » et « Cinéma » | `c50fcdaa`, `ab6a13e3` |
 | 0.5.7 | 3.2.7 | 28/12 | Jetons donnés depuis le Poste de garde ; une phrase du serveur n’est plus prise pour un dialogue ; `reborn-light` 1.4.0-r2 : les lumières invisibles éclairent aussi en « Améliorée » | `610d6791` |
 | 0.5.6 | 3.2.6 | 27/12 | Affichage des créatures du panel ; réglage de la lumière, avec `reborn-light` 1.4.0-r1 ; épreuve des cinq éléments, avec `reborn-affinites` 0.4.0 ; météo plus légère, qualité « Petit PC », jar de 13 Mo | `8a55896e` |
@@ -84,6 +85,7 @@
 
 | Date | Plugins | Contenu |
 |---|---|---|
+| 29/12 | RebornCombat 1.209.0-r1, ShinobiCore | Combat 1.209 : les deux développeurs assemblés, 28 techniques — `db6d930e` |
 | 28/12 | RebornConsole 1.2.0, ShinobiCore, ShinobiAbilities | Carte du monde pour le panel ; météo et lumières invisibles posées depuis le panel ; jetons au F7 — `22868f19` |
 | 27/12 | ShinobiCreatures (nouveau), RebornConsole 1.1.0, ShinobiCore, ShinobiAbilities | Sanglier et loup blanc, pilotés par le panel ; en pause au départ. Modèles envoyés dans le pack Nexo. Épreuve des cinq éléments dans ShinobiAbilities. Moins de travail répété à chaque tick — `1786176b` |
 | 24/12 | Les sept Shinobi, Guardian, OST, RebornCombat 1.32.0, plugins tiers en 26.3 | Bascule 26.2 → 26.3 et nouveau combat |

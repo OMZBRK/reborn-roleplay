@@ -292,7 +292,7 @@ Du développeur du moteur seul ; Jūken, Uchiha, tomoe et adversaires viennent d
 | **Kenjutsu lourd**, 9e style : une grande épée, cinq coups lents, sept techniques | coups d'**arme** (stat Kenjutsu) ; ouvert à tous, comme le Kenjutsu |
 | **28 techniques** : 7 Taïjutsu, 4 Kenjutsu, 7 Kenjutsu lourd, 7 Suiton, 3 Kaminari | toutes au catalogue avec leur rang ([`EMPLACEMENTS_TECHNIQUES.md`](../gameplay/EMPLACEMENTS_TECHNIQUES.md) §2) ; leurs 56 icônes sont livrées |
 | **5 Suiton supprimées** : Mille aiguilles, Balles d'eau, Cloche des abysses, Muraille d'eau, Maelstrom | leur case se vide seule, une phrase le dit, et un jeton est rendu à qui avait payé un changement (`EmplacementsRegles.RETIREES`) |
-| **Kaminari**, une « nature » de plus, posée sur tous les styles | ce n'est pas une de nos cinq natures : **fermée aux joueurs** (`familles-fermees`), aucun parchemin ; ses dégâts et son affinité sont ceux du Raiton. Le staff peut l'essayer. À trancher ([`COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §8) |
+| **Kaminari**, une « nature » de plus, posée sur tous les styles | **c'est du Raiton** (décidé le 29/12) : affinité, dégâts, parchemins, séances, professeurs et Copie de Jutsu. Le pont donne la nature (`Regles.nature`), ShinobiCore la lit sans la recalculer |
 | **Endurance** : M1 et coup lourd se paient, à zéro on est essoufflé | **une seule réserve, celle de Reborn**, déjà partagée avec le sprint ; le moteur garde sa règle d'essoufflement. Un seul anneau à l'écran |
 | **Auras** (Lame de chakra, Poings de chakra) : +20 % sur les coups et les techniques de corps à corps, tant qu'elles brûlent | payées dans la réserve de chakra du personnage, une fois par seconde |
 | Force des techniques fixée par grade (`degats-techniques`) | nos rangs ne changent pas la force : elle suit le grade du développeur (§8 de la fiche du jeu) |
@@ -354,7 +354,8 @@ Une seule échelle : celle de Reborn. Un personnage neuf a 300 PV et environ 16 
 | `degats-techniques-style` | — | **2.0** | techniques payantes de corps à corps : Taïjutsu, Kenjutsu, Kenjutsu lourd, Jūken (§4.4) |
 | `degats-techniques.jutsus`, `.corps-a-corps` | par rang, D à S | gardés | sur un personnage neuf, d'après les forces du moteur : 22, 33, 46, 64, 88 PV et 17, 27, 39, 60, 81 PV |
 | `endurance.*` | jauge à part | **celle de Reborn** | prix des coups gardés ; remontée et délais retirés, ils sont dans ShinobiCombat |
-| `familles-fermees` | — | **["kaminari"]** | en attente d'une décision ; `[]` pour rouvrir |
+| `familles-fermees` | — | `[]` | rien de fermé ; la 1.209.0-r1 livrait `["kaminari"]` |
+| `version-reglages` | — | 2 | repère du plugin, voir plus bas |
 | `energie.cout-par-grade` genin / chunin / jonin | 15 / 30 / 55 | **2 000 / 5 000 / 12 000** | rangs C / B / A de Reborn |
 | `energie.cout-corps-a-corps` genin / chunin / jonin | 5 / 10 / 18 | **700 / 1 700 / 4 000** | le tiers d'une technique de nature, comme chez le développeur |
 | `energie.cout` : les quatre rangs A de corps à corps | — | **6 000** | Poing qui arrête le monde, cinq entailles, lame des montagnes, Rempart |
@@ -384,6 +385,12 @@ techniques-reservees:
   clan_uchiha: ["Uchiha"]        # toutes les techniques clan_uchiha_…
 techniques-fermees: ["clan_uchiha_royaume"]
 ```
+
+**`version-reglages`, une seule fois par serveur.** Une clé déjà écrite dans `config.yml` ne reçoit jamais la valeur livrée. Au premier démarrage
+sans ce repère, la 1.209.0-r2 retire donc `kaminari` de `familles-fermees`, garde le reste de la liste, écrit le repère et le dit dans le journal :
+« Kaminari ouverte aux personnages Raiton ». Ensuite, si le staff la referme, son choix tient. Un fichier illisible n'est pas touché. Remettre un vieux
+`config.yml` sans le repère rouvre Kaminari ; l'enregistrement perd un commentaire écrit au bout d'une ligne de liste, comme `/combat cooldown`.
+Fait par le plugin et non par l'outil d'envoi : un `/combat cooldown` avant le redémarrage aurait réécrit l'ancienne valeur.
 
 - Refus : « Style Shikotsumyaku réservé au clan Kaguya. », et le style disparaît de la roue. Pour une technique : « Technique
   réservée au clan Uchiha. » ou « Technique fermée sur ce serveur. »
@@ -641,8 +648,25 @@ l'outil.
 
 ## 9. Vérifié, et pas vérifié
 
+**Vérifié le 29/12, plugin 1.209.0-r2 (Kaminari ouverte)**, serveur Purpur 26.3 local, **joueur simulé, aucun client**
+- Écart avec la r1, fichier par fichier : trois classes (`MoteurReborn`, `TechniquesReservees`, et trois descriptions dans `Techniques`),
+  `config.yml`, le numéro. **Le mod client ne change que de numéro : la 2.248.0-r1 reste la bonne**, rien à republier.
+- Avec la r1, le défaut : ShinobiCore tirait et apprenait déjà ces parchemins, mais le plugin livrait `familles-fermees: ["kaminari"]` : au lancer,
+  « Technique fermée sur ce serveur. » La r2 livre la liste vide, et ShinobiCore ne ferme plus rien de son côté : les deux se posent ensemble.
+- Personnage Raiton : parchemin, séance (l'épreuve ouverte est celle de la foudre), apprentissage, pose, puis les trois techniques lancées : le
+  chakra baisse et la cible est touchée. Panthère : demande au staff, validation, place de rang S tenue.
+- Personnage sans Raiton : « Ton personnage n'a pas l'affinité Raiton. », rien de payé.
+- Ancien `config.yml` : ouverte, les autres réglages gardés, une seule fois. Refermée par le staff : tient au `/combat reload` et au redémarrage.
+  Sans fichier : `[]`.
+- Personnage qui avait posé deux anciennes Suiton : touches libres, une phrase, un jeton (il avait payé un changement), et la séance commencée
+  sur une troisième n'apparaît plus dans sa fiche.
+- Retour à la r1 et à son ShinobiCore : le serveur démarre, et Kaminari **reste ouverte**, car `config.yml` garde la liste vide. La refermer :
+  `familles-fermees: ["kaminari"]`, puis `/combat reload`.
+- Tests automatiques sans échec : 391 (ShinobiCore), 235 (ShinobiCreatures), 86 (ShinobiAbilities), 97 (pont), 99 (outil).
+- **Pas vérifié** : l'épreuve jouée jusqu'au bout, l'écran du parchemin et la fiche avec un vrai client.
+
 **Vérifié hors jeu le 29/12, plugin 1.209.0 et mod 2.248.0**, sur les jars sortis des quatre jars reçus
-- Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiAbilities), 96 (pont), 99 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
+- Tests automatiques sans échec : 390 (ShinobiCore), 235 (ShinobiCreatures), 86 (ShinobiAbilities), 96 (pont), 99 (outil), 164 (`reborn-hud` 0.5.9), et les autres plugins.
 - Outil, greffe comprise : aucun `XX`. Jar complet et plugin sans alerte ; jar sans tiers, quatre `!!` (les sons de clan).
 - 54 277 références vérifiées dans le mod et 26 411 dans le plugin, aucune cassée. Jar sans tiers : aucun fichier en commun avec les
   1 542 empreintes des deux archives.
@@ -665,7 +689,8 @@ l'outil.
   ni sur le serveur ni dans le jeu.
 - Une technique tenue ou subie se défait sur KO, menottes, déconnexion de la victime ou du lanceur : la vitesse et le saut reviennent.
 - Endurance à zéro : « Essoufflé », coups refusés, reprise vers 27 %.
-- Un joueur sans permission staff : Kaminari et le Shikotsumyaku d'un autre clan sont refusés, et la roue ne montre pas ce style.
+- Un joueur sans permission staff : Kaminari (fermée dans la r1) et le Shikotsumyaku d'un autre clan sont refusés, et la roue ne montre pas ce
+  style.
 - Serveur : 1,2 à 2,2 ms par tick en moyenne pendant une technique, contre 1 ms au repos (serveur seul, deux joueurs).
 - Client : 100 à 180 images par seconde en moyenne pendant les plus lourdes, avec des creux à 22 (Sphère), 27 (Panthère) et 33 (Dragon).
   Mesuré sur un PC chargé par d'autres travaux ; ce n'est pas la mesure d'un petit PC.

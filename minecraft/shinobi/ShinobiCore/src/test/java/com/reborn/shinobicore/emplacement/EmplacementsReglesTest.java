@@ -77,17 +77,6 @@ class EmplacementsReglesTest {
     }
 
     @Test
-    void nature_leKaminariSeReconnaitASonNom_etResteFerme() {
-        assertEquals("katon", EmplacementsRegles.nature("katon", "katon_boule"));
-        assertNull(EmplacementsRegles.nature(null, "ken_lune"));
-        assertNull(EmplacementsRegles.nature(null, null));
-        assertEquals("kaminari", EmplacementsRegles.nature(null, "kaminari_sphere"));
-        assertTrue(EmplacementsRegles.fermee("kaminari"));
-        for (String n : List.of("katon", "suiton", "futon", "doton", "raiton")) assertFalse(EmplacementsRegles.fermee(n), n);
-        assertFalse(EmplacementsRegles.fermee(null), "un style se débloque dans son arbre");
-    }
-
-    @Test
     void description_coupeeALaFinDUnePhrase() {
         assertEquals("Un. Deux.", EmplacementsRegles.courte("Un. Deux.", 9));
         assertEquals("Un mur. Il tombe !", EmplacementsRegles.courte("Un mur. Il tombe ! Il se relève encore.", 25));

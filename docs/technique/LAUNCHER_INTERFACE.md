@@ -3,7 +3,8 @@
 > Code : `apps/launcher/src/lib/repos.ts`, `src/styles/globals.css`, `src/components/Mascotte.tsx`,
 > `src-tauri/src/veille.rs`. Rédigé le **2026-12-26**, après le retour d'un joueur (Ryzen 5 8640HS, puce Radeon 760M :
 > launcher ouvert à 7,5 % du processeur et 512 Mo, dont l'essentiel dans « WebView2 GPU Process »).
-> Complété le **2026-12-28** avec le style « Affiches » (0.5.0).
+> Complété le **2026-12-28** avec le style « Affiches » (0.5.0), puis le **2026-12-29** avec la fluidité (0.5.2) : ouverture,
+> musiques, vignettes, journal.
 
 ## Le style « Affiches »
 
@@ -56,6 +57,57 @@ Demande du 29/12 : la structure du launcher d'origine (0.4.3), habillée par le 
   flèche ou sur Retour sort de la page. Un double clic n'ouvre une carte qu'une fois (`Cartes`). Pendant une recherche, la molette ne ramène pas à l'affiche.
 - **Boutique** : ni lot, ni prix, ni bouton tant que l'API n'en a pas. Solde pas encore reçu : la page le dit, elle n'écrit pas 0.
 
+## Ce que fait le launcher à l'ouverture (0.5.2)
+
+But : le bouton « Jouer » n'attend que ce dont le jeu a besoin. Le détail des contrôles est dans
+[`LAUNCHER_JVM.md`](./LAUNCHER_JVM.md) §3.
+
+| Moment | Ce qui est vérifié | Ce que voit le joueur |
+|---|---|---|
+| Écran d'ouverture | La session, auprès de notre API. Seul un refus (400, 401, 403) mène à la connexion Microsoft ; une panne garde le compte | Une phrase au bout de 4 s. En cas de panne : la cause, « Réessayer » et « Choisir un autre compte ». Au retour du réseau, la reprise repart seule |
+| Première arrivée sur l'accueil | Le pack en entier : manifest signé, chaque mod relu | « Jouer » grisé le temps du contrôle, « Vérification » s'il dépasse 0,4 s |
+| Retour sur l'accueil, fin d'une partie | Moins de 10 min après un contrôle réussi : taille et date des fichiers seulement. Sinon, le pack en entier | « Jouer » disponible tout de suite |
+| Clic sur « Jouer » | Le pack en entier, **toujours**, sauf si ce bouton vient de le faire (60 s) | « Préparation », dans la barre |
+| Clic sur « Mettre à jour » | Le pack, puis Java, Minecraft et Fabric à la suite | « Mise à jour » puis « Préparation », puis « Jouer » |
+
+- **Un patch publié dans ces 10 min** ne se voit pas en revenant sur l'accueil : c'est le clic sur « Jouer » qui l'annonce, et le
+  bouton devient « Mettre à jour ».
+- **Les musiques** (`reborn/ost/**/*.ogg`, environ 800 Mo) arrivent après les mods, en arrière-plan, sans retenir « Jouer ». Elles
+  s'annoncent au bout de la ligne sous le bouton (« Musiques 34 % »), sauf chez un candidat, et se mettent en pause dès qu'une
+  partie se prépare ou tourne. Une piste reçue pendant une partie ne joue qu'à la suivante ; une piste absente ne montre rien au joueur.
+- **La barre de « Préparation »** compte des octets : chaque étape y prend la place de ce qu'elle télécharge (`POIDS`,
+  `components/home/avancement.ts`). À revoir si une version de Minecraft change beaucoup de taille.
+- **Essayer sans le vrai launcher** : `?demo=musiques`, `?demo=mise-a-jour`, `?demo=ouverture-panne`.
+
+### Vignettes de « Mes captures »
+
+Une carte montre une copie de 640 px (960 px sur un écran réglé au-dessus de 175 %), jamais la capture entière : la grande vue
+et le partage gardent l'original. Le Rust les fabrique (`src-tauri/src/content/vignettes.rs`) une à la fois, seulement pour les
+cartes proches de l'écran, et les range dans le cache du système (Windows :
+`%LOCALAPPDATA%\fr.reborn-rp.launcher\vignettes`). Ce dossier peut être effacé sans risque. Sans vignette (photo JPEG, petite
+image, échec), la carte montre l'original.
+
+### Le journal du launcher
+
+À ne pas confondre avec le journal **du jeu** (page Journal). `logs/launcher.log`, dans le dossier de données
+(`%APPDATA%\RebornRoleplay` sur Windows, `~/Library/Application Support/RebornRoleplay` sur Mac), existe sur les deux systèmes depuis la
+0.5.2. À 512 Ko il devient `launcher.1.log`, un seul ancien est gardé. Ni jeton, ni adresse de serveur, ni pseudo, ni dossier
+personnel : chaque ligne passe par un filtre (`src-tauri/src/journal.rs`). Le joueur peut donc l'envoyer tel quel.
+
+Il porte les **durées**, à comparer d'un PC à l'autre (cible `duree`, champs `etape` et `ms`) :
+
+| Étapes | Ce qu'elles mesurent |
+|---|---|
+| `ouverture.programme`, `.page_creee`, `.fenetre`, `.page` | Depuis le double clic. `ouverture.fenetre` : le temps sans rien à l'écran |
+| `session`, `connexion.microsoft`, `.xbox`, `.xsts`, `.minecraft`, `.profil`, `.reborn` | La reprise de session, et chaque échange d'une connexion complète |
+| `pack_lecture`, `pack_verification`, `pack_mise_a_jour` | Relecture des mods, contrôle complet, mise à jour (nombre de fichiers et Mo compris) |
+| `musiques_verification`, `musiques_reception` | Les musiques en arrière-plan |
+| `jouer_acces`, `_jeton_minecraft`, `_mods`, `_java`, `_version`, `_bibliotheques`, `_ressources`, `_fabric`, `_demarrage`, `_total` | Chaque étape de « Jouer ». `jouer_total` part après le contrôle du pack, qui a sa propre ligne |
+| `captures_liste`, `vignette_lente` | « Mes captures » : lecture du dossier, et vignettes de plus de 0,4 s |
+
+Une nouvelle durée : `crate::journal::duree("etape", depuis)`. **Jamais de pseudo, de jeton ni d'adresse dans un message** : le
+filtre est un filet, pas une excuse.
+
 ## Mesures
 
 Même PC (puce Intel Iris Xe), même fenêtre, page d'accueil, part de **tout** le processeur :
@@ -103,8 +155,21 @@ après l'ouverture de la page, part de tout le processeur :
   le launcher devant lui, tout vit.
 - **La mascotte ne se fige pas** (demande de l'utilisateur, 27/12) : sa boucle ne s'arrête que fenêtre cachée ou pendant une
   partie. Si Windows demande moins d'animations, c'est l'image fixe, comme avant.
-- **La mascotte ne se décode qu'une fois** : chaque image est gardée à la taille affichée (18 Mo pour 45 images de 315 px,
-  65 Mo au plus pour les grandes, plafonnées à 600 px), le décodeur est fermé, et la boucle ne fait plus que poser des images prêtes.
+- **La mascotte ne se décode qu'une fois** (`lib/boucle-mascotte.ts`) : au premier tour, ses images sont rangées sur une planche, à
+  la taille affichée. Ensuite plus rien n'est repeint : la planche passe derrière une ouverture (12 Mo pour 45 images de 252 px).
+  La planche de l'accueil et celle de la dernière page restent prêtes ; avec 6 Go de mémoire ou moins, l'accueil seul. Pendant une partie,
+  tout est rendu, sauf l'image affichée.
+- **Elle reste la dépense principale de l'accueil au repos.** Sur un PC occupé, la planche coûte moitié moins ; au calme, autant
+  qu'avant : c'est le prix d'une fenêtre qui change 15 fois par seconde. Aller plus loin demande moins d'images ou une pause.
+- **Une image du launcher se retient par son adresse** (`lib/images-gardees.ts` : `Plan` et les pieds de page le font déjà).
+  Sinon le navigateur en refait une copie à chaque visite, et la mémoire monte de page en page. Jamais pour les captures du joueur.
+- **Un évènement du Rust ne s'écoute que s'il se voit** : le journal du jeu n'est écouté que lorsqu'une vue du journal est
+  ouverte, qui se recale d'abord sur le tampon du Rust (`stores/logs-store.ts`).
+- **Animations de Windows coupées, une taille calculée arrive une image trop tard** : `globals.css` met alors une transition de 1 ms
+  sur tout. Une liste qu'on fait défiler par le code porte `transitionProperty: "none"` (voir le journal). À vérifier avec
+  `prefers-reduced-motion`, réglage courant sur les petits PC.
+- **Rien de lent dans une commande** : lecture de disque et de dossier dans `spawn_blocking`, sinon la fenêtre ou les autres
+  commandes attendent.
 - **Une animation dessinée à la main** (`requestAnimationFrame`) se plafonne à 60 images par seconde, 12 quand la fenêtre
   n'est pas devant (`document.hasFocus()`).
 - **Ce qui doit continuer fenêtre cachée** (niveau du micro, attente d'une réponse) passe par une minuterie, pas par
@@ -116,6 +181,10 @@ après l'ouverture de la page, part de tout le processeur :
 la réduction ou la croix, et se réveille avant que la fenêtre ne soit montrée. Sans bordure, une fenêtre réduite
 **n'annonce pas une taille nulle** : il faut demander `is_minimized()`. Le Mac n'en a pas besoin.
 `REBORN_SANS_VEILLE=1` la coupe, pour comparer.
+
+Depuis la 0.5.2, la page endormie passe aussi au niveau de mémoire bas de WebView2 : Windows reprend sa mémoire vive pour le
+jeu. Mesuré avec la page d'accueil dans un programme d'essai : 26 à 34 Mo de mémoire vive au lieu de 57 à 198, réouverture aussi
+rapide. La mémoire **réservée**, celle du tableau plus haut, ne bouge pas. À remesurer dans le vrai launcher.
 
 ## Chez un joueur
 

@@ -15,23 +15,34 @@
 //! La « version json » est mise en cache sous `versions/<id>/<id>.json`.
 
 use futures::stream::{self, StreamExt};
+use reqwest::header::{ACCEPT_ENCODING, CONTENT_ENCODING};
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::ffi::{OsStr, OsString};
+use std::future::Future;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::task::{Context, Poll};
 use std::time::Duration;
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
+use tokio::task::{JoinError, JoinHandle};
 
 use super::runtime;
 use crate::plateforme;
 
 const VERSION_MANIFEST_V2: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 
-/// Délai maximal des requêtes de métadonnées (petits catalogues JSON). Au-delà,
-/// on se rabat sur le cache local quand il existe plutôt que de figer l'UI.
-pub(crate) const METADATA_TIMEOUT: Duration = Duration::from_secs(15);
+/// Délai maximal des requêtes de métadonnées (petits catalogues JSON).
+const METADATA_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Attente laissée au réseau quand le cache local suffit déjà pour lancer
+/// (cf [`reseau_ou_cache`]).
+const ATTENTE_AVEC_CACHE: Duration = Duration::from_secs(3);
 
 /// Tentatives par fichier (erreurs réseau transitoires et disque uniquement).
 const DOWNLOAD_ATTEMPTS: u32 = 4;
@@ -44,6 +55,17 @@ const HASH_CHUNK: usize = 256 * 1024;
 
 /// Tampon d'écriture des téléchargements (les chunks reqwest font ~8-16 Ko).
 const WRITE_BUFFER: usize = 64 * 1024;
+
+/// Rythme de l'avancement envoyé à l'écran, comme pour les mods.
+const PROGRESS_TICK: Duration = Duration::from_millis(250);
+
+/// Part dans la barre d'un fichier dont la taille n'est pas publiée (le jar de
+/// Fabric Loader).
+const POIDS_SANS_TAILLE: u64 = 1024 * 1024;
+
+/// À partir de ce nombre de fichiers attendus dans un dossier, lire le dossier
+/// coûte moins cher que d'interroger chaque fichier.
+const LISTER_DES: usize = 4;
 
 #[derive(Debug, thiserror::Error)]
 pub enum MojangError {
@@ -348,10 +370,19 @@ pub struct LibraryExtract {
 /// Récupère (ou lit en cache) le JSON d'une version Minecraft donnée.
 ///
 /// Cache : `<game_dir>/versions/<id>/<id>.json`, validé par le SHA-1 du
-/// catalogue racine. Si piston-meta est injoignable, on se rabat sur le cache
-/// (vérifié lors de son écriture) au lieu de bloquer le lancement.
+/// catalogue racine. Si piston-meta tarde ou ne répond pas, on lance avec le
+/// cache (vérifié lors de son écriture), cf [`reseau_ou_cache`].
 pub async fn fetch_version_json(
     http: &reqwest::Client,
+    game_dir: &Path,
+    version_id: &str,
+) -> Result<VersionJson, MojangError> {
+    version_json_depuis(http, VERSION_MANIFEST_V2, game_dir, version_id).await
+}
+
+async fn version_json_depuis(
+    http: &reqwest::Client,
+    catalogue: &str,
     game_dir: &Path,
     version_id: &str,
 ) -> Result<VersionJson, MojangError> {
@@ -359,42 +390,42 @@ pub async fn fetch_version_json(
         .join("versions")
         .join(version_id)
         .join(format!("{version_id}.json"));
+    let connu = fs::read(&cache_path).await.ok();
+    let cache = connu
+        .as_deref()
+        .and_then(|bytes| parse_version_json(bytes, version_id).ok());
 
-    // 1. Catalogue racine : URL + SHA-1 attendus.
-    let entry = match fetch_manifest_entry(http, version_id).await {
-        Ok(entry) => entry,
-        Err(MojangError::Http(e)) => {
-            if let Some(cached) = read_cached_version(&cache_path, version_id).await {
-                tracing::warn!(
-                    "catalogue Mojang injoignable ({}) — version {version_id} lue depuis le cache",
-                    describe_http_error(&e)
-                );
-                return check_java(cached);
-            }
-            return Err(MojangError::Http(e));
-        }
-        Err(e) => return Err(e),
+    let demande = {
+        let (http, catalogue, version_id) =
+            (http.clone(), catalogue.to_string(), version_id.to_string());
+        async move { actualiser_version(&http, &catalogue, &version_id, &cache_path, connu).await }
     };
+    let version =
+        reseau_ou_cache("catalogue Mojang", demande, cache, MojangError::to_string).await?;
+    check_java(version)
+}
+
+/// Version json à jour d'après le catalogue ; `connu` = contenu du cache, gardé
+/// tel quel si son SHA-1 est toujours le bon.
+async fn actualiser_version(
+    http: &reqwest::Client,
+    catalogue: &str,
+    version_id: &str,
+    cache_path: &Path,
+    connu: Option<Vec<u8>>,
+) -> Result<VersionJson, MojangError> {
+    // 1. Catalogue racine : URL + SHA-1 attendus.
+    let entry = fetch_manifest_entry(http, catalogue, version_id).await?;
 
     // 2. Cache à jour ?
-    if let Ok(bytes) = fs::read(&cache_path).await {
+    if let Some(bytes) = connu {
         if hex_sha1(&bytes).eq_ignore_ascii_case(&entry.sha1) {
-            return check_java(parse_version_json(&bytes, version_id)?);
+            return parse_version_json(&bytes, version_id);
         }
     }
 
     // 3. Sinon téléchargement + vérification + cache.
-    if let Some(parent) = cache_path.parent() {
-        fs::create_dir_all(parent).await.map_err(io_at(parent))?;
-    }
-    let bytes = http
-        .get(&entry.url)
-        .timeout(METADATA_TIMEOUT)
-        .send()
-        .await?
-        .error_for_status()?
-        .bytes()
-        .await?;
+    let bytes = lire_metadonnees(http, &entry.url).await?;
     let actual = hex_sha1(&bytes);
     if !actual.eq_ignore_ascii_case(&entry.sha1) {
         return Err(MojangError::HashMismatch {
@@ -404,34 +435,28 @@ pub async fn fetch_version_json(
         });
     }
     let version = parse_version_json(&bytes, version_id)?;
-    fs::write(&cache_path, &bytes)
+    ecrire_atomique(cache_path, &bytes)
         .await
-        .map_err(io_at(&cache_path))?;
-    check_java(version)
+        .map_err(io_at(cache_path))?;
+    Ok(version)
 }
 
 async fn fetch_manifest_entry(
     http: &reqwest::Client,
+    catalogue: &str,
     version_id: &str,
 ) -> Result<ManifestEntry, MojangError> {
-    let manifest: VersionManifestV2 = http
-        .get(VERSION_MANIFEST_V2)
-        .timeout(METADATA_TIMEOUT)
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
+    let bytes = lire_metadonnees(http, catalogue).await?;
+    let manifest: VersionManifestV2 =
+        serde_json::from_slice(&bytes).map_err(|e| MojangError::Schema {
+            origin: "piston-meta (catalogue des versions)".into(),
+            detail: e.to_string(),
+        })?;
     manifest
         .versions
         .into_iter()
         .find(|e| e.id == version_id)
         .ok_or_else(|| MojangError::UnknownVersion(version_id.to_string()))
-}
-
-async fn read_cached_version(cache_path: &Path, version_id: &str) -> Option<VersionJson> {
-    let bytes = fs::read(cache_path).await.ok()?;
-    parse_version_json(&bytes, version_id).ok()
 }
 
 fn parse_version_json(bytes: &[u8], version_id: &str) -> Result<VersionJson, MojangError> {
@@ -462,8 +487,123 @@ fn hex_sha1(bytes: &[u8]) -> String {
 }
 
 // ──────────────────────────────────────────────────────
+// Métadonnées : compression et repli sur le cache
+// ──────────────────────────────────────────────────────
+
+/// Lit un catalogue JSON, compressé quand le serveur sait le faire (ceux de
+/// Mojang et de Fabric : 881 Ko deviennent 64 Ko). Demandé ici seulement : les
+/// jars et les ressources, déjà compressés, gardent leur vrai nombre d'octets.
+pub(crate) async fn lire_metadonnees(
+    http: &reqwest::Client,
+    url: &str,
+) -> Result<Vec<u8>, MojangError> {
+    let reponse = http
+        .get(url)
+        .header(ACCEPT_ENCODING, "gzip")
+        .timeout(METADATA_TIMEOUT)
+        .send()
+        .await?
+        .error_for_status()?;
+    let gzip = reponse
+        .headers()
+        .get(CONTENT_ENCODING)
+        .is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"gzip"));
+    let origin = reponse.url().host_str().unwrap_or("le serveur").to_string();
+    let octets = reponse.bytes().await?;
+    if !gzip {
+        return Ok(octets.to_vec());
+    }
+    let mut clair = Vec::new();
+    flate2::read::GzDecoder::new(&octets[..])
+        .read_to_end(&mut clair)
+        .map_err(|e| MojangError::Schema {
+            origin,
+            detail: e.to_string(),
+        })?;
+    Ok(clair)
+}
+
+/// Réponse du réseau, ou `cache` si elle échoue ou tarde plus de
+/// [`ATTENTE_AVEC_CACHE`] : un service muet ne fige plus « Jouer ». Sans cache,
+/// on attend la réponse, avec ses propres délais.
+///
+/// Une réponse tardive n'est pas perdue : `demande` continue en tâche de fond et
+/// range elle-même son résultat, qui sert au lancement suivant. Sans ça, une
+/// connexion toujours lente garderait la même version pour toujours.
+pub(crate) async fn reseau_ou_cache<T, E>(
+    quoi: &str,
+    demande: impl Future<Output = Result<T, E>> + Send + 'static,
+    cache: Option<T>,
+    cause: impl Fn(&E) -> String,
+) -> Result<T, E>
+where
+    T: Send + 'static,
+    E: Send + 'static,
+{
+    let Some(cache) = cache else {
+        return demande.await;
+    };
+    match tokio::time::timeout(ATTENTE_AVEC_CACHE, tokio::spawn(demande)).await {
+        Ok(Ok(Ok(frais))) => return Ok(frais),
+        Ok(Ok(Err(e))) => tracing::warn!("{quoi} indisponible ({}) : cache utilisé", cause(&e)),
+        Ok(Err(e)) => tracing::warn!("{quoi} : demande interrompue ({e}), cache utilisé"),
+        Err(_) => tracing::warn!(
+            "{quoi} : pas de réponse en {} s, cache utilisé",
+            ATTENTE_AVEC_CACHE.as_secs()
+        ),
+    }
+    Ok(cache)
+}
+
+/// Écrit `path` par un fichier provisoire puis un renommage (dossier créé au
+/// besoin) : jamais de fichier à moitié écrit si le launcher se ferme.
+pub(crate) async fn ecrire_atomique(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).await?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, bytes).await?;
+    fs::rename(&tmp, path).await
+}
+
+// ──────────────────────────────────────────────────────
 // Téléchargement vérifié
 // ──────────────────────────────────────────────────────
+
+/// Part d'un fichier dans l'avancement de son ensemble, en octets.
+///
+/// `acquis` est commun à l'ensemble et ne redescend jamais : après une coupure,
+/// un fichier repart de zéro, et ses octets ne comptent à nouveau qu'une fois
+/// dépassés ceux déjà comptés.
+pub(crate) struct Suivi {
+    acquis: Arc<AtomicU64>,
+    poids: u64,
+    compte: u64,
+}
+
+impl Suivi {
+    pub fn new(acquis: Arc<AtomicU64>, poids: u64) -> Self {
+        Self {
+            acquis,
+            poids,
+            compte: 0,
+        }
+    }
+
+    /// `octets` : reçus depuis le début de la tentative en cours.
+    pub fn recu(&mut self, octets: u64) {
+        let vise = octets.min(self.poids);
+        if vise > self.compte {
+            self.acquis.fetch_add(vise - self.compte, Ordering::Relaxed);
+            self.compte = vise;
+        }
+    }
+
+    /// Fichier acquis en entier (reçu, ou déjà là et vérifié).
+    pub fn fini(&mut self) {
+        self.recu(self.poids);
+    }
+}
 
 /// Garantit que `dest` existe avec le SHA-1 attendu, en le (re)téléchargeant
 /// au besoin. `expected_sha1 = None` (vieilles libs Fabric sans hash publié) :
@@ -479,6 +619,18 @@ pub(crate) async fn download_file(
     expected_sha1: Option<&str>,
     dest: &Path,
 ) -> Result<(), MojangError> {
+    let mut suivi = Suivi::new(Arc::default(), 0);
+    download_file_suivi(http, url, expected_sha1, dest, &mut suivi).await
+}
+
+/// [`download_file`], octets comptés dans `suivi`.
+async fn download_file_suivi(
+    http: &reqwest::Client,
+    url: &str,
+    expected_sha1: Option<&str>,
+    dest: &Path,
+    suivi: &mut Suivi,
+) -> Result<(), MojangError> {
     if let Some(parent) = dest.parent() {
         fs::create_dir_all(parent).await.map_err(io_at(parent))?;
     }
@@ -486,12 +638,14 @@ pub(crate) async fn download_file(
         Some(expected) => {
             if let Some(actual) = sha1_file(dest).await? {
                 if actual.eq_ignore_ascii_case(expected) {
+                    suivi.fini();
                     return Ok(());
                 }
             }
         }
         None => {
             if fs::try_exists(dest).await.map_err(io_at(dest))? {
+                suivi.fini();
                 return Ok(());
             }
         }
@@ -499,8 +653,11 @@ pub(crate) async fn download_file(
 
     let mut attempt = 1u32;
     loop {
-        match try_download_once(http, url, expected_sha1, dest).await {
-            Ok(()) => return Ok(()),
+        match try_download_once(http, url, expected_sha1, dest, suivi).await {
+            Ok(()) => {
+                suivi.fini();
+                return Ok(());
+            }
             Err(e) if attempt < DOWNLOAD_ATTEMPTS && is_retryable(&e) => {
                 tracing::warn!(
                     "téléchargement de {} : tentative {attempt}/{DOWNLOAD_ATTEMPTS} échouée ({e}), nouvel essai",
@@ -526,6 +683,7 @@ async fn try_download_once(
     url: &str,
     expected_sha1: Option<&str>,
     dest: &Path,
+    suivi: &mut Suivi,
 ) -> Result<(), MojangError> {
     let mut response = http.get(url).send().await?.error_for_status()?;
     let tmp = part_path(dest);
@@ -533,9 +691,12 @@ async fn try_download_once(
         let file = fs::File::create(&tmp).await.map_err(io_at(&tmp))?;
         let mut writer = tokio::io::BufWriter::with_capacity(WRITE_BUFFER, file);
         let mut hasher = Sha1::new();
+        let mut recus = 0u64;
         while let Some(chunk) = response.chunk().await? {
             hasher.update(&chunk);
             writer.write_all(&chunk).await.map_err(io_at(&tmp))?;
+            recus += chunk.len() as u64;
+            suivi.recu(recus);
         }
         writer.flush().await.map_err(io_at(&tmp))?;
         drop(writer);
@@ -660,14 +821,9 @@ pub(crate) async fn write_stamp(game_dir: &Path, name: &str, mut stamp: Stamp) {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let path = stamp_path(game_dir, name);
-    let tmp = path.with_extension("json.tmp");
     let result = async {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).await?;
-        }
         let bytes = serde_json::to_vec(&stamp).map_err(std::io::Error::other)?;
-        fs::write(&tmp, bytes).await?;
-        fs::rename(&tmp, &path).await
+        ecrire_atomique(&path, &bytes).await
     }
     .await;
     if let Err(e) = result {
@@ -719,19 +875,55 @@ async fn remove_extracted_natives(game_dir: &Path) {
 }
 
 /// Vrai si chaque fichier existe avec la taille attendue (`None` = taille
-/// inconnue, seule la présence compte). Un seul aller-retour sur le pool
-/// bloquant : ~5000 `stat` prennent quelques dizaines de millisecondes.
+/// inconnue, seule la présence compte).
+///
+/// Les ~5000 ressources tiennent dans 256 dossiers : chacun est lu une fois,
+/// avec les tailles, au lieu d'ouvrir chaque fichier (mesuré sur un SSD, à la
+/// première lecture : environ cinq fois moins long ; sur un disque dur, une
+/// recherche par dossier et non par fichier). Un fichier que cette lecture ne
+/// confirme pas est revérifié seul : la réponse est la même qu'un par un.
 pub(crate) async fn files_present(files: Vec<(PathBuf, Option<u64>)>) -> bool {
     tokio::task::spawn_blocking(move || {
-        files
-            .iter()
-            .all(|(path, size)| match std::fs::metadata(path) {
-                Ok(meta) => meta.is_file() && size.is_none_or(|s| meta.len() == s),
-                Err(_) => false,
+        // Clé en texte brut, bien plus vite comparée qu'un `Path`.
+        let mut dossiers: BTreeMap<&OsStr, Vec<&(PathBuf, Option<u64>)>> = BTreeMap::new();
+        for file in &files {
+            let dossier = file.0.parent().map(Path::as_os_str).unwrap_or_default();
+            dossiers.entry(dossier).or_default().push(file);
+        }
+        dossiers.into_iter().all(|(dossier, attendus)| {
+            let vus = if attendus.len() >= LISTER_DES {
+                tailles_du_dossier(Path::new(dossier))
+            } else {
+                HashMap::new()
+            };
+            attendus.into_iter().all(|(path, size)| {
+                let vu = path.file_name().and_then(|nom| vus.get(nom));
+                vu.is_some_and(|vu| size.is_none_or(|s| *vu == s)) || file_present(path, *size)
             })
+        })
     })
     .await
     .unwrap_or(false)
+}
+
+/// Fichiers d'un dossier avec leur taille, en une lecture (Windows donne les
+/// deux ensemble). Vide si le dossier est illisible. Les liens n'y sont pas :
+/// leur cible se vérifie à part.
+fn tailles_du_dossier(dossier: &Path) -> HashMap<OsString, u64> {
+    let Ok(entrees) = std::fs::read_dir(dossier) else {
+        return HashMap::new();
+    };
+    entrees
+        .flatten()
+        .filter_map(|e| {
+            let meta = e.metadata().ok().filter(|m| m.is_file())?;
+            Some((e.file_name(), meta.len()))
+        })
+        .collect()
+}
+
+fn file_present(path: &Path, size: Option<u64>) -> bool {
+    std::fs::metadata(path).is_ok_and(|meta| meta.is_file() && size.is_none_or(|s| meta.len() == s))
 }
 
 /// Empreinte d'un ensemble : SHA-1 des lignes « chemin|sha1|taille » triées
@@ -765,19 +957,22 @@ fn fingerprint(game_dir: &Path, files: &[RemoteFile]) -> String {
 /// Chemin rapide : si le témoin `set_name` porte la même empreinte et que
 /// chaque fichier existe avec la bonne taille, on ne relit rien. Sinon,
 /// vérification complète (SHA-1 de chaque fichier présent, téléchargement de
-/// ceux qui manquent ou diffèrent), puis réécriture du témoin.
+/// ceux qui manquent ou diffèrent), puis réécriture du témoin. Avancement : cf
+/// [`download_all`] ; un seul appel « tout est là » sur le chemin rapide.
 pub(crate) async fn ensure_file_set(
     http: &reqwest::Client,
     game_dir: &Path,
     set_name: &str,
     mut files: Vec<RemoteFile>,
     concurrency: usize,
-    on_progress: impl Fn(usize, usize),
+    on_progress: impl Fn(u64, u64),
 ) -> Result<(), MojangError> {
     // Deux entrées vers le même fichier (objets d'assets identiques sous deux
-    // noms) se marcheraient dessus sur le même `.part` : on déduplique.
-    files.sort_by(|a, b| a.dest.cmp(&b.dest));
-    files.dedup_by(|a, b| a.dest == b.dest);
+    // noms) se marcheraient dessus sur le même `.part` : on déduplique. Tri sur
+    // le texte brut : comparer des `Path` relit chaque composant du chemin
+    // (0,3 s pour les ~5000 ressources, contre quelques millisecondes).
+    files.sort_by(|a, b| a.dest.as_os_str().cmp(b.dest.as_os_str()));
+    files.dedup_by(|a, b| a.dest.as_os_str() == b.dest.as_os_str());
 
     let total = files.len();
     let fingerprint = fingerprint(game_dir, &files);
@@ -788,7 +983,8 @@ pub(crate) async fn ensure_file_set(
             tracing::info!(
                 "{set_name} : {total} fichier(s) déjà vérifiés (témoin à jour), hachage sauté"
             );
-            on_progress(total, total);
+            let octets = files.iter().map(poids).sum();
+            on_progress(octets, octets);
             return Ok(());
         }
     }
@@ -808,17 +1004,50 @@ pub(crate) async fn ensure_file_set(
     Ok(())
 }
 
+/// Part d'un fichier dans la barre : sa taille.
+fn poids(file: &RemoteFile) -> u64 {
+    file.size.unwrap_or(POIDS_SANS_TAILLE)
+}
+
+/// Tâche arrêtée avec celui qui l'attend. Sans ça, les transferts en cours
+/// survivaient à l'échec d'un autre : « Jouer » de nouveau, et deux tâches
+/// écrivaient le même `.part`.
+pub(crate) struct Transfert<T>(JoinHandle<T>);
+
+impl<T: Send + 'static> Transfert<T> {
+    pub fn lancer(transfert: impl Future<Output = T> + Send + 'static) -> Self {
+        Self(tokio::spawn(transfert))
+    }
+}
+
+impl<T> Future for Transfert<T> {
+    type Output = Result<T, JoinError>;
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        Pin::new(&mut self.0).poll(cx)
+    }
+}
+
+impl<T> Drop for Transfert<T> {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
 /// Télécharge / vérifie `files` avec au plus `concurrency` transferts
-/// simultanés. `on_progress(fait, total)` suit les fins de fichier, limité à
-/// ~100 appels pour ne pas inonder l'IPC.
+/// simultanés. `on_progress(acquis, total)` compte les octets reçus ou déjà là
+/// et vérifiés, au plus tous les [`PROGRESS_TICK`] : par octets et non par
+/// fichiers, un seul fichier de Java pèse 66 Mo. `acquis` ne recule jamais (cf
+/// [`Suivi`]) et finit à `total`.
 pub(crate) async fn download_all(
     http: &reqwest::Client,
     files: Vec<RemoteFile>,
     concurrency: usize,
-    on_progress: &impl Fn(usize, usize),
+    on_progress: &impl Fn(u64, u64),
 ) -> Result<(), MojangError> {
-    let total = files.len();
-    let emit_every = (total / 100).max(1);
+    let count = files.len();
+    let total: u64 = files.iter().map(poids).sum();
+    let acquis = Arc::new(AtomicU64::new(0));
     on_progress(0, total);
 
     // `buffer_unordered` ne crée la tâche suivante qu'à la libération d'une
@@ -826,23 +1055,39 @@ pub(crate) async fn download_all(
     let mut results = stream::iter(files)
         .map(|f| {
             let http = http.clone();
-            tokio::spawn(
-                async move { download_file(&http, &f.url, f.sha1.as_deref(), &f.dest).await },
-            )
+            let mut suivi = Suivi::new(acquis.clone(), poids(&f));
+            Transfert::lancer(async move {
+                download_file_suivi(&http, &f.url, f.sha1.as_deref(), &f.dest, &mut suivi).await
+            })
         })
         .buffer_unordered(concurrency.max(1));
 
+    let mut ticker = tokio::time::interval(PROGRESS_TICK);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut done = 0usize;
-    while let Some(joined) = results.next().await {
-        joined.map_err(|e| MojangError::Internal(e.to_string()))??;
-        done += 1;
-        if done.is_multiple_of(emit_every) || done == total {
-            on_progress(done, total);
-        }
-        if done.is_multiple_of(500) {
-            tracing::info!("vérification : {done}/{total}");
+    let mut annonce = 0u64;
+    loop {
+        tokio::select! {
+            next = results.next() => match next {
+                None => break,
+                Some(joined) => {
+                    joined.map_err(|e| MojangError::Internal(e.to_string()))??;
+                    done += 1;
+                    if done.is_multiple_of(500) {
+                        tracing::info!("vérification : {done}/{count}");
+                    }
+                }
+            },
+            _ = ticker.tick() => {
+                let recus = acquis.load(Ordering::Relaxed);
+                if recus > annonce {
+                    annonce = recus;
+                    on_progress(recus, total);
+                }
+            }
         }
     }
+    on_progress(total, total);
     Ok(())
 }
 
@@ -932,9 +1177,65 @@ fn current_os_key() -> &'static str {
     }
 }
 
+/// Petit serveur HTTP local pour les essais de ce dossier.
+#[cfg(test)]
+pub(crate) mod serveur_essai {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::{Ipv4Addr, TcpListener, TcpStream};
+    use std::sync::Arc;
+
+    /// Une connexion par requête : `repondre(chemin, en-têtes en minuscules,
+    /// connexion)`. Retourne l'adresse du serveur, qui vit jusqu'à la fin des
+    /// essais.
+    pub fn lancer(repondre: impl Fn(&str, &str, &mut TcpStream) + Send + Sync + 'static) -> String {
+        let ecoute = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let base = format!("http://{}", ecoute.local_addr().unwrap());
+        let repondre = Arc::new(repondre);
+        std::thread::spawn(move || {
+            for mut connexion in ecoute.incoming().flatten() {
+                let repondre = repondre.clone();
+                std::thread::spawn(move || {
+                    let mut lecture = BufReader::new(connexion.try_clone().unwrap());
+                    let mut demande = String::new();
+                    while !demande.ends_with("\r\n\r\n") {
+                        if lecture.read_line(&mut demande).unwrap_or(0) == 0 {
+                            return;
+                        }
+                    }
+                    let chemin = demande.split(' ').nth(1).unwrap_or("").to_string();
+                    repondre(&chemin, &demande.to_lowercase(), &mut connexion);
+                });
+            }
+        });
+        base
+    }
+
+    pub fn entetes(connexion: &mut TcpStream, taille: usize, encodage: &str) {
+        let _ = write!(
+            connexion,
+            "HTTP/1.1 200 OK\r\nContent-Length: {taille}\r\n{encodage}Connection: close\r\n\r\n"
+        );
+    }
+
+    pub fn corps(connexion: &mut TcpStream, octets: &[u8]) {
+        entetes(connexion, octets.len(), "");
+        let _ = connexion.write_all(octets);
+    }
+
+    /// Accepte la demande et ne répond jamais (le client coupe le premier).
+    pub fn muet() {
+        std::thread::sleep(std::time::Duration::from_secs(20));
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::serveur_essai::{corps, entetes, lancer};
     use super::*;
+    use std::io::Write;
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::Mutex;
+    use std::time::Instant;
 
     fn remote(dest: &str, sha1: &str, size: u64) -> RemoteFile {
         RemoteFile {
@@ -1048,6 +1349,243 @@ mod tests {
         assert!(files_present(vec![(f.clone(), None)]).await);
         assert!(!files_present(vec![(f.clone(), Some(6))]).await);
         assert!(!files_present(vec![(dir.join("absent"), None)]).await);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Au-delà de `LISTER_DES`, le dossier est lu d'une traite : mêmes réponses
+    /// que fichier par fichier.
+    #[tokio::test]
+    async fn files_present_garde_ses_reponses_dossier_par_dossier() {
+        let dir = scratch_dir("dossiers");
+        let mut files = Vec::new();
+        for prefixe in ["3f", "a0"] {
+            std::fs::create_dir_all(dir.join(prefixe)).unwrap();
+            for i in 0..LISTER_DES + 2 {
+                let path = dir.join(prefixe).join(format!("{prefixe}{i}"));
+                std::fs::write(&path, vec![0u8; i]).unwrap();
+                files.push((path, Some(i as u64)));
+            }
+        }
+        files.push((dir.join("a0").join("a01"), None));
+        assert!(files_present(files.clone()).await);
+
+        let avec = |path: PathBuf, size: Option<u64>| {
+            let mut files = files.clone();
+            files.push((path, size));
+            files_present(files)
+        };
+        assert!(!avec(dir.join("a0").join("absent"), None).await);
+        assert!(!avec(dir.join("a0").join("a03"), Some(4)).await);
+        // Un dossier n'est pas un fichier.
+        std::fs::create_dir(dir.join("a0").join("sous")).unwrap();
+        assert!(!avec(dir.join("a0").join("sous"), None).await);
+
+        // Fichier tronqué ou retiré depuis.
+        std::fs::write(&files[5].0, b"").unwrap();
+        assert!(!files_present(files.clone()).await);
+        std::fs::remove_dir_all(dir.join("3f")).unwrap();
+        assert!(!files_present(files).await);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn suivi_ne_recule_ni_ne_deborde() {
+        let acquis = Arc::new(AtomicU64::new(0));
+        let mut suivi = Suivi::new(acquis.clone(), 100);
+        let mut vus = Vec::new();
+        // Coupure à 60, nouvel essai depuis zéro, et un serveur trop bavard.
+        for octets in [40, 60, 10, 50, 80, 130] {
+            suivi.recu(octets);
+            vus.push(acquis.load(Ordering::Relaxed));
+        }
+        assert_eq!(vus, [40, 60, 60, 60, 80, 100]);
+        suivi.fini();
+        assert_eq!(acquis.load(Ordering::Relaxed), 100);
+    }
+
+    /// Un seul gros fichier, coupé aux trois quarts puis repris : la barre
+    /// avance pendant le transfert et ne recule jamais.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn avancement_en_octets_malgre_une_coupure() {
+        const MORCEAU: usize = 50_000;
+        const MORCEAUX: usize = 8;
+        let contenu = vec![7u8; MORCEAU * MORCEAUX];
+        let sha1 = hex_sha1(&contenu);
+        let essais = Arc::new(AtomicUsize::new(0));
+        let base = lancer({
+            let essais = essais.clone();
+            move |_, _, connexion| {
+                let premier = essais.fetch_add(1, Ordering::SeqCst) == 0;
+                entetes(connexion, contenu.len(), "");
+                for morceau in contenu
+                    .chunks(MORCEAU)
+                    .take(if premier { 6 } else { MORCEAUX })
+                {
+                    let _ = connexion.write_all(morceau);
+                    std::thread::sleep(Duration::from_millis(150));
+                }
+            }
+        });
+        let dir = scratch_dir("avancement");
+        let total = (MORCEAU * MORCEAUX) as u64;
+        let releves = Mutex::new(Vec::new());
+        let files = vec![RemoteFile {
+            url: format!("{base}/modules"),
+            sha1: Some(sha1),
+            size: Some(total),
+            dest: dir.join("modules"),
+        }];
+        download_all(&reqwest::Client::new(), files, 4, &|acquis, sur| {
+            assert_eq!(sur, total);
+            releves.lock().unwrap().push(acquis);
+        })
+        .await
+        .unwrap();
+
+        assert_eq!(essais.load(Ordering::SeqCst), 2);
+        let releves = releves.into_inner().unwrap();
+        assert_eq!((releves[0], *releves.last().unwrap()), (0, total));
+        assert!(releves.is_sorted(), "{releves:?}");
+        assert!(
+            releves.iter().filter(|r| **r > 0 && **r < total).count() >= 3,
+            "{releves:?}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn metadonnees_compressees_ou_non() {
+        let base = lancer(|chemin, demande, connexion| {
+            assert!(demande.contains("accept-encoding: gzip"));
+            if chemin == "/clair" {
+                return corps(connexion, b"[1,2]");
+            }
+            let mut gzip =
+                flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+            gzip.write_all(b"[3,4]").unwrap();
+            let mut octets = gzip.finish().unwrap();
+            if chemin == "/abime" {
+                octets.truncate(12);
+            }
+            entetes(connexion, octets.len(), "Content-Encoding: gzip\r\n");
+            let _ = connexion.write_all(&octets);
+        });
+        let http = reqwest::Client::new();
+        let lire = |chemin: &str| {
+            let (http, url) = (http.clone(), format!("{base}{chemin}"));
+            async move { lire_metadonnees(&http, &url).await }
+        };
+        assert_eq!(lire("/clair").await.unwrap(), b"[1,2]");
+        assert_eq!(lire("/gzip").await.unwrap(), b"[3,4]");
+        assert!(matches!(
+            lire("/abime").await,
+            Err(MojangError::Schema { .. })
+        ));
+    }
+
+    fn version_json(asset_index: &str) -> String {
+        format!(
+            r#"{{"id":"26.3","libraries":[],"downloads":{{"client":{{"sha1":"x","size":1,"url":"u"}}}},
+               "assetIndex":{{"id":"{asset_index}","sha1":"y","url":"u"}}}}"#
+        )
+    }
+
+    fn catalogue(base: &str, version: &str) -> String {
+        let sha1 = hex_sha1(version.as_bytes());
+        format!(r#"{{"versions":[{{"id":"26.3","url":"{base}/26.3.json","sha1":"{sha1}"}}]}}"#)
+    }
+
+    /// Réponse en 4 s : on lance avec le cache au bout de 3 s, et la réponse
+    /// tardive est rangée pour le lancement suivant.
+    #[tokio::test]
+    async fn version_json_tardive_sert_au_lancement_suivant() {
+        let base = lancer(|chemin, demande, connexion| {
+            let neuve = version_json("neuf");
+            if chemin == "/26.3.json" {
+                return corps(connexion, neuve.as_bytes());
+            }
+            std::thread::sleep(Duration::from_secs(4));
+            let hote = demande.split("host: ").nth(1).unwrap();
+            let base = format!("http://{}", hote.lines().next().unwrap());
+            corps(connexion, catalogue(&base, &neuve).as_bytes());
+        });
+        let dir = scratch_dir("version-tardive");
+        let cache = dir.join("versions/26.3/26.3.json");
+        std::fs::create_dir_all(cache.parent().unwrap()).unwrap();
+        std::fs::write(&cache, version_json("ancien")).unwrap();
+
+        let http = reqwest::Client::new();
+        let debut = Instant::now();
+        let v = version_json_depuis(&http, &base, &dir, "26.3")
+            .await
+            .unwrap();
+        let attente = debut.elapsed();
+        assert_eq!(v.asset_index.id, "ancien");
+        assert!(attente >= ATTENTE_AVEC_CACHE, "{attente:?}");
+        assert!(attente < Duration::from_millis(3800), "{attente:?}");
+
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert_eq!(
+            std::fs::read_to_string(&cache).unwrap(),
+            version_json("neuf")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Une page inattendue à la place du catalogue : le cache suffit, et sans
+    /// lui l'erreur remonte.
+    #[tokio::test]
+    async fn catalogue_illisible_repli_sur_le_cache() {
+        let base = lancer(|_, _, connexion| corps(connexion, b"<html>"));
+        let dir = scratch_dir("version-illisible");
+        let http = reqwest::Client::new();
+        assert!(matches!(
+            version_json_depuis(&http, &base, &dir, "26.3").await,
+            Err(MojangError::Schema { .. })
+        ));
+        let cache = dir.join("versions/26.3/26.3.json");
+        std::fs::create_dir_all(cache.parent().unwrap()).unwrap();
+        std::fs::write(&cache, version_json("ancien")).unwrap();
+        let v = version_json_depuis(&http, &base, &dir, "26.3")
+            .await
+            .unwrap();
+        assert_eq!(v.asset_index.id, "ancien");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Un transfert en cours s'arrête avec l'échec d'un autre, au lieu de
+    /// continuer à écrire pendant le « Jouer » suivant.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn un_echec_arrete_les_autres_transferts() {
+        let coupe = Arc::new(AtomicUsize::new(0));
+        let base = lancer({
+            let coupe = coupe.clone();
+            move |chemin, _, connexion| {
+                if chemin == "/faux" {
+                    std::thread::sleep(Duration::from_millis(200));
+                    return corps(connexion, b"autre contenu");
+                }
+                entetes(connexion, 10, "");
+                // Rend la main quand le launcher ferme la connexion, ou expire.
+                let _ = connexion.set_read_timeout(Some(Duration::from_secs(10)));
+                let fin = connexion.read(&mut [0u8; 1]);
+                if !matches!(&fin, Err(e) if e.kind() == std::io::ErrorKind::TimedOut) {
+                    coupe.fetch_add(1, Ordering::SeqCst);
+                }
+            }
+        });
+        let dir = scratch_dir("transferts");
+        let fichier = |nom: &str| RemoteFile {
+            url: format!("{base}/{nom}"),
+            sha1: Some("00".into()),
+            size: Some(10),
+            dest: dir.join(nom),
+        };
+        let files = vec![fichier("lent"), fichier("faux")];
+        let erreur = download_all(&reqwest::Client::new(), files, 2, &|_, _| {}).await;
+        assert!(matches!(erreur, Err(MojangError::HashMismatch { .. })));
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(coupe.load(Ordering::SeqCst), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
