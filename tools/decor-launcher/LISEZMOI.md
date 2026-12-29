@@ -27,6 +27,11 @@ Le fichier `.brut` garde la lumière calculée : on peut refaire les couleurs au
 Options utiles : `--fils 6` (cœurs utilisés), `--camera x,y,z,cx,cy,cz,champ` (essayer un cadrage sans toucher au
 fichier), `--lumiere nuit`, `--planche liste.txt` (plusieurs cadrages d'un coup, une ligne `nom x y z cx cy cz champ`).
 
+## Le fichier des vues
+
+`vues.json` porte les coordonnées de la vraie map : il reste sur le poste, jamais dans ce dépôt public. Pour en refaire un,
+copie `vues.exemple.json` sous le nom `vues.json`, puis règle les vues.
+
 ## Ajouter une vue
 
 Dans `vues.json`, partie `vues` :

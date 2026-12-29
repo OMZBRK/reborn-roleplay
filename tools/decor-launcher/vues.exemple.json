@@ -1,0 +1,768 @@
+{
+  "region": "%REBORN_MAP%/region",
+  "jar": "%APPDATA%/RebornRoleplay/versions/26.2/26.2.jar",
+  "sol_au_loin": -32,
+  "remplacements": [
+    {
+      "bloc": "red_wool",
+      "par": "mud_bricks"
+    },
+    {
+      "bloc": "emerald_block",
+      "par": "mud_bricks"
+    },
+    {
+      "bloc": "green_wool",
+      "par": "grass_block"
+    },
+    {
+      "bloc": "blue_wool",
+      "par": "water"
+    },
+    {
+      "bloc": "red_wool",
+      "par": "air",
+      "zone": [
+        0,
+        -64,
+        0,
+        64,
+        320,
+        64
+      ]
+    }
+  ],
+  "lumieres": {
+    "jour": {
+      "astre": [
+        150,
+        45
+      ],
+      "astre_couleur": "#fff3dc",
+      "astre_puissance": 1.5,
+      "astre_taille": 0.5,
+      "ciel_cote_astre": [
+        [
+          -10,
+          "#b8c8d8",
+          0.6
+        ],
+        [
+          0,
+          "#c8dcf0",
+          0.8
+        ],
+        [
+          20,
+          "#86b4e8",
+          0.7
+        ],
+        [
+          90,
+          "#4a86d8",
+          0.55
+        ]
+      ],
+      "ciel_cote_oppose": [
+        [
+          -10,
+          "#b8c8d8",
+          0.5
+        ],
+        [
+          0,
+          "#b8d2ee",
+          0.7
+        ],
+        [
+          20,
+          "#78a8e4",
+          0.6
+        ],
+        [
+          90,
+          "#4a86d8",
+          0.55
+        ]
+      ],
+      "ciel_ambiance": 0.7,
+      "brume_densite": 0.00012,
+      "brume_hauteur": 300,
+      "exposition": 0.9
+    },
+    "soir": {
+      "astre": [
+        264,
+        8
+      ],
+      "astre_couleur": "#ffb880",
+      "astre_puissance": 2.9,
+      "astre_taille": 0.7,
+      "ciel_cote_astre": [
+        [
+          -15,
+          "#7a4a40",
+          0.4
+        ],
+        [
+          0,
+          "#ff9a48",
+          1.3
+        ],
+        [
+          5,
+          "#ffae62",
+          1.1
+        ],
+        [
+          12,
+          "#f0a078",
+          0.75
+        ],
+        [
+          25,
+          "#a884a0",
+          0.5
+        ],
+        [
+          50,
+          "#4a5490",
+          0.36
+        ],
+        [
+          90,
+          "#1e2c60",
+          0.3
+        ]
+      ],
+      "ciel_cote_oppose": [
+        [
+          -15,
+          "#5a3c40",
+          0.3
+        ],
+        [
+          0,
+          "#ffb070",
+          1.1
+        ],
+        [
+          6,
+          "#ffa878",
+          0.92
+        ],
+        [
+          14,
+          "#e8948a",
+          0.68
+        ],
+        [
+          24,
+          "#a87ea0",
+          0.46
+        ],
+        [
+          40,
+          "#5c5a90",
+          0.33
+        ],
+        [
+          90,
+          "#1c2650",
+          0.24
+        ]
+      ],
+      "ciel_etalement": 1.4,
+      "halo_couleur": "#ffb060",
+      "halo_force": 1.2,
+      "halo_serre": 25,
+      "ciel_ambiance": 0.75,
+      "nuages": {
+        "altitude": 420,
+        "case": 14,
+        "couche": 7,
+        "couches": 8,
+        "quantite": 0.45,
+        "echelle": 24,
+        "etirement": 2.0,
+        "graine": 3,
+        "couleur": "#ffe6d2",
+        "ombre": "#70608c",
+        "ombre_puissance": 0.5,
+        "densite": 0.05,
+        "fondu": 4200,
+        "astre": [
+          250,
+          2
+        ],
+        "dessous": 0.35,
+        "lumiere": "#ff9a5c",
+        "lumiere_puissance": 4.5
+      },
+      "brume_densite": 0.0004,
+      "brume_hauteur": 90,
+      "brume_base": -15,
+      "brume_ombre": 0.55,
+      "ciel_ambiance_teinte": [
+        0.62,
+        0.82,
+        1.45
+      ],
+      "brume_ombre_bleu": 1.35,
+      "exposition": 0.72
+    },
+    "nuit": {
+      "astre": [
+        118,
+        36
+      ],
+      "astre_couleur": "#7f9dff",
+      "astre_puissance": 0.15,
+      "astre_taille": 0.8,
+      "ciel_cote_astre": [
+        [
+          -15,
+          "#0c1022",
+          0.5
+        ],
+        [
+          0,
+          "#5a5f94",
+          0.2
+        ],
+        [
+          8,
+          "#474d86",
+          0.17
+        ],
+        [
+          25,
+          "#30376a",
+          0.135
+        ],
+        [
+          50,
+          "#20264e",
+          0.115
+        ],
+        [
+          90,
+          "#141a38",
+          0.1
+        ]
+      ],
+      "ciel_cote_oppose": [
+        [
+          -15,
+          "#0c1022",
+          0.5
+        ],
+        [
+          0,
+          "#4a4c80",
+          0.17
+        ],
+        [
+          8,
+          "#3c4076",
+          0.15
+        ],
+        [
+          25,
+          "#2b305e",
+          0.125
+        ],
+        [
+          50,
+          "#1d2248",
+          0.11
+        ],
+        [
+          90,
+          "#141a38",
+          0.1
+        ]
+      ],
+      "ciel_etalement": 1.0,
+      "ciel_ambiance": 0.9,
+      "etoiles": 0.4,
+      "lune": {
+        "place": [
+          58,
+          20
+        ],
+        "rayon": 2.2,
+        "eclat": 0.55
+      },
+      "nuages": {
+        "altitude": 420,
+        "case": 14,
+        "couche": 7,
+        "couches": 7,
+        "quantite": 0.36,
+        "echelle": 24,
+        "etirement": 2.0,
+        "graine": 3,
+        "couleur": "#cfdcff",
+        "ombre": "#2a3468",
+        "ombre_puissance": 0.5,
+        "densite": 0.04,
+        "fondu": 4200,
+        "astre": [
+          58,
+          20
+        ],
+        "dessous": 0.2,
+        "lumiere": "#a9c2ff",
+        "lumiere_puissance": 0.42
+      },
+      "brume_densite": 0.0006,
+      "brume_hauteur": 90,
+      "brume_base": -15,
+      "brume_ombre": 0.2,
+      "lampes": 5,
+      "lampes_portee": 48,
+      "lampes_eclat": 3,
+      "exposition": 2.15
+    },
+    "aube": {
+      "astre": [
+        112,
+        9
+      ],
+      "astre_couleur": "#ffc79a",
+      "astre_puissance": 2.8,
+      "astre_taille": 0.8,
+      "ciel_cote_astre": [
+        [
+          -15,
+          "#8a7068",
+          0.5
+        ],
+        [
+          0,
+          "#ffd09a",
+          1.35
+        ],
+        [
+          6,
+          "#ffc9a4",
+          1.15
+        ],
+        [
+          14,
+          "#f6b8b0",
+          0.85
+        ],
+        [
+          28,
+          "#b8a8c8",
+          0.58
+        ],
+        [
+          50,
+          "#7288bc",
+          0.42
+        ],
+        [
+          90,
+          "#3e5a9a",
+          0.33
+        ]
+      ],
+      "ciel_cote_oppose": [
+        [
+          -15,
+          "#5c5a70",
+          0.4
+        ],
+        [
+          0,
+          "#c8aebc",
+          0.6
+        ],
+        [
+          8,
+          "#b8a4c4",
+          0.52
+        ],
+        [
+          20,
+          "#8c94c4",
+          0.45
+        ],
+        [
+          45,
+          "#5c74b0",
+          0.38
+        ],
+        [
+          90,
+          "#3e5a9a",
+          0.33
+        ]
+      ],
+      "ciel_etalement": 1.2,
+      "halo_couleur": "#ffcf98",
+      "halo_force": 0.9,
+      "halo_serre": 18,
+      "ciel_ambiance": 0.75,
+      "ciel_ambiance_teinte": [
+        0.8,
+        0.92,
+        1.2
+      ],
+      "nuages": {
+        "altitude": 420,
+        "case": 14,
+        "couche": 7,
+        "couches": 7,
+        "quantite": 0.43,
+        "echelle": 26,
+        "etirement": 2.3,
+        "graine": 3,
+        "couleur": "#fff0e4",
+        "ombre": "#9a90b4",
+        "ombre_puissance": 0.6,
+        "densite": 0.045,
+        "fondu": 4200,
+        "astre": [
+          88,
+          3
+        ],
+        "dessous": 0.35,
+        "lumiere": "#ffc0a0",
+        "lumiere_puissance": 4.0,
+        "decalage": [
+          30,
+          12
+        ]
+      },
+      "brume_densite": 0.0013,
+      "brume_hauteur": 20,
+      "brume_base": -12,
+      "brume_ombre": 0.25,
+      "brume_ombre_bleu": 1.15,
+      "brume_teinte": [
+        1.05,
+        1.0,
+        1.12
+      ],
+      "exposition": 0.85
+    },
+    "soir_haut": {
+      "astre": [
+        258,
+        15
+      ],
+      "astre_couleur": "#ffcb98",
+      "astre_puissance": 2.6,
+      "astre_taille": 0.6,
+      "ciel_cote_astre": [
+        [
+          -15,
+          "#8a6a60",
+          0.5
+        ],
+        [
+          0,
+          "#ffb070",
+          1.1
+        ],
+        [
+          6,
+          "#ffb488",
+          0.95
+        ],
+        [
+          14,
+          "#e8a090",
+          0.7
+        ],
+        [
+          30,
+          "#9088b0",
+          0.45
+        ],
+        [
+          90,
+          "#33457c",
+          0.32
+        ]
+      ],
+      "ciel_cote_oppose": [
+        [
+          -15,
+          "#7a6a70",
+          0.45
+        ],
+        [
+          0,
+          "#f0b090",
+          0.8
+        ],
+        [
+          6,
+          "#e8a898",
+          0.7
+        ],
+        [
+          14,
+          "#c89aa4",
+          0.56
+        ],
+        [
+          30,
+          "#8488b4",
+          0.43
+        ],
+        [
+          90,
+          "#33457c",
+          0.32
+        ]
+      ],
+      "ciel_etalement": 1.4,
+      "ciel_ambiance": 0.85,
+      "ciel_ambiance_teinte": [
+        0.62,
+        0.84,
+        1.4
+      ],
+      "brume_densite": 0.00027,
+      "brume_hauteur": 150,
+      "brume_base": -30,
+      "brume_ombre": 0.4,
+      "brume_ombre_bleu": 1.3,
+      "exposition": 0.75,
+      "ombres_nuages": {
+        "force": 0.6,
+        "taille": 520,
+        "graine": 5,
+        "part": 0.5,
+        "eclaircie": [
+          15830,
+          9760,
+          420
+        ]
+      }
+    }
+  },
+  "vues": {
+    "ma_vue": {
+      "camera": [
+        120,
+        90,
+        40
+      ],
+      "cible": [
+        60,
+        100,
+        -20
+      ],
+      "champ": 47,
+      "lumiere": "soir",
+      "portee": 600
+    }
+  },
+  "etalonnages": {
+    "soir": {
+      "exposition": 0.85,
+      "saturation": 1.06,
+      "puissance": [
+        1.6,
+        1.58,
+        1.42
+      ],
+      "diffusion": 0.25,
+      "vignette": 0.25,
+      "ombres_teinte": [
+        -0.03,
+        0.0,
+        0.045
+      ],
+      "lumieres_teinte": [
+        0.06,
+        0.02,
+        -0.06
+      ],
+      "pente": [
+        1.015,
+        0.99,
+        0.92
+      ],
+      "laque": 0.9,
+      "ombres": [
+        [
+          0.0,
+          0.95,
+          0.38,
+          0.3,
+          0.4
+        ],
+        [
+          0.0,
+          0.4,
+          0.33,
+          0.45,
+          0.22
+        ]
+      ]
+    },
+    "nuit": {
+      "exposition": 2.35,
+      "pente": [
+        0.99,
+        0.99,
+        1.02
+      ],
+      "puissance": [
+        1.38,
+        1.33,
+        1.27
+      ],
+      "saturation": 0.9,
+      "diffusion": 0.22,
+      "diffusion_seuil": 0.8,
+      "vignette": 0.3,
+      "laque": 0.25,
+      "ombres_teinte": [
+        0,
+        0.003,
+        0.022
+      ]
+    },
+    "aube": {
+      "exposition": 0.85,
+      "pente": [
+        1.03,
+        1.0,
+        0.95
+      ],
+      "puissance": [
+        1.4,
+        1.4,
+        1.3
+      ],
+      "saturation": 1.0,
+      "diffusion": 0.2,
+      "vignette": 0.2,
+      "laque": 0.5,
+      "ombres": [
+        [
+          0.0,
+          0.95,
+          0.38,
+          0.35,
+          0.35
+        ],
+        [
+          0.0,
+          0.4,
+          0.36,
+          0.5,
+          0.38
+        ]
+      ]
+    },
+    "haut": {
+      "exposition": 1.12,
+      "pente": [
+        1.0,
+        1.0,
+        1.02
+      ],
+      "puissance": [
+        1.62,
+        1.6,
+        1.44
+      ],
+      "saturation": 1.02,
+      "vignette": 0.28,
+      "laque": 0.4,
+      "ombres_teinte": [
+        -0.03,
+        0,
+        0.05
+      ],
+      "lumieres_teinte": [
+        0.05,
+        0.02,
+        -0.05
+      ]
+    },
+    "jour": {
+      "exposition": 0.9,
+      "puissance": [
+        1.15,
+        1.15,
+        1.15
+      ]
+    },
+    "porte": {
+      "exposition": 2.45,
+      "pente": [
+        0.99,
+        0.99,
+        1.02
+      ],
+      "puissance": [
+        1.45,
+        1.33,
+        1.28
+      ],
+      "saturation": 0.82,
+      "diffusion": 0.22,
+      "diffusion_seuil": 0.8,
+      "vignette": 0.3,
+      "laque": 0.7,
+      "ombres_teinte": [
+        -0.008,
+        0.006,
+        0.012
+      ]
+    },
+    "arene": {
+      "exposition": 0.82,
+      "saturation": 1.04,
+      "puissance": [
+        1.52,
+        1.5,
+        1.37
+      ],
+      "diffusion": 0.25,
+      "vignette": 0.25,
+      "ombres_teinte": [
+        -0.03,
+        0.0,
+        0.045
+      ],
+      "lumieres_teinte": [
+        0.05,
+        0.02,
+        -0.05
+      ],
+      "pente": [
+        1.01,
+        1.0,
+        0.93
+      ],
+      "laque": 0.8,
+      "ombres": [
+        [
+          0.0,
+          0.95,
+          0.45,
+          0.35,
+          0.2
+        ]
+      ]
+    }
+  },
+  "eclats": {
+    "shroomlight": 0.22,
+    "sea_lantern": 0.4,
+    "ochre_froglight": 0.4,
+    "lantern": 0.3
+  }
+}
