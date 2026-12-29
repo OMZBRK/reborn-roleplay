@@ -67,15 +67,14 @@ pub struct AssetSetup {
     pub asset_index: String,
 }
 
-/// `on_progress(completed, total)` est appelé au fil de l'eau (~1 % près)
-/// pendant la vérification des objets, pour que l'UI affiche une vraie barre
-/// de progression (étape [4], la plus longue au premier lancement). Sur le
-/// chemin rapide (témoin à jour), un seul appel `(total, total)`.
+/// `on_progress` : octets acquis sur le total (cf `mojang::download_all`), pour
+/// l'étape [4], la plus longue au premier lancement. Sur le chemin rapide
+/// (témoin à jour), un seul appel `(total, total)`.
 pub async fn ensure_assets(
     http: &reqwest::Client,
     game_dir: &Path,
     asset_ref: &AssetIndexRef,
-    on_progress: impl Fn(usize, usize),
+    on_progress: impl Fn(u64, u64),
 ) -> Result<AssetSetup, AssetsError> {
     let assets_dir = game_dir.join("assets");
     let objects_dir = assets_dir.join("objects");

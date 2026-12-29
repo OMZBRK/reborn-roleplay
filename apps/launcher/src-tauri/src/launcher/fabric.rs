@@ -14,14 +14,16 @@
 //!
 //! On garde toujours le dernier loader **stable** publié, mais le profil est
 //! mis en cache (`versions/<mc>/fabric-profile.json`) : si Fabric Meta est
-//! injoignable, on relance avec le profil connu au lieu d'échouer.
+//! injoignable ou tarde trop, on relance avec le profil connu ; un nouveau
+//! loader arrive alors un lancement plus tard.
 
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tokio::fs;
 
 use super::mojang::{
-    describe_http_error, ensure_file_set, MojangError, RemoteFile, METADATA_TIMEOUT,
+    describe_http_error, ecrire_atomique, ensure_file_set, lire_metadonnees, reseau_ou_cache,
+    MojangError, RemoteFile,
 };
 
 const META_BASE: &str = "https://meta.fabricmc.net/v2";
@@ -95,6 +97,13 @@ struct CachedProfile {
     profile: serde_json::Value,
 }
 
+/// Loader à installer : dernier publié, ou dernier connu si Fabric Meta tarde.
+#[derive(Debug)]
+pub struct ResolvedProfile {
+    loader_version: String,
+    profile: FabricProfile,
+}
+
 #[derive(Debug, Clone)]
 pub struct FabricSetup {
     pub loader_version: String,
@@ -103,43 +112,62 @@ pub struct FabricSetup {
     pub library_jars: Vec<PathBuf>,
 }
 
-/// Récupère la dernière version *stable* du Fabric Loader pour la version
-/// Minecraft donnée + vérifie ses libraries dans `<game_dir>/libraries/...`
-/// (la même racine que les libs vanilla — chemins Maven partagés).
-pub async fn ensure_fabric(
+/// Dernière version *stable* du Fabric Loader pour la version Minecraft donnée,
+/// avec son profil. Seulement du réseau et un petit fichier : se lance pendant
+/// les autres étapes, puis [`ensure_fabric`] installe.
+pub async fn resolve_profile(
     http: &reqwest::Client,
     game_dir: &Path,
     minecraft_version: &str,
-) -> Result<FabricSetup, FabricError> {
+) -> Result<ResolvedProfile, FabricError> {
+    resolve_profile_depuis(http, META_BASE, game_dir, minecraft_version).await
+}
+
+async fn resolve_profile_depuis(
+    http: &reqwest::Client,
+    meta: &str,
+    game_dir: &Path,
+    minecraft_version: &str,
+) -> Result<ResolvedProfile, FabricError> {
     let cache_path = game_dir
         .join("versions")
         .join(minecraft_version)
         .join("fabric-profile.json");
+    let cache = load_cached_profile(&cache_path).await;
 
-    let (loader_version, profile) = match fetch_latest_profile(http, minecraft_version).await {
-        Ok((loader_version, raw, profile)) => {
-            save_cached_profile(&cache_path, &loader_version, raw).await;
-            (loader_version, profile)
+    let demande = {
+        let (http, meta, version) = (
+            http.clone(),
+            meta.to_string(),
+            minecraft_version.to_string(),
+        );
+        async move {
+            let (raw, resolved) = fetch_latest_profile(&http, &meta, &version).await?;
+            save_cached_profile(&cache_path, &resolved.loader_version, raw).await;
+            Ok(resolved)
         }
-        // Panne réseau ou réponse illisible : le dernier profil connu suffit.
-        Err(e @ (FabricError::Http(_) | FabricError::Schema(_))) => {
-            match load_cached_profile(&cache_path).await {
-                Some((loader_version, profile)) => {
-                    let cause = match &e {
-                        FabricError::Http(inner) => describe_http_error(inner),
-                        other => other.to_string(),
-                    };
-                    tracing::warn!(
-                        "Fabric Meta indisponible ({cause}) — profil en cache utilisé (loader {loader_version})"
-                    );
-                    (loader_version, profile)
-                }
-                None => return Err(e),
-            }
-        }
-        Err(e) => return Err(e),
     };
+    reseau_ou_cache("Fabric Meta", demande, cache, |e| match e {
+        FabricError::Http(source) => describe_http_error(source),
+        autre => autre.to_string(),
+    })
+    .await
+}
 
+/// Vérifie les libraries de `resolved` dans `<game_dir>/libraries/...` (la même
+/// racine que les libs vanilla — chemins Maven partagés). `on_progress` : octets
+/// acquis sur le total (cf `mojang::download_all`).
+pub async fn ensure_fabric(
+    http: &reqwest::Client,
+    game_dir: &Path,
+    minecraft_version: &str,
+    resolved: ResolvedProfile,
+    on_progress: impl Fn(u64, u64),
+) -> Result<FabricSetup, FabricError> {
+    let ResolvedProfile {
+        loader_version,
+        profile,
+    } = resolved;
     let libraries_root = game_dir.join("libraries");
     let mut files = Vec::with_capacity(profile.libraries.len());
     let mut classpath = Vec::with_capacity(profile.libraries.len());
@@ -164,7 +192,7 @@ pub async fn ensure_fabric(
         &format!("fabric-{loader_version}-{minecraft_version}"),
         files,
         MAX_CONCURRENT_DOWNLOADS,
-        |_, _| {},
+        on_progress,
     )
     .await?;
 
@@ -175,39 +203,32 @@ pub async fn ensure_fabric(
     })
 }
 
-/// (version du loader, profil brut pour le cache, profil décodé).
+/// (profil brut pour le cache, profil décodé).
 async fn fetch_latest_profile(
     http: &reqwest::Client,
+    meta: &str,
     minecraft_version: &str,
-) -> Result<(String, serde_json::Value, FabricProfile), FabricError> {
-    let loader_version = latest_stable_loader(http, minecraft_version).await?;
-    let url =
-        format!("{META_BASE}/versions/loader/{minecraft_version}/{loader_version}/profile/json");
-    let raw: serde_json::Value = http
-        .get(&url)
-        .timeout(METADATA_TIMEOUT)
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
+) -> Result<(serde_json::Value, ResolvedProfile), FabricError> {
+    let loader_version = latest_stable_loader(http, meta, minecraft_version).await?;
+    let url = format!("{meta}/versions/loader/{minecraft_version}/{loader_version}/profile/json");
+    let raw: serde_json::Value = lire_json(http, &url).await?;
     let profile = parse_profile(&raw)?;
-    Ok((loader_version, raw, profile))
+    Ok((
+        raw,
+        ResolvedProfile {
+            loader_version,
+            profile,
+        },
+    ))
 }
 
 async fn latest_stable_loader(
     http: &reqwest::Client,
+    meta: &str,
     minecraft_version: &str,
 ) -> Result<String, FabricError> {
-    let url = format!("{META_BASE}/versions/loader/{minecraft_version}");
-    let versions: Vec<LoaderVersion> = http
-        .get(&url)
-        .timeout(METADATA_TIMEOUT)
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
+    let url = format!("{meta}/versions/loader/{minecraft_version}");
+    let versions: Vec<LoaderVersion> = lire_json(http, &url).await?;
 
     versions
         .into_iter()
@@ -216,15 +237,30 @@ async fn latest_stable_loader(
         .ok_or_else(|| FabricError::NoStableLoader(minecraft_version.to_string()))
 }
 
+async fn lire_json<T: DeserializeOwned>(
+    http: &reqwest::Client,
+    url: &str,
+) -> Result<T, FabricError> {
+    let octets = lire_metadonnees(http, url).await.map_err(|e| match e {
+        MojangError::Http(source) => FabricError::Http(source),
+        MojangError::Schema { detail, .. } => FabricError::Schema(detail),
+        autre => FabricError::Files(autre),
+    })?;
+    serde_json::from_slice(&octets).map_err(|e| FabricError::Schema(e.to_string()))
+}
+
 fn parse_profile(raw: &serde_json::Value) -> Result<FabricProfile, FabricError> {
     FabricProfile::deserialize(raw).map_err(|e| FabricError::Schema(e.to_string()))
 }
 
-async fn load_cached_profile(path: &Path) -> Option<(String, FabricProfile)> {
+async fn load_cached_profile(path: &Path) -> Option<ResolvedProfile> {
     let bytes = fs::read(path).await.ok()?;
     let cached: CachedProfile = serde_json::from_slice(&bytes).ok()?;
     let profile = parse_profile(&cached.profile).ok()?;
-    Some((cached.loader_version, profile))
+    Some(ResolvedProfile {
+        loader_version: cached.loader_version,
+        profile,
+    })
 }
 
 /// Best-effort : sans cache, on perd seulement le repli hors ligne.
@@ -234,11 +270,8 @@ async fn save_cached_profile(path: &Path, loader_version: &str, profile: serde_j
         profile,
     };
     let result = async {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).await?;
-        }
         let bytes = serde_json::to_vec(&cached).map_err(std::io::Error::other)?;
-        fs::write(path, bytes).await
+        ecrire_atomique(path, &bytes).await
     }
     .await;
     if let Err(e) = result {
@@ -323,6 +356,48 @@ mod tests {
             build_url("https://maven.fabricmc.net", &p),
             "https://maven.fabricmc.net/a/b/c.jar"
         );
+    }
+
+    fn profil(jar: &str) -> String {
+        format!(r#"{{"mainClass":"Knot","libraries":[{{"name":"a:{jar}:1","url":"u"}}]}}"#)
+    }
+
+    /// Fabric Meta répond : loader stable retenu et rangé. Il se tait ensuite :
+    /// 3 s d'attente au plus, puis ce profil.
+    #[tokio::test]
+    async fn profil_du_cache_quand_fabric_se_tait() {
+        use super::super::mojang::serveur_essai::{corps, lancer, muet};
+        use std::time::{Duration, Instant};
+
+        let base = lancer(|chemin, _, connexion| match chemin {
+            "/versions/loader/26.3" => corps(
+                connexion,
+                br#"[{"loader":{"version":"0.21.0-beta","stable":false}},
+                     {"loader":{"version":"0.20.1","stable":true}}]"#,
+            ),
+            "/versions/loader/26.3/0.20.1/profile/json" => {
+                corps(connexion, profil("loader").as_bytes())
+            }
+            autre => panic!("demande inattendue : {autre}"),
+        });
+        let muette = lancer(|_, _, _| muet());
+        let dir = std::env::temp_dir().join(format!("reborn-fabric-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let http = reqwest::Client::new();
+
+        let frais = resolve_profile_depuis(&http, &base, &dir, "26.3")
+            .await
+            .unwrap();
+        assert_eq!(frais.loader_version, "0.20.1");
+
+        let debut = Instant::now();
+        let connu = resolve_profile_depuis(&http, &muette, &dir, "26.3")
+            .await
+            .unwrap();
+        assert!(debut.elapsed() < Duration::from_millis(3800));
+        assert_eq!(connu.loader_version, "0.20.1");
+        assert_eq!(connu.profile.libraries[0].name, "a:loader:1");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
