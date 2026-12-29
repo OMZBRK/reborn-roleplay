@@ -89,13 +89,12 @@
   esquive et dash réunis) ; course de chakra et saut chakraïque avec un style ; la recharge du combat remplace la méditation,
   qui reste à part dans son menu. `reborn-hud` 0.5.1, `reborn-combat` 2.45.0-r2, RebornCombat 1.32.0-r2, ShinobiCore,
   ShinobiAbilities, ShinobiCombat : **ensemble**, publié sur le dev le 24/12 (manifest 3.2.1), « ça marche bien » le soir même ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §3).
-- 🟡 **Combat 1.209 / 2.248 (29/12)** — grosse livraison du développeur du moteur : style **Kenjutsu lourd**, 28 techniques, endurance qui
+- 🟢 **Combat 1.209 / 2.248 (29/12)** — grosse livraison du développeur du moteur : style **Kenjutsu lourd**, 28 techniques, endurance qui
   se paie en frappant, 5 Suiton remplacées. Elle ne contient pas le travail du second développeur (Jūken, Uchiha, tomoe) : l'outil
   **assemble les deux** ([`technique/INTEGRATION_COMBAT.md`](./technique/INTEGRATION_COMBAT.md) §1.1 et §4.5). Côté Reborn : catalogue, rangs,
-  touches rendues et HUD prêts (`reborn-hud` 0.5.9, ShinobiCore). **Rien en ligne.** Joué le 29/12 sur un serveur local, un vrai client
-  contre un joueur simulé. Partira **en un seul bloc** : les deux jars du combat, `reborn-hud` 0.5.9 et les plugins. **Reste** : l'essai à deux
-  ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §7, 37 à 53), et à trancher (§8) : Kaminari, prix, techniques de corps à corps connues
-  d'office.
+  touches rendues et HUD prêts (`reborn-hud` 0.5.9, ShinobiCore). **Publié sur le dev le 29/12** (manifest 3.2.9), après des essais sur un
+  serveur local. **Reste** : l'essai à deux ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §7) et à trancher (§8) : Kaminari,
+  prix, techniques de corps à corps connues d'office.
 - 🟢 **Combat 1.74 / 2.90 (25/12)** — la livraison du développeur, tissée avec Reborn : nouveau style **Kenjutsu**, trois
   techniques **Jūken** (Hyūga), **Sharingan**, Copie et Boule de Feu Suprême (Uchiha), adversaires d'entraînement (staff). Le tout
   paie notre chakra, suit notre KO, nos états, le duel et les emplacements. **Joué sur un serveur local, un vrai client contre des
@@ -232,7 +231,7 @@ Animations des **exécutions** à créer (§2 RP).
 ### ⚔️ Combat
 
 **Système de combat complet** (Tai / Ken / Nin / parade) — 🟡 Reborn Combat en service (§0), 1.74 / 2.90 publié sur le dev le
-25/12, 1.209 / 2.248 en cours d'assemblage ; ⏳ le reste des techniques de l'alpha. L'éditeur de techniques du panel est retiré (25/12) : les techniques se font
+25/12, 1.209 / 2.248 le 29/12 ; ⏳ le reste des techniques de l'alpha. L'éditeur de techniques du panel est retiré (25/12) : les techniques se font
 dans Reborn Combat.
 
 **Spécificités par clan** — 🟡 Uchiha et Hyūga prêts avec le combat 1.74 (§0) ; ⏳ les autres. Byakugan « comme dans l'anime » ✅ (ShinobiSense,
