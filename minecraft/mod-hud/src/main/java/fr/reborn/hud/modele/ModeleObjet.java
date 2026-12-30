@@ -80,6 +80,9 @@ final class ModeleObjet implements ItemModel {
 
         int images() { return forme.rangement().images; }
 
+        /** L'image d'origine manque ou est abîmée : il n'y aura jamais rien à montrer. */
+        boolean perdue() { return TexturesModele.perdue(texture, forme.rangement()); }
+
         Vue vue(int image, int couleur, int porteur) {
             Vue v = (teintes == null || couleur < 0 ? origine : couleur(couleur)).vue(image);
             if (teintes == null || porteur == PERSONNE) return v;
@@ -98,7 +101,7 @@ final class ModeleObjet implements ItemModel {
             Teintes.Teinte t = teintes.proposee(c);
             Identifier libre = auDos ? teintes.libreDos() : teintes.libre();
             r = t != null ? new Couleur(auDos ? t.textureDos() : t.texture(), null, Teintes.AUCUNE)
-                : libre != null ? new Couleur(texture, libre, 0xFF000000 | c) : origine;
+                : libre != null ? new Couleur(texture, libre, 0xFF000000 | Teintes.peinte(c)) : origine;
             if (couleurs.size() >= COULEURS_MAX) couleurs.clear();   // un curseur de couleur qu'on promène
             couleurs.put(c, r);
             return r;
@@ -180,6 +183,7 @@ final class ModeleObjet implements ItemModel {
         Porte p = porte ? dos : face;
         Vue vue = p.vue(image(p), couleur(objet), qui == null || ou == ItemDisplayContext.GUI ? PERSONNE : qui.getId() * 16 + ou.ordinal());
         if (vue != null) sortie.appendModelIdentityElement(vue);
+        else if (p.perdue()) return;   // le modèle ordinaire, plutôt qu'un objet invisible
         ItemStackRenderState.LayerRenderState couche;
         if (etat.reborn$couches() > avant) {
             couche = etat.reborn$tableau()[avant];

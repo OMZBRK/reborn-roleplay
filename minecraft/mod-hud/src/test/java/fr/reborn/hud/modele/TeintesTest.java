@@ -54,6 +54,13 @@ class TeintesTest {
     }
 
     @Test
+    void noirPurGardeDuRelief() {
+        assertEquals(0x202020, Teintes.peinte(0x000000));
+        assertEquals(0x200101, Teintes.peinte(0x1F0000), "la teinte reste, un cran plus claire");
+        for (int c : new int[] {0x200000, 0x202024, 0x1F6B4F, 0xFFFFFF}) assertEquals(c, Teintes.peinte(c));
+    }
+
+    @Test
     void versionPortee() {
         String o = ORIGINE.replace("}", ",\"dos_texture\":\"reborn:modeles/eventail_plie\"}");
         Teintes t = lire("\"teintes\":[" + o + "," + JADE + "]", PLIE);

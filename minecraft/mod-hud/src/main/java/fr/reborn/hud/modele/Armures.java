@@ -85,7 +85,11 @@ public final class Armures {
         ArmureForme f = a.fiche.forme().armure();
         // sans saut quand on déplace l'objet : le recul s'annule au passage d'un côté à l'autre
         if (t.anchor == CosmeticTransform.Anchor.TORSO || ou == CosmeticSlot.DOS) pile.translate(0, 0, f.dos * Math.clamp(1 + t.posZ * 10, -1, 1));
-        else pile.translate(f.hanche * Math.clamp(t.posX * 10, -1, 1), 0, 0);
+        else {
+            // à la hanche, l'arme s'écarte de côté ; aux reins, vers l'arrière ; entre les deux, un peu des deux
+            float cote = Math.clamp((Math.abs(t.posX) - 0.125f) * 16, 0, 1);
+            pile.translate(f.hanche * Math.signum(t.posX) * cote, 0, f.dos * Math.clamp(t.posZ * 10, -1, 1) * (1 - cote));
+        }
     }
 
     /* ================================================================ première personne, bras du jeu */

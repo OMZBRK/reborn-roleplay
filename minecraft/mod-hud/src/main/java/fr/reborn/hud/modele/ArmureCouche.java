@@ -16,7 +16,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.player.PlayerModelType;
 
-import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,10 +26,9 @@ import java.util.Map;
  */
 public final class ArmureCouche extends RenderLayer<AvatarRenderState, PlayerModel> {
 
-    /** Poses prêtées : la file est vidée dans l'image en cours, une pose plus vieille est libre. */
-    private static final ArrayDeque<ArmurePose> RESERVE = new ArrayDeque<>();
-    private static final long LIBRE = 200_000_000L;
-    private static final int RESERVE_MAX = 256;
+    /** Poses prêtées, puis libres au tick suivant : un tick passe toujours entre deux images, quand la file est vidée. */
+    private static final ArrayList<ArmurePose> PRETEES = new ArrayList<>(), LIBRES = new ArrayList<>();
+    private static final int RESERVE_MAX = 1024;
     private static final Map<Integer, ArmurePose.Retard> RETARDS = new HashMap<>();
     private static final long RETARD_OUBLI = 5_000_000_000L;
 
@@ -92,11 +91,8 @@ public final class ArmureCouche extends RenderLayer<AvatarRenderState, PlayerMod
     }
 
     static ArmurePose reserver() {
-        long maintenant = System.nanoTime();
-        ArmurePose p = RESERVE.peekFirst();
-        p = p != null && maintenant - p.ne > LIBRE ? RESERVE.pollFirst() : new ArmurePose();
-        p.ne = maintenant;
-        if (RESERVE.size() < RESERVE_MAX) RESERVE.addLast(p);
+        ArmurePose p = LIBRES.isEmpty() ? new ArmurePose() : LIBRES.removeLast();
+        PRETEES.add(p);
         return p;
     }
 
@@ -112,6 +108,8 @@ public final class ArmureCouche extends RenderLayer<AvatarRenderState, PlayerMod
 
     static void tick() {
         shaders = CreaturesClient.shaders();
+        for (int i = 0; i < PRETEES.size() && LIBRES.size() < RESERVE_MAX; i++) LIBRES.add(PRETEES.get(i));
+        PRETEES.clear();
         if (RETARDS.isEmpty()) return;
         long maintenant = System.nanoTime();
         RETARDS.values().removeIf(r -> maintenant - r.vu > RETARD_OUBLI);

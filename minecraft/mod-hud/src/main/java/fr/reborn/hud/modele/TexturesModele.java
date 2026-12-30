@@ -43,7 +43,10 @@ final class TexturesModele {
     private static final Map<Cle, Suivi> SUIVIS = new HashMap<>();
     private static ExecutorService lecteur;
     private static int lot, numero;
-    private static long maintenant = System.currentTimeMillis();
+    /** Temps de jeu, en ms : il n'avance que tick par tick, un long gel n'est pas « un moment sans usage ». */
+    private static long maintenant;
+    private static long dernierTick = System.currentTimeMillis();
+    private static final long TICK_MAX = 250;
     private static long octets;
 
     private TexturesModele() {}
@@ -177,7 +180,9 @@ final class TexturesModele {
 
     /** À chaque tick : avance les envois, puis oublie ce qui ne sert plus. */
     static void tick() {
-        maintenant = System.currentTimeMillis();
+        long t = System.currentTimeMillis();
+        maintenant += Math.clamp(t - dernierTick, 0, TICK_MAX);
+        dernierTick = t;
         if (SUIVIS.isEmpty()) return;
         int reste = ENVOI;
         for (Suivi s : SUIVIS.values()) {

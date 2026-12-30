@@ -28,6 +28,15 @@ public record Teintes(List<Teinte> proposees, Identifier libre, Identifier libre
     /** @param accent la seconde couleur, pour la pastille de l'écran Teinture */
     public record Teinte(String nom, int couleur, int accent, Identifier texture, Identifier textureDos) {}
 
+    /** Un noir pur effacerait tout le relief peint dans l'image grise. */
+    private static final int CLARTE_MIN = 32;
+
+    /** La couleur libre telle qu'elle se peint : la même, un peu relevée si elle est presque noire. */
+    static int peinte(int couleur) {
+        int r = couleur >> 16 & 255, v = couleur >> 8 & 255, b = couleur & 255, plus = Math.max(0, CLARTE_MIN - Math.max(r, Math.max(v, b)));
+        return r + plus << 16 | v + plus << 8 | b + plus;
+    }
+
     /** La teinte proposée de cette couleur exacte, ou null. */
     public Teinte proposee(int couleur) {
         for (Teinte t : proposees) if (t.couleur == couleur) return t;

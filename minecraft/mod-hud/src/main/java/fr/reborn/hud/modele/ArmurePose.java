@@ -23,9 +23,6 @@ final class ArmurePose {
     /** Les cosmétiques voient la caméra osciller en marchant : on garde une face jusqu'à 0,25 bloc derrière son plan. */
     private static final float DOS = 0.25f;
 
-    /** Instant de la création, pour la réserve de {@link ArmureCouche}. */
-    long ne;
-
     private final Matrix4f[] os = new Matrix4f[Os.TOUS.length];
     private final boolean[] visible = new boolean[Os.TOUS.length];
     private final float[] pli = new float[Os.TOUS.length];

@@ -8,13 +8,22 @@ import net.minecraft.client.model.geom.ModelPart;
 /** Lit la pliure des membres du joueur. Sans Bendable Cuboids : jamais de pliure, et la bibliothèque n'est pas chargée. */
 final class LienPliure {
 
-    private static final boolean LA = FabricLoader.getInstance().isModLoaded("bendable_cuboids");
+    private static boolean la = FabricLoader.getInstance().isModLoaded("bendable_cuboids");
 
     private LienPliure() {}
 
-    static float pliure(ModelPart membre) { return LA ? Lecture.pliure(membre) : 0; }
+    static float pliure(ModelPart membre) {
+        if (!la) return 0;
+        try {
+            return Lecture.pliure(membre);
+        } catch (LinkageError | ClassCastException e) {   // une autre version de la bibliothèque : l'armure reste droite, le jeu tourne
+            la = false;
+            TexturesModele.LOG.warn("Pliure des membres illisible, armures laissées droites : {}", e.toString());
+            return 0;
+        }
+    }
 
-    static boolean la() { return LA; }
+    static boolean la() { return la; }
 
     /** À part : la classe de la bibliothèque n'est cherchée que si le mod est là. */
     private static final class Lecture {
