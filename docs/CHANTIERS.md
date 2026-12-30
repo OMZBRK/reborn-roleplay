@@ -21,7 +21,7 @@
   pas en ligne**. 68 objets : 10 armures (Madara, Hashirama, Tobirama, gilets et tenues de Konoha), 29 armes, 13 masques, sceaux,
   décoration, cape, colliers. L'armure se met au clic droit, suit le corps, plie aux coudes et aux genoux, et se voit sur les autres
   joueurs ([`gameplay/INVENTAIRE_ET_COSMETIQUES.md`](./gameplay/INVENTAIRE_ET_COSMETIQUES.md) §3 bis). **Les couleurs se choisissent comme
-  celle du bandeau** : trois armures et l'éventail se teignent dans la sacoche, 35 couleurs proposées et une couleur libre (§10 bis).
+  celle du bandeau** : trois armures et l'éventail se teignent dans la sacoche, 35 couleurs proposées (13 pour l’éventail) et une couleur libre (§10 bis).
   « Repositionner » est refait : poignées sur l'objet, Annuler, emplacements tout prêts, « Par défaut pour tous » pour le staff
   (§10 ter et quater). Au passage, le jeu ne plante plus en quittant depuis un serveur, et l'arrêt net pendant le chargement du pack,
   déjà là avant, est plus rare sans avoir disparu ([`technique/MIGRATION_26.3.md`](./technique/MIGRATION_26.3.md) §3). **Reste** : deux
