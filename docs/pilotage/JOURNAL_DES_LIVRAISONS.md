@@ -85,6 +85,7 @@
 
 | Date | Plugins | Contenu |
 |---|---|---|
+| 29/12 | RebornCombat 1.209.0-r2, ShinobiCore | Kaminari (foudre noire) ouverte aux joueurs, au Raiton — `67a90746` |
 | 29/12 | RebornCombat 1.209.0-r1, ShinobiCore | Combat 1.209 : les deux développeurs assemblés, 28 techniques — `db6d930e` |
 | 28/12 | RebornConsole 1.2.0, ShinobiCore, ShinobiAbilities | Carte du monde pour le panel ; météo et lumières invisibles posées depuis le panel ; jetons au F7 — `22868f19` |
 | 27/12 | ShinobiCreatures (nouveau), RebornConsole 1.1.0, ShinobiCore, ShinobiAbilities | Sanglier et loup blanc, pilotés par le panel ; en pause au départ. Modèles envoyés dans le pack Nexo. Épreuve des cinq éléments dans ShinobiAbilities. Moins de travail répété à chaque tick — `1786176b` |

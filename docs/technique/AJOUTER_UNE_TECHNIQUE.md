@@ -1,7 +1,7 @@
 # Ajouter une technique au combat
 
 > **Pour ceux qui font les techniques** (natures, taï, ken, clans, lignées). Une page : ce qu'il faut respecter pour que ta
-> technique marche avec le reste de Reborn sans rien demander à personne. Au 29/12/2026 (combat 1.209 / 2.248, pas encore en ligne).
+> technique marche avec le reste de Reborn sans rien demander à personne. Au 29/12/2026 (combat 1.209 / 2.248).
 > Le détail du moteur : [`INTEGRATION_COMBAT.md`](./INTEGRATION_COMBAT.md). Les huit emplacements :
 > [`EMPLACEMENTS_TECHNIQUES.md`](../gameplay/EMPLACEMENTS_TECHNIQUES.md).
 
