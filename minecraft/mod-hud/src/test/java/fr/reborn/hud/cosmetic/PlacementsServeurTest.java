@@ -19,6 +19,16 @@ class PlacementsServeurTest {
         assertEquals("TORSO,0.1,-4.0,0.1235,0.0,-90.0,45.0,0.9", t.parModele().get("reborn:lance_marlin").serialize());
     }
 
+    /** Un fichier du serveur mal réglé ne doit pas cacher le monde à tous. */
+    @Test void horsDesBornes() {
+        String bon = "{\"anchor\":\"HEAD\",\"posX\":0,\"posY\":0,\"posZ\":0,\"rotX\":0,\"rotY\":0,\"rotZ\":0,\"scale\":1}";
+        assertEquals(1, PlacementsServeur.lire("{\"reborn:masque@tete\":" + bon + "}").parModele().size());
+        for (String faux : new String[] {bon.replace("\"scale\":1", "\"scale\":1000"), bon.replace("\"scale\":1", "\"scale\":0"),
+            bon.replace("\"posX\":0", "\"posX\":4.1"), bon.replace("\"rotY\":0", "\"rotY\":1e60"), bon.replace("\"posZ\":0", "\"posZ\":\"NaN\"")}) {
+            assertTrue(PlacementsServeur.lire("{\"reborn:masque\":" + faux + "}").parModele().isEmpty(), faux);
+        }
+    }
+
     @Test void illisibleOuVide() {
         assertNull(PlacementsServeur.lire("{"));
         assertNull(PlacementsServeur.lire("[]"));

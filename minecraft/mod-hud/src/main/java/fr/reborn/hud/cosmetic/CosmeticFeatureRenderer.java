@@ -62,8 +62,15 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
      * appliquer en direct.
      */
     private static final Map<String, CosmeticTransform> LIVE = new ConcurrentHashMap<>();
-    /** Pour chaque objet de {@link #LIVE} : dernier emplacement vu, tête ou corps. */
-    private static final Map<String, Boolean> SUR_TETE = new ConcurrentHashMap<>();
+    /** Fin de clé d'un objet porté sur la tête : le même masque peut l'être au visage et dans le dos. Même règle au serveur. */
+    private static final String TETE = "@tete";
+
+    private static String cle(String id, boolean tete) { return tete ? id + TETE : id; }
+
+    private static String sansTete(String cle) { return cle.endsWith(TETE) ? cle.substring(0, cle.length() - TETE.length()) : cle; }
+
+    /** La clé de cet objet, là où il est porté, dans les placements par défaut du serveur ({@link PlacementsServeur}). */
+    public static String cleServeur(String id, CosmeticTransform.Anchor emplacement) { return cle(id, emplacement == CosmeticTransform.Anchor.HEAD); }
 
     /**
      * Essai au tailleur (boutiques, 15/10) : cosmétiques 3D posés sur le joueur LOCAL pour lui seul, par-dessus ce qu'il
@@ -147,7 +154,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
     }
 
     private static CosmeticTransform defaut(String id, boolean tete, java.util.function.Supplier<CosmeticTransform> emplacement) {
-        CosmeticTransform t = PlacementsServeur.get(id);
+        CosmeticTransform t = PlacementsServeur.get(cle(id, tete));
         if (t == null) t = defautModele(id, tete);
         return t != null ? t : emplacement.get();
     }
@@ -169,14 +176,16 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
 
     private static CosmeticTransform live(String id, boolean tete, java.util.function.Supplier<CosmeticTransform> emplacement) {
         suivreServeur();
-        // le même masque passe de la tête au dos : son placement par défaut change, sauf si le joueur l'a réglé
-        Boolean avant = SUR_TETE.put(id, tete);
-        if (avant != null && avant != tete && !RepositionMode.INSTANCE.isActive() && CosmeticPresets.loadApplied(id) == null) LIVE.remove(id);
-        return LIVE.computeIfAbsent(id, k -> {
-            CosmeticTransform mien = CosmeticPresets.loadApplied(k);
-            if (mien == null) mien = RemoteCosmetics.mien(k);
-            return mien != null ? mien : defaut(k, tete, emplacement);
+        return LIVE.computeIfAbsent(cle(id, tete), k -> {
+            CosmeticTransform mien = CosmeticPresets.loadApplied(id);
+            if (mien == null) mien = RemoteCosmetics.mien(id);
+            return mien != null ? mien : defaut(id, tete, emplacement);
         });
+    }
+
+    /** Le joueur vient d'enregistrer {@code t} pour ce modèle : porté ailleurs aussi, il y sera relu. */
+    public static void enregistre(String id, CosmeticTransform t) {
+        LIVE.entrySet().removeIf(e -> e.getValue() != t && sansTete(e.getKey()).equals(id));
     }
 
     /** Nouvelle table du serveur, ou placements du joueur renvoyés par lui : relit ce que le joueur n'a pas réglé lui-même (l'outil ouvert garde ses instances). */
@@ -185,7 +194,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
         if (v == serveurVu || RepositionMode.INSTANCE.isActive()) return;
         serveurVu = v;
         DEFAUTS.clear();
-        LIVE.keySet().removeIf(k -> CosmeticPresets.loadApplied(k) == null);
+        LIVE.keySet().removeIf(k -> CosmeticPresets.loadApplied(sansTete(k)) == null);
     }
 
     @Override
@@ -280,7 +289,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
     private static CosmeticTransform placement(String id, CosmeticSlot slot, LivingEntity porteur) {
         if (porteur == Minecraft.getInstance().player) return live(id, slot);
         suivreServeur();
-        return DEFAUTS.computeIfAbsent(surLaTete(slot) ? id + "@tete" : id, k -> defaut(id, slot));
+        return DEFAUTS.computeIfAbsent(cle(id, surLaTete(slot)), k -> defaut(id, slot));
     }
 
     /** Contexte d'affichage adapté à l'os : {@code HEAD} pour la tête/cou, {@code FIXED} sinon. */

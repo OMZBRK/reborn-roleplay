@@ -14,8 +14,8 @@ import java.util.Map;
 
 /**
  * Placements <b>par défaut pour tous</b>, réglés par le staff et envoyés par ShinobiCore ({@link PlacementsPayload}) : la
- * version que voit tout joueur qui n'a pas réglé la sienne. Clé = identifiant du modèle
- * ({@link CosmeticFeatureRenderer#cosmeticId}). Vidé à la déconnexion.
+ * version que voit tout joueur qui n'a pas réglé la sienne. Clé = identifiant du modèle, là où il est porté
+ * ({@link CosmeticFeatureRenderer#cleServeur}). Vidé à la déconnexion.
  */
 public final class PlacementsServeur {
 
@@ -67,6 +67,13 @@ public final class PlacementsServeur {
         version++;
     }
 
+    /** Les limites de l'outil de placement : une valeur folle cacherait le monde à tous. */
+    private static boolean dansLesBornes(CosmeticTransform t) {
+        for (float p : new float[] {t.posX, t.posY, t.posZ}) if (!(Math.abs(p) <= PlacementCalcul.POS_MAX)) return false;   // NaN refusé aussi
+        return t.anchor != null && Float.isFinite(t.rotX) && Float.isFinite(t.rotY) && Float.isFinite(t.rotZ)
+            && t.scale >= PlacementCalcul.TAILLE_MIN && t.scale <= PlacementCalcul.TAILLE_MAX;
+    }
+
     /** Table lue du JSON du serveur ; null s'il est illisible (on garde la précédente). Une entrée douteuse est sautée. */
     static Table lire(String json) {
         JsonObject o;
@@ -82,7 +89,7 @@ public final class PlacementsServeur {
                 if (e.getKey().equals("@staff")) staff = e.getValue().getAsBoolean();
                 else if (!e.getKey().startsWith("@")) {
                     CosmeticTransform t = GSON.fromJson(e.getValue(), CosmeticTransform.class);
-                    if (t != null && t.anchor != null && t.scale > 0) m.put(e.getKey(), t);
+                    if (t != null && dansLesBornes(t)) m.put(e.getKey(), t);
                 }
             } catch (RuntimeException ignored) {
                 // champ inconnu d'une version plus récente

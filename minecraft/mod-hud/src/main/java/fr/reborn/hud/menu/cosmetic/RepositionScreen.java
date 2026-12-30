@@ -72,6 +72,8 @@ public class RepositionScreen extends Screen implements SaisieLibre, MenuScale.C
         /** L'armure épouse le corps : elle n'a pas de placement. */
         boolean fixe() { return slot != null && slot.name().equals("ARMURE"); }
 
+        String cleServeur() { return CosmeticFeatureRenderer.cleServeur(id, slot == null ? avant.anchor : CosmeticFeatureRenderer.anchorForSlot(slot)); }
+
         CosmeticTransform defaut() {
             return slot == null ? CosmeticTransform.defaultFor(avant.anchor) : CosmeticFeatureRenderer.defaut(id, slot);
         }
@@ -191,6 +193,7 @@ public class RepositionScreen extends Screen implements SaisieLibre, MenuScale.C
             boolean defaut = x.t.serialize().equals(x.defaut().serialize());
             if (defaut) CosmeticPresets.oublierApplied(x.id);
             else CosmeticPresets.saveApplied(x.id, x.t);
+            CosmeticFeatureRenderer.enregistre(x.id, x.t);
             String corps = "cos:tf\n" + x.id + "\n" + (defaut ? "" : x.t.serialize());
             if (ClientPlayNetworking.canSend(InventoryPayload.ID)) ClientPlayNetworking.send(new InventoryPayload(corps));
             PlacementDebug.envoi(corps);
@@ -320,6 +323,7 @@ public class RepositionScreen extends Screen implements SaisieLibre, MenuScale.C
         int k = e.key();
         boolean entree = k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER;
         if (e.hasControlDownWithQuirk()) {
+            if (gizmo.enMain() || reglette) return true;   // le geste en cours tient cet objet-là : le lâcher d'abord
             int l = Entrees.lettre(k);
             if (l == InputConstants.KEY_Z) { if (e.hasShiftDown()) retablir(); else annuler(); }
             else if (l == InputConstants.KEY_Y) retablir();
@@ -608,19 +612,19 @@ public class RepositionScreen extends Screen implements SaisieLibre, MenuScale.C
     }
 
     private void staff(GuiGraphicsExtractor ctx, int x, int y) {
-        boolean sur = System.currentTimeMillis() - confirmer < 4000, existe = PlacementsServeur.get(o.id) != null;
+        boolean sur = System.currentTimeMillis() - confirmer < 4000, existe = PlacementsServeur.get(o.cleServeur()) != null;
         int w = existe ? L - 48 : L;
         puce(ctx, "tous", x, y, w, sur ? "Cliquer encore : tout le serveur" : "Par défaut pour tous", sur, true, () -> {
             if (System.currentTimeMillis() - confirmer < 4000) {
-                PlacementsServeur.definir(o.id, o.t);
-                PlacementDebug.envoi("placement:defaut:" + o.id + " " + o.t.serialize());
+                PlacementsServeur.definir(o.cleServeur(), o.t);
+                PlacementDebug.envoi("placement:defaut:" + o.cleServeur() + " " + o.t.serialize());
                 confirmer = 0;
                 RebornSounds.confirm();
             } else confirmer = System.currentTimeMillis();
         }, "Staff : pour tous ceux qui n'ont pas réglé cet objet");
         if (existe) puce(ctx, "tousOublier", x + w + 4, y, 44, "Oublier", false, true, () -> {
-            PlacementsServeur.oublier(o.id);
-            PlacementDebug.envoi("placement:oublier:" + o.id);
+            PlacementsServeur.oublier(o.cleServeur());
+            PlacementDebug.envoi("placement:oublier:" + o.cleServeur());
         }, "Staff : le serveur n'impose plus rien pour cet objet");
     }
 
