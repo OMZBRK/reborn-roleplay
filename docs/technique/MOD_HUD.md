@@ -925,7 +925,9 @@ trouvé la fiche ou la forme : lire le journal (`reborn-hud/modeles`).
 | 30 | 2,54 à 2,68 ms | 3,50 à 3,57 ms | 0,8 à 1,0 ms |
 
 Soit 20 à 30 µs par armure et par image (45 µs quand une seule est à l'écran). Refait avec Sodium, Iris sans pack de shaders, 3D Skin Layers,
-First-person et EntityCulling : mêmes écarts (10 joueurs : 0,4 à 0,5 ms ; 30 : 0,9 à 1,0 ms). Cinq armures différentes tiennent dans 7 à 9 Mo de textures. Ces chiffres ne disent rien d'un petit PC : à refaire dessus.
+First-person et EntityCulling : mêmes écarts (10 joueurs : 0,4 à 0,5 ms ; 30 : 0,9 à 1,0 ms). Cinq armures différentes tiennent dans 7 à 9 Mo de textures. Refait le 30/12 sur le même PC occupé par d'autres programmes, donc deux
+fois plus lent : 30 joueurs passent de 6,0 à 6,4 ms sans armure à 8,0 à 8,7 ms avec (7,1 Mo de textures, mémoire vive du jeu inchangée).
+Ces chiffres ne disent rien d'un petit PC : à refaire dessus.
 
 **Non géré** : `ombre`, `dir_ombre` et `anim.fondu` des fichiers sont ignorés (Minecraft ne s'en sert pas non plus pour un objet). Accroupi, la
 nuque du joueur passe dans un col haut (fourrure de Tobirama) : la tête du jeu descend, le col suit le buste.
