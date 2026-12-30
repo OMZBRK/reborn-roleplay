@@ -16,15 +16,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ObjetsRebornTest {
 
     /** Une bonne part du catalogue livré, et des objets d'avant. */
-    private static final String[] IDS = {"armure_madara_v1", "armure_tobirama_noire", "armure_hashirama_jade", "armure_konoha_gilet",
+    private static final String[] IDS = {"armure_madara_v1", "armure_tobirama", "armure_hashirama", "armure_konoha_gilet",
         "armure_konoha_tenue", "armure_kakashi_gilet", "armure_kakashi_tenue", "katana_classique", "katana_equinoxe", "tanto_bande",
         "kusanagi_orochimaru", "kusanagi_sasuke", "kusanagi_noire_fourreau", "brise_ecume", "brise_ecume_v2", "faux_jashin",
         "kusarigama", "lance_marlin", "bashosen", "benihisago", "kohaku_no_johei", "kokinjo", "shichiseiken_darui", "lames_asuma_futon",
-        "raijin", "raijin_foudre_eveil", "eventail_temari", "eventail_temari_iris", "masque_anbu_ours", "masque_anbu_ours_simple",
+        "raijin", "raijin_foudre_eveil", "eventail_temari", "masque_anbu_ours", "masque_anbu_ours_simple",
         "masque_kitsune", "masque_hibou", "cape_des_cimes", "collier_de_rosee", "collier_de_rosee_cristal", "sceau_explosif",
         "cercle_jashin", "marque_hyuga", "presentoir_renard", "pilules_trois_couleurs", "bambou_en_pot",
         "katana", "tanto", "kunai", "kendo", "gunbai", "madara_scythe", "baton_enma", "bandeau_konoha", "masque_anbu", "masque_hannya",
-        "akatsuki_hat", "sac_dos", "oreillette", "rouleau_jaune"};
+        "akatsuki_hat", "sac_dos", "oreillette", "rouleau_jaune", "katana_raiton"};
 
     private static InventaireConfig lire(String yaml) throws Exception {
         YamlConfiguration y = new YamlConfiguration();

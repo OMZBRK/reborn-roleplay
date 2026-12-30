@@ -13,6 +13,7 @@
 #                objet = cosmétique 3D Nexo remis dans la sacoche (échangeable, volable, perdu à la mort RP)
 #   nexo       : (objet) identifiant de l'objet Nexo
 #   emplacement: (objet) CHAPEAU | BANDEAU | MASQUE | BOUCLE | MANTEAU | HAUT | TENUE | CEINTURE | BAS | DOS
+#                | ARME | ARMURE (une armure ne va que dans ARMURE ; ailleurs, elle arrive dans la sacoche)
 #   prix       : en ryo (payé avec la bourse ; ventes détruites en V1, journal ECONOMIE ACHAT)
 #   conditions : liste ; grade>=chunin, fonction=anbu (permission reborn.fonction.anbu), entreprise=<id>
 #                → grisé avec la raison ; clan=uchiha, village=konoha, sexe=femme, personnage=#00042 → caché

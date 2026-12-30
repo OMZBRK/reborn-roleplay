@@ -1,6 +1,7 @@
 package com.reborn.shinobicore.inventory;
 
 import com.reborn.shinobicore.ShinobiCore;
+import com.reborn.shinobicore.concentration.plaque.PlaqueRegles;
 import com.reborn.shinobicore.api.InventoryService;
 import com.reborn.shinobicore.api.StunService;
 import com.reborn.shinobicore.api.event.CharacterSwitchEvent;
@@ -78,6 +79,9 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
     private static final int PLACEMENTS_MAX = 200;
     /** Marque l'arme sortie de l'étui (dans la barre). */
     private static final NamespacedKey DEGAINEE = new NamespacedKey("reborn", "degainee");
+    private static final NamespacedKey ICONE_DE_SORT = new NamespacedKey("shinobiabilities", "jutsu_picker_icon");
+    /** Messages par seconde et par joueur : au-delà de ce que fait une main, et de l'outil de placement qui en envoie un par objet. */
+    private static final int MESSAGES_MAX = 30;
     /** Clic droit tenu : une armure en main se répète tous les 4 ticks, on n'en échange qu'une par demi-seconde. */
     private static final long REPOS_ARMURE_MS = 500;
 
@@ -86,6 +90,7 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
     private final Surcharge surcharge = new Surcharge();
     private final Map<UUID, String> dernierEtat = new ConcurrentHashMap<>();
     private final Map<UUID, Long> derniereArmure = new ConcurrentHashMap<>();
+    private final PlaqueRegles.Limiteur<UUID> debit = new PlaqueRegles.Limiteur<>(MESSAGES_MAX, 1000);
     private Ramassage ramassage;
     private PlacementsServeur placements;
     private File dir;
@@ -196,6 +201,8 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
             // Correctifs urgents (ETATS_JOUEUR §2.2 h) : le lâcher par la sacoche contournait le gel ; tenu à la gorge.
             if (com.reborn.shinobicore.etat.Verrous.gele(id)) return "gelé";
             if (com.reborn.shinobicore.etat.Verrous.tenu(id)) return "tenu";
+            // /staff build rend l'inventaire d'avant : un objet passé entre la barre et la sacoche serait doublé ou perdu (30/12).
+            if (plugin.isStaffBuilding(id)) return "mode construction";
         } catch (RuntimeException ignored) { }
         StunService s = stun();
         if (s != null && s.isStunned(id)) return "étourdi";
@@ -284,12 +291,15 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
             YamlConfiguration cfg = YamlConfiguration.loadConfiguration(f);
             BagTier tier = BagTier.fromName(cfg.getString("bagTier"));
             RpBag b = new RpBag(tier);
-            int fmt = cfg.getInt("format", 1);
+            int fmt = cfg.getInt("format", 1), illisibles = 0;
             if (fmt >= 2) {
                 b.setWornBag(dec(cfg.getString("wornBag")));
+                if (b.wornBag() == null && !cfg.getString("wornBag", "").isEmpty()) illisibles++;
                 List<String> st = cfg.getStringList("storage");
-                for (int i = 0; i < st.size() && i < b.storage().length; i++) {
-                    b.setStorage(i, dec(st.get(i)));
+                for (int i = 0; i < st.size(); i++) {
+                    ItemStack it = dec(st.get(i));
+                    if (it == null && !st.get(i).isEmpty()) illisibles++;
+                    if (i < b.storage().length) b.setStorage(i, it);
                 }
                 ConfigurationSection eq = cfg.getConfigurationSection("equipped");
                 if (eq != null) {
@@ -298,7 +308,10 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
                         ItemStack it = dec(eq.getString(key));
                         if (slot != null && it != null) b.equipped().put(slot, it);
                         // Emplacement d'une version plus récente, ou objet illisible : gardé tel quel, jamais effacé.
-                        else if (!eq.getString(key, "").isEmpty()) b.illisibles().put(key, eq.getString(key));
+                        else if (!eq.getString(key, "").isEmpty()) {
+                            b.illisibles().put(key, eq.getString(key));
+                            illisibles++;
+                        }
                     }
                 }
                 // Placements 3D par modèle : lignes "modelId=serialized" (le '=' ne
@@ -307,6 +320,12 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
                     int i = line.indexOf('=');
                     if (i > 0) b.cosTransforms().put(line.substring(0, i), line.substring(i + 1));
                 }
+            }
+            // La prochaine écriture vide ces cases : l'original est mis de côté, une seule fois.
+            if (illisibles > 0) {
+                File copie = new File(f.getParentFile(), f.getName() + ".a-corriger");
+                if (!copie.exists()) java.nio.file.Files.copy(f.toPath(), copie.toPath());
+                plugin.getLogger().warning("[sacoche] " + illisibles + " objet(s) illisible(s) dans " + f.getName() + " (copie : " + copie.getName() + ")");
             }
             // fmt == 1 : ancien format data-driven → on garde juste le tier, contenu vide.
             return b;
@@ -644,8 +663,19 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
         return p == null || !p.isConnected();
     }
 
+    /** ShinobiAbilities a remplacé la barre par ses icônes de sorts ; {@code JutsuItems.PDC_PICKER_ICON}. */
+    private static boolean barrePretee(Player p) {
+        for (int i = 0; i < RpBag.HOTBAR_SLOTS; i++) {
+            ItemStack s = p.getInventory().getItem(i);
+            if (!isEmpty(s) && s.hasItemMeta() && s.getItemMeta().getPersistentDataContainer().has(ICONE_DE_SORT, PersistentDataType.STRING)) return true;
+        }
+        return false;
+    }
+
     void handle(Player p, String msg) {
         if (parti(p)) return;
+        // Chaque action écrit la sacoche et prévient tout le monde : un client modifié ne peut pas en envoyer sans fin.
+        if (!debit.essayer(p.getUniqueId(), System.currentTimeMillis())) return;
         if (msg.startsWith("placement:")) {   // outil staff « Par défaut pour tous » (29/12)
             if (placements != null) placements.recevoir(p, msg);
             return;
@@ -664,6 +694,7 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
             return;
         }
         String[] parts = msg.split(":");
+        if (parts.length == 0) return;   // « : » seul
         String cmd = parts[0];
         // Mode staff : ni ramasser, ni lâcher, ni utiliser (manger, pilule), ni détruire (aucune mécanique RP).
         if ((cmd.equals("pick") || cmd.equals("drop") || cmd.equals("use") || cmd.equals("del"))
@@ -685,6 +716,12 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
         String verrou = lockReason(p);
         if (verrou != null) {
             Notifs.msg(p, "etat", "止", "Impossible " + Ramassage.verrou(verrou), null);
+            push(p, false);
+            return;
+        }
+        // Choix de sort ouvert (F) : la barre montre des icônes, la vraie revient à la fermeture et écraserait l'échange.
+        if (barrePretee(p)) {
+            Notifs.msg(p, "refus", null, "Choix de sort ouvert", "ferme-le d'abord (F)");
             push(p, false);
             return;
         }
@@ -711,7 +748,7 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
                 if (parts.length >= 4 && parts[1].equals("equip")) {
                     CosmeticSlot cs = CosmeticSlot.fromName(parts[3]);
                     if (cs == CosmeticSlot.ARME) changed = equipArme(p, b, parts[2]);
-                    else if (cs == CosmeticSlot.ARMURE) changed = equipArmure(p, b, parts[2]);
+                    else if (cs == CosmeticSlot.ARMURE) changed = armureReposee(p) && equipArmure(p, b, parts[2]);
                     else if (cs != null) changed = equipCos(p, b, parts[2], cs);
                 } else if (parts.length >= 3 && parts[1].equals("unequip")) {
                     CosmeticSlot cs = CosmeticSlot.fromName(parts[2]);
@@ -733,7 +770,7 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
                 if (changed) broadcastCosmetics(p);
             }
             case "armure" -> {
-                if (parts.length >= 3 && parts[1].equals("equip")) changed = equipArmure(p, b, parts[2]);
+                if (parts.length >= 3 && parts[1].equals("equip")) changed = armureReposee(p) && equipArmure(p, b, parts[2]);
                 else if (parts.length >= 2 && parts[1].equals("unequip")) {
                     changed = unequipArmure(p, b, parts.length >= 3 ? parts[2] : null);
                 } else if (parts.length >= 2 && parts[1].equals("jeter")) changed = jeterArmure(p, b);
@@ -1029,6 +1066,13 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
         return prev;
     }
 
+    /** {@code s} va-t-il dans cet emplacement, vide pour l'instant ? À demander avant de faire payer un objet « à porter ». */
+    public boolean peutPorter(Player p, String slot, ItemStack s) {
+        CosmeticSlot cs = CosmeticSlot.fromName(slot);
+        return cs != null && !isEmpty(s) && bagFor(p) != null && cosmetique(p, slot) == null
+            && RareteItems.armure(s) == (cs == CosmeticSlot.ARMURE) && (cs != CosmeticSlot.ARME || RareteItems.arme(s));
+    }
+
     /**
      * Staff ({@code /persoreset}, 14/10) : vide la sacoche du personnage {@code charId} (fichier supprimé, le code
      * appelant en a fait une sauvegarde). Si {@code online} le joue, la sacoche vide est re-semée et poussée.
@@ -1224,13 +1268,18 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
         if (e.getHand() == EquipmentSlot.HAND) enfilerEnMain(e.getPlayer());
     }
 
+    /** Une demi-seconde au moins depuis la dernière armure enfilée (le son s'entend autour). */
+    private boolean armureReposee(Player p) {
+        long t = System.currentTimeMillis();
+        Long avant = derniereArmure.put(p.getUniqueId(), t);
+        return avant == null || t - avant >= REPOS_ARMURE_MS;
+    }
+
     /** Enfile l'armure tenue ; vrai si elle est portée. */
     boolean enfilerEnMain(Player p) {
         RpBag b = parti(p) ? null : bagFor(p);
         if (b == null) return false;
-        long t = System.currentTimeMillis();
-        Long avant = derniereArmure.put(p.getUniqueId(), t);
-        if (avant != null && t - avant < REPOS_ARMURE_MS) return false;
+        if (!armureReposee(p)) return false;
         String verrou = lockReason(p);
         if (verrou != null) {
             Notifs.msg(p, "etat", null, "Impossible " + Ramassage.verrou(verrou), null);
@@ -1403,6 +1452,7 @@ public class InventoryManager implements Listener, PluginMessageListener, Comman
         surcharge.retirer(p);
         dernierEtat.remove(p.getUniqueId());
         derniereArmure.remove(p.getUniqueId());
+        debit.oublier(p.getUniqueId());
         if (ramassage != null) ramassage.oublier(p.getUniqueId());
     }
 

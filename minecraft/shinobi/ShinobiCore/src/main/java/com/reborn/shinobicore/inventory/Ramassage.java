@@ -184,6 +184,7 @@ final class Ramassage implements Listener {
             case "porté" -> "en étant porté";
             case "étourdi" -> "étourdi";
             case "mort" -> "pendant la scène de mort";
+            case "mode construction" -> "en mode construction";
             default -> raison;
         };
     }

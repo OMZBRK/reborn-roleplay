@@ -30,6 +30,26 @@ class PlacementTest {
         assertNull(PlacementsServeur.lireOrdre("placement:oublier:nexo:lance_marlin").placement());
     }
 
+    /** Le même masque a deux placements : au visage ({@code @tete}) et sur le corps. */
+    @Test void cleDeLaTete() {
+        assertEquals("reborn:masque_hibou@tete", PlacementsServeur.lireOrdre("placement:defaut:reborn:masque_hibou@tete:" + BON).modele());
+        assertEquals("reborn:masque_hibou@tete", PlacementsServeur.lireOrdre("placement:oublier:reborn:masque_hibou@tete").modele());
+        for (String s : new String[] {"@tete", "reborn:a@tete@tete", "reborn:a@dos", "@staff"}) assertFalse(Placement.cle(s), s);
+        assertFalse(Placement.modele("reborn:a@tete"), "les placements du joueur gardent leur clé d'avant");
+    }
+
+    /** Ce qui n'est pas compris est signalé : sans cela, le prochain enregistrement l'effacerait sans copie. */
+    @Test void fichierMalRetouche() throws Exception {
+        for (String s : new String[] {"", "placement:\n  - {modele: a}\n", "placements: {a: 1}\n", "placements:\n", "placements: [bonjour]\n"}) {
+            List<String> refuses = new ArrayList<>();
+            assertTrue(PlacementsServeur.lire(s, refuses).isEmpty(), s);
+            assertEquals(1, refuses.size(), s);
+        }
+        List<String> refuses = new ArrayList<>();
+        assertTrue(PlacementsServeur.lire("placements: []\n", refuses).isEmpty());
+        assertTrue(refuses.isEmpty(), "liste vide : tout a été oublié en jeu");
+    }
+
     @Test void refuserLeReste() {
         for (String s : new String[] {
             "placement:defaut:" + BON, "placement:defaut::" + BON, "placement:defaut:nexo:a", "placement:defaut:nexo:A b:" + BON,

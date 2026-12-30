@@ -71,7 +71,8 @@ final class ObjetsReborn {
     private static Map<String, RpRarity> raretes() {
         Map<String, RpRarity> m = new LinkedHashMap<>();
         for (String s : List.of("kusanagi_orochimaru", "faux_*", "bashosen*", "benihisago*", "kohaku_no_johei*", "kokinjo*",
-            "shichiseiken*", "raijin*", "collier_*")) m.put(s, RpRarity.LEGENDAIRE);
+            "shichiseiken*", "raijin*", "collier_*",
+            "katana_raiton")) m.put(s, RpRarity.LEGENDAIRE);   // déjà sur le serveur dev, « Légendaire » dans sa description
         for (String s : List.of("armure_*", "kusanagi_*", "brise_ecume*", "lames_*", "eventail_*", "masque_kitsune",
             "collier_de_rosee_cristal", "cercle_jashin")) m.put(s, RpRarity.EPIQUE);
         for (String s : List.of("armure_kakashi_gilet", "armure_konoha_tenue", "katana_equinoxe", "kusarigama*", "lance_*",

@@ -26,6 +26,14 @@ public record Placement(String ancre, double x, double y, double z, double rx, d
         return s != null && s.length() <= MODELE_MAX && MODELE.matcher(s).matches();
     }
 
+    /** Fin de clé d'un objet porté sur la tête : le même masque, au visage et dans le dos, a deux placements par défaut. */
+    static final String TETE = "@tete";
+
+    /** Clé d'un placement par défaut : un modèle, suivi de {@value #TETE} s'il est porté sur la tête. */
+    static boolean cle(String s) {
+        return modele(s != null && s.endsWith(TETE) ? s.substring(0, s.length() - TETE.length()) : s);
+    }
+
     /** Le placement s'il tient dans les bornes, sinon null. */
     static Placement de(String ancre, double x, double y, double z, double rx, double ry, double rz, double taille) {
         String a = ancre == null ? "" : ancre.trim().toUpperCase(Locale.ROOT);

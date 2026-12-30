@@ -98,9 +98,19 @@ final class PlacementsServeur implements Listener, TabExecutor {
         Map<String, Entree> r = new LinkedHashMap<>();
         YamlConfiguration y = new YamlConfiguration();
         y.loadFromString(yaml);
-        for (Map<?, ?> m : y.getMapList("placements")) {
+        // Tout ce qui n'est pas compris est signalé : le prochain enregistrement réécrit le fichier.
+        List<?> l = y.getList("placements");
+        if (l == null) {
+            refuses.add(yaml.isBlank() ? "fichier vide" : "pas de liste « placements: »");
+            return r;
+        }
+        for (Object e : l) {
+            if (!(e instanceof Map<?, ?> m)) {
+                refuses.add("ligne qui n'est pas un placement : " + e);
+                continue;
+            }
             String modele = texte(m.get("modele"));
-            Placement p = Placement.modele(modele) ? Placement.lireMap(m) : null;
+            Placement p = Placement.cle(modele) ? Placement.lireMap(m) : null;
             if (p == null || r.size() >= MAX) refuses.add(modele.isEmpty() ? "entrée sans modèle" : modele);
             else r.put(modele, new Entree(p, texte(m.get("par")), texte(m.get("le"))));
         }
@@ -112,6 +122,7 @@ final class PlacementsServeur implements Listener, TabExecutor {
         y.options().setHeader(List.of(
             "Placements par défaut des objets portés, réglés en jeu par le staff (écran de repositionnement).",
             "Écrit par ShinobiCore. Après une retouche à la main : /placements recharger.",
+            "modele : suivi de @tete pour un objet porté sur la tête (masque, bandeau, chapeau).",
             "ancre : " + String.join(", ", new java.util.TreeSet<>(Placement.ANCRES)) + " ; position en blocs (-4 à 4) ;",
             "rotation en degrés ; taille de 0.05 à 5."));
         List<Map<String, Object>> l = new ArrayList<>();
@@ -142,14 +153,14 @@ final class PlacementsServeur implements Listener, TabExecutor {
     static Ordre lireOrdre(String msg) {
         if (msg.startsWith("placement:oublier:")) {
             String modele = msg.substring("placement:oublier:".length()).trim();
-            return Placement.modele(modele) ? new Ordre(modele, null) : null;
+            return Placement.cle(modele) ? new Ordre(modele, null) : null;
         }
         if (!msg.startsWith("placement:defaut:")) return null;
         int j = msg.indexOf(":{");   // l'id contient lui-même un « : »
         if (j < "placement:defaut:".length() || msg.length() - j > JSON_MAX) return null;
         String modele = msg.substring("placement:defaut:".length(), j).trim();
         Placement p = Placement.lireJson(msg.substring(j + 1));
-        return p == null || !Placement.modele(modele) ? null : new Ordre(modele, p);
+        return p == null || !Placement.cle(modele) ? null : new Ordre(modele, p);
     }
 
     void recevoir(Player p, String msg) {
