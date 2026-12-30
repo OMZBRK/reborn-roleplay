@@ -124,7 +124,7 @@ public class TeintureScreen extends Screen implements SaisieLibre {
         Minecraft mc = Minecraft.getInstance();
         if (teintes != null) {
             if (!RepositionMode.INSTANCE.isActive()) {
-                RepositionMode.INSTANCE.placer(mc);
+                RepositionMode.INSTANCE.placerChampFixe(mc);
                 // une armure de trois quarts ; l'éventail se porte dans le dos
                 RepositionMode.INSTANCE.vue(mc, slot == CosmeticSlot.ARME ? 160 : 25, 6, false);
             }
@@ -297,6 +297,7 @@ public class TeintureScreen extends Screen implements SaisieLibre {
 
         if (picker != null) picker.dessiner(ctx, f, mx, my, System.currentTimeMillis());
 
+        if (teintes != null && picker != null) return;   // le sélecteur a ses propres aides, et la place manque en 1280 × 720
         DaKit.aides(ctx, f, fr.reborn.hud.menu.settings.ReglagesArt.PIECES, 0, 0, 120, 40, new String[][]{
             {"Glisser", "tourner autour"}, {"Molette", "zoom"}, {"Entrée", "appliquer"}, {"Échap", "annuler"}},
             this.width - 16, this.height - 18, 1f);

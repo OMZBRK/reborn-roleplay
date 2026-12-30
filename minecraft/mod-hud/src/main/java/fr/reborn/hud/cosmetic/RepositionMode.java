@@ -30,7 +30,7 @@ public final class RepositionMode {
     /** Aperçu en mouvement, joué sur place et pour soi seul. */
     public enum Allure { DEBOUT, MARCHE, ACCROUPI, COURSE }
 
-    private boolean active, placement;
+    private boolean active, placement, champFixe;
 
     private float camYaw = 0f;
     private float camPitch = 6f;
@@ -54,6 +54,9 @@ public final class RepositionMode {
     /** L'outil de placement est ouvert : {@link AncrageReel} capte les os et les objets. */
     public boolean enPlacement() { return placement; }
 
+    /** L'image du monde prend {@link #CHAMP}, quel que soit le réglage du joueur (teinture des armures et de l'éventail). */
+    public boolean champFixe() { return champFixe; }
+
     public float camYaw() { return camYaw; }
     public float camPitch() { return camPitch; }
 
@@ -76,7 +79,7 @@ public final class RepositionMode {
     }
 
     public void end(Minecraft mc) {
-        active = false;
+        active = champFixe = false;
         if (placement) {
             placement = false;
             allure(Allure.DEBOUT);
@@ -107,6 +110,12 @@ public final class RepositionMode {
         vueAnimee = false;
         avant = 0;
         allure(Allure.DEBOUT);
+    }
+
+    /** Le même cadrage, au champ de vision près : le personnage tombe exactement au milieu de la place libre. */
+    public void placerChampFixe(Minecraft mc) {
+        placer(mc);
+        champFixe = true;
     }
 
     /**
