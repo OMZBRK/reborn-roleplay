@@ -8,6 +8,7 @@ import fr.reborn.hud.menu.cosmetic.RepositionScreen;
 import fr.reborn.hud.menu.cosmetic.TeintureScreen;
 import fr.reborn.hud.menu.inventory.CosmeticSlot;
 import fr.reborn.hud.menu.inventory.InventoryData;
+import fr.reborn.hud.menu.inventory.InventoryScreen;
 import fr.reborn.hud.menu.inventory.SlotItem;
 import fr.reborn.hud.skin.RebornSkins;
 import fr.reborn.hud.skin.SkinSpec;
@@ -43,6 +44,13 @@ import java.util.Map;
  * pack nom                           active run/resourcepacks/nom
  * porter DOS reborn:katana Katana    ajoute un objet porté ; « porter » seul vide
  * ouvrir DOS                         l'écran, comme depuis la sacoche ; « teinture MASQUE » ; « fermer »
+ * teint ARMURE 1F6B4F                teinture d'un objet porté (« origine ») ; « porter » à nouveau pour rafraîchir la sacoche
+ * sacoche                            la sacoche, onglet Équipement
+ * main reborn:katana [1F6B4F]        l'objet en main ; « main » seul la vide
+ * voisin 2 3 180 armure_madara [1F6B4F]  un autre joueur 2 blocs à gauche et 3 devant, tourné de 180°, vêtu comme le
+ *                                    serveur l'annoncerait ; « habit 0 armure_madara [1F6B4F] » change celui du premier
+ * plaque ARMURE [1]                  clic (droit par défaut) sur une case de la sacoche, ou sur « bouton0 » de son panneau
+ * camera 0                           première personne, 1 de dos, 2 de face
  * va 120 80                          curseur (coordonnées de l'écran)
  * clic 120 80 [1]                    appui et relâchement (1 gauche)
  * bouton enregistrer                 clic au milieu d'une zone de l'écran ; « survole symetrie » s'y pose
@@ -127,7 +135,15 @@ public final class PlacementDebug {
             case "pack" -> pack(mc, "file/" + a[1]);
             case "porter" -> porter(a);
             case "ouvrir" -> ouvrir(mc, CosmeticSlot.valueOf(a[1]));
-            case "teinture" -> { CosmeticSlot cs = CosmeticSlot.valueOf(a[1]); mc.gui.setScreen(new TeintureScreen(cs, PORTES.get(cs))); }
+            case "teint" -> PORTES.get(CosmeticSlot.valueOf(a[1])).dye = InventoryData.teinte(a[2]);
+            case "sacoche" -> { InventoryScreen.debugOnglet(true); mc.gui.setScreen(new InventoryScreen()); }
+            case "main" -> main(mc, a);
+            case "voisin" -> voisin(mc, a);
+            case "habit" -> habit(Integer.parseInt(a[1]), a[2], a.length > 3 ? a[3] : null);
+            case "camera" -> mc.options.setCameraType(net.minecraft.client.CameraType.values()[Integer.parseInt(a[1])]);
+            case "plaque" -> { int[] z = ((InventoryScreen) e).bancPoint(a[1]); curseur(mc, z[0], z[1]);
+                e.mouseClicked(souris(a.length > 2 ? Integer.parseInt(a[2]) : 3), false); if (mc.gui.screen() == e) e.mouseReleased(souris(1)); repos = 1; }
+            case "teinture" -> { CosmeticSlot cs = CosmeticSlot.valueOf(a[1]); mc.gui.setScreen(TeintureScreen.de(cs, PORTES.get(cs))); }
             case "fermer" -> mc.gui.setScreen(null);
             case "va" -> curseur(mc, nb(a[1]), nb(a[2]));
             case "clic" -> { curseur(mc, nb(a[1]), nb(a[2])); int b = a.length > 3 ? Integer.parseInt(a[3]) : 1;
@@ -181,10 +197,44 @@ public final class PlacementDebug {
 
     private static void porter(String[] a) {
         if (a.length < 3) PORTES.clear();
-        else PORTES.put(CosmeticSlot.valueOf(a[1]), new SlotItem("minecraft:paper", a[2], 1,
-            a.length > 3 ? String.join(" ", List.of(a).subList(3, a.length)) : null, 0.5));
+        else {
+            SlotItem it = new SlotItem("minecraft:paper", a[2], 1, a.length > 3 ? String.join(" ", List.of(a).subList(3, a.length)) : null, 0.5);
+            it.teintable = TeintureScreen.possible(it) || a[2].contains("bandeau");
+            PORTES.put(CosmeticSlot.valueOf(a[1]), it);
+        }
         InventoryData.setLocal(new InventoryData.Snapshot("SACOCHE", 9, 9, 20.0, 3.2,
             new SlotItem("minecraft:leather", null, 1, "Sacoche", 0.6), new SlotItem[9], new EnumMap<>(PORTES)));
+    }
+
+    private static void main(Minecraft mc, String[] a) {
+        SlotItem it = a.length < 2 ? null : new SlotItem("minecraft:paper", a[1], 1, null, 0.5);
+        if (it != null && a.length > 2) it.dye = InventoryData.teinte(a[2]);
+        var pile = it == null ? net.minecraft.world.item.ItemStack.EMPTY : it.toStack();
+        mc.player.getInventory().setItem(mc.player.getInventory().getSelectedSlot(), pile);
+        var srv = mc.getSingleplayerServer();   // sinon le serveur la reprend
+        var id = mc.player.getUUID();
+        srv.execute(() -> { var sp = srv.getPlayerList().getPlayer(id); sp.getInventory().setItem(sp.getInventory().getSelectedSlot(), pile.copy()); });
+    }
+
+    private static int voisins;
+
+    private static java.util.UUID voisin(int n) { return java.util.UUID.nameUUIDFromBytes(("voisin" + n).getBytes(StandardCharsets.UTF_8)); }
+
+    private static void voisin(Minecraft mc, String[] a) {
+        var j = new net.minecraft.client.player.RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(voisin(voisins), "Voisin" + voisins));
+        float angle = (float) nb(a[3]);
+        j.setId(-800_000 - voisins);
+        j.snapTo(mc.player.getX() + nb(a[1]), mc.player.getY(), mc.player.getZ() + nb(a[2]), angle, 0);
+        j.setYBodyRot(angle);
+        j.setYHeadRot(angle);
+        j.yBodyRotO = j.yHeadRotO = angle;
+        mc.level.addEntity(j);
+        habit(voisins++, a[4], a.length > 5 ? a[5] : null);
+    }
+
+    private static void habit(int n, String modele, String teinte) {
+        RemoteCosmetics.apply(voisin(n) + "\n{\"" + (modele.startsWith("armure") ? "ARMURE" : "ARME")
+            + "\":{\"mat\":\"minecraft:paper\",\"model\":\"reborn:" + modele + "\"" + (teinte == null ? "" : ",\"dye\":\"" + teinte + "\"") + "}}");
     }
 
     private static void ouvrir(Minecraft mc, CosmeticSlot cs) {

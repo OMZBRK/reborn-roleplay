@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Caméra du mode repositionnement cosmétique : orbite propre (centrée) autour du
@@ -65,6 +66,12 @@ public abstract class CameraRepositionMixin {
         Vec3 target = mode.cameraPosition(mc);
         setRotation(mode.camYaw(), mode.camPitch());
         setPosition(reborn$clip(mc.player, focus, target));
+    }
+
+    /** Le champ que le jeu utilise vraiment pour dessiner ; {@code getFov} ne fait que le relire. */
+    @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
+    private void reborn$champFixe(float partiel, CallbackInfoReturnable<Float> cir) {
+        if (RepositionMode.INSTANCE.champFixe()) cir.setReturnValue(RepositionMode.CHAMP);
     }
 
     /** Réduit la distance si un mur est entre le focus et la caméra. */

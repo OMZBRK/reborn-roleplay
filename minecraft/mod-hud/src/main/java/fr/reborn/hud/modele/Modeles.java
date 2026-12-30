@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * Formes ({@code modeles/<forme>.json}) et fiches d'objets ({@code modeles/objets/<id>.json}) du pack de ressources, relues à
@@ -29,8 +30,11 @@ public final class Modeles extends SimplePreparableReloadListener<Modeles.Lot> {
 
     private static final String DOSSIER = "modeles/", OBJETS = DOSSIER + "objets/", FIN = ".json";
 
-    /** Une fiche : ce qu'il faut dessiner à la place du modèle ordinaire. {@code dos} : l'objet porté au dos ou à l'étui. */
-    record Fiche(Forme forme, Identifier texture, Forme dos, Identifier textureDos, int ticks) {}
+    /**
+     * Une fiche : ce qu'il faut dessiner à la place du modèle ordinaire. {@code dos} : l'objet porté au dos ou à l'étui ;
+     * {@code teintes} : ses couleurs, null s'il n'en a qu'une.
+     */
+    record Fiche(Forme forme, Identifier texture, Forme dos, Identifier textureDos, int ticks, Teintes teintes) {}
 
     record Lot(Map<Identifier, Fiche> fiches, int formes) {}
 
@@ -41,14 +45,22 @@ public final class Modeles extends SimplePreparableReloadListener<Modeles.Lot> {
 
     /** Le modèle de cet objet : le nôtre s'il a une fiche, sinon celui du jeu. */
     public static ItemModel habiller(Identifier id, ItemModel duJeu) {
-        ModeleObjet o = objets.get(id);
+        ModeleObjet o = trouver(id);
         return o == null ? duJeu : o.sur(duJeu);
     }
 
+    /** La fiche de cet objet ; Nexo peut l'avoir renommé {@code nexo:<id>}. */
+    private static ModeleObjet trouver(Identifier id) {
+        if (id == null) return null;
+        ModeleObjet o = objets.get(id);
+        return o == null && id.getNamespace().equals("nexo") ? objets.get(Identifier.fromNamespaceAndPath("reborn", id.getPath())) : o;
+    }
+
+    private static ModeleObjet trouver(String modele) { return modele == null ? null : trouver(Identifier.tryParse(modele)); }
+
     /** L'armure de cet objet, ou null. */
     static ModeleObjet armure(Identifier id) {
-        ModeleObjet o = id == null ? null : objets.get(id);
-        if (o == null && id != null && id.getNamespace().equals("nexo")) o = objets.get(Identifier.fromNamespaceAndPath("reborn", id.getPath()));
+        ModeleObjet o = trouver(id);
         return o == null || o.fiche.forme().armure() == null ? null : o;
     }
 
@@ -60,9 +72,21 @@ public final class Modeles extends SimplePreparableReloadListener<Modeles.Lot> {
      * le repère du casque du jeu, posé sur le buste : {@link ModeleObjet} y applique la pose « head » de la version portée.
      */
     public static CosmeticTransform placementPorte(String modele) {
-        ModeleObjet o = modele == null ? null : objets.get(Identifier.tryParse(modele));
+        ModeleObjet o = trouver(modele);
         if (o == null || !o.portable()) return null;
         return new CosmeticTransform(CosmeticTransform.Anchor.TORSO, 0f, -0.60f, 0f, 180f, 180f, 0f, 0.625f);
+    }
+
+    /** Les couleurs de cet objet, ou null : sa fiche n'en donne pas, ou il n'a pas de fiche. */
+    public static Teintes teintes(String modele) {
+        ModeleObjet o = trouver(modele);
+        return o == null ? null : o.fiche.teintes();
+    }
+
+    /** Charge d'avance cette couleur, tenue et portée : en refermant l'écran Teinture, la case est déjà juste. Vrai si c'est fait. */
+    public static boolean preparer(String modele, int couleur) {
+        ModeleObjet o = trouver(modele);
+        return o == null || o.preparer(couleur);
     }
 
     /* ================================================================ lecture */
@@ -87,7 +111,7 @@ public final class Modeles extends SimplePreparableReloadListener<Modeles.Lot> {
             if (!id.getPath().startsWith(OBJETS)) return;
             Identifier nom = court(id, OBJETS);
             try {
-                fiches.put(nom, fiche(texte(r), formes));
+                fiches.put(nom, fiche(texte(r), formes, s -> TexturesModele.LOG.warn("Objet {} : {}", nom, s)));
             } catch (FormeLecteur.Refus e) {
                 TexturesModele.LOG.warn("Objet {} laissé au modèle ordinaire : {}", nom, e.getMessage());
             } catch (IOException | RuntimeException e) {
@@ -109,7 +133,7 @@ public final class Modeles extends SimplePreparableReloadListener<Modeles.Lot> {
         }
     }
 
-    static Fiche fiche(String json, Map<Identifier, Forme> formes) throws FormeLecteur.Refus {
+    static Fiche fiche(String json, Map<Identifier, Forme> formes, Consumer<String> souci) throws FormeLecteur.Refus {
         JsonElement racine = JsonParser.parseString(json);
         if (!racine.isJsonObject()) throw new FormeLecteur.Refus("objet attendu");
         JsonObject o = racine.getAsJsonObject();
@@ -127,7 +151,8 @@ public final class Modeles extends SimplePreparableReloadListener<Modeles.Lot> {
             if (images != forme.rangement().images) throw new FormeLecteur.Refus("anim : " + images + " images, la forme en a " + forme.rangement().images);
             if (ticks < 1 || ticks > 1200) throw new FormeLecteur.Refus("anim : une image tous les " + ticks + " ticks");
         }
-        return new Fiche(forme, texture, dos, textureDos, ticks);
+        // la version portée a sa propre image quand elle a sa propre forme ; sinon elle suit celle de l'objet
+        return new Fiche(forme, texture, dos, textureDos, ticks, Teintes.lire(o, texture, dos == null ? null : textureDos, souci));
     }
 
     private static Forme forme(JsonObject o, String cle, Map<Identifier, Forme> formes) throws FormeLecteur.Refus {

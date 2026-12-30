@@ -267,7 +267,7 @@ Les dons des plugins (bibliothèque, test de la Feuille, soins, carte…) s'anno
   les objets 3D (parchemins, cosmétiques, sacs) vivent dans le pack Nexo (`minecraft/server-config/nexo/`), jamais
   dans les assets du mod.
 
-### 10 bis. Teinture du bandeau (18/10, codé, non publié)
+### 10 bis. Teinture : bandeau (18/10), armures et éventail (30/12)
 
 « Est-ce possible de modifier la couleur du bandeau ninja ? » → oui, **libre** (aucun coût, aucune teinture à posséder ;
 à revoir si l'on veut en faire un service payant ou un objet « teinture »).
@@ -290,7 +290,7 @@ Les dons des plugins (bibliothèque, test de la Feuille, soins, carte…) s'anno
 - **Vu des autres** : la couleur part dans la diffusion `reborn:cosmetics` (`"dye"`) ; le rendu porté
   (`CosmeticFeatureRenderer`) passe par le rendu d'objet de Minecraft, qui applique la source de teinte du modèle.
 - **Serveur** : `cos:dye:<EMPLACEMENT>:<RRGGBB|origine>` sur `reborn:inventory` ; refusé si l'objet porté n'est pas
-  teintable (`inventaire.teinture.ids`, défaut `[bandeau_ninja]`, plus tout id `bandeau_*`) ou en lecture seule (KO,
+  teintable (tout id `bandeau_*`, les armures et l'éventail ci-dessous, plus `inventaire.teinture.ids`) ou en lecture seule (KO,
   porté, étourdi…) ; journal `INVENTAIRE` / `TEINTURE` (« Bandeau de Ninja (bandeau) : #302C32 → #9E2A2E »).
 - **Pack Nexo** (aucune forme modifiée) :
   - `color: "#302C32"` sur `bandeau_ninja` : Nexo pose cette couleur sur l'objet (`dyed_color`) et génère la définition
@@ -322,6 +322,24 @@ Les dons des plugins (bibliothèque, test de la Feuille, soins, carte…) s'anno
   masque, chapeau, oreillette ; face, profil, dos, tête tournée, sur soi et sur un mannequin ; contrôle du transform
   diffusé prioritaire ; sacoche › clic droit › Teinture après rechargement des ressources), captures dans
   `Maquettes/gameplan/bandeau_teinture/v3/` (v2 : `…/v2/`, placement posé à la main par le banc).
+
+#### Armures et éventail (30/12, codé, non publié)
+
+« Tout ce qui concerne les variantes de couleurs, fais comme le bandeau. » Il n'y a donc plus un objet par couleur, mais **une seule
+armure** par modèle, que le joueur teint : `armure_madara`, `armure_hashirama`, `armure_tobirama`, et l'éventail `eventail_temari`. Les
+versions `_v1`, Kakashi et Konoha gardent leur couleur.
+
+- **Où** : sacoche › onglet Équipement › clic droit sur l'**armure portée** ou sur l'**éventail à l'étui** › « Teinture ». L'éventail
+  dégainé n'est plus à l'étui : il faut le rengainer. Le bouton n'apparaît que si le pack du joueur connaît les couleurs de l'objet.
+- **L'écran** est celui du bandeau, avec les couleurs peintes par l'auteur du modèle (35 par armure, 13 pour l'éventail) : pastilles à
+  deux tons, la couleur puis sa seconde couleur, nom au survol. La première est celle d'origine. La caméra cadre tout le personnage,
+  l'armure de trois quarts, l'éventail de dos ; comme il est replié dans le dos, le panneau le montre aussi ouvert.
+- **Couleur libre** : même sélecteur. Les plaques prennent la couleur choisie, la tunique, les liserés et les attaches gardent la leur.
+- **Serveur** : même message, `cos:dye:ARMURE:…` et `cos:dye:ARME:…`, mêmes refus, même journal, même sauvegarde ; la couleur est sur
+  l'objet et le suit partout. Ce qui se teint est **dans le code** (`ObjetsReborn.TEINTABLES`) : un `config.yml` déjà écrit n'a rien à
+  changer, `inventaire.teinture.ids` sert à en ajouter.
+- **Ajouter une couleur** : une ligne de plus dans `teintes` de la fiche du pack (`modeles/objets/<id>.json`) et son image ; ni le mod ni
+  le serveur ne changent. Format et rendu : [`../technique/MOD_HUD.md`](../technique/MOD_HUD.md) §1 terdecies.
 
 ### 10 ter. Placer un objet porté (refait le 29/12, codé, non publié)
 

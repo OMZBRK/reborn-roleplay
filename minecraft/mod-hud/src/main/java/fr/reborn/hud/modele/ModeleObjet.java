@@ -3,6 +3,7 @@ package fr.reborn.hud.modele;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.reborn.hud.mixin.modele.ItemStackRenderStateAccessor;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemModel;
@@ -12,12 +13,15 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.client.resources.model.cuboid.ItemTransform;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.ItemOwner;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.DyedItemColor;
 import org.joml.Matrix4f;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
@@ -32,43 +36,107 @@ import java.util.function.Supplier;
  */
 final class ModeleObjet implements ItemModel {
 
-    /** Une forme avec sa texture, à une image donnée. Aussi l'identité de l'icône dans le cache de l'interface. */
-    record Vue(Forme forme, TexturesModele.Prete texture, int image) {}
+    /**
+     * Une forme avec sa texture, à une image donnée. Aussi l'identité de l'icône dans le cache de l'interface : la couleur en fait
+     * partie.
+     *
+     * @param libre   l'image grise à redessiner par-dessus, multipliée par {@code couleur} ; null = rien à redessiner
+     * @param couleur opaque, comme la couleur d'un sommet
+     */
+    record Vue(Forme forme, TexturesModele.Prete texture, int image, TexturesModele.Prete libre, int couleur) {
+        boolean garder() { return texture.garder() && (libre == null || libre.garder()); }
+    }
+
+    /** Personne en particulier (case, sol) : rien à garder à l'écran pendant un chargement. */
+    static final int PERSONNE = Integer.MIN_VALUE;
+    private static final int COULEURS_MAX = 256, PORTEURS_MAX = 512;
 
     final Modeles.Fiche fiche;
     private final Porte face, dos;
     private ItemModel duJeu;
 
-    /** Une version de l'objet (tenue ou portée) et ses vues déjà faites, une par image. */
+    /** Une version de l'objet, tenue ou portée, dans toutes ses couleurs. */
     private static final class Porte {
         final Forme forme;
         final Identifier texture;
+        final Teintes teintes;
+        final boolean auDos;
         final java.util.Map<ItemDisplayContext, ItemTransform> affichage;
         final Supplier<Vector3fc[]> bornes;
-        final Vue[] vues;
+        private final Couleur origine;
+        private final Int2ObjectOpenHashMap<Couleur> couleurs = new Int2ObjectOpenHashMap<>();
+        /** Ce que chaque porteur montrait à la dernière image : gardé tant que sa nouvelle couleur n'est pas chargée. */
+        private final Int2ObjectOpenHashMap<Vue> dernieres = new Int2ObjectOpenHashMap<>();
 
-        Porte(Forme forme, Identifier texture, java.util.Map<ItemDisplayContext, ItemTransform> affichage) {
+        Porte(Forme forme, Identifier texture, Teintes teintes, boolean auDos, java.util.Map<ItemDisplayContext, ItemTransform> affichage) {
             this.forme = forme;
             this.texture = texture;
+            this.teintes = teintes;
+            this.auDos = auDos;
             this.affichage = affichage;
             this.bornes = forme::bornes;
-            this.vues = new Vue[forme.rangement().images];
+            origine = new Couleur(texture, null, Teintes.AUCUNE);
         }
 
-        Vue vue(int image) {
-            TexturesModele.Prete t = TexturesModele.demander(texture, forme.rangement());
-            if (t == null) return null;
-            Vue v = vues[image];
-            if (v == null || v.texture != t) vues[image] = v = new Vue(forme, t, image);
+        int images() { return forme.rangement().images; }
+
+        Vue vue(int image, int couleur, int porteur) {
+            Vue v = (teintes == null || couleur < 0 ? origine : couleur(couleur)).vue(image);
+            if (teintes == null || porteur == PERSONNE) return v;
+            if (v == null) {
+                v = dernieres.get(porteur);
+                return v != null && v.garder() ? v : null;
+            }
+            if (dernieres.size() >= PORTEURS_MAX) dernieres.clear();
+            dernieres.put(porteur, v);
             return v;
+        }
+
+        private Couleur couleur(int c) {
+            Couleur r = couleurs.get(c);
+            if (r != null) return r;
+            Teintes.Teinte t = teintes.proposee(c);
+            Identifier libre = auDos ? teintes.libreDos() : teintes.libre();
+            r = t != null ? new Couleur(auDos ? t.textureDos() : t.texture(), null, Teintes.AUCUNE)
+                : libre != null ? new Couleur(texture, libre, 0xFF000000 | c) : origine;
+            if (couleurs.size() >= COULEURS_MAX) couleurs.clear();   // un curseur de couleur qu'on promène
+            couleurs.put(c, r);
+            return r;
+        }
+
+        /** Une couleur : ses images, et ses vues déjà faites, une par image d'animation. */
+        private final class Couleur {
+            final Identifier image, libre;
+            final int couleur;
+            final Vue[] vues = new Vue[images()];
+
+            Couleur(Identifier image, Identifier libre, int couleur) {
+                this.image = image;
+                this.libre = libre;
+                this.couleur = couleur;
+            }
+
+            /** Null tant que tout n'est pas chargé. Une image illisible laisse la couleur d'origine. */
+            Vue vue(int i) {
+                TexturesModele.Prete t = TexturesModele.demander(image, forme.rangement()), g = null;
+                if (t == null && this != origine && TexturesModele.perdue(image, forme.rangement())) return origine.vue(i);
+                if (libre != null) {
+                    g = TexturesModele.demander(libre, forme.rangement());
+                    if (g == null && !TexturesModele.perdue(libre, forme.rangement())) return null;
+                }
+                if (t == null) return null;
+                Vue v = vues[i];
+                if (v == null || v.texture != t || v.libre != g) vues[i] = v = new Vue(forme, t, i, g, couleur);
+                return v;
+            }
         }
     }
 
     ModeleObjet(Modeles.Fiche fiche) {
         this.fiche = fiche;
-        face = new Porte(fiche.forme(), fiche.texture(), fiche.forme().affichage());
-        dos = fiche.dos() != null ? new Porte(fiche.dos(), fiche.textureDos(), fiche.dos().affichage())
-            : fiche.forme().auDos() != null ? new Porte(fiche.forme(), fiche.texture(), fiche.forme().auDos()) : null;
+        face = new Porte(fiche.forme(), fiche.texture(), fiche.teintes(), false, fiche.forme().affichage());
+        dos = fiche.dos() != null ? new Porte(fiche.dos(), fiche.textureDos(), fiche.teintes(), true, fiche.dos().affichage())
+            : fiche.forme().auDos() != null ? new Porte(fiche.forme(), fiche.texture(), fiche.teintes(), false, fiche.forme().auDos()) : null;
     }
 
     ModeleObjet sur(ItemModel duJeu) {
@@ -79,10 +147,25 @@ final class ModeleObjet implements ItemModel {
     /** Son auteur a réglé une pose pour le dos ou l'étui. */
     boolean portable() { return dos != null && dos.affichage.containsKey(ItemDisplayContext.HEAD); }
 
-    /** La texture de face, ou null tant qu'elle n'est pas chargée. */
-    Vue vue() { return face.vue(image(face)); }
+    /**
+     * L'objet de face dans cette couleur ({@link Teintes#AUCUNE} : la sienne) ; null tant qu'il n'y a rien à montrer.
+     *
+     * @param porteur numéro du joueur : pendant qu'une couleur se charge, il garde celle d'avant
+     */
+    Vue vue(int couleur, int porteur) { return face.vue(image(face), couleur, porteur); }
 
-    private int image(Porte p) { return p.vues.length == 1 ? 0 : (int) (Util.getMillis() / (50L * fiche.ticks()) % p.vues.length); }
+    /** Les deux versions dans cette couleur sont-elles chargées ? Sinon, elles le seront. */
+    boolean preparer(int couleur) {
+        boolean pret = face.vue(0, couleur, PERSONNE) != null;
+        return (dos == null || dos.vue(0, couleur, PERSONNE) != null) && pret;
+    }
+
+    private int image(Porte p) { return p.images() == 1 ? 0 : (int) (Util.getMillis() / (50L * fiche.ticks()) % p.images()); }
+
+    private int couleur(ItemStack objet) {
+        DyedItemColor c = fiche.teintes() == null ? null : objet.get(DataComponents.DYED_COLOR);
+        return c == null ? Teintes.AUCUNE : c.rgb() & 0xFFFFFF;
+    }
 
     @Override
     public void update(ItemStackRenderState sortie, ItemStack objet, ItemModelResolver resolveur, ItemDisplayContext ou,
@@ -92,9 +175,10 @@ final class ModeleObjet implements ItemModel {
         duJeu.update(sortie, objet, resolveur, ou, monde, porteur, graine);
         sortie.appendModelIdentityElement(this);
         // sur le corps d'un joueur (ancrage buste ou bassin) : la version portée, dans la pose « head » que son auteur a réglée
-        boolean porte = ou == ItemDisplayContext.FIXED && portable() && porteur != null && porteur.asLivingEntity() != null;
+        LivingEntity qui = porteur == null ? null : porteur.asLivingEntity();
+        boolean porte = ou == ItemDisplayContext.FIXED && portable() && qui != null;
         Porte p = porte ? dos : face;
-        Vue vue = p.vue(image(p));
+        Vue vue = p.vue(image(p), couleur(objet), qui == null || ou == ItemDisplayContext.GUI ? PERSONNE : qui.getId() * 16 + ou.ordinal());
         if (vue != null) sortie.appendModelIdentityElement(vue);
         ItemStackRenderState.LayerRenderState couche;
         if (etat.reborn$couches() > avant) {
@@ -119,6 +203,12 @@ final class ModeleObjet implements ItemModel {
             Identifier texture = vue.texture.carte();
             RenderType genre = eclat ? RenderTypes.itemCutoutGlint(texture) : RenderTypes.itemCutout(texture);
             file.submitCustomGeometry(pile, genre, (pose, t) -> dessiner(vue, pose.pose(), t, lumiere, surcouche, -1));
+            if (vue.libre != null) {
+                // mêmes sommets, même nuanceur : même profondeur au bit près, et le jeu accepte l'égalité ; l'ordre 1 passe après
+                Identifier libre = vue.libre.carte();
+                file.order(1).submitCustomGeometry(pile, eclat ? RenderTypes.itemCutoutGlint(libre) : RenderTypes.itemCutout(libre),
+                    (pose, t) -> dessiner(vue, pose.pose(), t, lumiere, surcouche, vue.couleur));
+            }
             if (contour != 0) {
                 RenderTypes.itemCutout(texture).outline().ifPresent(o -> file.submitCustomGeometry(pile, o,
                     (pose, t) -> dessiner(vue, pose.pose(), t, LightCoordsUtil.FULL_BRIGHT, surcouche, contour)));

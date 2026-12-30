@@ -1,6 +1,7 @@
 package fr.reborn.hud.modele;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.reborn.hud.creature.CreaturesClient;
 import fr.reborn.hud.modele.ArmureForme.Piece;
 import net.minecraft.client.Minecraft;
@@ -41,10 +42,8 @@ public final class ArmureCouche extends RenderLayer<AvatarRenderState, PlayerMod
 
     @Override
     public void submit(PoseStack pile, SubmitNodeCollector file, int lumiere, AvatarRenderState etat, float yRot, float xRot) {
-        ModeleObjet a = Armures.de(etat);
-        if (a == null || etat.isSpectator || etat.isInvisible) return;
-        ModeleObjet.Vue vue = a.vue();
-        if (vue == null) return;
+        ModeleObjet.Vue vue = Armures.vue(etat);
+        if (vue == null || etat.isSpectator || etat.isInvisible) return;
         PlayerModel modele = getParentModel();
         var m = pile.last().pose();
         double loin = m.m30() * (double) m.m30() + m.m31() * (double) m.m31() + m.m32() * (double) m.m32();
@@ -72,17 +71,23 @@ public final class ArmureCouche extends RenderLayer<AvatarRenderState, PlayerMod
         Piece[] pieces = mince ? f.mince : f.large;
         Identifier carte = vue.texture().carte();
         var genre = RenderTypes.entityCutoutCull(carte);
-        file.submitCustomGeometry(pile, genre, (p, t) -> {
-            long debut = mesure ? System.nanoTime() : 0;
-            pose.dessiner(pieces, t, lumiere, surcouche, -1);
-            if (mesure) {
-                dessins++;
-                dessinsNs += System.nanoTime() - debut;
-            }
-        });
+        file.submitCustomGeometry(pile, genre, (p, t) -> remplir(pose, pieces, t, lumiere, surcouche, -1));
+        if (vue.libre() != null) {   // couleur libre : voir ModeleObjet.RENDU
+            file.order(1).submitCustomGeometry(pile, RenderTypes.entityCutoutCull(vue.libre().carte()),
+                (p, t) -> remplir(pose, pieces, t, lumiere, surcouche, vue.couleur()));
+        }
         if (contour != 0) {
             genre.outline().ifPresent(o -> file.submitCustomGeometry(pile, o,
                 (p, t) -> pose.dessiner(pieces, t, LightCoordsUtil.FULL_BRIGHT, surcouche, contour)));
+        }
+    }
+
+    private static void remplir(ArmurePose pose, Piece[] pieces, VertexConsumer t, int lumiere, int surcouche, int couleur) {
+        long debut = mesure ? System.nanoTime() : 0;
+        pose.dessiner(pieces, t, lumiere, surcouche, couleur);
+        if (mesure) {
+            dessins++;
+            dessinsNs += System.nanoTime() - debut;
         }
     }
 
