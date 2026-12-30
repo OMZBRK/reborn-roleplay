@@ -2328,8 +2328,8 @@ La réponse de `POST /v1/play/session` porte aussi `scope` et `aud`, pour le lau
 | Fichier | Plugin | Contenu |
 |---|---|---|
 | `characters/` | Core | Un YAML par joueur : ses personnages (stats, niveau, XP, apparence, techniques, blessures) |
-| `rpbags/` | Core | Sacoches RP (barre exclue : sac, sac porté, cosmétiques, étui `ARME`, `ARMURE`) |
-| `placements.yml` | Core | Placements par défaut des objets portés (29/12) : `modele`, `ancre`, `position`, `rotation`, `taille`, `par`, `le`. Réécrit à chaque réglage ; retouche à la main puis `/placements recharger` |
+| `rpbags/` | Core | Sacoches RP (barre exclue : sac, sac porté, cosmétiques, étui `ARME`, `ARMURE`). Objet illisible au chargement : une copie unique `<id>.yml.a-corriger` est faite avant toute écriture |
+| `placements.yml` | Core | Placements par défaut des objets portés (29/12), par modèle, ou `<modèle>@tete` quand il est porté sur la tête : `modele`, `ancre`, `position`, `rotation`, `taille`, `par`, `le`. Réécrit à chaque réglage ; retouche à la main puis `/placements recharger` |
 | `logs/inventaire-AAAA-MM-JJ.log` | Core | (Catégorie `INVENTAIRE` du journal universel, format commun depuis le 14/10 ; les objets obtenus vont dans `logs/objet-…`.) Journal des objets, un fichier par jour : `RAMASSE`, `LACHE`, `DONNE`, `DETRUIT`, `RANGE` (case cachée), `ARME_ETUI`, `DISPARU` (Rare et plus) — heure, `#N° pseudo (nom RP)`, quantité, objet, rareté, lieu ; Rare et plus + uniques aussi au Poste de garde (type `objet`) |
 | `creator-assets/` | Core | Catalogue du créateur de personnage |
 | `emotes/` (+ `emotes.yml`) | Core | Fichiers EmoteCraft distribués + catalogue |

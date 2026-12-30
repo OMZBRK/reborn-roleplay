@@ -90,7 +90,8 @@ sous le sac dans l'onglet Équipement, et se voit sur le personnage pour tout le
 - **Ce qui est une armure** : les ids de `inventaire.armure.ids` (`armure_*` : clans, gilet et tenue). Une armure n'entre
   dans aucun autre emplacement, et rien d'autre n'entre dans celui-ci. Une porte ou un coffre visé s'ouvre d'abord
   (accroupi : on enfile).
-- **Refusé** comme le reste de la sacoche en KO, porté, étourdi, gelé, scène de mort, mode staff. **Sac plein** : « Plus de
+- **Refusé** comme le reste de la sacoche en KO, porté, étourdi, gelé, scène de mort, mode staff, mode construction et pendant le choix
+  d'un sort (la barre d'objets est prêtée). **Sac plein** : « Plus de
   place », elle reste portée ; l'échange, lui, marche toujours (il ne demande pas de case).
 - **KO et mort** : elle reste portée, comme l'arme à l'étui. **Par personnage** : changer de personnage change d'armure. La
   **fouille** ne la montre pas (pas plus que l'étui ; elle ne couvre que la barre, le sac et la bourse).
@@ -335,6 +336,7 @@ versions `_v1`, Kakashi et Konoha gardent leur couleur.
   deux tons, la couleur puis sa seconde couleur, nom au survol. La première est celle d'origine. La caméra cadre tout le personnage,
   l'armure de trois quarts, l'éventail de dos ; comme il est replié dans le dos, le panneau le montre aussi ouvert.
 - **Couleur libre** : même sélecteur. Les plaques prennent la couleur choisie, la tunique, les liserés et les attaches gardent la leur.
+  Une couleur presque noire est un peu relevée à l'écran, pour que les plaques gardent leur relief ; l'objet garde la couleur choisie.
 - **Serveur** : même message, `cos:dye:ARMURE:…` et `cos:dye:ARME:…`, mêmes refus, même journal, même sauvegarde ; la couleur est sur
   l'objet et le suit partout. Ce qui se teint est **dans le code** (`ObjetsReborn.TEINTABLES`) : un `config.yml` déjà écrit n'a rien à
   changer, `inventaire.teinture.ids` sert à en ajouter.
@@ -373,7 +375,8 @@ la bonne position et tout le monde la voit.
 - **Qui** : le staff (opérateur, `shinobicore.staff` ou Modérateur du Poste de garde), depuis l'écran « Repositionner ». Le
   serveur vérifie le droit, le nom du modèle et les bornes (4 blocs, taille 0,05 à 5) : le mod ne décide de rien.
 - **Ordre** : placement du joueur s'il en a réglé un (« Appliquer ») → placement par défaut du serveur → défaut du mod.
-- **Fichier** `plugins/ShinobiCore/placements.yml`, une entrée par modèle, avec l'auteur et la date ; modifiable à la main
+- **Fichier** `plugins/ShinobiCore/placements.yml`, une entrée par modèle, avec l'auteur et la date (`<modèle>@tete` : ce même modèle quand
+  il est porté sur la tête, un masque peut ainsi avoir une place au visage et une autre au dos) ; modifiable à la main
   puis `/placements recharger`. Une entrée illisible est laissée de côté et le fichier d'origine copié en
   `placements.yml.a-corriger`.
 - **Commande** `/placements` (liste), `/placements oublier <modèle>`. Journal Staff : `PLACEMENT_DEFAUT`,
