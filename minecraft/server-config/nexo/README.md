@@ -12,7 +12,7 @@ textures (`.png`) restent à créer/importer (Blockbench), voir plus bas.
 | `items/reborn_sacs.yml` | 4 sacs : `sac_sacoche`, `sac_bandouliere`, `sac_dos`, `sac_lourd` |
 | `items/reborn_cosmetiques.yml` | `masque_anbu`, `bandeau_konoha` (modèles de la livraison du 29/12) et l'oreillette |
 | `items/reborn_cosmetiques_ninja.yml` | cosmétiques modélisés par l'utilisateur (copie du serveur dev, 18/10) : `masque_hannya`, rouleaux, `akatsuki_hat`, `bandeau_ninja` (le bandeau, **teintable**) |
-| `items/reborn_{armures,armes_reborn,masques,tenues,sceaux,decoration,soins}.yml` | les 180 objets de la livraison du 29/12. **Écrits par l'outil**, voir § 0 |
+| `items/reborn_{armures,armes_reborn,masques,tenues,sceaux,decoration,soins}.yml` | les 66 objets de la livraison du 29/12 (dont 4 teintables). **Écrits par l'outil**, voir § 0 |
 
 ## 0. Armures, armes et masques modélisés (29/12)
 
@@ -24,6 +24,8 @@ retoucher à la main : changer `catalogue.py` et relancer. Recette : `docs/desig
 - Gros modèles : la forme est dans `pack/assets/reborn/modeles/`, la texture dans `textures/modeles/` (hors atlas) ; c'est **reborn-hud**
   qui les dessine. Une feuille de papier en main = mod absent ou trop ancien.
 - Ces objets utilisent `Components.item_model: reborn:<id>` et non `Pack.model`.
+- **Une armure = un objet, quelle que soit sa couleur** : `armure_madara`, `armure_hashirama`, `armure_tobirama` et `eventail_temari` se teignent en jeu
+  (voir § 7). Il n'y a pas d'objet `armure_madara_jade`.
 
 ## 1. Où poser ces fichiers sur le serveur live
 
@@ -163,3 +165,8 @@ Fichiers du bandeau à déployer dans `plugins/Nexo/` (rien d'autre) :
 Ne pas déployer `texturebandeau_origine.png` (sauvegarde). Les bandeaux déjà distribués
 **sans** `color` gardent leur aspect (la teinte par défaut du modèle est la couleur
 d'origine) et se teignent quand même.
+
+**Armures et éventail (30/12).** Même teinture, autre rendu : c'est reborn-hud qui les dessine, avec les couleurs de `pack/assets/reborn/modeles/objets/<id>.json`
+(`docs/design/MODELES_PORTES.md`). Pas de `color:` dans leur `.yml`, et il n'en faut pas : à chaque mise à jour, `ItemUpdater` de Nexo 1.31 recopie la couleur
+de l'ancien objet, même quand la définition n'en a pas (lu dans le jar, puis essayé sur un serveur local : un objet teint `#1F6B4F` l'est encore après la mise à
+jour, un objet sans teinture reste sans). Un objet neuf n'a donc pas de `dyed_color` et montre sa couleur d'origine.
