@@ -17,6 +17,14 @@
 
 - **Cap : bilan du 15 janvier 2027, puis Alpha 1 à Konoha** (nouveau calendrier, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis).
   Où en est chaque système, quatre séances d'essai et les décisions à prendre : [`pilotage/BILAN_ALPHA_1.md`](./pilotage/BILAN_ALPHA_1.md).
+- 🟡 **Modèles, armures et outil de placement (29/12)** — `reborn-hud` 0.6.0, ShinobiCore et le pack Nexo, **à poser ensemble ; pas en
+  ligne**. 182 objets : 112 armures (Madara, Hashirama et Tobirama en 35 couleurs, gilets et tenues de Konoha), 41 armes, 12 masques, sceaux,
+  décoration, cape, colliers. L'armure se met au clic droit, suit le corps, plie aux coudes et aux genoux, et se voit sur les autres
+  joueurs ([`gameplay/INVENTAIRE_ET_COSMETIQUES.md`](./gameplay/INVENTAIRE_ET_COSMETIQUES.md) §3 bis). « Repositionner » est refait : poignées
+  sur l'objet, Annuler, emplacements tout prêts, « Par défaut pour tous » pour le staff (§10 ter et quater). Essayé sur un serveur local avec
+  Nexo et le modpack complet, face à un joueur simulé. Au passage, le jeu ne plante plus en quittant depuis un serveur, et l'arrêt net
+  pendant le chargement du pack, déjà là avant, est plus rare sans avoir disparu ([`technique/MIGRATION_26.3.md`](./technique/MIGRATION_26.3.md)
+  §3). **Reste** : deux vrais joueurs, un petit PC, un pack de shaders, cet arrêt net, et la protection des armures à décider.
 - 🟢 **Ménage du code et petits défauts (28/12)** — **en ligne depuis le 29/12** (serveur dev et panel). MagicSpells sort des plugins et du
   panel. Le mode de jeu du serveur est rendu après un KO, `/staff build`, le mode examinateur et la douane (avant : survie ou créatif).
   Plus de vol gardé après un mode staff pris en construction. Moins de travail sur le fil principal : `ko-state.yml` et `ata-state.yml`
@@ -92,9 +100,9 @@
 - 🟢 **Combat 1.209 / 2.248 (29/12)** — grosse livraison du développeur du moteur : style **Kenjutsu lourd**, 28 techniques, endurance qui
   se paie en frappant, 5 Suiton remplacées. Elle ne contient pas le travail du second développeur (Jūken, Uchiha, tomoe) : l'outil
   **assemble les deux** ([`technique/INTEGRATION_COMBAT.md`](./technique/INTEGRATION_COMBAT.md) §1.1 et §4.5). Côté Reborn : catalogue, rangs,
-  touches rendues et HUD prêts (`reborn-hud` 0.5.9, ShinobiCore). **Publié sur le dev le 29/12** (manifest 3.2.9), après des essais sur un
-  serveur local. **Reste** : l'essai à deux ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §7) et à trancher (§8) : Kaminari,
-  prix, techniques de corps à corps connues d'office.
+  touches rendues et HUD prêts (`reborn-hud` 0.5.9, ShinobiCore). **Publié sur le dev** : mods le 29/12 (manifest 3.2.9),
+  plugins le 29/12 (RebornCombat 1.209.0-r2), après des essais sur un serveur local. **Reste** : l'essai à deux
+  ([`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §7) et à trancher (§8) : les prix, l'endurance.
 - 🟢 **Combat 1.74 / 2.90 (25/12)** — la livraison du développeur, tissée avec Reborn : nouveau style **Kenjutsu**, trois
   techniques **Jūken** (Hyūga), **Sharingan**, Copie et Boule de Feu Suprême (Uchiha), adversaires d'entraînement (staff). Le tout
   paie notre chakra, suit notre KO, nos états, le duel et les emplacements. **Joué sur un serveur local, un vrai client contre des
@@ -104,9 +112,9 @@
   Boule de Feu Suprême (51 PV), rang S à 15 000 de chakra, Royaume
   Cauchemardesque fermé, comment gagner un stade de Sharingan. Points à corriger chez le développeur :
   [`technique/INTEGRATION_COMBAT.md`](./technique/INTEGRATION_COMBAT.md).
-- 🟡 **Kaminari ouverte aux joueurs (29/12)** — tranché : la foudre noire du combat 1.209 est du **Raiton**, même affinité et même
+- 🟢 **Kaminari ouverte aux joueurs (29/12)** — tranché : la foudre noire du combat 1.209 est du **Raiton**, même affinité et même
   apprentissage. Les cinq anciennes Suiton ne reviennent pas, le corps à corps ne s'apprend pas pour le moment. RebornCombat **1.209.0-r2** et
-  ShinobiCore, à poser ensemble ; mod inchangé (2.248.0-r1). **Pas en ligne.** Joué sur un serveur local, joueur simulé. **Reste** : l'essai 50 de
+  ShinobiCore, à poser ensemble ; mod inchangé (2.248.0-r1). **Publié sur le dev le 29/12**, après des essais sur un serveur local, joueur simulé. **Reste** : l'essai 50 de
   [`gameplay/COMBAT_ARMES.md`](./gameplay/COMBAT_ARMES.md) §7. Du 1.209, il ne reste à trancher que les prix et l'endurance (§8).
 - 🟢 **Radio, trois défauts corrigés (24/12)** — clic droit pour mettre l'oreillette ; exclure un membre ne coupe plus un
   autre porteur du même numéro ; un exclu voit « aucune escouade » au lieu de « oreillette exclue ». ShinobiRadio seul, publié sur le dev le 24/12 (manifest 3.2.1), à
