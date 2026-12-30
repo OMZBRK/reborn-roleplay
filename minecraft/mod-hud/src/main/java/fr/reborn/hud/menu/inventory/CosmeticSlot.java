@@ -7,7 +7,7 @@ package fr.reborn.hud.menu.inventory;
  * type pour l'équiper. L'ordre de déclaration = l'ordre d'affichage (haut→bas,
  * colonne gauche puis droite).
  *
- * <p>{@code side} : 0 = colonne gauche, 1 = colonne droite, 2 = onglet Équipement (étui). {@code icon} = texture
+ * <p>{@code side} : 0 = colonne gauche, 1 = colonne droite, 2 = onglet Équipement (étui, armure). {@code icon} = texture
  * de fond du slot vide (les emplacements pas encore illustrés retombent sur
  * {@code cadre_reborn_none}, le cadre « à faire »). Case vide : picto de l'emplacement (sacoche/kanji.png, nom
  * historique ; aucun kanji depuis le 15/10).
@@ -27,7 +27,10 @@ public enum CosmeticSlot {
     DOS("Dos", "slot_dos", 1),
     // ── Onglet ÉQUIPEMENT (pas un cosmétique) : l'ÉTUI. L'arme rangée ici se voit à la ceinture (diffusée comme un
     //    cosmétique sur reborn:cosmetics), on la dégaine dans la barre (touche Z) et on la rengaine (13/10). ──
-    ARME("Arme", "cadre_reborn_none", 2);
+    ARME("Arme", "cadre_reborn_none", 2),
+    // ── L'ARMURE entière (29/12) : un seul objet, dessiné sur le corps os par os (fr.reborn.hud.modele), jamais repositionnable. Toujours en dernier,
+    //    comme dans l'enum du serveur. ──
+    ARMURE("Armure", "cadre_reborn_none", 2);
 
     public final String label;
     public final String icon;
@@ -39,7 +42,7 @@ public enum CosmeticSlot {
         this.side = side;
     }
 
-    /** Emplacement de l'onglet Cosmétique (colonnes gauche / droite) ; l'étui ({@link #ARME}) est dans Équipement. */
+    /** Emplacement de l'onglet Cosmétique (colonnes gauche / droite) ; {@link #ARME} et {@link #ARMURE} sont dans Équipement. */
     public boolean cosmetique() {
         return side < 2;
     }

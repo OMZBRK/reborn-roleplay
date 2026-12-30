@@ -64,6 +64,9 @@ public final class CreaturesClient {
         if (FabricLoader.getInstance().isModLoaded("iris")) iris = iris();
     }
 
+    /** Un pack de shaders est en cours : les faces de dos servent aux ombres. */
+    public static boolean shaders() { return iris.getAsBoolean(); }
+
     /** Iris dessine aussi depuis le soleil, pour les ombres : avec un pack de shaders, on garde les faces de dos. */
     private static BooleanSupplier iris() {
         try {

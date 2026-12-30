@@ -32,6 +32,7 @@
 | `nametag/` | Nametags : les noms au-dessus des têtes (4 styles au choix), affichés **au regard** depuis le 31/10 (`Nametags`) ; `CalqueTete` : la pile commune au-dessus de la tête (nametag, bulle, /me, nametag staff, invite) ; banc `NametagsDebug` — §9. Package `nameplate/` et « plaques » dans le code jusqu'au 02/11 |
 | `mudra/` | Mudras au clavier (14/11, §1 sexies) : barre des douze signes sur U, rangée des chiffres, canal `reborn:mudra` ; portes scellées et apprentissage côté serveur |
 | `byakugan/`, `meteo/`, `effets/` | Byakugan (lot 5 : touche O, canal `reborn:dojutsu`, papier et encre, traits en fin de volume, §1 quinquies), météo client (pluie, vent de sable, brume, **blizzard, tempête de sable** — 15/10), filtres plein écran |
+| `modele/` | **Modèles et armures** (29/12, §1 terdecies) : formes et textures du pack Nexo dessinées hors de l'atlas, armure qui suit le corps os par os ; mixins `mixin/modele/`, banc `ModelesDebug` |
 | `creature/` | **Créatures** (26/12, §1 decies, contrat `CREATURES.md`) : le corps d'un animal du jeu remplacé par un modèle du pack de ressources ; canal `reborn:creatures`, mixins `*Creature*`, banc `CreaturesDebug` |
 | `eau/` | **Marche sur l'eau** (15/10) : `MarcheEauClient` (permis `reborn:eau`, surface solide pour le joueur local via `mixin/BlockStateEauMixin`, accroupi = s'enfoncer, Saut = remonter), `Ondes` (marcheurs détectés sur chaque client ; à chaque pas un **pli de la texture d'eau** autour du pied, gouttelettes, bruit de pas dans l'eau ; **réglages = constantes en tête de la classe**), `EauRendu` (patch de la texture d'eau aux UV déplacés autour d'un contour irrégulier, après l'eau translucide ; l'eau du jeu n'est pas modifiée), `EauDebug` (banc) |
 | `mur/` | **Marche sur les murs** (lot 5, §1 septies) : `MurClient` (machine du joueur local, états des voisins), `MurCanal` (`reborn:mur`), `MurCamera`, `MurEntrees`, `MurTransitions`, `MurRendu`, `MurPas` (cercles et sons de pas) |
@@ -857,6 +858,110 @@ Ces chiffres comparent des réglages entre eux. Un village plein de joueurs desc
   coupé la pause hors focus (F3 + P) garde sa limite.
 - **Jar** : 13 Mo au lieu de 31, l'ancien fond 3D du menu n'y est plus.
 
+## 1 terdecies. Modèles et armures (29/12)
+
+Des modèles de plusieurs centaines de cubes et de grandes textures, livrés par le **pack Nexo**, jamais dans le mod. Rangés dans
+l'atlas du jeu, ils auraient demandé environ 900 Mo de mémoire graphique ; ici, une image n'est chargée que quand on la voit.
+
+| Classe (`modele/`) | Rôle |
+|---|---|
+| `Modeles` | lit le pack à chaque rechargement : `assets/reborn/modeles/<forme>.json` et `modeles/objets/<id>.json` ; un fichier faux est refusé avec une phrase au journal, le reste continue |
+| `FormeLecteur`, `Forme`, `Cube`, `Maillage` | JSON → sommets prêts ; une face cachée absente du fichier n'existe pas |
+| `Rangement` | range les morceaux d'image sur des cases de 8 px, bords étirés : pas de liseré, et des réductions propres pour le lointain |
+| `TexturesModele` | textures hors atlas : lecture sur un fil à part, envoi par tranches de 3 Mo par tick, oubli après 60 s sans être vues (3 s au-delà de 192 Mo) |
+| `Teintes` | les couleurs d'un objet : celles de sa fiche, et la couleur libre |
+| `ModeleObjet` | l'objet en main, au sol, en cadre, en case, posé en décor, au dos, à l'étui ; images animées (Raijin) |
+| `Armures` | qui porte quelle armure, couches du skin à cacher, recul du dos et de l'étui, bras à la première personne |
+| `ArmureForme`, `ArmurePose`, `ArmureCouche`, `Pliure`, `LienPliure` | l'armure sur le corps |
+
+**Objet.** Nexo jette une définition d'objet d'un type à nous et renomme les modèles ordinaires : la définition livrée est donc
+ordinaire, et `ModelManagerModeleMixin` remplace le rendu de `reborn:<id>` quand `modeles/objets/<id>.json` existe. Lumière, contour,
+éclat d'enchantement et poses (`affichage`) sont ceux d'un modèle Minecraft. Voir une feuille de papier en jeu = le mod n'a pas
+trouvé la fiche ou la forme : lire le journal (`reborn-hud/modeles`).
+
+**Couleurs** (30/12, `Teintes`). Un objet teintable les liste dans sa fiche ; la couleur choisie est le composant `dyed_color` de l'objet :
+
+```json
+{"format":1,"forme":"reborn:armure_madara_v2","texture":"reborn:modeles/armure_madara_noire",
+ "teintes":[{"nom":"Garance","couleur":"#A43643","accent":"#CBA74E","texture":"reborn:modeles/armure_madara_noire"},
+            {"nom":"Jade","couleur":"#24745F","accent":"#B89A6F","texture":"reborn:modeles/armure_madara_jade"}],
+ "libre":{"texture":"reborn:modeles/armure_madara_libre"}}
+```
+
+- Pas de teinte : la texture d'origine. Une couleur de la liste, au point près : sa texture. Toute autre : la texture d'origine, puis
+  **la même géométrie redessinée** avec l'image grise `libre`, multipliée par la couleur dans les sommets. Aucune texture n'est créée.
+- La seconde passe part à l'ordre 1 (`SubmitNodeCollector.order`), donc toujours après la première, avec les mêmes sommets et le même
+  nuanceur : profondeur identique au bit près, et Minecraft accepte l'égalité. Pas de scintillement. Dans un même ordre, le jeu ne
+  garantit pas la suite des dessins : ne pas la ramener à l'ordre 0. Le contour brillant n'a besoin que de la première.
+- Même règle partout : corps, main, dos, étui, sol, cadre, case (la couleur fait partie de l'identité de l'icône). Pendant qu'une
+  couleur se charge, le porteur garde la précédente (`ModeleObjet.Porte.dernieres`).
+- `teintes[0]` est la couleur d'origine et a la même `texture` que la fiche ; un objet qui a une version portée (`dos`) donne aussi
+  `dos_texture` dans chaque teinte et dans `libre`. Un champ faux est ignoré avec une phrase au journal ; sans ces champs, rien ne change.
+- Écran : `menu/cosmetic/TeintureScreen`, même classe que le bandeau. Il lit les couleurs par `Modeles.teintes(modele)`.
+  Pour une armure ou l'éventail, le champ de vision est fixe (`RepositionMode.placerChampFixe`), donc le cadrage ne dépend pas du
+  réglage du joueur. Il se pose sur `Camera.calculateFov` : `getFov` ne fait que relire la valeur, la changer ne bouge pas l'image.
+
+**Armure** (emplacement `ARMURE`, dernier de `CosmeticSlot`, reçu par `reborn:cosmetics`) :
+
+- Chaque groupe a un `os` et un `role`. Les pièces `rigide`, `avant_bras`, `mollet` suivent leur os et **plient avec la même formule
+  que le bras du joueur** (BendableCuboids) : `PliureTest` compare les deux au centième de pixel. Au-delà de 90°, une face referme
+  le dessous du coude, comme sur le skin.
+- **Pans** (`tablier_*`, `hanche_*`) : le haut reste à la ceinture, le reste se couche sur la cuisse, plie au genou, et retombe
+  avec un léger retard (`ArmurePose.Retard`). Un groupe dont une pièce couvre les deux jambes bouge d'un bloc.
+- **Épaulières** : elles suivent la direction du bras de plus en plus vers le bas ; un bras tourné sur lui-même (course ninja) ne
+  les retourne pas (`detordre`). Avec une armure sans manches, elles s'écartent de 0,35 pixel pour laisser passer la manche en relief du skin.
+- **Skin** : la seconde couche des parties couvertes (`couvre`) n'est pas dessinée ; 3D Skin Layers lit les mêmes drapeaux. Tant que la texture n'est
+  pas prête, le skin reste entier.
+- **Première personne** : manche et gantelet sur le bras du jeu ; avec le mod First-person, les pièces `cache_1p` et celles de la tête disparaissent.
+- **Au loin** : les petites pièces sous un pixel sautent, au-delà de 24 blocs les pans ne sont plus découpés. Faces de dos non envoyées,
+  sauf avec un pack de shaders Iris.
+
+**Coût mesuré** (`mesure`, PC de développement, 1920 × 1080, sans Sodium, joueurs immobiles, deux passages) :
+
+| Joueurs à l'écran | Sans armure | Avec | Écart |
+|---|---|---|---|
+| 1 | 1,77 à 1,80 ms | 1,80 à 1,92 ms | 0,04 à 0,11 ms |
+| 10 | 2,00 à 2,08 ms | 2,40 ms | 0,3 à 0,4 ms |
+| 30 | 2,54 à 2,68 ms | 3,50 à 3,57 ms | 0,8 à 1,0 ms |
+
+Soit 20 à 30 µs par armure et par image (45 µs quand une seule est à l'écran). Refait avec Sodium, Iris sans pack de shaders, 3D Skin Layers,
+First-person et EntityCulling : mêmes écarts (10 joueurs : 0,4 à 0,5 ms ; 30 : 0,9 à 1,0 ms). Cinq armures différentes tiennent dans 7 à 9 Mo de textures. Refait le 30/12 sur le même PC occupé par d'autres programmes, donc deux
+fois plus lent : 30 joueurs passent de 6,0 à 6,4 ms sans armure à 8,0 à 8,7 ms avec (7,1 Mo de textures, mémoire vive du jeu inchangée).
+Ces chiffres ne disent rien d'un petit PC : à refaire dessus.
+
+**Non géré** : `ombre`, `dir_ombre` et `anim.fondu` des fichiers sont ignorés (Minecraft ne s'en sert pas non plus pour un objet). Accroupi, la
+nuque du joueur passe dans un col haut (fourrure de Tobirama) : la tête du jeu descend, le col suit le buste.
+
+## 1 quaterdecies. Placement des objets portés (29/12)
+
+L'écran « Placement » (sacoche › clic droit sur un objet porté › « Repositionner ») refait. Ce que voit le joueur :
+[`../gameplay/INVENTAIRE_ET_COSMETIQUES.md`](../gameplay/INVENTAIRE_ET_COSMETIQUES.md) §10 ter.
+
+- **Un placement** (`cosmetic/CosmeticTransform`, format inchangé depuis le début) : `T(pos) · Rx · Ry · Rz · S` dans le repère
+  d'un os (`Anchor`), où Y descend, −Z va vers l'avant et +X vers la gauche du personnage. L'écran ne montre pas ces valeurs
+  brutes : il règle le **centre visible** de l'objet (pixels vers la droite, le haut, l'avant), qui ne bouge donc pas quand on
+  tourne ou qu'on agrandit.
+- **Qui décide** (`CosmeticFeatureRenderer.defaut` / `live`) : le joueur, puis le serveur (`PlacementsServeur`, « Par défaut pour
+  tous »), puis le modèle (`defautModele`), puis l'emplacement. Un autre joueur sans réglage prend `defaut`, jamais **mon** placement
+  du même objet (corrigé le 29/12). Une nouvelle table du serveur est relue tout de suite, sauf outil ouvert.
+- **`cosmetic/AncrageReel`** : le seul crochet du rendu, à la fin de `renderCosmetic`, outil ouvert seulement. Il garde la matrice de
+  tous les os, la **matrice de dessin de chaque objet** (placement défait : tout écart ajouté entre l'os et l'objet y est) et les
+  sommets du modèle sous chaque `display` (`visitExtents`). Rien n'est estimé : le gizmo suit les animations et la taille du
+  personnage. Les os captés à une image servent à la suivante.
+- **`cosmetic/PlacementCalcul`** : tout le calcul, sans Minecraft, testé (`PlacementCalculTest`) : point d'un axe ou du plan de
+  l'écran sous la souris, angle autour d'un anneau, retour en angles X, Y, Z sans saut (deux écritures possibles, blocage de
+  cardan compris), changement d'os sans bouger, symétrie, accroche douce (0,5 px, 5°, 5 % ; Maj la coupe).
+- **`cosmetic/PlacementsPrets`** : les emplacements tout prêts sont **calculés depuis la forme** (sens de la longueur, courbure,
+  épaisseur), pas écrits en dur : un katana se couche le long du dos, un masque glisse sur le côté de la tête.
+- **`menu/cosmetic/Gizmo`** (poignées) et **`RepositionScreen`** (panneau) : dessin en mode immédiat, chaque bouton note sa zone en
+  se dessinant. `cosmetic/PlacementHistorique` : Annuler / Rétablir, tous objets confondus. `ui/LotTraits` : traits, courbes et
+  disques lissés de l'interface en un seul élément.
+- **Caméra** (`cosmetic/RepositionMode`) : cadre le personnage dans la place laissée libre par le panneau, champ fixe de 50°, vues
+  et allures d'aperçu (l'allure n'est jamais envoyée au serveur). `begin` / `orbit` / `zoom` / `end` servent aussi à la teinture.
+- **Fermeture forcée** (mort, déconnexion, autre écran) : tout est remis, comme avec Échap.
+- **Réseau** : `cos:tf\n<modèle>\n<placement>` à l'enregistrement ; sans placement = « oublie le mien ». Staff :
+  `placement:defaut:<modèle>:<json>` et `placement:oublier:<modèle>`.
+
 ## 2. Touches
 
 **Reborn Combat (23/12)** : table complète dans [`../gameplay/COMBAT_ARMES.md`](../gameplay/COMBAT_ARMES.md) §3. Minecraft 26.3 accepte
@@ -944,6 +1049,8 @@ place (aucune touche, à lier dans Réglages → Contrôles) plutôt que de déc
   4, corrigé en 0.4.167. Un moteur de mise en page façon flexbox a été proposé et **refusé** (« pas besoin »).
 - Le HUD est réglable dans l'éditeur ; ses positions sont en pixels absolus (décalage possible selon l'échelle,
   accepté).
+- Écran dont tout tient dans un panneau (`MenuScale.Compact`, 29/12) : il annonce sa place minimale et garde une échelle lisible dans
+  une petite fenêtre, au lieu de viser 600×330.
 - Code : `ui/MenuScale.java`, `mixin/menu/MenuScaleMixin.java`, `MenuScaleResizeMixin.java`.
 
 ## 4. Polices
@@ -982,7 +1089,7 @@ JAVA_HOME=/c/Users/omarb/dev-cache/jdk-25.0.4.1+1 REBORN_FEATURE_PREVIEW=1 \
 | `REBORN_SLIM_DEBUG=<étiquette>` (+ `REBORN_CREATOR_ASSETS=<dossier>` : rejoue un asset live, ex. une tenue peinte en 4 px) | Carrure fine pour tous (18/10, `perso/SlimDebug`) : dalle dans le ciel (rendue à la fin), perso Homme composé sans tenue puis avec tenues, mannequin « autre joueur » à côté ; face, profil, dos, bras de ¾, duo ; main à la 1re personne ; Test de la Feuille (confirmation, canalisation) ; création (Sexe, Apparence, Récapitulatif) → `run/screenshots/slim_<étiquette>_*.png`, copies dans `Maquettes/gameplan/homme_slim/`. Validé avec le pack Sodium copié le temps de l'essai |
 | `REBORN_SCENE=1` / `journey` | Ancienne sélection / création en scène 3D (repli `-Dreborn.sceneCharacterScreens=true`) |
 | `REBORN_KO_DEBUG=1` | Toutes les phases du KO et de l'ATA |
-| `REBORN_ARMES_DEBUG=<fichier>` | Combat d'armes (23/12, `audit/ArmesDebug`), sur un serveur **local** avec les plugins. Le scénario est un fichier texte **relu en continu** : une ligne ajoutée pendant le jeu est jouée aussitôt. Commandes dans la javadoc : styles, clics et touches par le vrai chemin du jeu, écrans du mod, paquets envoyés, état, table des touches (`run/armes_touches.txt`), captures `run/screenshots/armes_*.png`. Depuis le style Os : `os` (images avec os, images où ils restent sans corps), `vue`, `taille`, `echelle`, `cosmetique`. Souris : `souris <x> <y> <bouton>`, 1 = clic gauche en 26.3 (SDL). Tour complet : `tools/banc_armes.txt`. Le jar du combat se charge **de l'extérieur** : `./gradlew runClient -PcombatJar=<chemin>` ; il ne doit jamais entrer dans le dépôt, même dans `run/mods`. Prendre le jar `sans-tiers` : le jar complet extrait des fichiers d'autres mods dans `run/reborn-combat/`, à supprimer après l'essai |
+| `REBORN_ARMES_DEBUG=<fichier>` | Combat d'armes (23/12, `audit/ArmesDebug`), sur un serveur **local** avec les plugins. Le scénario est un fichier texte **relu en continu** : une ligne ajoutée pendant le jeu est jouée aussitôt. Commandes dans la javadoc : styles, clics et touches par le vrai chemin du jeu, écrans du mod, paquets envoyés, état, table des touches (`run/armes_touches.txt`), captures `run/screenshots/armes_*.png`. Depuis le style Os : `os` (images avec os, images où ils restent sans corps), `vue`, `taille`, `echelle`, `cosmetique`. Souris : `souris <x> <y> <bouton>`, 1 = clic gauche en 26.3 (SDL). Tour complet : `tools/banc_armes.txt`. Le jar du combat se charge **de l'extérieur** : `./gradlew runClient -PcombatJar=<chemin>` ; il ne doit jamais entrer dans le dépôt, même dans `run/mods`. Prendre le jar `sans-tiers` : le jar complet extrait des fichiers d'autres mods dans `run/reborn-combat/`, à supprimer après l'essai Depuis le 29/12 : `apparence <pseudo> <coupe> <RRGGBB> <tenue>` habille un joueur du banc, `recharger` relit toutes les ressources, comme à l'arrivée du pack du serveur |
 | `REBORN_FICHE_DEBUG=jetons` | Solde de jetons de réinitialisation au-dessus de la barre de l'onglet Attributs (27/12), en 1920×1080 et 1366×768 |
 | `REBORN_FICHE_DEBUG=emplacements` | Emplacements de techniques (24/12, serveur simulé `technique/TechniquesDemo`) : 23 cas à quatre tailles d'écran, 92 captures `fiche_*_8*_empl_*` ; les cas `empl_rang_*` montrent la répartition par rang avec délai ; avec `-PcombatJar=<jar client du combat>` |
 | `REBORN_TECHNIQUES_DEBUG=1` | Emplacements (`audit/TechniquesDebug`) : 57 contrôles de la barre imposée, des touches, de la fiche et du canal, `OK` ou `RATÉ` dans le journal, et 17 captures `techniques_*.png` ; même `-PcombatJar` |
@@ -994,6 +1101,7 @@ JAVA_HOME=/c/Users/omarb/dev-cache/jdk-25.0.4.1+1 REBORN_FEATURE_PREVIEW=1 \
 | `REBORN_FICHE_DEBUG=1` (`=pid` : pastille Player ID seule), `REBORN_PERSO_DEBUG=1` (`=vite`), `REBORN_YEUX_DEBUG=1`, `REBORN_KO_DEBUG=mort` | Fiche shinobi ; sélection / création ; chirurgie des yeux ; scène de mort + menu d'interaction |
 | `REBORN_SACOCHE_DEBUG=detail\|porte\|equip\|vide\|lourd`, `REBORN_ESC_SURVOL=<id>`, `REBORN_CARTE_BANC=1`, `REBORN_REGLAGES_ONGLET=<n>` | Variantes du banc d'audit (`REBORN_AUDIT=1`) pour la sacoche, l'Échap, la carte, les réglages |
 | `REBORN_INV_DEBUG=1` (`=arme` : l'arme à la ceinture seule ; `=lueur` : lueur de rareté seule, 15/10 — 5 raretés + un Épique caché derrière un muret provisoire, survie puis créatif, sans / avec objet visé, visée réelle en créatif → `run/screenshots/lueur_*.png`, copies dans `Maquettes/gameplan/02_inventaire/captures_v3/` (v2 = contour, rejeté). Suppose un sol plat et dégagé sur 6 blocs devant le point d'apparition) | Inventaire et ramassage (13/10, `audit/InventaireDebug`) : objets au sol des 5 raretés + lueurs + invite « [F] Ramasser » (et « trop lourd »), indicateur de surcharge, pile de notifications, sacoche onglet Équipement (étui, Tête) à 42 % et à 119 %, lecture seule, arme à l'étui sur 4 mannequins (côté, face, dos) → `run/screenshots/inv_*.png` ; copie dans `Maquettes/gameplan/02_inventaire/captures/` |
+| `REBORN_ARMURE_DEBUG=1` | Emplacement Armure (29/12, `audit/ArmureDebug`), **client connecté à un serveur local qui porte ShinobiCore** (barre garnie par le serveur : case 1 une armure, 2 une arme, 3 un masque, 4 une autre armure) : clic droit en main, info-bulle, « Enfiler l'armure », retirer et enfiler en glissant, « Porter » ; relit la sacoche du serveur après chaque geste (`[armure] ok` / `ECHEC` au journal) → `run/screenshots/armure_*.png` |
 | `REBORN_PANORAMA="nom:x,y,z,yaw,pitch[,heure[,nuages]];…"` (+ `REBORN_PANORAMA_RD`, `_FOV`, `_WAIT`, `_NUAGES`) | Vues panoramiques sans HUD (13/10, `audit/PanoramaBench`) : spectateur, téléport, heure et beau temps fixés, attente des chunks, capture `run/screenshots/panorama_<nom>.png` puis quitte. Sert au fond de l'écran de connexion du launcher (monde de dev `run/saves/Konoha`, hors dépôt ; ne jamais noter de coordonnées dans les docs) |
 | `REBORN_SACOCHE_DEBUG=…,arme,p119,lecture` | Variantes ajoutées au banc d'audit de la sacoche : étui garni + Tête, jauge à 119 %, lecture seule |
 | `REBORN_CHAT_DEBUG=1`, `REBORN_COMBAT_DEBUG=1` | Chat ; HUD combat (force le mode RP en solo) |
@@ -1020,6 +1128,7 @@ JAVA_HOME=/c/Users/omarb/dev-cache/jdk-25.0.4.1+1 REBORN_FEATURE_PREVIEW=1 \
 | `REBORN_EAU_DEBUG=1` | Marche sur l'eau (15/10, `eau/EauDebug`, permis forcé, allures simulées) : mer ouverte **profonde** cherchée par le serveur intégré (fond à 10 blocs, sinon 3), joueur tenu en l'air tant que l'eau n'est pas arrivée chez le client puis posé dessus ; immobile, marche, trot, sprint (dos), de face, 1ʳᵉ personne (regard vers le bas en avançant, puis à reculons pour voir la traînée de flaques, comme la référence Shinoda), saut et retombée, s'enfoncer (accroupi), remonter (Saut), un mannequin qui traverse (« autre joueur ») ; retour au large avant la 1ʳᵉ personne, le saut et l'autre joueur ; angles tenus à chaque tick et aucun écran (la souris ou une perte de focus ne dérangent pas le banc) ; **films « 60 i/s »** : pendant la marche, le sprint et la vue vers le bas, le monde passe à `/tick rate 1` et chaque image rendue est capturée (fin du rendu du monde, sans HUD, demi-définition) → `eaufilm_*` à remonter en MP4 60 i/s (l'horloge des ondes suit alors le temps du monde) → `run/screenshots/eau_*.png` + images de GIF `eaugif_*` ; coût CPU du rendu dans le log (`[eau-banc]`). Monde **« New World »** (Konoha n'a pas de mer). Flaques : `Maquettes/gameplan/eau_v8/` (v7 : `eau_v7/`, v6 : `eau_v6/`, v5 : `eau_v5/`, v4 : `eau_v4/`, v3 : `eau_v3/`, v1 : `eau_meteo/`) |
 | `REBORN_MEDITATION_DEBUG=1` | Halo de méditation (v2 du 18/10, `meditation/MeditationDebug`, halos allumés localement, sans plugin) : trois sols d'essai construits à 600 blocs à l'est (herbe, pierre, pente en escalier + dalle) passés en jungle clairsemée (l'herbe vive de la vidéo), joueur assis sur un support invisible (comme `MeditationManager`) et mannequin assis plus loin (« autre joueur », aura violette) ; aux angles de la vidéo (dessus ¾, dos ¾, face) : herbe, pierre, nuit, auras rouge / bleue / or (pierre, nuit), pente, disparition, puis l'écran de choix → `run/screenshots/med2_*.png` (fin du rendu du monde, sans HUD) ; **film de 8 s** : 240 images `medfilm_*` à 30 i/s, horloge de l'effet imposée, caméra qui tourne → MP4 ; coût CPU dans le log (`[med-banc]`). Monde « New World ». Captures, MP4 et planche vidéo / Reborn : `Maquettes/gameplan/meditation/v2/` |
 | `REBORN_MEDITATION_DEBUG=pose` (+ `REBORN_MEDITATION_FILM=1`) | Pose de méditation (v4 du 18/10) : même terrain et même siège ; chaque `run/med_essai_<k>.json` (fichier exporté par `tools/emotes/`) est joué sur soi et sur le mannequin, capturé aux **4 angles calés de la vidéo** (face, dessus ¾, dos ¾, profil gauche : caméra de 3ᵉ personne vanilla à 4 blocs, FOV 70, corps tenu au sud) → `medpose_<k>_{face,dessus,dos,cote}.png`, angles réels journalisés (`[med-pose]`) ; avec `FILM=1`, film de 8 s de l'essai 0 (monde à 3 ticks/s, une capture par tick, horloge du halo imposée → `medposefilm_000..159`, MP4 à 20 i/s = temps réel ; 4 s de dos puis 4 s de face : au-delà de ±45° entre regard et corps, Minecraft tourne le corps avec la tête). Avec BendableCuboids + pack Sodium copiés le temps de l'essai. Planche vidéo / jeu et MP4 : `Maquettes/gameplan/meditation/v4/` |
+| `REBORN_PLACEMENT_DEBUG=<fichier>` | Placement des objets portés (29/12, `cosmetic/PlacementDebug`) : scénario texte relu en continu (`porter`, `teint`, `sacoche`, `plaque`, `main`, `voisin` pour la teinture, `ouvrir`, `bouton`, `poignee`, `tire`, `ctrl z`, `texte`, `etat`, `staff`, `taille`, `echelle`, `capture`… listés dans la classe), sacoche simulée, dalle dans le ciel rendue par `quitter` ; écrit au journal le placement, le centre de l'objet à l'écran et ce qui partirait au serveur → `run/screenshots/placement_*.png` |
 | `REBORN_TEINTURE_DEBUG=1` | Cosmétiques de tête v3 (18/10, `cosmetic/TeintureDebug`, sacoche simulée ; pack de dev `reborn_boutique_dev` : copies du pack Nexo — bandeau `nexo:bandeau_ninja` teintable, `reborn:masque_hannya`, `reborn:akatsuki_hat`, `reborn:oreillette`) : **aucun placement posé par le banc** (défaut « casque vanilla » vérifié) ; dalle dans le ciel (rendue à la fin), inventaire relevé puis rendu, la séquence attend la fin de tout rechargement des ressources ; sacoche › clic droit › Teinture, écran Teinture (défaut, rouge), puis pour le bandeau sans teinte, le bandeau rouge, le masque, le chapeau et l'oreillette : face, profil, dos, tête tournée, duo avec un mannequin « autre joueur » (diffusion `reborn:cosmetics` sans transform ; sa tête ne tourne pas, le contrôle tête tournée se fait sur soi), ¾ ; contrôle d'un transform diffusé prioritaire → `run/screenshots/tete_*.png` ; validé sous Sodium |
 | Avec **Sodium** | Les bancs de l'eau, de la météo et du halo de méditation ont été validés avec le pack du launcher copié le temps des essais dans `run/mods` (sodium, sodium-extra, lithium, entityculling, ETF, YACL, fabric-language-kotlin ; + BendableCuboids pour la pose de méditation, sans lui les genoux et coudes ne plient pas en dev), puis retiré ; `run/config` et le monde de dev remis à l'identique |
 | `REBORN_AUDIT=1` (+ `REBORN_AUDIT_SCALES`, `REBORN_AUDIT_ONLY`) | Audit responsive : écrans et états du HUD × échelles. Relève aussi le **nombre d'éléments GUI** de chaque capture (DA §6, règle 7 ; `audit/GuiCompte`) dans `run/audit_elements.txt` |
@@ -1046,6 +1155,8 @@ JAVA_HOME=/c/Users/omarb/dev-cache/jdk-25.0.4.1+1 REBORN_FEATURE_PREVIEW=1 \
 | `REBORN_MUR_SPIKE=1` (`=cam` : série caméra seule ; `=coins` : passages seuls ; `=pas` : tapis et portée des pas seuls ; lancer avec `--quickPlaySingleplayer "New World" --width 1920 --height 1080 --username BancReborn`) | **Marche sur les murs** (24/11, étape C1a le 26/11, étape C1b le 08/12, `audit/MurSpike`) : serveur simulé côté client au format du canal `reborn:mur` (il répond aussi à `face` : accord avec `n`, refus avec `a`, silence), mur de briques de 9 × 12 avec laine tous les 4 blocs, arbre, mannequin comme autre joueur, cloison de pierre perpendiculaire à la face nord (coin rentrant puis coin sortant à son bout), tronc de 1 × 1, auvent au-dessus du toit de la face nord (il ne couvre que le toit : le serveur intégré garde un corps debout), sommet libre de la face sud. Vérifie « [mur] OK / ECHEC » : les contrôles de C0 (rien sans permis, formats, abandon après 1 s, réponse tardive rendue, refus, écho d'un lâcher pendant une demande, boîte de 1,75 × 0,6 × 0,6 sur les quatre faces, pose tenue, `P` à 0,9 de la paroi, 3,2 et 5,6 blocs/s, arrêts au bord et sous un obstacle, sorties) ; la caméra (haut = normale, roulis plafonné, mesuré à chaque image sur l'horloge réelle (100°/s jusqu'au 08/12, 250°/s depuis le 20/12), retour sans saut après un gel de 0,4 s, cadrage du joueur rendu, pivot à 1,62, séisme au mur, « Suit » et « Droite », aucun cran, 1re personne rendue) ; les passages (coin rentrant, cap gardé, coin sortant, deux coins enchaînés, tour du tronc en 4 messages, refus de face toujours au mur, annulation, abandon, auvent, sommet, pied aussi en visant le haut du mur, cap rendu des sorties sans recul, lâcher après le tour du tronc sans torsion, virage d'un voisin à 20° par tick) ; la mobilité de C1b (permis avec `vm`, `vc`, `ce`, `d` et `r`, aucune accroche tentée sans la course et accroche avec, vitesses du permis à 5 % près, cercles et sons de pas, vermillon sous 5 % de chakra avec une valeur forcée, pas d'un autre marcheur en bleu, « Quitter le mur », concentration refusée, ancre de tête captée puis estimée, pose d'attente, ligne de tchat sous le permis forcé seulement, aucun lot soumis au rendu quand personne n'est au mur) ; les pas (accroche et marche au-dessus de tapis : cercle à 0,015 de la paroi et son de la brique ; voisin vu à 6 blocs : cercles et sons, à 37 : cercles seuls, à 77 : rien). Les durées du roulis se mesurent en temps de caméra (50 ms au plus par image ; depuis le 20/12, de 0,25 à 0,6 s acceptées, de 180 à 262°/s au plus), pas à l'horloge : le gel voulu de 0,4 s ne les fausse plus. Depuis le 20/12 (`=bond` : série du bond seule, ruelle de 5 blocs) : bascule partie avec la demande, lâcher sans confirmation en 1 s, confirmation tardive ignorée, écho « - » avant la confirmation ; rampe (0,64 bloc/s au 1er tick, 3,2 au 6e, arrêt en moins de 4 ticks) ; élan de course gardé (5,6 sans Ctrl), puis marche après un arrêt ; descente tête la première (cap à 1° du bas du mur) ; tour de caméra de 360° à l'arrêt (vue et regard à 12° par tick au plus, haut sur la normale, tête sans saut d'une image à l'autre) ; regard derrière soi (le corps suit jusqu'à 50°) ; bond (format `{v,a:"bond",f,d,c,n}`, direction) ; raccroche au mur d'en face en 6 ticks de vol (`accroche` avec `b` = 1, touches sans effet en vol, `P` à 0,9 de la nouvelle paroi) ; bond vers le vide (chute ordinaire, un seul message) ; bond refusé (le vol s'arrête) ; Espace pendant la recharge (16 ticks après le bond, toujours au mur, rien d'envoyé) ; bond parti après un lâcher du serveur (refusé, le vol s'arrête) ; X quitte le mur sans bond ; roulis : quart de tour en 0,47 à 0,49 s, au plus 248 à 252°/s. « [mur] FIN (n échec(s)) » : 207 OK le 20/12, deux passes de suite (171 le 08/12, 146 le 26/11). Captures `mur_accroche`, `mur_monter`, `mur_descendre`, `mur_cote`, `mur_long`, `mur_dos`, `mur_boites`, `mur_second_boites`, `mur_second`, `mur_cam_roulis_1` à `_8`, `mur_cam_<suit\|droite>_<monter\|longer\|descendre>`, `mur_coin_rentrant_1` à `_3`, `mur_coin_sortant_1` à `_3` (jeu à 4 ticks/s), `mur_sommet`, `mur_pied`, `mur_pied_haut`, et pour C1b `mur_rappel`, `mur_cercle`, `mur_cercle_vermillon`, `mur_attente`, et pour le 20/12 `mur_tete_premiere`, `mur_regard_derriere`, `mur_bond_vol`, `mur_bond_raccroche`. Le réglage « Caméra sur les murs » est changé en mémoire seulement, puis rendu. Le banc rend la souris et repose les touches à chaque tick : ne pas jouer pendant qu'il tourne, et ne pas laisser le PC se mettre en veille (les cercles vivent 0,6 s). Le solo ne prouve ni les refus de déplacement du serveur ni le vrai plugin, et les sons sont comptés, pas écoutés |
 | `REBORN_STELE_CORDE=1` (`=uchiha` : la stèle du propriétaire seule ; `=corde` : la corde du mod seule ; mêmes arguments de lancement) | **Stèle et corde** (25/11, corde du mod le 26/11, corde v4 en 0.4.210 ; le banc remplit la liste lui-même, sans `reborn:corde`, 16 captures `v4_corde_*` et aucune exception le 20/12, `audit/SteleCordeDebug`, monde solo seulement : hors solo le tick ne fait rien). Active le pack de dev `run/resourcepacks/reborn_stele_corde_dev`, pose les entités, les retire et rend le monde à la fin. `=1` : tout, dans cet ordre : la stèle v2 (`v2_stele_*`), la stèle du propriétaire, la corde v2 en armure (`v2_corde_*`), la corde du mod. `=uchiha` : `reborn:stele_uchiha` à la taille 1, la même grossie 1,5 fois par l'`item_display`, la v2 (`reborn:stele_uchiha_v2`) à côté, un mannequin d'échelle et une règle au sol (`v2_user_stele_face`, `_trois_quarts`, `_dos`, `_pres`, `_comparaison`, `_nuit`). `=corde` : trois mannequins (haut seul, complet, complet aux bras fins), un gros plan des poignets et du noeud (`v4_corde_mains`), une marche simulée (téléportation pas à pas, démarche entretenue côté client), puis le joueur local ligoté vu en 3e personne ; liste des ligotés vidée à la fin (`v4_corde_*`, 16 captures) |
 | `REBORN_LOT4_DEBUG=1` | Lot 4 « Concentration », étape A (07/11, `audit/Lot4Debug`) : mannequin « autre joueur » décalé à droite, horloge du fondu figée (`ModeConcentration.horloge`) ; de jour en 1920×1080 puis 1366×768 : avant, entrée à 0 et 125 ms, concentré (six rappels), curseur sur le mannequin (contour), clic (menu de l'entité), menu d'un joueur, sortie à 75 ms, après ; de nuit : avant, concentré, survol ; blocages vérifiés au journal (`[lot4] OK / ECHEC`) : Malaxage du chakra (refus, capture, puis sortie), coup donné (sortie, refus 5 s), tchat (le mode reste), écran (sortie), Échap par le vrai chemin du clavier, touche Concentration tenue puis relâchée → `run/screenshots/lot4_*.png`, puis ferme le jeu |
+| `REBORN_MODELES_DEBUG=1` (ou une liste : `poses, mouvement, animations, plis, moi, objets, foule, mesure`) | **Modèles et armures** (29/12, `audit/ModelesDebug`, §1 terdecies) : cinq joueurs factices côte à côte, une armure chacun, dans les vraies poses et animations du jeu, plus des pliures imposées ; première personne, sacoche et essayage ; armes en main, au dos avec et sans armure, en cadre, au sol, en case ; 10 et 30 joueurs ; temps par image. `REBORN_MODELES_ARMURES=<ids>`, `REBORN_MODELES_MINCE=1` (carrure fine), `REBORN_MODELES_NOM=<préfixe>` → `run/screenshots/modeles/`, puis ferme le jeu. Demande le pack Nexo dans `run/resourcepacks/`, activé, avec deux skins `reborn-banc:entity/large` et `mince` à seconde couche vert vif : du vert à l'écran = une couche du skin mal cachée |
+| `REBORN_MODELES_DEBUG=planches` (tous les objets) ou `vitrine` (les cinq armures et les masques, pour montrer) + `REBORN_MODELES_LISTE=<fichier>` | **Contrôle de tous les modèles** (29/12, `audit/ModelesPlanches`) : tous les objets de la liste, quelques minutes. Chaque objet en case ; chaque arme en main, à l'étui, au dos sur une armure et à la première personne ; masques et tenues portés ; décoration posée ; les armures de face et de dos. La liste : `python -X utf8 tools/modeles/liste.py > modeles_liste.txt`. Un modèle refusé est nommé au journal (`reborn-hud/modeles`) |
 | `REBORN_MOCKUPS` | Maquettes de scènes |
 
 - **Pack des créatures** : les modèles reçus ne sont pas dans le dépôt. Copier le dossier converti (`pack.mcmeta` à sa racine)

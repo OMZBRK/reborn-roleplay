@@ -29,6 +29,10 @@ public final class SlotItem {
     public final String actionLabel; // libellé du bouton d'action, ou null
     /** Peut aller dans l'emplacement Arme (étui) — décidé par le serveur. */
     public boolean arme;
+    /** S'enfile dans l'emplacement Armure (29/12) — décidé par le serveur. */
+    public boolean armure;
+    /** Emplacement cosmétique conseillé par le serveur (masque, cape, collier…), ou null : bouton « Porter ». */
+    public CosmeticSlot slot;
     /** Objet unique (rouleau, relique) : jamais détruit au sol. */
     public boolean unique;
     /** Bourse (15/10) : montant en ryo, −1 si ce n'est pas une bourse. */
@@ -96,6 +100,8 @@ public final class SlotItem {
     public SlotItem avecTeinte(int rgb) {
         SlotItem c = new SlotItem(mat, model, count, name, weight, desc, rarity, actionId, actionLabel);
         c.arme = arme;
+        c.armure = armure;
+        c.slot = slot;
         c.unique = unique;
         c.ryo = ryo;
         c.teintable = teintable;

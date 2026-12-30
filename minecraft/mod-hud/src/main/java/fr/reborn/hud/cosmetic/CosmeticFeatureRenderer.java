@@ -20,6 +20,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix4f;
 
 import java.util.Locale;
 import java.util.Map;
@@ -50,7 +51,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * cosmétique est une instance mutable dédiée, indexée par son id
  * ({@link #cosmeticId}) dans {@link #LIVE}. L'éditeur ({@code RepositionScreen})
  * mute la MÊME instance → l'effet se voit immédiatement. Le placement persisté
- * (bouton « Appliquer ») est rechargé paresseusement depuis
+ * (bouton « Enregistrer ») est rechargé paresseusement depuis
  * {@link CosmeticPresets#loadApplied(String)} au premier rendu.
  */
 public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, PlayerModel> {
@@ -61,6 +62,15 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
      * appliquer en direct.
      */
     private static final Map<String, CosmeticTransform> LIVE = new ConcurrentHashMap<>();
+    /** Fin de clé d'un objet porté sur la tête : le même masque peut l'être au visage et dans le dos. Même règle au serveur. */
+    private static final String TETE = "@tete";
+
+    private static String cle(String id, boolean tete) { return tete ? id + TETE : id; }
+
+    private static String sansTete(String cle) { return cle.endsWith(TETE) ? cle.substring(0, cle.length() - TETE.length()) : cle; }
+
+    /** La clé de cet objet, là où il est porté, dans les placements par défaut du serveur ({@link PlacementsServeur}). */
+    public static String cleServeur(String id, CosmeticTransform.Anchor emplacement) { return cle(id, emplacement == CosmeticTransform.Anchor.HEAD); }
 
     /**
      * Essai au tailleur (boutiques, 15/10) : cosmétiques 3D posés sur le joueur LOCAL pour lui seul, par-dessus ce qu'il
@@ -95,7 +105,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
         if (slot == null) return CosmeticTransform.Anchor.HEAD;
         return switch (slot) {
             case CHAPEAU, BANDEAU, MASQUE, BOUCLE -> CosmeticTransform.Anchor.HEAD;
-            case HAUT, TENUE, MANTEAU, DOS -> CosmeticTransform.Anchor.TORSO;
+            case HAUT, TENUE, MANTEAU, DOS, ARMURE -> CosmeticTransform.Anchor.TORSO;
             case CEINTURE, BAS, ARME -> CosmeticTransform.Anchor.PELVIS;
         };
     }
@@ -116,39 +126,75 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
      * Défaut propre à un modèle, avant celui de l'emplacement (18/10). Les emplacements de tête prennent le placement
      * du casque vanilla ({@link CosmeticTransform#casque()}) : bon d'office pour tout modèle réglé pour
      * {@code display.head} (bandeau_ninja, masque_hannya, akatsuki_hat). L'oreillette radio (générée par script, centrée
-     * dans son bloc) irait au milieu de la tête : elle est posée sur l'oreille droite. Un repositionnement enregistré
-     * par le joueur reste prioritaire (local : {@code loadApplied} ; autres joueurs : transform diffusé).
+     * dans son bloc) irait au milieu de la tête : elle est posée sur l'oreille droite. Un placement enregistré par le
+     * joueur, puis celui du serveur, restent prioritaires ({@link #defaut}).
+     *
+     * @param tete porté sur la tête : un masque réglé aussi pour le dos y garde sa pose de casque
      */
-    private static CosmeticTransform defautModele(String id) {
+    private static CosmeticTransform defautModele(String id, boolean tete) {
         if (id == null) return null;
         String chemin = id.substring(id.indexOf(':') + 1);
         if (chemin.equals("oreillette") || chemin.equals("item/oreillette")) {
             return new CosmeticTransform(CosmeticTransform.Anchor.HEAD, -0.27f, -0.05f, 0.0f, 180f, 180f, 0f, 0.625f);
         }
-        return null;
+        return tete ? null : fr.reborn.hud.modele.Modeles.placementPorte(id);   // objets du pack réglés pour le corps
     }
 
-    /** Transform live d'un cosmétique, avec le défaut propre à son modèle puis à son emplacement (étui, tête). */
-    public static CosmeticTransform live(String id, CosmeticSlot slot) {
-        return LIVE.computeIfAbsent(id, k -> {
-            CosmeticTransform applied = CosmeticPresets.loadApplied(k);
-            if (applied != null) return applied;
-            CosmeticTransform modele = defautModele(k);
-            return modele != null ? modele : defautPour(slot);
-        });
-    }
+    /** Placements par défaut (jamais ceux du joueur), pour les autres joueurs qui n'ont rien réglé. */
+    private static final Map<String, CosmeticTransform> DEFAUTS = new ConcurrentHashMap<>();
+    /** Dernière table du serveur prise en compte ({@link PlacementsServeur#version}). */
+    private static int serveurVu;
 
     /**
-     * Transform live d'un cosmétique (instance partagée mutable). Chargé du placement
-     * persisté à la première demande, sinon défaut raisonnable pour {@code defaultAnchor}.
+     * Placement d'un objet tant que le joueur n'a rien réglé (copie) : celui du serveur (« Par défaut pour tous » du
+     * staff), sinon celui du modèle, sinon celui de l'emplacement.
      */
+    public static CosmeticTransform defaut(String id, CosmeticSlot slot) {
+        return defaut(id, surLaTete(slot), () -> defautPour(slot));
+    }
+
+    private static CosmeticTransform defaut(String id, boolean tete, java.util.function.Supplier<CosmeticTransform> emplacement) {
+        CosmeticTransform t = PlacementsServeur.get(cle(id, tete));
+        if (t == null) t = defautModele(id, tete);
+        return t != null ? t : emplacement.get();
+    }
+
+    private static boolean surLaTete(CosmeticSlot slot) { return anchorForSlot(slot) == CosmeticTransform.Anchor.HEAD; }
+
+    /**
+     * Placement en cours d'un objet du joueur local : <b>le sien, sinon {@link #defaut}</b>. Instance partagée : l'outil de
+     * placement la modifie, le rendu suit.
+     */
+    public static CosmeticTransform live(String id, CosmeticSlot slot) {
+        return live(id, surLaTete(slot), () -> defautPour(slot));
+    }
+
+    /** Idem pour un objet sans emplacement connu. */
     public static CosmeticTransform live(String id, CosmeticTransform.Anchor defaultAnchor) {
-        return LIVE.computeIfAbsent(id, k -> {
-            CosmeticTransform applied = CosmeticPresets.loadApplied(k);
-            if (applied != null) return applied;
-            CosmeticTransform modele = defautModele(k);
-            return modele != null ? modele : CosmeticTransform.defaultFor(defaultAnchor);
+        return live(id, defaultAnchor == CosmeticTransform.Anchor.HEAD, () -> CosmeticTransform.defaultFor(defaultAnchor));
+    }
+
+    private static CosmeticTransform live(String id, boolean tete, java.util.function.Supplier<CosmeticTransform> emplacement) {
+        suivreServeur();
+        return LIVE.computeIfAbsent(cle(id, tete), k -> {
+            CosmeticTransform mien = CosmeticPresets.loadApplied(id);
+            if (mien == null) mien = RemoteCosmetics.mien(id);
+            return mien != null ? mien : defaut(id, tete, emplacement);
         });
+    }
+
+    /** Le joueur vient d'enregistrer {@code t} pour ce modèle : porté ailleurs aussi, il y sera relu. */
+    public static void enregistre(String id, CosmeticTransform t) {
+        LIVE.entrySet().removeIf(e -> e.getValue() != t && sansTete(e.getKey()).equals(id));
+    }
+
+    /** Nouvelle table du serveur, ou placements du joueur renvoyés par lui : relit ce que le joueur n'a pas réglé lui-même (l'outil ouvert garde ses instances). */
+    private static void suivreServeur() {
+        int v = PlacementsServeur.version() + RemoteCosmetics.version();
+        if (v == serveurVu || RepositionMode.INSTANCE.isActive()) return;
+        serveurVu = v;
+        DEFAUTS.clear();
+        LIVE.keySet().removeIf(k -> CosmeticPresets.loadApplied(sansTete(k)) == null);
     }
 
     @Override
@@ -203,18 +249,19 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
 
     /**
      * Rend un cosmétique équipé sur l'avatar. {@code override} = placement reçu du
-     * serveur (autres joueurs / repli local) ; {@code null} = placement local persisté
-     * ({@link #live}, source de l'éditeur).
+     * serveur (autres joueurs / repli local) ; {@code null} = rien de réglé : le sien pour le joueur local
+     * ({@link #live}, modifié par l'outil de placement), {@link #defaut} pour les autres.
      */
     private void renderCosmetic(PoseStack poseStack, SubmitNodeCollector collector, int light,
                                 AvatarRenderState state, PlayerModel model, ItemModelResolver resolver,
                                 LivingEntity living, CosmeticSlot slot, SlotItem item,
                                 CosmeticTransform override) {
-        if (slot == null || item == null) return;
+        if (slot == null || item == null || slot == CosmeticSlot.ARMURE) return;   // l'armure a sa couche (ArmureCouche)
         ItemStack stack = item.toStack();
         if (stack == null || stack.isEmpty()) return;
 
-        CosmeticTransform t = override != null ? override : live(cosmeticId(slot, item), slot);
+        String id = cosmeticId(slot, item);
+        CosmeticTransform t = override != null ? override : placement(id, slot, living);
         ItemDisplayContext ctx = displayContextFor(t.anchor);
 
         // Instance par rendu (plus de champ partagé par slot) : plusieurs avatars
@@ -226,6 +273,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
 
         poseStack.pushPose();
         anchorPose(model, state, t.anchor, poseStack);
+        fr.reborn.hud.modele.Armures.ecarter(state, slot, t, poseStack);
         poseStack.translate(t.posX, t.posY, t.posZ);
         if (t.rotX != 0f) poseStack.rotate(Axis.XP.rotationDegrees(t.rotX));
         if (t.rotY != 0f) poseStack.rotate(Axis.YP.rotationDegrees(t.rotY));
@@ -233,11 +281,19 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
         poseStack.scale(t.scale, t.scale, t.scale);
 
         rs.submit(poseStack, collector, light, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        Matrix4f pose = RepositionMode.INSTANCE.enPlacement() ? new Matrix4f(poseStack.last().pose()) : null;
         poseStack.popPose();
+        if (pose != null) AncrageReel.capter(id, t, pose, stack, resolver, living, model, state, poseStack);
+    }
+
+    private static CosmeticTransform placement(String id, CosmeticSlot slot, LivingEntity porteur) {
+        if (porteur == Minecraft.getInstance().player) return live(id, slot);
+        suivreServeur();
+        return DEFAUTS.computeIfAbsent(cle(id, surLaTete(slot)), k -> defaut(id, slot));
     }
 
     /** Contexte d'affichage adapté à l'os : {@code HEAD} pour la tête/cou, {@code FIXED} sinon. */
-    private static ItemDisplayContext displayContextFor(CosmeticTransform.Anchor anchor) {
+    static ItemDisplayContext displayContextFor(CosmeticTransform.Anchor anchor) {
         return switch (anchor) {
             case HEAD, NECK -> ItemDisplayContext.HEAD;
             default -> ItemDisplayContext.FIXED;
@@ -250,7 +306,7 @@ public class CosmeticFeatureRenderer extends RenderLayer<AvatarRenderState, Play
      * petit offset en BLOCS le long de l'os pour cibler la zone voulue ; Y est
      * orienté vers le BAS après translateAndRotate).
      */
-    private static void anchorPose(PlayerModel model, AvatarRenderState state,
+    static void anchorPose(PlayerModel model, AvatarRenderState state,
                                    CosmeticTransform.Anchor anchor, PoseStack poseStack) {
         switch (anchor) {
             case RIGHT_HAND -> model.translateToHand(state, HumanoidArm.RIGHT, poseStack);

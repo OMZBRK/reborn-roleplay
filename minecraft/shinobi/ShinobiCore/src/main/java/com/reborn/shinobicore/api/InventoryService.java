@@ -48,7 +48,8 @@ public interface InventoryService {
     /**
      * Pose {@code item} (copie, quantité 1) dans l'emplacement cosmétique {@code slot} du personnage actif, ou le vide
      * si {@code item} est null ; persiste, rafraîchit la sacoche et rediffuse les cosmétiques. Renvoie l'objet qui s'y
-     * trouvait (à rendre ou à jeter par l'appelant). Default null for older cores (rien n'est fait).
+     * trouvait (à rendre ou à jeter par l'appelant). Une armure n'entre que dans {@code ARMURE}, qui ne prend qu'elle :
+     * refusé, {@code item} lui-même est renvoyé et rien ne bouge. Default null for older cores (rien n'est fait).
      */
     default ItemStack poserCosmetique(Player player, String slot, ItemStack item) { return null; }
 

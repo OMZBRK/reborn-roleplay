@@ -1,0 +1,204 @@
+# Reborn — Décoration à poser
+#
+# Écrit par minecraft/mod-hud/tools/modeles/convertir.py d'après catalogue.py : ne pas retoucher à la main.
+# Recette (ajouter un modèle, une couleur) : docs/design/MODELES_PORTES.md.
+# item_model reborn:<id> = pack/assets/reborn/items/<id>.json. Garder ces identifiants : ils sont dans les sacs.
+
+bambou_en_pot:
+  itemname: "<#CFC8B8>Bambou en pot"
+  material: PAPER
+  lore:
+    - "<gray>Une touffe de bambou dans sa terre cuite."
+    - "<dark_gray>Décoration · Commun"
+  Components:
+    item_model: reborn:bambou_en_pot
+    max_stack_size: 16
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 3.0
+  Mechanics:
+    furniture:
+      limited_placing:
+        roof: false
+        floor: true
+        wall: false
+      restricted_rotation: STRICT
+      block_sounds:
+        place_sound: block.wood.place
+        break_sound: block.wood.break
+      hitbox:
+        interactions:
+          - 0,0,0 0.78,1.22
+
+lanterne_du_bourg:
+  itemname: "<#CFC8B8>Lanterne du bourg"
+  material: PAPER
+  lore:
+    - "<gray>Lanterne de bois et de papier."
+    - "<dark_gray>Décoration · Commun"
+  Components:
+    item_model: reborn:lanterne_du_bourg
+    max_stack_size: 16
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 1.5
+  Mechanics:
+    furniture:
+      limited_placing:
+        roof: false
+        floor: true
+        wall: false
+      restricted_rotation: STRICT
+      block_sounds:
+        place_sound: block.wood.place
+        break_sound: block.wood.break
+      hitbox:
+        interactions:
+          - 0,0,0 0.56,1
+      lights:
+        - 0,0,0 12
+
+service_a_the:
+  itemname: "<#CFC8B8>Service à thé"
+  material: PAPER
+  lore:
+    - "<gray>Théière, tasses et plateau."
+    - "<dark_gray>Décoration · Commun"
+  Components:
+    item_model: reborn:service_a_the
+    max_stack_size: 16
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 1.5
+  Mechanics:
+    furniture:
+      limited_placing:
+        roof: false
+        floor: true
+        wall: false
+      restricted_rotation: STRICT
+      block_sounds:
+        place_sound: block.wood.place
+        break_sound: block.wood.break
+      hitbox:
+        interactions:
+          - 0,0,0 0.88,0.44
+
+presentoir_kitsune:
+  itemname: "<#6FBF8E>Masque Kitsune sur présentoir"
+  material: PAPER
+  lore:
+    - "<gray>Masque de fête posé sur son socle de bois."
+    - "<dark_gray>Décoration · Peu commun"
+  Components:
+    item_model: reborn:presentoir_kitsune
+    max_stack_size: 16
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 1.5
+  Mechanics:
+    furniture:
+      properties:
+        left_rotation: 180.0
+      limited_placing:
+        roof: false
+        floor: true
+        wall: false
+      restricted_rotation: STRICT
+      block_sounds:
+        place_sound: block.wood.place
+        break_sound: block.wood.break
+      hitbox:
+        interactions:
+          - 0,0,0 0.76,1.02
+
+presentoir_hibou:
+  itemname: "<#6FBF8E>Masque Hibou sur présentoir"
+  material: PAPER
+  lore:
+    - "<gray>Masque de fête posé sur son socle de bois."
+    - "<dark_gray>Décoration · Peu commun"
+  Components:
+    item_model: reborn:presentoir_hibou
+    max_stack_size: 16
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 1.5
+  Mechanics:
+    furniture:
+      properties:
+        left_rotation: 180.0
+      limited_placing:
+        roof: false
+        floor: true
+        wall: false
+      restricted_rotation: STRICT
+      block_sounds:
+        place_sound: block.wood.place
+        break_sound: block.wood.break
+      hitbox:
+        interactions:
+          - 0,0,0 0.72,0.88
+
+presentoir_lievre:
+  itemname: "<#6FBF8E>Masque Lièvre sur présentoir"
+  material: PAPER
+  lore:
+    - "<gray>Masque de fête posé sur son socle de bois."
+    - "<dark_gray>Décoration · Peu commun"
+  Components:
+    item_model: reborn:presentoir_lievre
+    max_stack_size: 16
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 1.5
+  Mechanics:
+    furniture:
+      properties:
+        left_rotation: 180.0
+      limited_placing:
+        roof: false
+        floor: true
+        wall: false
+      restricted_rotation: STRICT
+      block_sounds:
+        place_sound: block.wood.place
+        break_sound: block.wood.break
+      hitbox:
+        interactions:
+          - 0,0,0 0.72,1.12
+
+presentoir_renard:
+  itemname: "<#6FBF8E>Masque Renard sur présentoir"
+  material: PAPER
+  lore:
+    - "<gray>Masque de fête posé sur son socle de bois."
+    - "<dark_gray>Décoration · Peu commun"
+  Components:
+    item_model: reborn:presentoir_renard
+    max_stack_size: 16
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 1.5
+  Mechanics:
+    furniture:
+      properties:
+        left_rotation: 180.0
+      limited_placing:
+        roof: false
+        floor: true
+        wall: false
+      restricted_rotation: STRICT
+      block_sounds:
+        place_sound: block.wood.place
+        break_sound: block.wood.break
+      hitbox:
+        interactions:
+          - 0,0,0 0.72,1.02

@@ -1392,6 +1392,9 @@ public final class ShinobiCore extends JavaPlugin {
 
     public com.reborn.shinobicore.inventory.InventoryManager rpInventory() { return rpInventory; }
 
+    /** Sauvegarde périodique des personnages en jeu (null avant son démarrage). */
+    public CharacterAutoSave characterAutoSave() { return characterAutoSave; }
+
     /** Manager du test de la feuille (tirage de nature pondéré par le clan). */
     public com.reborn.shinobicore.character.LeafTestManager leafTest() { return leafTest; }
     @com.reborn.shinobicore.api.Internal

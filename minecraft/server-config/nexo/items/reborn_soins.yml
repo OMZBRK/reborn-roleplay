@@ -1,0 +1,19 @@
+# Reborn — Soins
+#
+# Écrit par minecraft/mod-hud/tools/modeles/convertir.py d'après catalogue.py : ne pas retoucher à la main.
+# Recette (ajouter un modèle, une couleur) : docs/design/MODELES_PORTES.md.
+# item_model reborn:<id> = pack/assets/reborn/items/<id>.json. Garder ces identifiants : ils sont dans les sacs.
+
+pilules_trois_couleurs:
+  itemname: "<#5E95E0>Pilules de trois couleurs"
+  material: PAPER
+  lore:
+    - "<gray>Piment, curry, épinards. Le secret des Akimichi."
+    - "<dark_gray>Soin · Rare"
+  Components:
+    item_model: reborn:pilules_trois_couleurs
+    max_stack_size: 16
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.05

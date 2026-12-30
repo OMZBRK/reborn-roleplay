@@ -375,6 +375,7 @@ public final class RebornHudClient implements ClientModInitializer {
                 () -> fr.reborn.hud.cosmetic.RemoteCosmetics.apply(payload.content())));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
             (handler, client) -> fr.reborn.hud.cosmetic.RemoteCosmetics.clearAll());
+        fr.reborn.hud.cosmetic.PlacementsServeur.init();   // placements par défaut réglés par le staff (reborn:placements)
 
         // Voix Reborn (PlasmoVoice) : addon client (radio, réglages Reborn de Plasmo Voice : icônes au-dessus des têtes
         // masquées, cercle de portée aux couleurs du micro) ; qui parle, portée et micro sont relus à chaque tick par
@@ -769,6 +770,7 @@ public final class RebornHudClient implements ClientModInitializer {
         // (recharge de chakra : RechargeClient.init() à rebrancher à la reprise de l étape 1, hors 0.4.210)
         fr.reborn.hud.audit.InventaireDebug.init();
         fr.reborn.hud.cosmetic.TeintureDebug.init();   // banc de la teinture du bandeau (REBORN_TEINTURE_DEBUG, dev)
+        fr.reborn.hud.cosmetic.PlacementDebug.init();  // banc de l'outil de placement (REBORN_PLACEMENT_DEBUG=<fichier>, dev)
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
             (handler, client) -> fr.reborn.hud.ko.CorpsClient.clear());
         // Concentration du chakra (ShinobiAbilities, canal reborn:parchemin {"t":"conc"}) : plaque au-dessus de la barre d'action.
@@ -844,6 +846,7 @@ public final class RebornHudClient implements ClientModInitializer {
         // propre de FreeType et des textures à l'arrêt du client ; banc REBORN_TEXTE_BANC (dev).
         fr.reborn.hud.ui.TexteCache.init();
         fr.reborn.hud.audit.TexteBanc.init();
+        fr.reborn.hud.audit.ModelesDebug.init();   // banc des modèles et armures (REBORN_MODELES_DEBUG, dev)
         fr.reborn.hud.runtime.FpsDefauts.init();   // 120 i/s + VSync + 30 i/s « AFK » levés une fois (24/10)
         // Trajet vers le serveur (15/10) : scène « nuit de pleine lune » (connexion, pack serveur, monde), fondu vers
         // le jeu, banc REBORN_CHARGEMENT_DEBUG.
@@ -856,6 +859,7 @@ public final class RebornHudClient implements ClientModInitializer {
         // deux modèles). Les placements persistés sont rechargés paresseusement au
         // premier rendu (CosmeticFeatureRenderer.live → CosmeticPresets.loadApplied).
         fr.reborn.hud.cosmetic.CosmeticModelLayers.register();
+        fr.reborn.hud.modele.ModelesClient.init();   // modèles et armures du pack (MOD_HUD.md, « Modèles et armures »)
         fr.reborn.hud.cosmetic.CosmeticPresets.ensureLoaded();
         net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback.EVENT.register(
             (entityType, entityRenderer, registrationHelper, context) -> {
@@ -869,6 +873,7 @@ public final class RebornHudClient implements ClientModInitializer {
                             net.minecraft.client.model.player.PlayerModel>) entityRenderer;
                     registrationHelper.register(
                         new fr.reborn.hud.cosmetic.CosmeticFeatureRenderer(parent, context.getModelSet()));
+                    registrationHelper.register(new fr.reborn.hud.modele.ArmureCouche(parent));
                 }
                 // Byakugan : réseau de chakra sur la silhouette des joueurs et des mobs humanoïdes
                 // (même disposition de texture que le skin joueur) ; veines des tempes d'un porteur, vues de près.

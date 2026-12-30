@@ -272,10 +272,51 @@ inventaire:
   arme:                           # objets acceptés dans l'emplacement Arme (étui)
     ids: [katana, ninjato, tanto, kendo, gunbai, baton_enma, madara_scythe, bo, nodachi, wakizashi]
     vanilla: true                 # épées, haches, trident, masse
+    # Livraison du 29/12. Un motif = un id exact, ou un début d'id suivi de « * » (l'exact gagne, puis le plus long).
+    en-plus: ["katana_*", "tanto_*", "kusanagi_*", "brise_ecume*", "faux_*", "kusarigama*", "lance_*", "bashosen*", "benihisago*",
+      "kohaku_no_johei*", "kokinjo*", "shichiseiken*", "lames_*", "raijin*", "eventail_*"]
+  armure:                         # (29/12) emplacement Armure : l'armure entière en un objet ; clic droit en main = enfiler
+    ids: ["armure_*"]
+    sons:                         # son de Minecraft à l'enfilage ; à défaut item.armor.equip_iron
+      "armure_konoha_*": item.armor.equip_leather
+      "armure_kakashi_*": item.armor.equip_leather
+    # Dégâts en moins quand elle est portée (0 à 80 %), contre les coups et les techniques. Vide = aucune protection.
+    # Exemple : "armure_*": 10
+    protection-pourcent: {}
+  poids:                          # kg par motif d'id (prime sur le barème par matériau, pas sur reborn:rp_weight)
+    par-id:
+      "armure_*": 5.0
+      "armure_konoha_*": 2.5
+      "armure_kakashi_*": 2.5
+      "katana_*": 1.6
+      katana_equinoxe: 2.4
+      "tanto_*": 0.8
+      "kusanagi_*": 1.5
+      "brise_ecume*": 6.0
+      "faux_*": 5.0
+      "kusarigama*": 2.5
+      "lance_*": 3.0
+      "bashosen*": 2.5
+      "benihisago*": 2.0
+      "kohaku_no_johei*": 5.0
+      "kokinjo*": 0.8
+      "shichiseiken*": 2.5
+      "lames_*": 1.2
+      "raijin*": 1.2
+      "eventail_*": 5.0
+      "cape_*": 1.0
+      "collier_*": 0.1
+  cosmetiques:
+    emplacement-par-id:           # bouton « Porter » de la sacoche (MASQUE, BANDEAU, MANTEAU, HAUT, CHAPEAU, DOS…)
+      "masque_*": MASQUE
+      "bandeau_*": BANDEAU
+      marque_hyuga: BANDEAU
+      "cape_*": MANTEAU
+      "collier_*": HAUT
   cases-cachees:
     balayage: true                # range chaque seconde ce qui tombe dans les cases 9-35 de Minecraft
-  teinture:                       # (18/10) sacoche › clic droit sur le cosmétique porté › Teinture… (libre, sans coût)
-    ids: [bandeau_ninja]          # ids Nexo teintables (+ tout id bandeau_*) ; leur modèle doit teinter le tissu (dye)
+  teinture:                       # (18/10) sacoche › clic droit sur l'objet porté › Teinture (libre, sans coût)
+    ids: [bandeau_ninja]          # ids Nexo teintables EN PLUS de ceux du code : bandeau_*, armure_madara / hashirama / tobirama, eventail_temari
 
 # Rareté des objets (COMMUN, PEU_COMMUN, RARE, EPIQUE, LEGENDAIRE) par id Nexo / id de modèle. Ordre de
 # résolution : clé reborn:rarete posée sur l'objet → cette table → rang du parchemin (D → S) → rareté vanilla → Commun.
@@ -294,6 +335,8 @@ rarete:
     sac_bandouliere: PEU_COMMUN
     sac_dos: PEU_COMMUN
     sac_lourd: RARE
+    # (29/12) motifs acceptés ; la rareté des armes, armures et masques livrés est dans ObjetsReborn (à redire ici pour la changer)
+    "armure_*": EPIQUE
 
 # Mort RP (KO-7) : la scène qui suit la mort.
 mort-rp:

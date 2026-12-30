@@ -1,9 +1,11 @@
-# Inventaire (sacoche), ramassage, cosmétiques et arme
+# Inventaire (sacoche), ramassage, cosmétiques, arme et armure
 
 > **Fiche système, à jour au 2026-10-13** (lot « inventaire et ramassage », codé, **non publié** : ShinobiCore,
 > ShinobiAbilities, ShinobiCombat, `reborn-hud`). Elle décrit **ce qui est codé**. Décisions : GAMEPLAN §2-3 et
 > [`../pilotage/DECISIONS.md`](../pilotage/DECISIONS.md) (13/10). Maquettes validées (hors dépôt) :
 > `Maquettes/gameplan/02_inventaire/` (01 sacoche, 02 surpoids, 03 notifications, 04 ramassage).
+> Ajouts du 29/12 (codés, **non publiés**) : l'**armure** (§3 bis), les armes, masques, cape et colliers de la livraison,
+> les **placements par défaut** réglés par le staff (§10 quater).
 >
 > Code : `ShinobiCore/…/inventory/` (serveur), `mod-hud/…/menu/inventory/` (sacoche), `mod-hud/…/sol/`
 > (ramassage, lueur de rareté), `mod-hud/…/notif/` (notifications, indicateur de surcharge), `mod-hud/…/cosmetic/` (rendu porté).
@@ -44,9 +46,9 @@ des objets au sol qu'on vise et qu'on prend (plus de ramassage automatique).
 | Geste | Effet |
 |---|---|
 | Clic | prendre / poser (fusion des piles, échange) |
-| Clic droit | panneau d'actions : utiliser, équiper, **à l'étui**, jeter, détruire |
+| Clic droit | panneau d'actions : utiliser, équiper, **à l'étui**, **enfiler l'armure**, **porter** (masque, cape, collier), jeter, détruire |
 | **Glisser hors de la fenêtre** | lâcher au sol (le clic hors des cases avec un objet en main jette aussi) |
-| Onglet Équipement | **Sac**, **Tête** (rappel), **Arme** (étui) |
+| Onglet Équipement | **Sac**, **Tête** (rappel), **Arme** (étui), **Armure** (§3 bis) |
 | Onglet Cosmétique | les 10 emplacements de cosmétiques portés |
 
 **Lecture seule** : en **KO**, **porté**, **étourdi** (combat : coup final, garde brisée, parade subie) ou pendant la
@@ -62,7 +64,8 @@ toute action, la touche « jeter » (Q) aussi. L'équipement reste en place.
   clic ouvre l'onglet Cosmétique.
 - **Arme = l'étui** :
   - on y range une arme (clic ou glisser sur la plaque, ou « À l'étui » dans le panneau) ; seules les armes entrent
-    (ids `inventaire.arme.ids` — katana, ninjato, tantō, kendo, gunbai… — et épées, haches, trident, masse) ;
+    (ids `inventaire.arme.ids` — katana, ninjato, tantō, kendo, gunbai… —, motifs `inventaire.arme.en-plus` pour les
+    armes livrées le 29/12 — `kusanagi_*`, `raijin*`, `eventail_*`… — et épées, haches, trident, masse) ;
   - l'arme à l'étui **se voit à la ceinture**, hanche gauche, pour tous les joueurs (diffusée comme l'emplacement
     `ARME` de `reborn:cosmetics`, ancrée au bassin, repositionnable comme un cosmétique) ;
   - **dégainer / rengainer : touche Z** (rebindable) ou le panneau : l'arme passe dans la case tenue (ou la première
@@ -70,6 +73,38 @@ toute action, la touche « jeter » (Q) aussi. L'équipement reste en place.
     main peut aussi être rengainée). « Mains pleines » si la barre est pleine ;
   - **techniques d'arme** : l'API `InventoryService.weapon(p)` rend l'arme (étui, dégainée, ou tenue en main). Le
     **Kenjutsu** l'exige (`jutsu.kenjutsu-exige-arme` de ShinobiAbilities, vrai par défaut).
+
+## 3 bis. L'armure (29/12, codé, non publié)
+
+**Une armure = un seul objet**, quelle que soit la place qu'elle prend sur le corps. Elle a son emplacement (`ARMURE`),
+sous le sac dans l'onglet Équipement, et se voit sur le personnage pour tout le monde.
+
+| Geste | Effet |
+|---|---|
+| **Clic droit, armure en main** | l'enfiler ; si on en porte une, les deux s'échangent (une demi-seconde entre deux) |
+| Glisser une armure sur la plaque, ou « Enfiler l'armure » | pareil, depuis le sac ou la barre |
+| Clic droit sur la plaque › « Retirer » | elle revient dans la barre, sinon le sac |
+| Glisser l'armure portée vers une case | elle va dans cette case (échange si une armure s'y trouve ; case déjà prise : ailleurs dans la barre ou le sac) |
+| Glisser l'armure portée hors de la fenêtre | elle tombe au sol |
+
+- **Ce qui est une armure** : les ids de `inventaire.armure.ids` (`armure_*` : clans, gilet et tenue). Une armure n'entre
+  dans aucun autre emplacement, et rien d'autre n'entre dans celui-ci. Une porte ou un coffre visé s'ouvre d'abord
+  (accroupi : on enfile).
+- **Refusé** comme le reste de la sacoche en KO, porté, étourdi, gelé, scène de mort, mode staff, mode construction et pendant le choix
+  d'un sort (la barre d'objets est prêtée). **Sac plein** : « Plus de
+  place », elle reste portée ; l'échange, lui, marche toujours (il ne demande pas de case).
+- **KO et mort** : elle reste portée, comme l'arme à l'étui. **Par personnage** : changer de personnage change d'armure. La
+  **fouille** ne la montre pas (pas plus que l'étui ; elle ne couvre que la barre, le sac et la bourse).
+- **Pas de repositionnement** : elle tient au corps, le rendu est le même pour tous.
+- **Poids** : 5 kg pour une armure de clan, 2,5 kg pour un gilet ou une tenue (`inventaire.poids.par-id`), qu'elle soit
+  portée ou rangée.
+- **Son** : celui de Minecraft (métal, ou cuir pour les gilets : `inventaire.armure.sons`).
+- **Aucune protection** pour l'instant : `inventaire.armure.protection-pourcent` est vide. Une valeur (0 à 80, par id ou
+  motif) retire cette part aux coups et aux techniques ; la chute, la noyade, les dégâts internes et mentaux passent
+  toujours.
+- **Ni perte ni double** : l'armure et l'objet échangé changent de place d'un seul geste, puis la sacoche et le personnage
+  sont écrits ensemble sur le disque ; une action reçue après le départ du joueur est ignorée.
+- Journal : `ARMURE_ENFILEE` (avec « à la place de … »), `ARMURE_RETIREE`, `LACHE`.
 
 ---
 
@@ -221,9 +256,11 @@ Les dons des plugins (bibliothèque, test de la Feuille, soins, carte…) s'anno
 ## 10. Cosmétiques portés
 
 - 10 emplacements (`CosmeticSlot`) : chapeau, bandeau, masque, boucle d'oreille, manteau (colonne gauche) ; haut,
-  tenue, ceinture, bas, dos (colonne droite) ; plus l'**étui** (`ARME`, onglet Équipement).
+  tenue, ceinture, bas, dos (colonne droite) ; plus l'**étui** (`ARME`) et l'**armure** (`ARMURE`), onglet Équipement.
+- **Bouton « Porter »** (29/12) : le serveur connaît l'emplacement des masques, bandeaux, cape et colliers
+  (`inventaire.cosmetiques.emplacement-par-id`) ; un clic droit dans le sac suffit. Le collier va dans **Haut**.
 - Chaque cosmétique est un objet de personnage (échangeable, volable, perdu à la mort RP) rendu **sur le corps** avec
-  son vrai modèle Nexo (`item_model`), ancré sur un os, placement réglable (« Repositionner », pelote à épingles) et
+  son vrai modèle Nexo (`item_model`), ancré sur un os, placement réglable (« Repositionner », §10 ter) et
   **diffusé à tous** (`reborn:cosmetics`), placement compris.
 - **Boucle d'oreille** : l'emplacement de l'**oreillette** de la radio (objet Nexo `oreillette`, 14/10) — portée là, elle
   donne accès à son escouade ([`RADIO.md`](./RADIO.md) §3, §12).
@@ -231,7 +268,7 @@ Les dons des plugins (bibliothèque, test de la Feuille, soins, carte…) s'anno
   les objets 3D (parchemins, cosmétiques, sacs) vivent dans le pack Nexo (`minecraft/server-config/nexo/`), jamais
   dans les assets du mod.
 
-### 10 bis. Teinture du bandeau (18/10, codé, non publié)
+### 10 bis. Teinture : bandeau (18/10), armures et éventail (30/12)
 
 « Est-ce possible de modifier la couleur du bandeau ninja ? » → oui, **libre** (aucun coût, aucune teinture à posséder ;
 à revoir si l'on veut en faire un service payant ou un objet « teinture »).
@@ -254,7 +291,7 @@ Les dons des plugins (bibliothèque, test de la Feuille, soins, carte…) s'anno
 - **Vu des autres** : la couleur part dans la diffusion `reborn:cosmetics` (`"dye"`) ; le rendu porté
   (`CosmeticFeatureRenderer`) passe par le rendu d'objet de Minecraft, qui applique la source de teinte du modèle.
 - **Serveur** : `cos:dye:<EMPLACEMENT>:<RRGGBB|origine>` sur `reborn:inventory` ; refusé si l'objet porté n'est pas
-  teintable (`inventaire.teinture.ids`, défaut `[bandeau_ninja]`, plus tout id `bandeau_*`) ou en lecture seule (KO,
+  teintable (tout id `bandeau_*`, les armures et l'éventail ci-dessous, plus `inventaire.teinture.ids`) ou en lecture seule (KO,
   porté, étourdi…) ; journal `INVENTAIRE` / `TEINTURE` (« Bandeau de Ninja (bandeau) : #302C32 → #9E2A2E »).
 - **Pack Nexo** (aucune forme modifiée) :
   - `color: "#302C32"` sur `bandeau_ninja` : Nexo pose cette couleur sur l'objet (`dyed_color`) et génère la définition
@@ -280,12 +317,70 @@ Les dons des plugins (bibliothèque, test de la Feuille, soins, carte…) s'anno
   (`CosmeticTransform.casque()` : 180° en X et en Y, échelle 0,625, 0,25 bloc au-dessus du cou) : tout modèle réglé
   pour `display.head` tombe pile sur la tête et suit ses mouvements, sans « Repositionner ». Exception par modèle :
   l'**oreillette** radio (centrée dans son bloc) est posée sur l'**oreille droite**. Un placement enregistré par le
-  joueur (« Appliquer » dans « Repositionner ») reste prioritaire, chez lui et chez les autres (transform diffusé) ;
+  joueur (« Enregistrer » dans « Repositionner ») reste prioritaire, chez lui et chez les autres (transform diffusé) ;
   les autres joueurs sans placement enregistré prennent le même défaut. Aucun changement serveur ni pack.
 - Banc : `REBORN_TEINTURE_DEBUG=1` (`cosmetic/TeintureDebug` v3 : aucun placement posé, bandeau sans teinte et teint,
   masque, chapeau, oreillette ; face, profil, dos, tête tournée, sur soi et sur un mannequin ; contrôle du transform
   diffusé prioritaire ; sacoche › clic droit › Teinture après rechargement des ressources), captures dans
   `Maquettes/gameplan/bandeau_teinture/v3/` (v2 : `…/v2/`, placement posé à la main par le banc).
+
+#### Armures et éventail (30/12, codé, non publié)
+
+« Tout ce qui concerne les variantes de couleurs, fais comme le bandeau. » Il n'y a donc plus un objet par couleur, mais **une seule
+armure** par modèle, que le joueur teint : `armure_madara`, `armure_hashirama`, `armure_tobirama`, et l'éventail `eventail_temari`. Les
+versions `_v1`, Kakashi et Konoha gardent leur couleur.
+
+- **Où** : sacoche › onglet Équipement › clic droit sur l'**armure portée** ou sur l'**éventail à l'étui** › « Teinture ». L'éventail
+  dégainé n'est plus à l'étui : il faut le rengainer. Le bouton n'apparaît que si le pack du joueur connaît les couleurs de l'objet.
+- **L'écran** est celui du bandeau, avec les couleurs peintes par l'auteur du modèle (35 par armure, 13 pour l'éventail) : pastilles à
+  deux tons, la couleur puis sa seconde couleur, nom au survol. La première est celle d'origine. La caméra cadre tout le personnage,
+  l'armure de trois quarts, l'éventail de dos ; comme il est replié dans le dos, le panneau le montre aussi ouvert.
+- **Couleur libre** : même sélecteur. Les plaques prennent la couleur choisie, la tunique, les liserés et les attaches gardent la leur.
+  Une couleur presque noire est un peu relevée à l'écran, pour que les plaques gardent leur relief ; l'objet garde la couleur choisie.
+- **Serveur** : même message, `cos:dye:ARMURE:…` et `cos:dye:ARME:…`, mêmes refus, même journal, même sauvegarde ; la couleur est sur
+  l'objet et le suit partout. Ce qui se teint est **dans le code** (`ObjetsReborn.TEINTABLES`) : un `config.yml` déjà écrit n'a rien à
+  changer, `inventaire.teinture.ids` sert à en ajouter.
+- **Ajouter une couleur** : une ligne de plus dans `teintes` de la fiche du pack (`modeles/objets/<id>.json`) et son image ; ni le mod ni
+  le serveur ne changent. Format et rendu : [`../technique/MOD_HUD.md`](../technique/MOD_HUD.md) §1 terdecies.
+
+### 10 ter. Placer un objet porté (refait le 29/12, codé, non publié)
+
+Sacoche › clic droit sur un objet porté › **Repositionner**. Le personnage reste dans le monde, le panneau est à gauche.
+
+- **Attraper l'objet** à la souris et le glisser : il suit le curseur. Les trois flèches le poussent dans un seul sens (rouge : vers sa
+  droite, vert : vers le haut, bleu : vers l'avant).
+- **Trois outils** (touches 1, 2, 3) : Déplacer, Tourner (trois anneaux), Taille. Les valeurs sont en pixels, en degrés et en %,
+  avec − / +, la molette, ou en cliquant dessus pour écrire (Tab passe à la suivante).
+- **Accroche douce** : demi-pixel, 5°, 5 %. **Maj** la coupe.
+- **Emplacements tout prêts** : dos droit, dos en travers, reins, hanche gauche, hanche droite ; pour la tête : front, côté gauche,
+  côté droit, derrière la tête, à la ceinture ; pour une oreillette : l'autre oreille. **Par défaut** revient au réglage d'origine.
+- **Symétrie gauche-droite**, et **Suit** : la partie du corps que l'objet accompagne (l'objet ne bouge pas quand on en change).
+- **Les miens** : garder un placement sous un nom, le reprendre, le supprimer. Ceux enregistrés avant y sont toujours.
+- **Voir** : Face, Dos, Gauche, Droite ; Debout, Marche, Accroupi, Course ; glisser à côté de l'objet pour tourner autour,
+  molette pour le zoom.
+- **Tout ce qu'on porte** est en haut du panneau : passer d'un objet à l'autre (ou cliquer dessus dans le monde) sans sortir.
+- **Ctrl+Z / Ctrl+Y** annulent et rétablissent. **Entrée** enregistre tout, **Échap** annule tout et le dit en bas à droite.
+- **L'armure** ne se déplace pas : l'écran le dit.
+- **Staff** : « Par défaut pour tous » (deux clics) donne ce placement à tous ceux qui n'ont pas réglé cet objet eux-mêmes ;
+  « Oublier » le retire. Ordre : le réglage du joueur, puis celui du serveur, puis celui du modèle, puis celui de l'emplacement.
+- Les placements déjà enregistrés s'ouvrent à l'identique (même fichier, même format). Sur un ordinateur qui n'a pas ce fichier
+  (autre PC, jeu réinstallé), le jeu reprend celui que le serveur garde pour le personnage : on se voit comme les autres nous voient.
+- Banc : `REBORN_PLACEMENT_DEBUG` ([`../technique/MOD_HUD.md`](../technique/MOD_HUD.md) §5, §1 quaterdecies).
+
+### 10 quater. Placement par défaut pour tous (29/12, codé, non publié)
+
+Un objet porté dans le dos ou sur la tête se place d'après son modèle ; quand ce n'est pas joli, le staff règle **une fois**
+la bonne position et tout le monde la voit.
+
+- **Qui** : le staff (opérateur, `shinobicore.staff` ou Modérateur du Poste de garde), depuis l'écran « Repositionner ». Le
+  serveur vérifie le droit, le nom du modèle et les bornes (4 blocs, taille 0,05 à 5) : le mod ne décide de rien.
+- **Ordre** : placement du joueur s'il en a réglé un (« Appliquer ») → placement par défaut du serveur → défaut du mod.
+- **Fichier** `plugins/ShinobiCore/placements.yml`, une entrée par modèle, avec l'auteur et la date (`<modèle>@tete` : ce même modèle quand
+  il est porté sur la tête, un masque peut ainsi avoir une place au visage et une autre au dos) ; modifiable à la main
+  puis `/placements recharger`. Une entrée illisible est laissée de côté et le fichier d'origine copié en
+  `placements.yml.a-corriger`.
+- **Commande** `/placements` (liste), `/placements oublier <modèle>`. Journal Staff : `PLACEMENT_DEFAUT`,
+  `PLACEMENT_OUBLIE`.
 
 ---
 

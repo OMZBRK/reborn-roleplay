@@ -19,7 +19,18 @@ public enum CosmeticSlot {
      * voit à la ceinture (diffusée comme un cosmétique, ancrée au bassin) ; on la dégaine dans la barre et on la
      * rengaine. N'accepte que les armes ({@link RareteItems#arme}).
      */
-    ARME;
+    ARME,
+    /**
+     * Emplacement <b>Armure</b> de l'onglet Équipement (29/12) : l'armure entière (cuirasse, épaulières, gantelets, pans)
+     * en un seul objet, dessinée sur le corps par le mod. N'accepte que les armures ({@link RareteItems#armure}).
+     * Toujours en dernier, comme dans l'enum du mod.
+     */
+    ARMURE;
+
+    /** Emplacements qui n'acceptent qu'un genre d'objet (étui, armure) : un cosmétique ordinaire n'y va pas. */
+    public boolean reserve() {
+        return this == ARME || this == ARMURE;
+    }
 
     public static CosmeticSlot fromName(String s) {
         if (s == null || s.isBlank()) return null;

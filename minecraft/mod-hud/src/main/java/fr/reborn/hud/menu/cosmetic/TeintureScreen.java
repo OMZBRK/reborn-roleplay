@@ -11,8 +11,11 @@ import fr.reborn.hud.menu.inventory.InventoryData;
 import fr.reborn.hud.menu.inventory.InventoryPayload;
 import fr.reborn.hud.menu.inventory.InventoryScreen;
 import fr.reborn.hud.menu.inventory.SlotItem;
+import fr.reborn.hud.modele.Modeles;
+import fr.reborn.hud.modele.Teintes;
 import fr.reborn.hud.ui.DaKit;
 import fr.reborn.hud.ui.LotGui;
+import fr.reborn.hud.ui.MenuScale;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -22,6 +25,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.Locale;
@@ -37,6 +41,10 @@ import java.util.Locale;
  * « Origine », « Annuler », « Appliquer ». Appliquer envoie {@code cos:dye:<SLOT>:<RRGGBB|origine>} sur
  * {@code reborn:inventory} : ShinobiCore réécrit le composant {@code dyed_color} de l'objet, le persiste et le rediffuse
  * à tous ({@code reborn:cosmetics}). Libre : aucun coût ni teinture à posséder.
+ *
+ * <p><b>Armures et éventail</b> (30/12) : même écran, mais les couleurs viennent de la fiche de l'objet dans le pack
+ * ({@link Teintes}), en grille de pastilles à deux tons ; la caméra cadre tout le personnage dans la place que laisse le
+ * panneau. Le bandeau, qui n'a pas de fiche, garde son écran tel quel.
  */
 public class TeintureScreen extends Screen implements SaisieLibre {
 
@@ -49,10 +57,17 @@ public class TeintureScreen extends Screen implements SaisieLibre {
     public static final String[] CANON_NOMS = {"Nuit", "Bleu marine", "Gris", "Blanc", "Rouge", "Vert", "Violet", "Sable"};
 
     private static final int PW = 212, PH = 196, SW = 18, PAS = 23;
+    /** Grille des couleurs d'une fiche : place d'une pastille, espace compris, et lignes au plus. */
+    private static final int LARGEUR = 189, PAS_Y = 22, LIGNES = 5;
 
     private final CosmeticSlot slot;
     private final SlotItem item;
     private final String nom;
+    /** Les couleurs de la fiche ; null = le bandeau et ses huit couleurs. */
+    private final Teintes teintes;
+    /** Décalages par rapport au bandeau : phrase sur deux lignes ({@code t}), et tout ce qui suit la grille ({@code d}, t compris). */
+    private final int t, d;
+    private final int colonnes, haut;
     /** Couleur au départ (RGB, ou {@link CosmeticFeatureRenderer#ORIGINE}). */
     private final int initial;
     /** Couleur montrée (RGB, ou {@link CosmeticFeatureRenderer#ORIGINE}). */
@@ -60,25 +75,60 @@ public class TeintureScreen extends Screen implements SaisieLibre {
     /** Dernière couleur libre (pipette), −1 = aucune. */
     private int libre = -1;
     private PersoCouleur picker;
+    /** L'objet dans la dernière couleur chargée. */
+    private ItemStack prete;
     private boolean orbite;
     private int px, py;
     private final int[][] boutons = new int[3][4];
     private static final String[] B_LIB = {"ORIGINE", "ANNULER", "APPLIQUER"};
 
-    public TeintureScreen(CosmeticSlot slot, SlotItem item) {
+    /** L'écran du bandeau, ou celui d'un objet dont la fiche donne les couleurs. */
+    public static TeintureScreen de(CosmeticSlot slot, SlotItem item) {
+        return possible(item) ? new Fiche(slot, item) : new TeintureScreen(slot, item);
+    }
+
+    /** Tient dans une petite fenêtre : en 1280 × 720, l'échelle reste à 2 et les textes nets. */
+    private static final class Fiche extends TeintureScreen implements MenuScale.Compact {
+        Fiche(CosmeticSlot slot, SlotItem item) { super(slot, item); }
+
+        @Override public int compactW() { return 600; }
+
+        @Override public int compactH() { return 320; }
+    }
+
+    private TeintureScreen(CosmeticSlot slot, SlotItem item) {
         super(Component.literal("Teinture"));
         this.slot = slot;
         this.item = item;
         this.nom = item != null && item.name != null ? item.name : (slot != null ? slot.label : "Cosmétique");
-        this.initial = item != null && item.dye >= 0 ? item.dye : CosmeticFeatureRenderer.ORIGINE;
+        this.teintes = item == null || !possible(item) ? null : Modeles.teintes(item.model);
+        int n = teintes == null ? 0 : teintes.proposees().size();
+        this.colonnes = Math.max(7, (n + LIGNES - 1) / LIGNES);
+        this.t = phrase().length > 1 ? 9 : 0;
+        this.d = t + (teintes == null ? 0 : (n + colonnes - 1) / colonnes * PAS_Y - 25);
+        this.haut = PH + d - (sansLibre() ? 40 : 0);
+        int dye = item != null && item.dye >= 0 ? item.dye : CosmeticFeatureRenderer.ORIGINE;
+        this.initial = teintes != null && dye == couleur(0) ? CosmeticFeatureRenderer.ORIGINE : dye;
         this.choix = initial;
-        if (initial >= 0 && canon(initial) < 0) libre = initial;
+        if (initial >= 0 && rang(initial) < 0) libre = initial;
+    }
+
+    /** Cet objet a-t-il des couleurs dans sa fiche ? */
+    public static boolean possible(SlotItem item) {
+        Teintes t = item == null || item.model == null ? null : Modeles.teintes(item.model);
+        return t != null && !t.proposees().isEmpty();
     }
 
     @Override
     protected void init() {
         Minecraft mc = Minecraft.getInstance();
-        if (!RepositionMode.INSTANCE.isActive()) {
+        if (teintes != null) {
+            if (!RepositionMode.INSTANCE.isActive()) {
+                RepositionMode.INSTANCE.placerChampFixe(mc);
+                // une armure de trois quarts ; l'éventail se porte dans le dos
+                RepositionMode.INSTANCE.vue(mc, slot == CosmeticSlot.ARME ? 160 : 25, 6, false);
+            }
+        } else if (!RepositionMode.INSTANCE.isActive()) {
             String id = CosmeticFeatureRenderer.cosmeticId(slot, item);
             RepositionMode.INSTANCE.begin(mc, id, nom, CosmeticTransform.Anchor.HEAD);
             RepositionMode.INSTANCE.zoom(4);                     // plus près : la tête
@@ -101,13 +151,46 @@ public class TeintureScreen extends Screen implements SaisieLibre {
 
     /* ================================================================ état */
 
-    private static int canon(int rgb) {
-        for (int i = 0; i < CANON.length; i++) if (CANON[i] == rgb) return i;
+    private int nombre() { return teintes == null ? CANON.length : teintes.proposees().size(); }
+
+    private int couleur(int i) { return teintes == null ? CANON[i] : teintes.proposees().get(i).couleur(); }
+
+    private String nomCouleur(int i) {
+        return (teintes == null ? CANON_NOMS[i] : teintes.proposees().get(i).nom()) + (i == 0 ? " · d'origine" : "");
+    }
+
+    private boolean sansLibre() { return teintes != null && teintes.libre() == null; }
+
+    /** Place de cette couleur parmi celles proposées, −1 sinon. */
+    private int rang(int rgb) {
+        for (int i = 0; i < nombre(); i++) if (couleur(i) == rgb) return i;
         return -1;
     }
 
-    /** La couleur réellement vue (origine = la première couleur canon). */
-    private int vue() { return choix == CosmeticFeatureRenderer.ORIGINE ? CANON[0] : choix; }
+    /** La couleur réellement vue (origine = la première proposée). */
+    private int vue() { return choix == CosmeticFeatureRenderer.ORIGINE ? couleur(0) : choix; }
+
+    /** Zone d'une pastille : x, y, largeur, hauteur. */
+    private int[] zone(int i) {
+        if (teintes == null) return new int[]{px + 13 + i * PAS, py + 68, SW, SW};
+        int pas = LARGEUR / colonnes;
+        return new int[]{px + 13 + i % colonnes * pas, py + 68 + t + i / colonnes * PAS_Y, pas - 4, PAS_Y - 5};
+    }
+
+    private int pastilleSous(double mx, double my) {
+        for (int i = 0; i < nombre(); i++) {
+            int[] z = zone(i);
+            if (DaKit.dans(mx, my, z[0] - 2, z[1] - 2, z[2] + 4, z[3] + 4)) return i;
+        }
+        return -1;
+    }
+
+    private String[] phrase() {
+        if (teintes == null) return new String[]{"Le tissu prend la couleur, la plaque reste gravée."};
+        if (slot == CosmeticSlot.ARMURE) return new String[]{"Les plaques prennent la couleur,", "la tunique reste noire."};
+        if (slot == CosmeticSlot.ARME) return new String[]{"La toile prend la couleur choisie."};
+        return new String[]{"L'objet prend la couleur choisie."};
+    }
 
     private void choisir(int rgb) {
         choix = rgb;
@@ -145,13 +228,18 @@ public class TeintureScreen extends Screen implements SaisieLibre {
 
     private void layout() {
         px = 20;
-        py = Math.max(12, (this.height - PH) / 2 - 10);
-        int bw = (PW - 24 - 10) / 3, by = py + PH - 30;
+        py = Math.max(12, (this.height - haut) / 2 - 10);
+        int bw = (PW - 24 - 10) / 3, by = py + haut - 30;
         for (int i = 0; i < 3; i++) boutons[i] = new int[]{px + 12 + i * (bw + 5), by, bw, 16};
         if (picker != null) {
             picker.x = Math.min(this.width - PersoCouleur.W - 8, px + PW + 12);
-            picker.y = Math.max(8, Math.min(this.height - PersoCouleur.H - 8, py + 96));
+            picker.y = Math.max(8, Math.min(this.height - PersoCouleur.H - 8, py + 96 + d));
         }
+        if (teintes == null) return;
+        // le personnage au milieu de ce que laissent le panneau et le sélecteur ouvert
+        double gauche = (picker == null ? px + PW : picker.x + PersoCouleur.W) + 8, bas = this.height - 30, h = this.height;
+        double lx = Math.max(80, this.width - gauche - 8);
+        RepositionMode.INSTANCE.cadrer(false, lx / h, (bas - 16) / h, (gauche + lx / 2 - this.width / 2.0) / h, (bas / 2 - h / 2) / h);
     }
 
     @Override
@@ -164,43 +252,40 @@ public class TeintureScreen extends Screen implements SaisieLibre {
     public void extractRenderState(GuiGraphicsExtractor ctx, int mx, int my, float delta) {
         layout();
         Font f = this.font;
-        panneau(ctx, px, py, PW, PH);
+        panneau(ctx, px, py, PW, haut);
         DaKit.arcX1(ctx, f, DaKit.arcade("TEINTURE"), px + 12, py + 11, DaKit.CREME, 0, true);
         DaKit.inter9o(ctx, f, DaKit.inter(nom), px + 12, py + 30, DaKit.CREME_VAL, 0);
-        DaKit.inter8(ctx, f, DaKit.inter("Le tissu prend la couleur, la plaque reste gravée."), px + 12, py + 42,
-            DaKit.argb(0xE8DCC0, 0.62f), 0);
-        ctx.fill(px + 12, py + 50, px + PW - 12, py + 51, DaKit.SEP);
+        boolean chargee = teintes != null && Modeles.preparer(item.model, choix);
+        if (chargee && slot == CosmeticSlot.ARME) prete = item.avecTeinte(choix < 0 ? -1 : choix).toStack();
+        if (prete != null) {   // au dos l'éventail est replié : le voici ouvert
+            ctx.pose().pushMatrix();
+            ctx.pose().translate(px + PW - 44, py + 6);
+            ctx.pose().scale(2);
+            ctx.item(prete, 0, 0);
+            ctx.pose().popMatrix();
+        }
+        String[] phrase = phrase();
+        for (int i = 0; i < phrase.length; i++) {
+            DaKit.inter8(ctx, f, DaKit.inter(phrase[i]), px + 12, py + 42 + 9 * i, DaKit.argb(0xE8DCC0, 0.62f), 0);
+        }
+        ctx.fill(px + 12, py + 50 + t, px + PW - 12, py + 51 + t, DaKit.SEP);
 
-        // couleurs canon
-        DaKit.etiq(ctx, f, DaKit.etiq(f, "Couleurs"), px + 12, py + 60, DaKit.OR_ETIQ);
-        int survol = -1;
+        // couleurs proposées
+        DaKit.etiq(ctx, f, DaKit.etiq(f, "Couleurs"), px + 12, py + 60 + t, DaKit.OR_ETIQ);
+        int survol = pastilleSous(mx, my), ic = rang(vue());
         LotGui l = LotGui.ouvrir(ctx);
-        for (int i = 0; i < CANON.length; i++) {
-            int x = px + 13 + i * PAS, y = py + 68;
-            boolean sel = choix == CANON[i] || (i == 0 && choix == CosmeticFeatureRenderer.ORIGINE);
-            boolean sur = DaKit.dans(mx, my, x - 2, y - 2, SW + 4, SW + 4);
-            if (sur) survol = i;
-            pastille(l, x, y, CANON[i], sel, sur);
+        for (int i = 0; i < nombre(); i++) {
+            int[] z = zone(i);
+            if (teintes == null) pastille(l, z[0], z[1], couleur(i), i == ic, i == survol);
+            else deuxTons(l, z, teintes.proposees().get(i), i == ic, i == survol);
         }
         l.fermer();
-        int ic = canon(vue());
-        String nomCouleur = survol >= 0 ? CANON_NOMS[survol] + (survol == 0 ? " · d'origine" : "")
-            : ic >= 0 ? CANON_NOMS[ic] + (ic == 0 ? " · d'origine" : "") : "Couleur libre";
-        DaKit.inter8(ctx, f, DaKit.inter(nomCouleur), px + 12, py + 99, DaKit.CREME, 0);
-        DaKit.inter8(ctx, f, DaKit.inter(String.format(Locale.ROOT, "#%06X", survol >= 0 ? CANON[survol] : vue())),
-            px + PW - 12, py + 99, DaKit.argb(0xE8DCC0, 0.55f), 2);
+        String nomCouleur = survol >= 0 ? nomCouleur(survol) : ic >= 0 ? nomCouleur(ic) : "Couleur libre";
+        DaKit.inter8(ctx, f, DaKit.inter(nomCouleur), px + 12, py + 99 + d, DaKit.CREME, 0);
+        DaKit.inter8(ctx, f, DaKit.inter(String.format(Locale.ROOT, "#%06X", survol >= 0 ? couleur(survol) : vue())),
+            px + PW - 12, py + 99 + d, DaKit.argb(0xE8DCC0, 0.55f), 2);
 
-        // couleur libre (sélecteur de la création de personnage)
-        ctx.fill(px + 12, py + 108, px + PW - 12, py + 109, DaKit.SEP);
-        DaKit.etiq(ctx, f, DaKit.etiq(f, "Couleur libre"), px + 12, py + 118, DaKit.OR_ETIQ);
-        int lx = px + 13, ly = py + 126;
-        boolean libreSel = canon(vue()) < 0;
-        boolean libreSur = DaKit.dans(mx, my, lx - 2, ly - 2, SW + 4, SW + 4);
-        LotGui p = LotGui.ouvrir(ctx);
-        pipette(p, lx, ly, libre, libreSel, libreSur || picker != null);
-        p.fermer();
-        DaKit.inter8(ctx, f, DaKit.inter(picker != null ? "Choisis la teinte à droite" : "Pipette : n'importe quelle teinte"),
-            lx + SW + 9, ly + SW / 2f, libreSur ? DaKit.CREME : DaKit.argb(0xE8DCC0, 0.7f), 0);
+        if (!sansLibre()) couleurLibre(ctx, f, mx, my, ic < 0);
 
         // boutons
         for (int i = 0; i < 3; i++) {
@@ -212,13 +297,27 @@ public class TeintureScreen extends Screen implements SaisieLibre {
 
         if (picker != null) picker.dessiner(ctx, f, mx, my, System.currentTimeMillis());
 
+        if (teintes != null && picker != null) return;   // le sélecteur a ses propres aides, et la place manque en 1280 × 720
         DaKit.aides(ctx, f, fr.reborn.hud.menu.settings.ReglagesArt.PIECES, 0, 0, 120, 40, new String[][]{
             {"Glisser", "tourner autour"}, {"Molette", "zoom"}, {"Entrée", "appliquer"}, {"Échap", "annuler"}},
             this.width - 16, this.height - 18, 1f);
     }
 
+    /** Le sélecteur de la création de personnage. */
+    private void couleurLibre(GuiGraphicsExtractor ctx, Font f, int mx, int my, boolean libreSel) {
+        ctx.fill(px + 12, py + 108 + d, px + PW - 12, py + 109 + d, DaKit.SEP);
+        DaKit.etiq(ctx, f, DaKit.etiq(f, "Couleur libre"), px + 12, py + 118 + d, DaKit.OR_ETIQ);
+        int lx = px + 13, ly = py + 126 + d;
+        boolean libreSur = DaKit.dans(mx, my, lx - 2, ly - 2, SW + 4, SW + 4);
+        LotGui p = LotGui.ouvrir(ctx);
+        pipette(p, lx, ly, libre, libreSel, libreSur || picker != null);
+        p.fermer();
+        DaKit.inter8(ctx, f, DaKit.inter(picker != null ? "Choisis la teinte à droite" : "Pipette : n'importe quelle teinte"),
+            lx + SW + 9, ly + SW / 2f, libreSur ? DaKit.CREME : DaKit.argb(0xE8DCC0, 0.7f), 0);
+    }
+
     /** Panneau laqué (même kit que le sélecteur de couleur) : voile, double filet or, losanges. */
-    private static void panneau(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+    static void panneau(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         LotGui l = LotGui.ouvrir(g);
         l.fill(x - 2, y - 2, x + w + 2, y + h + 2, 0xB0000000);
         l.fill(x, y, x + w, y + h, DaKit.R_OR[3]);
@@ -256,6 +355,22 @@ public class TeintureScreen extends Screen implements SaisieLibre {
         g.fill(x, y + SW - 1, x + SW, y + SW, opaque(mix(c, 0x000000, 0.3f)));
     }
 
+    /** Couleur d'une fiche : la teinte et, à droite, sa seconde couleur ; choisie = double cadre or vif. */
+    private static void deuxTons(LotGui g, int[] z, Teintes.Teinte t, boolean sel, boolean sur) {
+        int x = z[0], y = z[1], x2 = x + z[2], y2 = y + z[3], m = x2 - Math.max(3, z[2] / 4);
+        if (sel) {
+            g.fill(x - 3, y - 3, x2 + 3, y2 + 3, DaKit.R_OR[6]);
+            g.fill(x - 2, y - 2, x2 + 2, y2 + 2, 0xFF120A0C);
+        }
+        g.fill(x - 1, y - 1, x2 + 1, y2 + 1, sel || sur ? DaKit.R_OR[5] : DaKit.R_OR[3]);
+        for (int i = 0; i < 2; i++) {
+            int g1 = i == 0 ? x : m, g2 = i == 0 ? m : x2, c = i == 0 ? t.couleur() : t.accent();
+            g.fill(g1, y, g2, y2, opaque(c));
+            g.fill(g1, y, g2, y + 1, opaque(mix(c, 0xFFFFFF, 0.35f)));
+            g.fill(g1, y2 - 1, g2, y2, opaque(mix(c, 0x000000, 0.3f)));
+        }
+    }
+
     /** Pastille « pipette » : la couleur libre choisie, sinon un petit nuancier en quartiers, marquée d'un « + ». */
     private static void pipette(LotGui g, int x, int y, int c, boolean sel, boolean sur) {
         if (sel) {
@@ -280,7 +395,7 @@ public class TeintureScreen extends Screen implements SaisieLibre {
     }
 
     /** Bouton laqué : fond, filet or (or vif au survol ; laque rouge pour l'action principale), libellé ArcadePix fin. */
-    private static void bouton(GuiGraphicsExtractor g, Font f, int[] b, String lib, boolean principal, boolean sur,
+    static void bouton(GuiGraphicsExtractor g, Font f, int[] b, String lib, boolean principal, boolean sur,
                                boolean actif) {
         int x = b[0], y = b[1], w = b[2], h = b[3];
         int cadre = !actif ? DaKit.R_OR[2] : sur ? DaKit.R_OR[6] : DaKit.R_OR[4];
@@ -297,13 +412,13 @@ public class TeintureScreen extends Screen implements SaisieLibre {
     /* ================================================================ saisie */
 
     private boolean surPanneau(double mx, double my) {
-        return DaKit.dans(mx, my, px - 2, py - 2, PW + 4, PH + 4)
+        return DaKit.dans(mx, my, px - 2, py - 2, PW + 4, haut + 4)
             || (picker != null && DaKit.dans(mx, my, picker.x - 2, picker.y - 2, PersoCouleur.W + 4, PersoCouleur.H + 4));
     }
 
     private void ouvrirLibre() {
         int depart = libre >= 0 ? libre : vue();
-        picker = new PersoCouleur("COULEUR LIBRE - BANDEAU", 0xFF000000 | depart, rgb -> {
+        picker = new PersoCouleur(teintes == null ? "COULEUR LIBRE - BANDEAU" : "COULEUR LIBRE", 0xFF000000 | depart, rgb -> {
             libre = rgb & 0xFFFFFF;
             choisir(libre);
         });
@@ -327,18 +442,17 @@ public class TeintureScreen extends Screen implements SaisieLibre {
                 if (ok[0]) fermerLibre(true);
                 return true;
             }
-            if (!DaKit.dans(mx, my, px, py, PW, PH)) { fermerLibre(true); return true; }
+            if (!DaKit.dans(mx, my, px, py, PW, haut)) { fermerLibre(true); return true; }
         }
-        for (int i = 0; i < CANON.length; i++) {
-            int x = px + 13 + i * PAS, y = py + 68;
-            if (DaKit.dans(mx, my, x - 2, y - 2, SW + 4, SW + 4)) {
-                fermerLibre(true);
-                choisir(i == 0 && initial == CosmeticFeatureRenderer.ORIGINE ? CosmeticFeatureRenderer.ORIGINE : CANON[i]);
-                RebornSounds.playReborn("sacoche.pick", 1.2f, 0.4f);
-                return true;
-            }
+        int n = pastilleSous(mx, my);
+        if (n >= 0) {
+            fermerLibre(true);
+            // une fiche : la première couleur est toujours « sans teinture »
+            choisir(n == 0 && (teintes != null || initial == CosmeticFeatureRenderer.ORIGINE) ? CosmeticFeatureRenderer.ORIGINE : couleur(n));
+            RebornSounds.playReborn("sacoche.pick", 1.2f, 0.4f);
+            return true;
         }
-        if (DaKit.dans(mx, my, px + 11, py + 124, SW + 4 + 150, SW + 4)) {
+        if (!sansLibre() && DaKit.dans(mx, my, px + 11, py + 124 + d, SW + 4 + 150, SW + 4)) {
             if (picker == null) ouvrirLibre(); else fermerLibre(true);
             RebornSounds.playReborn("sacoche.pick", 1.2f, 0.4f);
             return true;

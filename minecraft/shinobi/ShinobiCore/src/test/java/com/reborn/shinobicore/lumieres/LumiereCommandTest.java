@@ -46,8 +46,9 @@ class LumiereCommandTest {
     /** Un geste fait en jeu laisse sa trace même si le disque refuse ; un refus n'en laisse pas. */
     @Test
     void leJournalSuitLeGestePasLeDisque() throws IOException {
-        Location ici = new Location(faux(World.class, Map.of("getName", a -> "world")), 5.5, 65.6, 5.5);
-        Player lea = faux(Player.class, Map.of("getName", a -> "Léa", "getEyeLocation", a -> ici, "sendMessage", a -> null));
+        World monde = faux(World.class, Map.of("getName", a -> "world"));
+        Location ici = new Location(monde, 5.5, 65.6, 5.5);   // Location ne retient le monde que faiblement
+        Player lea = faux(Player.class, Map.of("getName", a -> "Léa", "getEyeLocation", a -> ici, "getWorld", a -> monde, "sendMessage", a -> null));
         Path fichier = dossier.resolve("poses/lumieres.json");
         Lumieres lumieres = new Lumieres(AIR, new FichierJson(fichier, Runnable::run, a -> {}), Runnable::run, () -> 0);
         LumiereCommand commande = new LumiereCommand(null, lumieres, (p, detail) -> journal.add(p.getName() + " " + detail));

@@ -1,0 +1,105 @@
+# Reborn — Armures et tenues complètes, portées dans l'emplacement Armure
+#
+# Écrit par minecraft/mod-hud/tools/modeles/convertir.py d'après catalogue.py : ne pas retoucher à la main.
+# Recette (ajouter un modèle, une couleur) : docs/design/MODELES_PORTES.md.
+# item_model reborn:<id> = pack/assets/reborn/items/<id>.json. Garder ces identifiants : ils sont dans les sacs.
+
+armure_hashirama:
+  itemname: "<#A97BE0>Armure de Hashirama"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama
+    max_stack_size: 1
+
+armure_hashirama_v1:
+  itemname: "<#A97BE0>Armure de Hashirama, sans tunique"
+  material: PAPER
+  lore:
+    - "<gray>Plates laquées et longs pans de hanche."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_hashirama_v1
+    max_stack_size: 1
+
+armure_madara:
+  itemname: "<#A97BE0>Armure de Madara"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara
+    max_stack_size: 1
+
+armure_madara_v1:
+  itemname: "<#A97BE0>Armure de Madara, sans tunique"
+  material: PAPER
+  lore:
+    - "<gray>Lames laquées, large tablier et hautes épaulières."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_madara_v1
+    max_stack_size: 1
+
+armure_tobirama:
+  itemname: "<#A97BE0>Armure de Tobirama"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama
+    max_stack_size: 1
+
+armure_tobirama_v1:
+  itemname: "<#A97BE0>Armure de Tobirama, sans tunique"
+  material: PAPER
+  lore:
+    - "<gray>Cuirasse à suspentes et col de fourrure."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_tobirama_v1
+    max_stack_size: 1
+
+armure_kakashi_tenue:
+  itemname: "<#A97BE0>Tenue de Kakashi"
+  material: PAPER
+  lore:
+    - "<gray>Gilet de jônin, masque et bandeau de travers."
+    - "<dark_gray>Armure · Épique"
+  Components:
+    item_model: reborn:armure_kakashi_tenue
+    max_stack_size: 1
+
+armure_kakashi_gilet:
+  itemname: "<#5E95E0>Gilet de Kakashi"
+  material: PAPER
+  lore:
+    - "<gray>Gilet matelassé à porte-rouleaux."
+    - "<dark_gray>Armure · Rare"
+  Components:
+    item_model: reborn:armure_kakashi_gilet
+    max_stack_size: 1
+
+armure_konoha_tenue:
+  itemname: "<#5E95E0>Tenue de Konoha"
+  material: PAPER
+  lore:
+    - "<gray>Gilet de protection, pantalon et bandeau du village."
+    - "<dark_gray>Armure · Rare"
+  Components:
+    item_model: reborn:armure_konoha_tenue
+    max_stack_size: 1
+
+armure_konoha_gilet:
+  itemname: "<#6FBF8E>Gilet de Konoha"
+  material: PAPER
+  lore:
+    - "<gray>Le gilet de protection des ninjas du village."
+    - "<dark_gray>Armure · Peu commun"
+  Components:
+    item_model: reborn:armure_konoha_gilet
+    max_stack_size: 1

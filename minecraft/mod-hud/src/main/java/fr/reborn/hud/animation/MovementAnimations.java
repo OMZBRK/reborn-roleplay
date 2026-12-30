@@ -184,6 +184,11 @@ public final class MovementAnimations {
     }
     public boolean hasIdlePose() { return idlePose != null; }
 
+    /** Marche (1) ou course (2) jouée sur place par le joueur local, pour lui seul (outil de placement) ; 0 : rien. */
+    private int apercu;
+
+    public void apercu(int allure) { apercu = allure; }
+
     /** Banc (marche sur les murs) : la pose d'attente au mur est-elle celle que porte ce joueur ? */
     public boolean murAttenteJouee(AbstractClientPlayer player) {
         Tracker t = player == null ? null : trackers.get(player.getUUID());
@@ -292,6 +297,16 @@ public final class MovementAnimations {
                 applyState(player, MoveState.POSE, 0);
                 t.applied = MoveState.POSE;
                 t.appliedWalk = -1;
+            }
+            return;
+        }
+
+        if (apercu != 0) {
+            MoveState s = apercu == 1 ? MoveState.WALK : MoveState.RUN;
+            if (t.applied != s) {
+                applyState(player, s, selectedWalk);
+                t.applied = s;
+                t.appliedWalk = selectedWalk;
             }
             return;
         }

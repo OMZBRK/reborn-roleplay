@@ -72,6 +72,17 @@ public final class ProjectionMonde {
         return true;
     }
 
+    /**
+     * Matrice « monde relatif à la caméra → clip » de l'image courante et position de la caméra, sans arrondi (outil de
+     * placement). {@code false} si pas de caméra.
+     */
+    public static boolean matrice(Matrix4f clip, org.joml.Vector3d camera) {
+        if (!preparer()) return false;
+        clip.set(CLIP);
+        camera.set(camX, camY, camZ);
+        return true;
+    }
+
     /** Axe « haut » de la caméra (monde, unitaire) de l'image courante dans {@code out} ; {@code false} si pas de caméra. */
     static boolean haut(Vector3f out) {
         if (!preparer()) return false;

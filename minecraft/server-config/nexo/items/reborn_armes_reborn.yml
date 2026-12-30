@@ -1,0 +1,295 @@
+# Reborn — Armes
+#
+# Écrit par minecraft/mod-hud/tools/modeles/convertir.py d'après catalogue.py : ne pas retoucher à la main.
+# Recette (ajouter un modèle, une couleur) : docs/design/MODELES_PORTES.md.
+# item_model reborn:<id> = pack/assets/reborn/items/<id>.json. Garder ces identifiants : ils sont dans les sacs.
+
+katana_classique:
+  itemname: "<#6FBF8E>Katana"
+  material: PAPER
+  lore:
+    - "<gray>Lame trempée, poignée tressée de soie."
+    - "<dark_gray>Arme · Peu commun"
+  Components:
+    item_model: reborn:katana_classique
+    max_stack_size: 1
+
+katana_equinoxe:
+  itemname: "<#5E95E0>Katana double Équinoxe"
+  material: PAPER
+  lore:
+    - "<gray>Deux lames, l'aube et la nuit."
+    - "<dark_gray>Arme · Rare"
+  Components:
+    item_model: reborn:katana_equinoxe
+    max_stack_size: 1
+
+tanto_classique:
+  itemname: "<#6FBF8E>Tantô"
+  material: PAPER
+  lore:
+    - "<gray>Lame courte à anneau, liens d'émeraude."
+    - "<dark_gray>Arme · Peu commun"
+  Components:
+    item_model: reborn:tanto_classique
+    max_stack_size: 1
+
+tanto_bande:
+  itemname: "<#6FBF8E>Tantô à manche bandé"
+  material: PAPER
+  lore:
+    - "<gray>Lame courte, manche serré de bandages."
+    - "<dark_gray>Arme · Peu commun"
+  Components:
+    item_model: reborn:tanto_bande
+    max_stack_size: 1
+
+kusanagi_orochimaru:
+  itemname: "<#E9BC5C>Kusanagi d'Orochimaru"
+  material: PAPER
+  lore:
+    - "<gray>Lame à double fil, garde de bronze."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:kusanagi_orochimaru
+    max_stack_size: 1
+
+kusanagi_sasuke:
+  itemname: "<#A97BE0>Kusanagi de Sasuke"
+  material: PAPER
+  lore:
+    - "<gray>Lame droite, laque ivoire."
+    - "<dark_gray>Arme · Épique"
+  Components:
+    item_model: reborn:kusanagi_sasuke
+    max_stack_size: 1
+
+kusanagi_sasuke_fourreau:
+  itemname: "<#A97BE0>Kusanagi de Sasuke, au fourreau"
+  material: PAPER
+  lore:
+    - "<gray>Lame rangée dans son fourreau de laque."
+    - "<dark_gray>Arme · Épique"
+  Components:
+    item_model: reborn:kusanagi_sasuke_fourreau
+    max_stack_size: 1
+
+kusanagi_noire:
+  itemname: "<#A97BE0>Kusanagi noire de Sasuke"
+  material: PAPER
+  lore:
+    - "<gray>Lame droite, poignée noire."
+    - "<dark_gray>Arme · Épique"
+  Components:
+    item_model: reborn:kusanagi_noire
+    max_stack_size: 1
+
+kusanagi_noire_fourreau:
+  itemname: "<#A97BE0>Kusanagi noire, au fourreau"
+  material: PAPER
+  lore:
+    - "<gray>Lame rangée dans son fourreau noir."
+    - "<dark_gray>Arme · Épique"
+  Components:
+    item_model: reborn:kusanagi_noire_fourreau
+    max_stack_size: 1
+
+brise_ecume:
+  itemname: "<#A97BE0>Brise-Écume"
+  material: PAPER
+  lore:
+    - "<gray>Lame pleine et large, liée à la garde."
+    - "<dark_gray>Arme · Épique"
+  Components:
+    item_model: reborn:brise_ecume
+    max_stack_size: 1
+
+brise_ecume_v2:
+  itemname: "<#A97BE0>Brise-Écume, fil courbe"
+  material: PAPER
+  lore:
+    - "<gray>Grand plat à fil courbe."
+    - "<dark_gray>Arme · Épique"
+  Components:
+    item_model: reborn:brise_ecume_v2
+    max_stack_size: 1
+
+faux_jashin:
+  itemname: "<#E9BC5C>Faux de Jashin"
+  material: PAPER
+  lore:
+    - "<gray>Trois croissants rouges au bout d'un câble."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:faux_jashin
+    max_stack_size: 1
+
+kusarigama:
+  itemname: "<#5E95E0>Kusarigama"
+  material: PAPER
+  lore:
+    - "<gray>Faucille, chaîne et lest."
+    - "<dark_gray>Arme · Rare"
+  Components:
+    item_model: reborn:kusarigama
+    max_stack_size: 1
+
+lance_marlin:
+  itemname: "<#5E95E0>Lance Marlin"
+  material: PAPER
+  lore:
+    - "<gray>Rostre d'espadon monté sur une hampe laquée."
+    - "<dark_gray>Arme · Rare"
+  Components:
+    item_model: reborn:lance_marlin
+    max_stack_size: 1
+
+bashosen:
+  itemname: "<#E9BC5C>Bashôsen"
+  material: PAPER
+  lore:
+    - "<gray>Éventail de plumes des cinq natures."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:bashosen
+    max_stack_size: 1
+
+benihisago:
+  itemname: "<#E9BC5C>Benihisago"
+  material: PAPER
+  lore:
+    - "<gray>Gourde cramoisie qui enferme les mots."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:benihisago
+    max_stack_size: 1
+
+kohaku_no_johei:
+  itemname: "<#E9BC5C>Kohaku no Jôhei"
+  material: PAPER
+  lore:
+    - "<gray>Jarre d'ambre qui scelle qui répond."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:kohaku_no_johei
+    max_stack_size: 1
+
+kokinjo:
+  itemname: "<#E9BC5C>Kôkinjô"
+  material: PAPER
+  lore:
+    - "<gray>Corde d'or qui arrache l'âme des mots."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:kokinjo
+    max_stack_size: 1
+
+shichiseiken:
+  itemname: "<#E9BC5C>Shichiseiken"
+  material: PAPER
+  lore:
+    - "<gray>L'épée aux sept étoiles."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:shichiseiken
+    max_stack_size: 1
+
+shichiseiken_darui:
+  itemname: "<#E9BC5C>Shichiseiken de Darui"
+  material: PAPER
+  lore:
+    - "<gray>L'épée aux sept étoiles, au talisman de Darui."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:shichiseiken_darui
+    max_stack_size: 1
+
+lames_asuma:
+  itemname: "<#A97BE0>Lames de chakra d'Asuma"
+  material: PAPER
+  lore:
+    - "<gray>Poings de tranchée en acier conducteur."
+    - "<dark_gray>Arme · Épique"
+  Components:
+    item_model: reborn:lames_asuma
+    max_stack_size: 1
+
+lames_asuma_futon:
+  itemname: "<#A97BE0>Lames d'Asuma, Fûton"
+  material: PAPER
+  lore:
+    - "<gray>Les lames enveloppées de vent."
+    - "<dark_gray>Arme · Épique"
+  Components:
+    item_model: reborn:lames_asuma_futon
+    max_stack_size: 1
+
+raijin:
+  itemname: "<#E9BC5C>Raijin"
+  material: PAPER
+  lore:
+    - "<gray>La lame du dieu de la foudre."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:raijin
+    max_stack_size: 1
+
+raijin_eveil:
+  itemname: "<#E9BC5C>Raijin, éveillée"
+  material: PAPER
+  lore:
+    - "<gray>La lame du dieu de la foudre."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:raijin_eveil
+    max_stack_size: 1
+
+raijin_anneau:
+  itemname: "<#E9BC5C>Raijin à l'anneau"
+  material: PAPER
+  lore:
+    - "<gray>Pommeau triangulaire, lame de foudre."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:raijin_anneau
+    max_stack_size: 1
+
+raijin_anneau_eveil:
+  itemname: "<#E9BC5C>Raijin à l'anneau, éveillée"
+  material: PAPER
+  lore:
+    - "<gray>Pommeau triangulaire, lame de foudre."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:raijin_anneau_eveil
+    max_stack_size: 1
+
+raijin_foudre:
+  itemname: "<#E9BC5C>Raijin déchaînée"
+  material: PAPER
+  lore:
+    - "<gray>Lame de foudre aux arcs dessinés."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:raijin_foudre
+    max_stack_size: 1
+
+raijin_foudre_eveil:
+  itemname: "<#E9BC5C>Raijin déchaînée, éveillée"
+  material: PAPER
+  lore:
+    - "<gray>Lame de foudre aux arcs dessinés."
+    - "<dark_gray>Arme · Légendaire"
+  Components:
+    item_model: reborn:raijin_foudre_eveil
+    max_stack_size: 1
+
+eventail_temari:
+  itemname: "<#A97BE0>Éventail de Temari"
+  material: PAPER
+  lore:
+    - "<gray>Grand éventail de fer à trois lunes."
+    - "<dark_gray>Arme · Épique"
+  Components:
+    item_model: reborn:eventail_temari
+    max_stack_size: 1

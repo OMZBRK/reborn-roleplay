@@ -408,14 +408,18 @@ public final class BoutiqueService implements Listener, PluginMessageListener {
                 if (it == null) return "§cCet objet n'existe pas (encore) dans le pack.";
                 InventoryManager im = plugin.rpInventory();
                 String slot = of.article().emplacement();
-                boolean poser = porter && im != null && slot != null && im.cosmetique(p, slot) == null;
+                // Vérifié avant de payer : un emplacement mal réglé dans l'article envoie l'objet à la sacoche, s'il y tient.
+                boolean poser = porter && im != null && slot != null && im.peutPorter(p, slot, it);
                 if (!poser && im != null) {
                     String r = im.refusReception(p, it);
                     if (r != null) return "§cLibère une case (" + r + ").";
                 }
                 String refus = payer(p, c, of.prix(), motif);
                 if (refus != null) return "§c" + refus;
-                if (poser) im.poserCosmetique(p, slot, it);
+                if (poser) {
+                    ItemStack rendu = im.poserCosmetique(p, slot, it);
+                    if (rendu != null) im.give(p, rendu);   // jamais perdu : ce qui ne tient pas va au sol
+                }
                 else if (im != null) im.recevoir(p, it);
                 else p.getInventory().addItem(it);
                 Notifs.objet(p, true, it, 1, "−" + Bourse.fmt(of.prix()) + " ryo");

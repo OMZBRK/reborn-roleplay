@@ -1,0 +1,173 @@
+# Reborn — Masques
+#
+# Écrit par minecraft/mod-hud/tools/modeles/convertir.py d'après catalogue.py : ne pas retoucher à la main.
+# Recette (ajouter un modèle, une couleur) : docs/design/MODELES_PORTES.md.
+# item_model reborn:<id> = pack/assets/reborn/items/<id>.json. Garder ces identifiants : ils sont dans les sacs.
+
+masque_anbu_sourire:
+  itemname: "<#5E95E0>Masque ANBU, sourire"
+  material: PAPER
+  lore:
+    - "<gray>Masque de porcelaine au sourire figé."
+    - "<dark_gray>Masque · Rare"
+  Components:
+    item_model: reborn:masque_anbu_sourire
+    max_stack_size: 1
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.3
+
+masque_anbu_sourire_simple:
+  itemname: "<#6FBF8E>Masque ANBU simple, sourire"
+  material: PAPER
+  lore:
+    - "<gray>Masque de porcelaine au sourire figé."
+    - "<dark_gray>Masque · Peu commun"
+  Components:
+    item_model: reborn:masque_anbu_sourire_simple
+    max_stack_size: 1
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.3
+
+masque_anbu_rapace:
+  itemname: "<#5E95E0>Masque ANBU, rapace"
+  material: PAPER
+  lore:
+    - "<gray>Masque de porcelaine au bec taillé."
+    - "<dark_gray>Masque · Rare"
+  Components:
+    item_model: reborn:masque_anbu_rapace
+    max_stack_size: 1
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.3
+
+masque_anbu_rapace_simple:
+  itemname: "<#6FBF8E>Masque ANBU simple, rapace"
+  material: PAPER
+  lore:
+    - "<gray>Masque de porcelaine au bec taillé."
+    - "<dark_gray>Masque · Peu commun"
+  Components:
+    item_model: reborn:masque_anbu_rapace_simple
+    max_stack_size: 1
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.3
+
+masque_anbu_ours:
+  itemname: "<#5E95E0>Masque ANBU, ours"
+  material: PAPER
+  lore:
+    - "<gray>Masque de porcelaine aux oreilles rondes."
+    - "<dark_gray>Masque · Rare"
+  Components:
+    item_model: reborn:masque_anbu_ours
+    max_stack_size: 1
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.3
+
+masque_anbu_ours_simple:
+  itemname: "<#6FBF8E>Masque ANBU simple, ours"
+  material: PAPER
+  lore:
+    - "<gray>Masque de porcelaine aux oreilles rondes."
+    - "<dark_gray>Masque · Peu commun"
+  Components:
+    item_model: reborn:masque_anbu_ours_simple
+    max_stack_size: 1
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.3
+
+masque_anbu_felin:
+  itemname: "<#5E95E0>Masque ANBU, félin"
+  material: PAPER
+  lore:
+    - "<gray>Masque de porcelaine aux moustaches peintes."
+    - "<dark_gray>Masque · Rare"
+  Components:
+    item_model: reborn:masque_anbu_felin
+    max_stack_size: 1
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.3
+
+masque_anbu_felin_simple:
+  itemname: "<#6FBF8E>Masque ANBU simple, félin"
+  material: PAPER
+  lore:
+    - "<gray>Masque de porcelaine aux moustaches peintes."
+    - "<dark_gray>Masque · Peu commun"
+  Components:
+    item_model: reborn:masque_anbu_felin_simple
+    max_stack_size: 1
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.3
+
+masque_kitsune:
+  itemname: "<#A97BE0>Masque Kitsune Braise"
+  material: PAPER
+  lore:
+    - "<gray>Renard de laque, cordons de soie et glands."
+    - "<dark_gray>Masque · Épique"
+  Components:
+    item_model: reborn:masque_kitsune
+    max_stack_size: 1
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.3
+
+masque_hibou:
+  itemname: "<#5E95E0>Masque Hibou Éclipse"
+  material: PAPER
+  lore:
+    - "<gray>Hibou de laque sombre."
+    - "<dark_gray>Masque · Rare"
+  Components:
+    item_model: reborn:masque_hibou
+    max_stack_size: 1
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.3
+
+masque_lievre:
+  itemname: "<#5E95E0>Masque Lièvre Jade"
+  material: PAPER
+  lore:
+    - "<gray>Lièvre pâle rehaussé de jade."
+    - "<dark_gray>Masque · Rare"
+  Components:
+    item_model: reborn:masque_lievre
+    max_stack_size: 1
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.3
+
+masque_renard:
+  itemname: "<#5E95E0>Masque Renard Braise"
+  material: PAPER
+  lore:
+    - "<gray>Renard peint, liens rouges."
+    - "<dark_gray>Masque · Rare"
+  Components:
+    item_model: reborn:masque_renard
+    max_stack_size: 1
+  PersistentData:
+    - key: reborn:rp_weight
+      type: DOUBLE
+      value: 0.3
