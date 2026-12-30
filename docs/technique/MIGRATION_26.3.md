@@ -86,25 +86,37 @@ selected resourcepacks »). Ceux du pack Nexo ont été portés le 23/12 : `mine
 ModelEngine R4.1.1 apporte son propre `entity.vsh` 26.3 ; Nexo garde notre `entity.fsh`. Les deux s'accordent, sauf pour les
 modèles qui reprennent le skin du joueur (aucun chez nous) : leur seconde couche de skin ne serait plus mélangée.
 
-### Arrêt net au rechargement : `spirv-cross.dll` (29/12)
+### Arrêts nets au rechargement et en quittant (29/12)
 
-À chaque chargement de ressources (démarrage, pack du serveur, retour en jeu), Minecraft traduit ses shaders de SPIR-V en
-GLSL sur tous ses fils de travail à la fois. La bibliothèque livrée avec le jeu ne le supporte pas toujours : le client
-s'arrête net, code `0xC0000409` (3221226505), sans rapport ni `hs_err`. Windows, lui, nomme le module fautif (journal
-« Application », événement 1000 : `spirv-cross.dll`, contrôle de pile). **Le défaut est dans Minecraft 26.3, pas chez nous** :
-l'ancien mod avec l'ancien pack s'arrête aussi.
+Deux défauts différents, déjà là avec l'ancien mod et l'ancien pack. Mesurés sur un seul PC (Intel Iris Xe), vrai serveur local et
+modpack complet, joueur en jeu.
 
-Mesuré sur un seul PC (Intel Iris Xe), vrai serveur local et modpack complet, joueur en jeu :
+**En quittant le jeu depuis un serveur : défaut de Minecraft 26.3, corrigé.** Quitter retire le pack du serveur, donc relance un chargement complet, pendant que
+`Minecraft.close()` détruit les atlas puis la bibliothèque des polices. Les fils du chargement lisent de la mémoire rendue : arrêt
+net dans `freetype.dll` (`hs_err_pid….log`, pile `TrueTypeGlyphProvider.getGlyph`), et le launcher annonce un plantage. 3 fermetures
+sur 9. `QuitterSansRechargerMixin` saute ce chargement quand le jeu se ferme (`isRunning()` faux) ; quitter seulement le serveur ne
+change pas. Depuis, plus aucun chargement après « Stopping! » dans le journal, et le jeu se ferme avec le code 0.
 
-| Client | Rechargements | Arrêts |
+**Pendant un chargement (pack du serveur, F3+T) : plus rare, pas disparu.** Minecraft lit et traduit ses shaders de SPIR-V en GLSL sur
+tous ses fils à la fois, et le client s'arrête parfois sans aucun rapport : `0xC0000409` dans `spirv-cross.dll`, ou `0xC0000374` (mémoire
+abîmée). Windows nomme le module (journal « Application », événement 1000).
+
+| Client | Chargements | Arrêts |
 |---|---|---|
 | `reborn-hud` 0.5.9, ancien pack Nexo | 20 | 1 |
-| 0.6.0, nouveau pack | 28 | 6 |
-| 0.6.0, pile de 4 Mo par fil (`-Xss4M`), compris dans la ligne du dessus | 4 | 1 |
-| 0.6.0 **avec le verrou** | 47 | **0** |
+| 0.6.0 sans verrou, nouveau pack | 28 | 6 |
+| 0.6.0, verrou sur la traduction seule | 54 | 1 |
+| 0.6.0, verrou sur toute la bibliothèque (livré) | 39 | 3 |
+| 0.6.0, verrou étendu à la compilation (`shaderc`), non retenu | 46 | 1 |
 
-`mixin/TraductionShadersMixin` fait passer `GlPipelineRecompiler.decompileShaders` par un seul fil à la fois. À retirer le jour
-où Mojang ou LWJGL le corrige. Un débogueur attaché cache le défaut (51 rechargements sans arrêt) : ne pas s'y fier.
+Le verrou (`rendu/TraductionShaders`) ne laisse passer qu'un fil à la fois : traduction (`TraductionShadersMixin`), lecture et libération
+d'un shader (`LectureShadersMixin`). Avec un verrou, 5 arrêts sur 139 chargements ; sans, 7 sur 48. **Ce n'est pas le remède** : même
+quand toute la compilation passe sur un seul fil, la même bibliothèque s'arrête encore. La vraie cause n'est pas trouvée. Prochaine
+piste : le même essai sans `reborn-hud`, puis sans Sodium ni les mods d'entités, pour savoir qui abîme la mémoire. Une pile de 4 Mo par
+fil (`-Xss4M`) n'y change rien. Un débogueur attaché cache le défaut (51 chargements sans arrêt).
+
+Ne pas « sauter » la traduction à la fermeture : le jeu dessine encore son écran d'attente et s'arrête en erreur (code -6, essayé). Le
+tout est à retirer le jour où Mojang ou LWJGL le corrige.
 
 ### Une seule passe pour le monde
 

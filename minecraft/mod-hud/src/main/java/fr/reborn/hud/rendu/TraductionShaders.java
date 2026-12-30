@@ -2,8 +2,8 @@ package fr.reborn.hud.rendu;
 
 /**
  * Un seul fil à la fois dans {@code spirv-cross.dll}. Minecraft 26.3 lit et traduit ses shaders sur tous ses fils de
- * travail à chaque chargement de ressources, et la bibliothèque arrête alors parfois le jeu net (code 0xC0000409 ou
- * 0xC0000005, sans rapport) : mesures dans MIGRATION_26.3.md §3 (« Arrêt net au rechargement »).
+ * travail à chaque chargement de ressources, et le jeu s'y arrête parfois net. Le verrou rend ces arrêts plus rares, il ne
+ * les supprime pas : mesures dans MIGRATION_26.3.md §3 (« Arrêts nets au rechargement et en quittant »).
  */
 public final class TraductionShaders {
 
