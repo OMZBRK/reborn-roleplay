@@ -4,7 +4,7 @@
 > ShinobiAbilities, ShinobiCombat, `reborn-hud`). Elle décrit **ce qui est codé**. Décisions : GAMEPLAN §2-3 et
 > [`../pilotage/DECISIONS.md`](../pilotage/DECISIONS.md) (13/10). Maquettes validées (hors dépôt) :
 > `Maquettes/gameplan/02_inventaire/` (01 sacoche, 02 surpoids, 03 notifications, 04 ramassage).
-> Ajouts du 29/12 (codés, **non publiés**) : l'**armure** (§3 bis), les armes, masques, cape et colliers de la livraison,
+> Ajouts du 29/12, sur le dev depuis le 30/12 : l'**armure** (§3 bis), les armes, masques, cape et colliers de la livraison,
 > les **placements par défaut** réglés par le staff (§10 quater).
 >
 > Code : `ShinobiCore/…/inventory/` (serveur), `mod-hud/…/menu/inventory/` (sacoche), `mod-hud/…/sol/`
@@ -74,7 +74,7 @@ toute action, la touche « jeter » (Q) aussi. L'équipement reste en place.
   - **techniques d'arme** : l'API `InventoryService.weapon(p)` rend l'arme (étui, dégainée, ou tenue en main). Le
     **Kenjutsu** l'exige (`jutsu.kenjutsu-exige-arme` de ShinobiAbilities, vrai par défaut).
 
-## 3 bis. L'armure (29/12, codé, non publié)
+## 3 bis. L'armure (sur le dev depuis le 30/12)
 
 **Une armure = un seul objet**, quelle que soit la place qu'elle prend sur le corps. Elle a son emplacement (`ARMURE`),
 sous le sac dans l'onglet Équipement, et se voit sur le personnage pour tout le monde.
@@ -324,7 +324,7 @@ Les dons des plugins (bibliothèque, test de la Feuille, soins, carte…) s'anno
   diffusé prioritaire ; sacoche › clic droit › Teinture après rechargement des ressources), captures dans
   `Maquettes/gameplan/bandeau_teinture/v3/` (v2 : `…/v2/`, placement posé à la main par le banc).
 
-#### Armures et éventail (30/12, codé, non publié)
+#### Armures et éventail (sur le dev depuis le 30/12)
 
 « Tout ce qui concerne les variantes de couleurs, fais comme le bandeau. » Il n'y a donc plus un objet par couleur, mais **une seule
 armure** par modèle, que le joueur teint : `armure_madara`, `armure_hashirama`, `armure_tobirama`, et l'éventail `eventail_temari`. Les
@@ -343,7 +343,7 @@ versions `_v1`, Kakashi et Konoha gardent leur couleur.
 - **Ajouter une couleur** : une ligne de plus dans `teintes` de la fiche du pack (`modeles/objets/<id>.json`) et son image ; ni le mod ni
   le serveur ne changent. Format et rendu : [`../technique/MOD_HUD.md`](../technique/MOD_HUD.md) §1 terdecies.
 
-### 10 ter. Placer un objet porté (refait le 29/12, codé, non publié)
+### 10 ter. Placer un objet porté (refait, sur le dev depuis le 30/12)
 
 Sacoche › clic droit sur un objet porté › **Repositionner**. Le personnage reste dans le monde, le panneau est à gauche.
 
@@ -367,7 +367,7 @@ Sacoche › clic droit sur un objet porté › **Repositionner**. Le personnage 
   (autre PC, jeu réinstallé), le jeu reprend celui que le serveur garde pour le personnage : on se voit comme les autres nous voient.
 - Banc : `REBORN_PLACEMENT_DEBUG` ([`../technique/MOD_HUD.md`](../technique/MOD_HUD.md) §5, §1 quaterdecies).
 
-### 10 quater. Placement par défaut pour tous (29/12, codé, non publié)
+### 10 quater. Placement par défaut pour tous (sur le dev depuis le 30/12)
 
 Un objet porté dans le dos ou sur la tête se place d'après son modèle ; quand ce n'est pas joli, le staff règle **une fois**
 la bonne position et tout le monde la voit.

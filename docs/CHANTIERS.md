@@ -17,8 +17,8 @@
 
 - **Cap : bilan du 15 janvier 2027, puis Alpha 1 à Konoha** (nouveau calendrier, [`ROADMAP_BETA_2026.md`](./ROADMAP_BETA_2026.md) §0 bis).
   Où en est chaque système, quatre séances d'essai et les décisions à prendre : [`pilotage/BILAN_ALPHA_1.md`](./pilotage/BILAN_ALPHA_1.md).
-- 🟡 **Modèles, armures, teinture et outil de placement (30/12)** — `reborn-hud` 0.6.0, ShinobiCore et le pack Nexo, **à poser ensemble ;
-  pas en ligne**. 68 objets : 10 armures (Madara, Hashirama, Tobirama, gilets et tenues de Konoha), 29 armes, 13 masques, sceaux,
+- 🟢 **Modèles, armures, teinture et outil de placement (30/12)** — `reborn-hud` 0.6.0, ShinobiCore et le pack Nexo, **posés ensemble
+  sur le dev le 30/12** (manifest 3.2.10). 68 objets : 10 armures (Madara, Hashirama, Tobirama, gilets et tenues de Konoha), 29 armes, 13 masques, sceaux,
   décoration, cape, colliers. L'armure se met au clic droit, suit le corps, plie aux coudes et aux genoux, et se voit sur les autres
   joueurs ([`gameplay/INVENTAIRE_ET_COSMETIQUES.md`](./gameplay/INVENTAIRE_ET_COSMETIQUES.md) §3 bis). **Les couleurs se choisissent comme
   celle du bandeau** : trois armures et l'éventail se teignent dans la sacoche, 35 couleurs proposées (13 pour l’éventail) et une couleur libre (§10 bis).
