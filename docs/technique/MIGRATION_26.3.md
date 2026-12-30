@@ -95,7 +95,7 @@ modpack complet, joueur en jeu.
 `Minecraft.close()` détruit les atlas puis la bibliothèque des polices. Les fils du chargement lisent de la mémoire rendue : arrêt
 net dans `freetype.dll` (`hs_err_pid….log`, pile `TrueTypeGlyphProvider.getGlyph`), et le launcher annonce un plantage. 3 fermetures
 sur 9. `QuitterSansRechargerMixin` saute ce chargement quand le jeu se ferme (`isRunning()` faux) ; quitter seulement le serveur ne
-change pas. Depuis, plus aucun chargement après « Stopping! » dans le journal, et le jeu se ferme avec le code 0.
+change pas. Depuis, plus aucun chargement après « Stopping! » dans le journal, et 5 fermetures sur 5 avec le code 0.
 
 **Pendant un chargement (pack du serveur, F3+T) : plus rare, pas disparu.** Minecraft lit et traduit ses shaders de SPIR-V en GLSL sur
 tous ses fils à la fois, et le client s'arrête parfois sans aucun rapport : `0xC0000409` dans `spirv-cross.dll`, ou `0xC0000374` (mémoire
@@ -106,11 +106,11 @@ abîmée). Windows nomme le module (journal « Application », événement 1000)
 | `reborn-hud` 0.5.9, ancien pack Nexo | 20 | 1 |
 | 0.6.0 sans verrou, nouveau pack | 28 | 6 |
 | 0.6.0, verrou sur la traduction seule | 54 | 1 |
-| 0.6.0, verrou sur toute la bibliothèque (livré) | 39 | 3 |
+| 0.6.0, verrou sur toute la bibliothèque (livré) | 48 | 3 |
 | 0.6.0, verrou étendu à la compilation (`shaderc`), non retenu | 46 | 1 |
 
 Le verrou (`rendu/TraductionShaders`) ne laisse passer qu'un fil à la fois : traduction (`TraductionShadersMixin`), lecture et libération
-d'un shader (`LectureShadersMixin`). Avec un verrou, 5 arrêts sur 139 chargements ; sans, 7 sur 48. **Ce n'est pas le remède** : même
+d'un shader (`LectureShadersMixin`). Avec un verrou, 5 arrêts sur 148 chargements ; sans, 7 sur 48. **Ce n'est pas le remède** : même
 quand toute la compilation passe sur un seul fil, la même bibliothèque s'arrête encore. La vraie cause n'est pas trouvée. Prochaine
 piste : le même essai sans `reborn-hud`, puis sans Sodium ni les mods d'entités, pour savoir qui abîme la mémoire. Une pile de 4 Mo par
 fil (`-Xss4M`) n'y change rien. Un débogueur attaché cache le défaut (51 chargements sans arrêt).
